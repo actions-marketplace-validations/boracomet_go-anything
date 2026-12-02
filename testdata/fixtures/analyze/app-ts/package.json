@@ -1,0 +1,7 @@
+{
+  "name": "ledger",
+  "version": "1.0.0",
+  "bin": { "ledger": "./bin/ledger.js" },
+  "dependencies": { "zod": "^3.22.0", "svelte": "^4.0.0", "lodash": "^4.17.0", "@scope/mystery": "^1.0.0" },
+  "devDependencies": { "vitest": "^1.0.0" }
+}

@@ -149,6 +149,7 @@ func (r *Report) Markdown(title string) string {
 		}
 	}
 	if len(seen) == 0 {
+		r.wholeAppMarkdown(&out)
 		return out.String()
 	}
 	w("## Risk guide\n\n")
@@ -158,6 +159,7 @@ func (r *Report) Markdown(title string) string {
 			w("- **%s** (%s): %s\n", risk.Title(), strings.ToUpper(sev[:1])+sev[1:], risk.Guidance())
 		}
 	}
+	r.wholeAppMarkdown(&out)
 	return out.String()
 }
 
@@ -213,4 +215,68 @@ func topRisks(u *UnitReport, n int) string {
 		parts = append(parts, fmt.Sprintf("%s (%d)", r.Risk.Title(), r.Count))
 	}
 	return strings.Join(parts, "; ")
+}
+
+// wholeAppMarkdown writes the "Whole app" section after the plan.
+func (r *Report) wholeAppMarkdown(out *strings.Builder) {
+	a := r.WholeApp
+	if a == nil {
+		return
+	}
+	w := func(format string, args ...any) { fmt.Fprintf(out, format, args...) }
+	w("\n## Whole app\n\n")
+	w("Shape: **%s**.\n\n", a.Shape)
+	w("| Entry point | Kind | Found from |\n")
+	w("| --- | --- | --- |\n")
+	for _, e := range a.EntryPoints {
+		name := ""
+		if e.Name != nil {
+			name = *e.Name + ": "
+		}
+		w("| %s`%s` | %s | %s |\n", name, e.Path, e.Kind, e.Evidence)
+	}
+	w("\n### Every dependency\n\n")
+	if len(a.Dependencies) == 0 {
+		w("None.\n")
+	} else {
+		w("| Dependency | Declared | Used by | Go | Fit | Note |\n")
+		w("| --- | --- | --- | --- | --- | --- |\n")
+		for _, d := range a.Dependencies {
+			var others []string
+			for _, n := range d.Names {
+				if n != d.Name {
+					others = append(others, "`"+n+"`")
+				}
+			}
+			also := ""
+			if len(others) > 0 {
+				also = " (also " + strings.Join(others, ", ") + ")"
+			}
+			declared := "no"
+			if d.Declared {
+				declared = "yes"
+			}
+			g := "?"
+			if d.Go != nil {
+				g = *d.Go
+			}
+			w("| `%s`%s | %s | %d | %s | %s | %s |\n", d.Name, also, declared, d.UsedBy, g, d.Fit, d.Note)
+		}
+	}
+	w("\n### Pieces, in port order\n\n")
+	for _, p := range a.Pieces {
+		tangled := ""
+		if p.Tangled {
+			tangled = ", tangled: one piece"
+		}
+		units := make([]string, len(p.Units))
+		for i, u := range p.Units {
+			units[i] = "`" + u + "`"
+		}
+		w("- wave %d: %s%s (%s)\n", p.Wave, strings.Join(units, ", "), tangled, count(p.LOC, "line"))
+	}
+	w("\n### Decisions for the user\n\n")
+	for _, d := range a.Decisions {
+		w("**%s** (%s): %s\n\n> %s\n\n", d.ID, d.Topic, d.Question, d.Recommendation)
+	}
 }

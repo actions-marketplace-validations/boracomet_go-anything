@@ -43,6 +43,9 @@ const compiledHint = "go-anything ports source code: it parses functions, record
 type Options struct {
 	// Lang is the source language; detected from the repository when empty.
 	Lang core.Lang
+	// WholeApp adds the whole-app plan: entry points and shape, every dependency, pieces in port
+	// order and decisions for the user.
+	WholeApp bool
 }
 
 // analyzers lists the registered languages that can be analyzed.
@@ -158,6 +161,9 @@ func Run(root string, opts Options) (*Report, error) {
 		}
 	}
 	checkBridgeable(root, an, report)
+	if opts.WholeApp {
+		report.WholeApp = wholeApp(root, an, ws, report)
+	}
 	return report, nil
 }
 

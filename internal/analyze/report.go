@@ -77,6 +77,9 @@ type Report struct {
 	Units        []UnitReport       `json:"units"`
 	StartHere    []string           `json:"start_here"`
 	Dependencies []DependencyReport `json:"dependencies"`
+	// WholeApp is set by `analyze --whole-app`: entry points, every dependency, pieces and
+	// decisions.
+	WholeApp *WholeApp `json:"whole_app,omitempty"`
 	// Warnings are problems with the input itself, such as every source file being excluded by
 	// ignore rules.
 	Warnings []string `json:"warnings,omitempty"`
