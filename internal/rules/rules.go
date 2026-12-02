@@ -21,7 +21,7 @@ import (
 
 // header is written when the file is created by the first rule.
 const header = "# Port rules\n\n" +
-	"Behavior the port must keep exactly, learned from corrections. Every agent prompt go-anything\n" +
+	"Behavior the port must keep exactly, learned from corrections. Every agent prompt go-anything " +
 	"writes includes these rules. Edit them by hand, or add one with `go-anything rules --add`.\n\n"
 
 // Outcome is what `rules` reports: where the rules are, the rules now, and what one call added
@@ -40,7 +40,11 @@ func RepoOf(path string) string {
 	if err != nil {
 		return path
 	}
-	return filepath.Join(path, m.Root)
+	root, err := m.OriginalRoot(path)
+	if err != nil {
+		return path
+	}
+	return root
 }
 
 // File is the rules file of the repository root or port module stands for.
@@ -122,7 +126,7 @@ func Add(root string, rules []string) (Outcome, error) {
 	}
 	if len(cleaned) == 0 {
 		have, err := Load(root)
-		return Outcome{File: file, Rules: have}, err
+		return outcome(file, have, nil, nil), err
 	}
 	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
 		return Outcome{}, fmt.Errorf("creating %s: %w", filepath.Dir(file), err)
@@ -168,7 +172,36 @@ func Add(root string, rules []string) (Outcome, error) {
 			return Outcome{}, fmt.Errorf("writing %s: %w", file, err)
 		}
 	}
-	return Outcome{File: file, Rules: have, Added: added, Skipped: skipped}, nil
+	return outcome(file, have, added, skipped), nil
+}
+
+// outcome builds the report with `rules` and `added` always lists: the reference's JSON prints
+// `[]` for them, never `null`.
+func outcome(file string, rules, added, skipped []string) Outcome {
+	if rules == nil {
+		rules = []string{}
+	}
+	if added == nil {
+		added = []string{}
+	}
+	return Outcome{File: file, Rules: rules, Added: added, Skipped: skipped}
+}
+
+// Section is the `## Project rules` section of an agent prompt: the rules of the repository,
+// each as a bullet, under a line saying where they come from. It is empty when the repository
+// has none (or the file cannot be read), so a prompt without rules has no section.
+func Section(root string) string {
+	have, err := Load(root)
+	if err != nil || len(have) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("## Project rules\n\nFrom `" + core.RulesFile + "`: behavior the port must keep exactly, " +
+		"learned from corrections. Follow every one.\n\n")
+	for _, rule := range have {
+		b.WriteString("- " + rule + "\n")
+	}
+	return b.String()
 }
 
 func contains(list []string, s string) bool {
