@@ -43,7 +43,7 @@ func TestExportsAreListedWithStableIDsSitesAndUnits(t *testing.T) {
 			}
 			for _, o := range l.Of(obligations.Export) {
 				file := strings.SplitN(strings.TrimPrefix(o.ID, "export:"), "#", 2)[0]
-				if !strings.HasPrefix(o.Site, file+":") || strings.Contains(o.ID, ":"+strings.TrimPrefix(o.Site, file+":")) && false {
+				if !strings.HasPrefix(o.Site, file+":") {
 					t.Errorf("%s: site %s", o.ID, o.Site)
 				}
 				if o.Unit == nil || *o.Unit == "" {

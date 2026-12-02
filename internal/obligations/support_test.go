@@ -153,3 +153,5 @@ func withoutDetectors(t *testing.T, l core.Lang) {
 		}
 	})
 }
+
+func symlink(target, link string) error { return os.Symlink(target, link) }
