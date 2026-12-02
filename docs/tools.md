@@ -1,0 +1,264 @@
+# Tools
+
+Generated from the MCP server's tool list by `internal/cli/cmd_agents_test.go`; do not edit by hand (`UPDATE_TOOLS_DOC=1 go test ./internal/cli -run DocsToolsMd` rewrites it). Every tool is also a command with the same options.
+
+## Analyze repository
+
+Tool `analyze` · CLI `go-anything analyze`
+
+Map a repository (Python or TypeScript/JavaScript): units, port order (waves), readiness, risks with file:line, the bridge each unit needs, and where to start: the best first ports.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `root` | string | yes | Repository root. |
+| `lang` | string |  | Source language; detected from the repository when omitted. |
+
+## Scaffold port module
+
+Tool `bridge` · CLI `go-anything bridge`
+
+Write the port module of one unit, `<root>/go/<unit>-go/`: go.mod, go-anything.json, stubs to port in port/port.go, the generated cgo side (main.go, wire.go) and the wrapper the original's callers load (ctypes for Python, koffi for TypeScript/JavaScript). Never overwrites port/port.go. Read the repository's port rules (`rules`) before writing the port.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `root` | string | yes | Repository root. |
+| `unit` | string | yes | Unit id from analyze, or a source file inside a unit to bridge on its own. |
+| `lang` | string |  | Source language of the unit; detected when omitted. |
+| `out` | string |  | The port module's folder; defaults to `<root>/go/<unit>-go`. |
+| `name` | string |  | The module name; defaults to `<unit>-go`. |
+| `force` | boolean |  | Write the generated files of an existing port module again (port/port.go is kept). |
+| `exports` | string |  | Read the unit's exports from this JSON file instead of the language plugin: {"files", "exports", "classes", "kept"}. |
+| `keep` | string[] |  | Exports to keep in the original: `name` or `name: reason`. |
+
+## Regenerate bindings
+
+Tool `refresh` · CLI `go-anything refresh`
+
+Regenerate the port module's cgo side and its wrapper (the Python package or index.cjs) from the signatures in port/port.go, after changing them. A parameter the port now takes by pointer is changed in place and written back to the caller's object. Never touches port/port.go.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+
+## Record original behavior
+
+Tool `record` · CLI `go-anything record`
+
+Run the original functions on generated edge-case inputs (non-ASCII, emoji, -0, NaN, ...) plus optional extra inputs, and save the results as cases.jsonl: the behavior the port must match.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `cases` | integer |  | Generated cases per function (default 200). |
+| `inputs` | string |  | JSONL file of extra cases: {"fn": name, "args": [...]}, plus "kwargs": {...} for Python arguments passed by keyword. |
+| `float_tolerance` | number |  | Numeric code: floats match when they differ by at most this times the larger magnitude (absolute below 1), e.g. 1e-9. Saved with the port module for diff and gate; 0 removes it. Above 1e-6 needs allow_large_tolerance: it forgives differences that are not rounding. |
+| `allow_large_tolerance` | boolean |  | Allow a float_tolerance above 1e-6. |
+| `ignore_key_order` | boolean |  | Compare objects regardless of key order, now and in every later diff and gate; false saves the opposite. |
+| `messages` | boolean |  | Compare error messages as well as error classes, now and in every later diff and gate. Off by default: a thrown error matches on its class only. false saves the opposite. |
+| `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+| `allow_dropped` | integer |  | Let record leave out up to this many generated inputs it could not record (the original ended the run). Default 0: record fails and keeps the old recording. gate refuses a recording that dropped any. |
+
+## Build port module
+
+Tool `build` · CLI `go-anything build`
+
+Build the port module's C shared library into build/ (go build -buildmode=c-shared), the one binary every source language loads.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+
+## Diff port against recording
+
+Tool `diff` · CLI `go-anything diff`
+
+Replay cases.jsonl against the built port, called as the original's callers call it, and list mismatches. `comparison` says what was loosened (float tolerance, key order, error messages) and `recording` whether the recording can be trusted (changed original, edited cases, no fingerprint, dropped cases); a failed verdict sets isError and `verdict: "fail"`.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `ignore_key_order` | boolean |  | Compare objects regardless of key order for this run; false compares key order whatever record saved. |
+| `float_tolerance` | number |  | Floats match within this tolerance for this run (the one saved by record otherwise). Above 1e-6 needs allow_large_tolerance. |
+| `allow_large_tolerance` | boolean |  | Allow a float_tolerance above 1e-6. |
+| `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+| `redact` | boolean |  | Mismatches as shapes only: where they differ, types, lengths and hashes, never values or arguments; safe to paste into an issue or hand to another agent. |
+
+## Switch a unit on
+
+Tool `enable` · CLI `go-anything enable`
+
+Switch a ported unit on (Python or TypeScript/JavaScript): one marked block in each original source file rebinds the unit's functions to the built Go module, for every caller, with no import changed. `GO_ANYTHING_MODE=old` or `GO_ANYTHING_UNIT_<NAME>=original` runs the original for one run. Refuses while recorded cases differ unless `force`, `partial`, or `only` names functions that match, and, as `gate` does, while the recording is stale, edited, empty or missing cases for an export; `force` goes past those too and says so in the result `notes` and the audit log.
+
+May overwrite files.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `only` | string[] |  | Switch on only these exported functions. |
+| `partial` | boolean |  | Switch on only the functions whose recorded cases all match; leave the rest in the original. |
+| `force` | boolean |  | Switch it on even when a check fails. |
+
+## Switch a unit off
+
+Tool `disable` · CLI `go-anything disable`
+
+Switch a unit off: removes exactly the lines enable added, leaving the source files byte for byte as they were.
+
+May overwrite files.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+
+## Write a report card
+
+Tool `report` · CLI `go-anything report`
+
+Write `<module>/report/REPORT.md`, `card.svg` and `report.json` for a pull request or README: the unit, recorded cases matched (diff), speedup call included (bench), whether it is on or off, and the machine. Builds first; a number comes from a bench run and is marked not measured when there is none.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `out` | string |  | Output folder; defaults to `<module>/report`. |
+
+## Benchmark port
+
+Tool `bench` · CLI `go-anything bench`
+
+Time the recorded cases on the original and on the built Go module, crossing the bridge included; speedup below 1 means the port is slower as its callers call it. Returns one row per function in `rows`.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `min_ms` | integer |  | Minimum measured time per function and side, in milliseconds (default 200). |
+| `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+
+## Fuzz port against original
+
+Tool `fuzz` · CLI `go-anything fuzz`
+
+Live differential test: generate fresh inputs from a new seed (the record generator, without the cases already recorded), run them through the original and the built port, and report mismatches the recording missed. Returns the seed to replay, counts and the first mismatches; `keep` appends mismatching (or all) fresh cases to cases.jsonl so the next diff and gate check them. Works for Python and TypeScript/JavaScript ports.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `cases` | integer |  | Fresh cases per function in each round (default 200). |
+| `seed` | integer |  | Seed of the first round; random when omitted (returned as `seed`). Later rounds count up from it. |
+| `time` | number |  | Keep running new rounds until this many seconds have passed; one round when omitted. |
+| `keep` | string |  | Append the mismatching fresh cases, or all of them, to cases.jsonl. |
+| `generator` | string |  | Command that prints each round's inputs in record's --inputs format ({"fn": .., "args": [..]}), in place of the built-in generator; it runs with GO_ANYTHING_SEED and GO_ANYTHING_CASES set, so a seed replays it. A non-zero exit or a bad line fails the run. |
+
+## Generate shadow module
+
+Tool `shadow` · CLI `go-anything shadow`
+
+Generate a drop-in shadow module that runs the original and the Go port side by side and reports mismatches; GO_ANYTHING_MODE=old|shadow|new switches at runtime.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `out` | string |  | Where to write the module; defaults to `<module>/shadow/`. |
+
+## Map the port
+
+Tool `map` · CLI `go-anything map`
+
+Port map of a repository: each unit of the original with the port module that ports it, its functions in Go and kept in the original, its cases and last diff, the units not ported yet in the order analyze suggests, every port whose original changed since it was recorded (`changed_upstream`: re-record it and diff), and each port's last switch from the audit log. Read-only; the CLI's `map --write` saves it as go/PORT_MAP.md.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repo` | string | yes | Repository root. |
+| `modules` | string[] |  | Folders with port modules kept outside the repository. |
+
+## Read the audit log
+
+Tool `log` · CLI `go-anything log`
+
+The audit log of a repository (go/audit.jsonl, append-only, committed with the port): every enable and disable and each gate result, oldest first, with the UTC time, the command, the unit, what changed, gate pass or fail with check counts, the go-anything version and the repository's git commit. Read it to see what changed what runs in production, and when; it holds no user names or emails.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repo` | string | yes | Repository root, or a port module folder made by `bridge`. |
+
+## Port rules
+
+Tool `rules` · CLI `go-anything rules`
+
+Show the port rules every agent prompt includes (go/RULES.md, committed with the port), or add one: behavior the port must keep exactly, learned from a correction. Read them before porting; when the user corrects how the port behaves, add the correction as a rule so every later unit and agent keeps it. An exact duplicate is skipped.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `root` | string | yes | Repository root, or a port module folder made by `bridge`. |
+| `add` | string[] |  | Rules to append. |
+
+## Check definition of done
+
+Tool `gate` · CLI `go-anything gate`
+
+Definition of done: gofmt, go vet (and staticcheck when installed), go test, no unsafe/cgo/linkname/plugin in the port, no unported function left, a recorded failing case for every error path, no panic or dropped error where the original returns one, build, API present, recorded behavior matches, held-out inputs (fresh ones from a new seed and recorded ones with one change) match the original, no recorded values hard-coded in the port, the port neither runs the original nor starts any other program nor reads the recording, no tests removed since the last passing gate, the size limit, and a recording that is the one `record` wrote (fingerprint present, original unchanged, no case edited, removed or dropped). `comparison` and `notes` say what the verdict leaned on. A failed gate sets isError and `verdict: "fail"`.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `accept_known_diffs` | integer |  | You have read the entries of known-diffs.jsonl (this many): cases they accept count as matches. Without it, entries added since the last passing gate, or more than a tenth of the cases, fail the gate. |
+| `accept_smaller_recording` | boolean |  | The recording has fewer cases than at the last passing gate, and that is meant. |
+| `held_out_cases` | integer |  | Fresh inputs per function (and as many perturbed recorded ones) the held-out check runs after behavior passes (default 50); 0 turns it off. |
+| `held_out_seed` | integer |  | Draw the held-out inputs from this seed to replay a failing run (the failure prints it); the clock otherwise, on every run. |
+
+## Check that diff and gate catch planted bugs
+
+Tool `selftest` · CLI `go-anything selftest`
+
+Check the checking: bridge and record a tiny built-in original in a scratch folder (Python and TypeScript/JavaScript, each when python3 or node is on PATH), then plant deliberately wrong ports and tamper with the recording, and require `diff` or `gate` to refuse each one; one correct port must pass. Returns one row per planted bug and `passed`; a documented known gap is reported but only fails the run with `strict`. Takes minutes: it builds real ports.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `lang` | string[] |  | Languages to test (`python`, `ts`); every one with a built-in original when omitted. |
+| `keep` | boolean |  | Leave the scratch folder in place and return where it is. |
+| `strict` | boolean |  | Fail on a documented known gap too, not only on a bug that should have been caught. |
+| `only` | string[] |  | Run only the planted bugs with these ids (`hard-coded-table`, `delete-cases`, ...); all of them when omitted. |
+
+## Not offered yet
+
+Tools of rust-anything's server whose command is a later milestone.
+
+| Reference tool | Command | Milestone |
+| --- | --- | --- |
+| `profile` | `go-anything profile` | M3 |
+| `go` | `go-anything go` | M3 |
+| `package` | `go-anything package` | M6 |
+| `app_record` | `go-anything app record` | M4 |
+| `app_replay` | `go-anything app replay` | M4 |
+| `app_front_door` | `go-anything app front-door` | M4 |
+| `app_wire` | `go-anything app wire` | M4 |
+| `obligations` | `go-anything obligations` | M4 |
+| `obligations_check` | `go-anything obligations --check` | M4 |
+| `obligations_fallbacks` | `go-anything obligations fallbacks` | M4 |
+| `app_lift` | `go-anything app lift` | M4 |
+| `app_drift` | `go-anything app drift` | M4 |
+| `new` | `go-anything new` | M4 |
+| `spec_check` | `go-anything spec check` | M4 |
