@@ -10,7 +10,7 @@ been run on the code it is in.
 | --- | --- | --- |
 | M0 | Skeleton, shared contracts, `jsonv`, `syntax`, the porting plan | done |
 | M1 | The unit loop by hand for Python and TypeScript/JavaScript functions: `analyze`, `bridge`, `build`, `record`, `diff`, `gate`, `selftest`, `doctor`, `rules`, `log` | works end to end: two ports pass `gate`; parity with every reference test has not been audited |
-| M2 | The rest of the unit loop: `refresh`, `fuzz`, `bench`, `shadow`, `enable`/`disable`, `report`, `map`, `clean`; classes and methods; batches | planned |
+| M2 | The rest of the unit loop: `refresh`, `fuzz`, `bench`, `shadow`, `enable`/`disable`, `report`, `map`, `clean`; classes and methods; batches | in progress: round 1 merged (everything but `--from-tests`, `--pin-clock`, `--sandbox` and batches); the gate area's second pass is still being written |
 | M3 | One-command loop and coding agents: `profile`, `go`, `setup`, `mcp` | planned |
 | M4 | Whole apps: `app record`, `front-door`, `wire`, `replay`, `lift`, `drift`, `obligations` | planned |
 | M5 | More source languages, one at a time: Ruby, Java, C, PHP, C#, Kotlin, PowerShell, Swift, Rust | planned |
@@ -29,6 +29,15 @@ The full plan, with the reference modules each milestone ports, is in [PLAN.md](
 | `build <module>` | Works. Builds the C shared library into `build/`. |
 | `record <module>` | Works for Python and TS/JS functions. Runs the original on generated inputs, the semantic traps and `--inputs`, and writes `cases.jsonl` with the arguments after the call and what was printed. |
 | `diff <module>` | Works for Python and TS/JS functions. Replays every recorded case through the wrapper and reports where each first differs; exits 1 when any case differs. |
+| Classes and methods | `bridge`, `record` and `diff` take a class of the unit across the bridge for Python and TS/JS: objects live in Go behind a handle, a recorded scenario is a constructor and a sequence of calls, and `diff` locates a difference at `call N`. Run by the harness tests only; neither demo has a class. |
+| `refresh <module>` | Regenerates the generated side and the wrapper from the signatures in `port/port.go`. Run by its tests only. |
+| `bench <module>` | Works. Times the recorded cases on both sides, crossing included, and leaves its rows for `report`. On `demo/py-textkit` it says the port is about 14 times slower per call than the original: each call crosses the bridge as JSON, which costs more than these four small functions do. Batches and the binary wire, which is what the reference answers this with, are not built. |
+| `enable` / `disable <module>` | Works for Python and TS/JS. One marked block per original file rebinds the ported functions to the Go module; `GO_ANYTHING_UNIT_<NAME>=original` and `GO_ANYTHING_MODE=old` send calls back; `disable` gives the file back byte for byte; an enabled unit is still recorded, diffed and gated against the original. Both demos' `check.sh` do all of this. |
+| `shadow <module>` | Writes the drop-in that runs both sides and returns the original's result. Run by its tests only. |
+| `fuzz <module>` | Works. `--seed`, `--cases`, `--time`, `--keep`, `--generator`, `--json`. On `demo/py-textkit` with seed 7 it found no mismatch in 39 fresh cases. It does not make class scenarios yet. |
+| `report <module>` | Works. Writes `report/REPORT.md`, `report/card.svg` and `report/report.json`. The card has no mascot. |
+| `map <repo>` | Works. Every unit, its port module, cases, last diff and last switch. |
+| `clean` | Removes port modules' build output; see `DECISIONS.md` for why it is not the reference's shared-cache command. Run by its tests only. |
 | `gate <module>` | Works against the real bridge and harness for Python and TS/JS. Runs gofmt, go vet, staticcheck (when installed), go test, the unsafe audit, nothing unported, size, the cheat guard (`literals`), `runtime`, `spawns`, the tests baseline, a recorded failing case per error path, no panic or dropped error where the original returns an error, build, API, behavior, held-out inputs, the recording checks (stale, altered, missing `recorded-from.json`, shrunk, dropped) and accepted diffs. What `bridge` generates (`main.go`, `wire.go`, `goany/goany.go`) is left out of the checks about the port's own code, and a changed copy of it fails `generated`. `panics` type-checks the port (go/packages) and reports a dropped value only when it has type `error`: a comma-ok form or `b, _ := v.AsBool()` is not one; if the port does not type-check the check fails. `size` allows one unit a larger port by decision: an ADR in `go/DECISIONS.md` that names the unit, and a `[[size]]` entry in `go/obligations-decisions.toml` (same format as rust-anything's, read strictly); gate prints the ADR and its reason in the check and in a note. staticcheck runs with its default checks except ST1005, because a port's error text is "Class: message" and a plain JavaScript `Error` has the class `Error`. A missing go.sum and govulncheck findings only warn. |
 | `selftest` | Works. Bridges a built-in original (Python, TS/JS) with the language plugin and `bridge.Scaffold`, records it with the real `record`, plants the reference's 17 bugs and runs each through the real build, `diff` and `gate`. A language whose toolchain is missing is listed as not run. |
 | `log <repo>` | Works. Reads `go/audit.jsonl`, with `--json`; every `gate` appends a line. |
@@ -106,6 +115,18 @@ Go 1.25). The first two runs of `demos` failed and each found something real: a 
 that depended on the toolchain's Unicode tables, then a port module whose `go.mod` asked for a
 newer Go than the tool was built with. Both are fixed and listed under "Not yet" as limits.
 
+On 2026-12-03, on the same machine, with M2 round 1 merged (classes, `refresh`, `bench`,
+`enable`, `disable`, `shadow`, `fuzz`, `report`, `map`, `clean`):
+
+- `go test -count=1 ./...` passed in all 30 packages after three integration fixes: a merge
+  conflict between the classes and switching areas, `fuzz` not passing node arguments, and
+  `bench` timing the port on both sides of an enabled unit.
+- Both `demo/*/check.sh` exited 0 with their new steps: `enable`, `cli` unchanged printing the
+  same bytes, the unit's switch sending calls back, `gate` passing while enabled, and `disable`
+  leaving the original byte for byte what it was.
+- On `demo/py-textkit`: `map .`, `bench`, `fuzz --seed 7 --cases 50` and `report` ran as the table
+  above says.
+
 Not checked yet: the macOS job of the CI workflow has never started on GitHub, which has had no
 macOS runner free for it; on macOS everything above was run on one machine by hand.
 
@@ -144,6 +165,5 @@ What the two demo ports showed about the tool itself, still open:
   `golang.org/x/text` to a version that needs Go 1.25, the oldest Go this repository supports.
 - A port's answer can depend on the Go toolchain's Unicode tables (15.0 in Go 1.25 and 1.26, 17
   in Go 1.27; Python 3.14 has 16). CI found one such case in py-textkit's `isidentifier`.
-- `enable` is M2, so each demo switches its caller over with a small runner of its own.
 - rust-anything's eval harness (`evals/`: prompts, graders, scoring of an agent doing the port) is
   not ported; the two originals were ported by hand.

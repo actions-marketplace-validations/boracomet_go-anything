@@ -256,7 +256,7 @@ func TestABadGeneratorFailsTheRunAndNamesTheLine(t *testing.T) {
 	}{
 		"exit":             {"import sys\nprint('boom: no data', file=sys.stderr)\nsys.exit(3)\n", []string{"failed", "seed 11", "boom: no data", "gen.py"}},
 		"bad line":         {"print('{\"fn\": \"shout\", \"args\": [\"ok\"]}')\nprint('not json')\n", []string{"line 2 of the generator", "seed 11"}},
-		"unknown function": {"print('{\"fn\": \"nope\", \"args\": []}')\n", []string{"line 1 of the generator", "nope", "not a function of this port module"}},
+		"unknown function": {"print('{\"fn\": \"nope\", \"args\": []}')\n", []string{"line 1 of the generator", "nope", "is not an export of this unit"}},
 		"no args":          {"print('{\"fn\": \"shout\"}')\n", []string{"line 1 of the generator", `"args" must be an array`}},
 		"nothing":          {"pass\n", []string{"printed no inputs", "seed 11"}},
 	} {
