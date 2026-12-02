@@ -61,6 +61,9 @@ Runs the original's code or commands.
 | `messages` | boolean |  | Compare error messages as well as error classes, now and in every later diff and gate. Off by default: a thrown error matches on its class only. false saves the opposite. |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
 | `allow_dropped` | integer |  | Let record leave out up to this many generated inputs it could not record (the original ended the run). Default 0: record fails and keeps the old recording. gate refuses a recording that dropped any. |
+| `test_command` | string[] |  | TS/JS or Python: also record every call the original's own test suite makes to the unit's functions. The test command as words, e.g. ["npx", "jest"] or ["pytest"]; it runs in the original's folder. Cannot be combined with sandbox. |
+| `pin_clock` | boolean |  | TS/JS and Python: true pins the clock and random numbers on both sides while recording and diffing (TZ=UTC, Date.now, new Date, Math.random; time.time, datetime.now, date.today, random), kept for later runs; false stops pinning. |
+| `sandbox` | boolean |  | Run the original with no network, its repository read-only and a CPU limit and, on Linux only, a memory limit: bubblewrap on Linux, sandbox-exec on macOS. Fails when the tool is missing rather than recording unsandboxed. |
 
 ## Build port module
 

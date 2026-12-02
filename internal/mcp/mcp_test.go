@@ -259,9 +259,26 @@ func TestCommandLineEncoding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "record --cases=7 --inputs=-x.jsonl --float-tolerance=1e-09 --no-ignore-key-order --messages --node-arg=--a --node-arg=--b -- -odd dir"
+	// `record` gives `--` its own meaning (the test command follows it), so the module goes
+	// before it, and a module path that starts with a dash is written so it stays a path.
+	want := "record --cases=7 --inputs=-x.jsonl --float-tolerance=1e-09 --no-ignore-key-order --messages --node-arg=--a --node-arg=--b ./-odd dir"
 	if strings.Join(got, " ") != want {
 		t.Fatalf("\n got %s\nwant %s", strings.Join(got, " "), want)
+	}
+	args, _ = parseArguments(json.RawMessage(`{"module":"go/m-go","test_command":["npx","jest","--runInBand"],"pin_clock":false,"sandbox":true}`))
+	got, err = commandLine(tool, args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want = "record --from-tests --no-pin-clock --sandbox go/m-go -- npx jest --runInBand"
+	if strings.Join(got, " ") != want {
+		t.Fatalf("\n got %s\nwant %s", strings.Join(got, " "), want)
+	}
+	for _, bad := range []string{`{"module":"m","test_command":"pytest"}`, `{"module":"m","test_command":["pytest",""]}`, `{"module":"m","test_command":[1]}`} {
+		args, _ = parseArguments(json.RawMessage(bad))
+		if _, err := commandLine(tool, args); err == nil || !strings.Contains(err.Error(), "`test_command` must be an array") {
+			t.Errorf("%s: %v", bad, err)
+		}
 	}
 	gate, _ := s.tool("gate")
 	args, _ = parseArguments(json.RawMessage(`{"module":"m","held_out_seed":18446744073709551615}`))

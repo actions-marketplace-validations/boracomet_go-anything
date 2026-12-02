@@ -204,6 +204,8 @@ func commandLine(tool spec.Tool, args map[string]any) ([]string, error) {
 	}
 	argv := append([]string(nil), tool.Command...)
 	positional := make([]string, 0, 2)
+	var rest []string
+	hasRest := false
 	for _, p := range tool.Params {
 		v, given := args[p.Name]
 		if v == nil {
@@ -213,6 +215,18 @@ func commandLine(tool spec.Tool, args map[string]any) ([]string, error) {
 			if p.Required {
 				return nil, fmt.Errorf("missing `%s`", p.Name)
 			}
+			continue
+		}
+		if p.Rest {
+			words, err := restWords(p, v)
+			if err != nil {
+				return nil, err
+			}
+			if len(words) > 0 {
+				argv = append(argv, "--"+p.Flag)
+				rest = words
+			}
+			hasRest = true
 			continue
 		}
 		flags, err := encode(p, v)
@@ -228,11 +242,54 @@ func commandLine(tool spec.Tool, args map[string]any) ([]string, error) {
 	if tool.JSON {
 		argv = append(argv, "--json")
 	}
-	if len(positional) > 0 {
+	if !hasRest && !toolHasRest(tool) {
+		// `--` first, so a positional argument that starts with a dash is not read as an option.
+		if len(positional) > 0 {
+			argv = append(argv, "--")
+			argv = append(argv, positional...)
+		}
+		return argv, nil
+	}
+	// This command gives `--` a meaning of its own (what follows is a command to run), so its
+	// positional arguments go before it. They are paths: one that starts with a dash is written
+	// `./-name`, which names the same file and cannot be read as an option.
+	for _, word := range positional {
+		if strings.HasPrefix(word, "-") {
+			word = "./" + word
+		}
+		argv = append(argv, word)
+	}
+	if len(rest) > 0 {
 		argv = append(argv, "--")
-		argv = append(argv, positional...)
+		argv = append(argv, rest...)
 	}
 	return argv, nil
+}
+
+func toolHasRest(tool spec.Tool) bool {
+	for _, p := range tool.Params {
+		if p.Rest {
+			return true
+		}
+	}
+	return false
+}
+
+// restWords checks the words that go after `--`: an array of strings, none empty.
+func restWords(p spec.Param, v any) ([]string, error) {
+	items, ok := v.([]any)
+	if !ok {
+		return nil, fmt.Errorf("`%s` must be an array of strings", p.Name)
+	}
+	words := make([]string, 0, len(items))
+	for _, item := range items {
+		text, ok := item.(string)
+		if !ok || text == "" {
+			return nil, fmt.Errorf("`%s` must be an array of non-empty strings", p.Name)
+		}
+		words = append(words, text)
+	}
+	return words, nil
 }
 
 func sortedKeys(m map[string]any) []string {

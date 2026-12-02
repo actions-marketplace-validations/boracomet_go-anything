@@ -43,6 +43,9 @@ type Param struct {
 	Negatable bool
 	// Min is the smallest value of an integer argument; 0 when not set.
 	Min int
+	// Rest arguments are an array of words that go after `--` on the command line, with the
+	// option named by Flag switched on: the test command of `record --from-tests -- npx jest`.
+	Rest bool
 }
 
 // Hints say how a tool behaves, as the MCP tool annotations do.
@@ -224,6 +227,12 @@ func Tools() []Tool {
 				nodeArgs(),
 				Param{Name: "allow_dropped", Kind: Integer, Flag: "allow-dropped",
 					Description: "Let record leave out up to this many generated inputs it could not record (the original ended the run). Default 0: record fails and keeps the old recording. gate refuses a recording that dropped any."},
+				Param{Name: "test_command", Kind: Strings, Flag: "from-tests", Rest: true,
+					Description: "TS/JS or Python: also record every call the original's own test suite makes to the unit's functions. The test command as words, e.g. [\"npx\", \"jest\"] or [\"pytest\"]; it runs in the original's folder. Cannot be combined with sandbox."},
+				Param{Name: "pin_clock", Kind: Boolean, Flag: "pin-clock", Negatable: true,
+					Description: "TS/JS and Python: true pins the clock and random numbers on both sides while recording and diffing (TZ=UTC, Date.now, new Date, Math.random; time.time, datetime.now, date.today, random), kept for later runs; false stops pinning."},
+				Param{Name: "sandbox", Kind: Boolean, Flag: "sandbox",
+					Description: "Run the original with no network, its repository read-only and a CPU limit and, on Linux only, a memory limit: bubblewrap on Linux, sandbox-exec on macOS. Fails when the tool is missing rather than recording unsandboxed."},
 			)...),
 		},
 		{
