@@ -300,7 +300,7 @@ func diffCmd() *cobra.Command {
 				printDiff(w, d, redact)
 			}
 			if d.Failed > 0 || len(d.Problems) > 0 {
-				return fmt.Errorf("%d of %d cases differ%s", d.Failed, d.Total, problemSuffix(d))
+				return Verdict("%d of %d cases differ%s", d.Failed, d.Total, problemSuffix(d))
 			}
 			return nil
 		},

@@ -100,7 +100,7 @@ reads what it prints as record --inputs reads a file.`,
 				return err
 			}
 			if out.Failed > 0 {
-				return fmt.Errorf("%d of %d fresh cases differ from the original", out.Failed, out.Cases)
+				return Verdict("%d of %d fresh cases differ from the original", out.Failed, out.Cases)
 			}
 			return nil
 		},

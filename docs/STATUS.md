@@ -10,7 +10,7 @@ been run on the code it is in.
 | --- | --- | --- |
 | M0 | Skeleton, shared contracts, `jsonv`, `syntax`, the porting plan | done |
 | M1 | The unit loop by hand for Python and TypeScript/JavaScript functions: `analyze`, `bridge`, `build`, `record`, `diff`, `gate`, `selftest`, `doctor`, `rules`, `log` | works end to end: two ports pass `gate`; parity with every reference test has not been audited |
-| M2 | The rest of the unit loop: `refresh`, `fuzz`, `bench`, `shadow`, `enable`/`disable`, `report`, `map`, `clean`; classes and methods; batches | in progress: round 1 merged (everything but `--from-tests`, `--pin-clock`, `--sandbox` and batches); the gate area's second pass is still being written |
+| M2 | The rest of the unit loop: `refresh`, `fuzz`, `bench`, `shadow`, `enable`/`disable`, `report`, `map`, `clean`; classes and methods; batches | in progress: round 1 and the gate area's second pass are merged; `--from-tests`, `--pin-clock`, `--sandbox` and batches are round 2 |
 | M3 | One-command loop and coding agents: `profile`, `go`, `setup`, `mcp` | planned |
 | M4 | Whole apps: `app record`, `front-door`, `wire`, `replay`, `lift`, `drift`, `obligations` | planned |
 | M5 | More source languages, one at a time: Ruby, Java, C, PHP, C#, Kotlin, PowerShell, Swift, Rust | planned |
@@ -127,6 +127,31 @@ On 2026-12-03, on the same machine, with M2 round 1 merged (classes, `refresh`, 
 - On `demo/py-textkit`: `map .`, `bench`, `fuzz --seed 7 --cases 50` and `report` ran as the table
   above says.
 
+On 2026-12-03, with the gate area's second pass merged:
+
+- `gate` gained `coverage` (how many of the original's lines the recorded cases ran, measured
+  by running the original under a coverage tool), `--accept-dropped`, and the committed tests
+  baseline. On the two demos it reports 59 of 59 lines for `textkit.py` and passes.
+- [docs/parity/gate.md](parity/gate.md) lists every check, flag and message of the reference's
+  `gate` and every reference test of the gate, selftest, audit, rules and doctor modules, with
+  what each became here. Tests whose behavior differs in another area are skipped with a message
+  that starts with `PENDING` and names the difference; they are the work list below.
+- The exit status follows the reference now: 1 when a command's answer is "no" (`diff`, `gate`,
+  `fuzz`, `selftest`), 2 when a command fails.
+- `go test -count=1 ./...` passed in all 31 packages (over ten minutes now), and both
+  `demo/*/check.sh` exited 0.
+- On GitHub, on commit `8ea894d` (M2 round 1), both Linux jobs passed.
+
+Known and not fixed yet, found by the parity tests and by running the demos:
+
+- `gate`'s `coverage` counts the lines of an `enable` block as lines of the original, so an
+  enabled unit reads as less covered than it is (83% for `textkit.py` while enabled).
+- `bridge` writes a port module for a unit with a syntax error without saying so, where the
+  reference refuses.
+- The generated `Int64` decoder rejects the lowest int64 written as a float.
+- A `cases.jsonl` that is a link out of the module is read through the link.
+- `gate` does not call `fuzz`'s recovery of a recording a killed `fuzz` left behind.
+
 Not checked yet: the macOS job of the CI workflow has never started on GitHub, which has had no
 macOS runner free for it; on macOS everything above was run on one machine by hand.
 
@@ -147,7 +172,7 @@ What the M1 areas leave out, with the reference module each comes from:
 - `doctor` and `rules`: ported, see above. The reference's agent setup and MCP checks in `doctor`
   wait for M3.
 
-Later milestones, not M1: classes and methods, `--from-tests`, `--pin-clock`, sandboxed recording,
+Not built yet in the unit loop: `--from-tests`, `--pin-clock`, sandboxed recording,
 batches, and the binary wire for structured values (the JSON wire comes first). Each is in
 [PLAN.md](../PLAN.md#milestones) under the milestone that owns it.
 

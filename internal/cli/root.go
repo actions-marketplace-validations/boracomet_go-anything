@@ -3,6 +3,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -39,11 +40,30 @@ recorded case against the Go port; nothing ships until they all match and gate p
 	return root
 }
 
-// Execute runs the command line and returns the process exit code.
+// verdict is the error of a command whose answer is "no": recorded cases differ, fresh inputs
+// found a mismatch. It is not a failure of the command, and the exit status tells the two apart.
+type verdict struct{ message string }
+
+func (v verdict) Error() string { return v.message }
+
+// Verdict makes the error a command returns when it ran and its answer is "no". The process
+// then exits with status 1; any other error is the command failing, and exits with status 2,
+// as rust-anything does.
+func Verdict(format string, args ...any) error {
+	return verdict{message: fmt.Sprintf(format, args...)}
+}
+
+// Execute runs the command line and returns the process exit code: 0, 1 for a verdict that
+// says no, 2 for an error.
 func Execute() int {
-	if err := NewRoot().Execute(); err != nil {
-		fmt.Fprintf(os.Stderr, "%s: %v\n", core.Name, err)
+	err := NewRoot().Execute()
+	if err == nil {
+		return 0
+	}
+	fmt.Fprintf(os.Stderr, "%s: %v\n", core.Name, err)
+	var v verdict
+	if errors.As(err, &v) {
 		return 1
 	}
-	return 0
+	return 2
 }
