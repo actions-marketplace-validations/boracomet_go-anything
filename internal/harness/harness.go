@@ -164,6 +164,7 @@ func Record(ctx context.Context, moduleDir string, opts RecordOptions) (*RecordO
 		if helper, err = pin.Set(moduleDir, *opts.PinClock); err != nil {
 			return nil, errors.Join(err, snapshot.PutBack())
 		}
+		m.PinClock = *opts.PinClock // written with the other settings once the recording succeeded
 		out, err := record(ctx, moduleDir, m, opts)
 		if err != nil {
 			return nil, errors.Join(err, snapshot.PutBack())
