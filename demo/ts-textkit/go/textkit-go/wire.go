@@ -62,3 +62,69 @@ func callParseDuration(a *goany.Args) goany.Answer {
 	ans := goany.Return(goany.EncFloat(out), err)
 	return ans
 }
+
+// wireSlugify is `slugify` over the binary wire.
+func wireSlugify(r *goany.Reader, w *goany.Writer) error {
+	arg0 := r.String()
+	if r.Finish() != nil {
+		return goany.ErrFallback
+	}
+	out, err := port.Slugify(arg0)
+	if err != nil {
+		return err
+	}
+	w.String(out)
+	return nil
+}
+
+// wireTruncate is `truncate` over the binary wire.
+func wireTruncate(r *goany.Reader, w *goany.Writer) error {
+	arg0 := r.String()
+	arg1 := r.Float()
+	if r.Finish() != nil {
+		return goany.ErrFallback
+	}
+	out, err := port.Truncate(arg0, arg1)
+	if err != nil {
+		return err
+	}
+	w.String(out)
+	return nil
+}
+
+// wireFormatBytes is `formatBytes` over the binary wire.
+func wireFormatBytes(r *goany.Reader, w *goany.Writer) error {
+	arg0 := r.Float()
+	arg1 := goany.ReadPtr(r, func(r *goany.Reader) float64 { return r.Float() })
+	if r.Finish() != nil {
+		return goany.ErrFallback
+	}
+	out, err := port.FormatBytes(arg0, arg1)
+	if err != nil {
+		return err
+	}
+	w.String(out)
+	return nil
+}
+
+// wireParseDuration is `parseDuration` over the binary wire.
+func wireParseDuration(r *goany.Reader, w *goany.Writer) error {
+	arg0 := r.String()
+	if r.Finish() != nil {
+		return goany.ErrFallback
+	}
+	out, err := port.ParseDuration(arg0)
+	if err != nil {
+		return err
+	}
+	w.Float(out)
+	return nil
+}
+
+// wireTable is what GoAnythingWire answers: the functions that cross the binary wire, by
+// index, and the batch classes.
+var wireTable = &goany.WireTable{
+	Funcs:   []goany.WireFunc{wireSlugify, wireTruncate, wireFormatBytes, wireParseDuration},
+	Names:   []string{"slugify", "truncate", "formatBytes", "parseDuration"},
+	Batches: []goany.BatchClass{},
+}
