@@ -5,11 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"os"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/recording"
 )
 
 // HeldOutCases is how many fresh inputs per function (and as many perturbed recorded ones) the
@@ -205,7 +209,7 @@ func callKeyOf(c core.Case) string {
 // returns them with the fresh ones first, and how many are fresh. Parameters of a type the
 // generator cannot model are left as recorded, and a function with such a parameter gets no fresh
 // inputs, only perturbed ones.
-func heldOutInputs(m *core.Manifest, cases []core.Case, n int, seed uint64) (inputs []core.Case, fresh int) {
+func heldOutInputs(m *core.Manifest, cases []core.Case, n int, seed uint64) (inputs []core.Case, fresh, illTyped int) {
 	g := &gen{r: rand.New(rand.NewPCG(seed, 0x9e3779b97f4a7c15))}
 	have := map[string]bool{}
 	for _, c := range cases {
@@ -214,12 +218,8 @@ func heldOutInputs(m *core.Manifest, cases []core.Case, n int, seed uint64) (inp
 	var perturbed []core.Case
 	for _, e := range m.Exports {
 		types := make([]paramType, len(e.Params))
-		allModelled := true
 		for i, p := range e.Params {
 			types[i] = parseType(p.TSType)
-			if types[i].kind == kindOther {
-				allModelled = false
-			}
 		}
 		build := func(values []jsonv.Value) core.Case {
 			c := core.Case{Fn: e.Name, Args: []jsonv.Value{}}
@@ -240,14 +240,22 @@ func heldOutInputs(m *core.Manifest, cases []core.Case, n int, seed uint64) (inp
 			}
 			return c
 		}
-		if allModelled && len(e.Params) > 0 {
+		// Fresh: the generator `record` uses (the traps, the extreme ints and floats, the strings
+		// that behave differently once ported), drawn with a salt taken from the seed so no draw is
+		// the recorded one.
+		if len(e.Params) > 0 {
 			made := 0
-			for try := 0; made < n && try < n*4; try++ {
-				values := make([]jsonv.Value, len(e.Params))
-				for i, t := range types {
-					values[i] = g.value(t)
+			for i, args := range recording.Generate(e.Params, e.Name, n, splitmix(seed)|0x100) {
+				if m.Language == core.LangPython && i%4 == 3 {
+					recording.Intify(e.Params, args)
 				}
-				c := build(values)
+				// A call outside the signature (a string for a literal union, a non-array for an
+				// array) is not an input the port owes an answer to.
+				if !fitsSignature(e.Params, args) {
+					illTyped++
+					continue
+				}
+				c := build(args)
 				if have[callKeyOf(c)] {
 					continue
 				}
@@ -300,7 +308,79 @@ func heldOutInputs(m *core.Manifest, cases []core.Case, n int, seed uint64) (inp
 			}
 		}
 	}
-	return append(inputs, perturbed...), fresh
+	return append(inputs, perturbed...), fresh, illTyped
+}
+
+// fitsSignature: every argument is a value of its parameter's declared type. A type the check
+// cannot model accepts anything.
+func fitsSignature(params []core.Param, args []jsonv.Value) bool {
+	for i, a := range args {
+		if i >= len(params) || params[i].Rest {
+			continue
+		}
+		if !fitsShape(recording.ParseShape(params[i].TSType), a) {
+			return false
+		}
+	}
+	return true
+}
+
+func isMarker(v jsonv.Value, key string) bool {
+	if v.Kind() != jsonv.Object {
+		return false
+	}
+	m := v.Members()
+	return len(m) == 1 && m[0].Key == key
+}
+
+func fitsShape(s recording.Shape, v jsonv.Value) bool {
+	switch s.Kind {
+	case recording.ShStr:
+		return v.Kind() == jsonv.String || isMarker(v, "$utf16")
+	case recording.ShNum:
+		return v.Kind() == jsonv.Number || isMarker(v, "$num") || isMarker(v, "$float")
+	case recording.ShInt:
+		return v.Kind() == jsonv.Number || isMarker(v, "$int") || isMarker(v, "$num")
+	case recording.ShBool:
+		return v.Kind() == jsonv.Bool
+	case recording.ShNull:
+		return v.Kind() == jsonv.Null
+	case recording.ShUndefined:
+		return isMarker(v, "$undefined")
+	case recording.ShLitStr:
+		return v.Kind() == jsonv.String && v.Str() == s.Str
+	case recording.ShLitBool:
+		return v.Kind() == jsonv.Bool && v.Bool() == s.Bool
+	case recording.ShLitNum:
+		f, ok := v.Float()
+		return v.Kind() == jsonv.Number && ok && f == s.Num
+	case recording.ShUnion:
+		for _, item := range s.Items {
+			if fitsShape(item, v) {
+				return true
+			}
+		}
+		return false
+	case recording.ShArray:
+		if v.Kind() != jsonv.Array {
+			return false
+		}
+		for _, item := range v.Items() {
+			if !fitsShape(*s.Elem, item) {
+				return false
+			}
+		}
+		return true
+	}
+	return true
+}
+
+// splitmix is SplitMix64, to turn a seed into a salt.
+func splitmix(x uint64) uint64 {
+	x += 0x9e3779b97f4a7c15
+	x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9
+	x = (x ^ (x >> 27)) * 0x94d049bb133111eb
+	return x ^ (x >> 31)
 }
 
 func showCall(c core.Case) string {
@@ -313,33 +393,60 @@ func showCall(c core.Case) string {
 
 // heldOutCheck: inputs the recording does not hold, run through the original and the port with
 // a seed taken from the clock (printed, not saved). `diff` replays recorded cases, which a port
-// can match by memorising them; this is what it cannot.
-func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleDir string, m *core.Manifest, cases []core.Case, opts Options, notes *[]string) Check {
+// can match by memorising them; this is what it cannot. The known-diffs.jsonl entries that
+// explained one of the inputs are returned, so `known diffs` does not call them stale.
+func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleDir string, m *core.Manifest, cases []core.Case, opts Options, notes *[]string) (Check, []string) {
 	const name = "held-out"
 	if opts.HeldOutCases == 0 {
 		*notes = append(*notes, "held-out check off with --held-out-cases 0: only the recorded cases were checked")
-		return pass(name, "off (--held-out-cases 0): only the recorded cases were checked, and a port that matches them but not other inputs passes")
+		return pass(name, "off (--held-out-cases 0): only the recorded cases were checked, and a port that matches them but not other inputs passes"), nil
 	}
 	seed := uint64(time.Now().UnixNano())
 	if opts.HeldOutSeed != nil {
 		seed = *opts.HeldOutSeed
 	}
 	if harnessErr != nil {
-		return Check{Name: name, Status: Fail, Detail: harnessMissing("no input outside the recording was tried", harnessErr), Fix: harnessFix}
+		return Check{Name: name, Status: Fail, Detail: harnessMissing("no input outside the recording was tried", harnessErr), Fix: harnessFix}, nil
 	}
-	inputs, fresh := heldOutInputs(m, cases, opts.HeldOutCases, seed)
-	if len(inputs) == 0 {
-		return pass(name, fmt.Sprintf("nothing new to try: every input it could generate is already in the recording, so only the recorded cases were checked (seed %d)", seed))
-	}
+	inputs, fresh, illTyped := heldOutInputs(m, cases, opts.HeldOutCases, seed)
 	started := time.Now()
-	rep, err := h.Replay(ctx, moduleDir, inputs, core.DiffOptions{})
-	secs := time.Since(started).Seconds()
+	secs := func() float64 { return time.Since(started).Seconds() }
+	if len(inputs) == 0 {
+		return pass(name, fmt.Sprintf("nothing new to try (%.1fs): every input it generated is already in the recording, so only the recorded cases were checked", secs())), nil
+	}
+	// The run on these inputs is stopped after twelve case timeouts' worth of time, so a port that
+	// loops on an input fails the check instead of hanging gate.
+	limit := heldOutLimit()
+	rctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	rep, err := h.Replay(rctx, moduleDir, inputs, core.DiffOptions{KnownDiffs: true, NodeArgs: opts.NodeArgs})
+	if err != nil && ctx.Err() == nil && rctx.Err() != nil {
+		return Check{Name: name, Status: Fail,
+			Detail: fmt.Sprintf("the run on %s the recording does not hold was stopped after %s (twelve case timeouts): a port or an original that loops on an input fails the check instead of hanging gate (seed %d)", count(len(inputs), "input"), limit.Round(time.Millisecond), seed),
+			Fix:    fmt.Sprintf("find the input that never returns, with `%s gate %s --held-out-seed %d --held-out-cases %d`; %s (seconds) sets the time one case may take", core.Name, moduleDir, seed, opts.HeldOutCases, "GO_ANYTHING_CASE_TIMEOUT")}, nil
+	}
 	if err != nil {
 		if errors.Is(err, core.ErrNotImplemented) {
-			return Check{Name: name, Status: Fail, Detail: harnessMissing("no input outside the recording was tried", err), Fix: harnessFix}
+			return Check{Name: name, Status: Fail, Detail: harnessMissing("no input outside the recording was tried", err), Fix: harnessFix}, nil
 		}
-		return Check{Name: name, Status: Fail, Detail: fmt.Sprintf("%s (%.1fs)", lastLines(err.Error(), 15), secs)}
+		return Check{Name: name, Status: Fail, Detail: fmt.Sprintf("%s (%.1fs)", lastLines(err.Error(), 15), secs())}, nil
 	}
+	// Inputs the original could not answer (a timeout, an exit, a missing function) are left out
+	// of the comparison by the harness: say how many, and never pass on none.
+	leftOut := ""
+	if illTyped > 0 {
+		leftOut = fmt.Sprintf("; %s outside the declared parameter types left out", count(illTyped, "generated input"))
+	}
+	if left := len(inputs) - rep.Total; left > 0 && rep.Total > 0 {
+		leftOut += fmt.Sprintf("; %s of the original's answers could not be recorded (timed out, ended the process or lacks the function) and %s left out", count(left, "input"), plural(left, "was", "were"))
+	}
+	if rep.Total == 0 {
+		return Check{Name: name, Status: Fail,
+			Detail: fmt.Sprintf("%s generated, and none could be recorded (the original timed out, ended the run or lacks the function on each): nothing was compared, so this is not a pass (seed %d, %.1fs)",
+				count(len(inputs), "input"), seed, secs()),
+			Fix: fmt.Sprintf("raise %s (seconds), or check that the original runs; replay this draw with `%s gate %s --held-out-seed %d --held-out-cases %d`", "GO_ANYTHING_CASE_TIMEOUT", core.Name, moduleDir, seed, opts.HeldOutCases)}, nil
+	}
+	used := usedKnown(moduleDir, rep.StaleKnown)
 	perturbed := len(inputs) - fresh
 	freshFailed, perturbedFailed := 0, 0
 	for _, mm := range rep.Mismatches {
@@ -354,20 +461,68 @@ func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleD
 		explained = fmt.Sprintf(", %d accepted as known differences in %s", rep.Known, core.KnownDiffsFile)
 	}
 	if len(rep.Mismatches) == 0 && rep.Matched+rep.Known == rep.Total {
-		return pass(name, fmt.Sprintf("%d fresh and %d perturbed inputs match the original%s (seed %d, %.1fs)", fresh, perturbed, explained, seed, secs))
+		if rep.Known == 0 {
+			return pass(name, fmt.Sprintf("%d fresh and %d perturbed inputs match the original (seed %d, %.1fs)%s", fresh, perturbed, seed, secs(), leftOut)), used
+		}
+		return pass(name, fmt.Sprintf("%d fresh and %d perturbed inputs, %d match the original%s (seed %d, %.1fs)%s", fresh, perturbed, rep.Matched, explained, seed, secs(), leftOut)), used
 	}
-	failed := len(rep.Mismatches)
+	// The failing input with the shortest arguments first.
+	ms := append([]core.Mismatch(nil), rep.Mismatches...)
+	sort.SliceStable(ms, func(i, j int) bool {
+		return len(showCall(inputs[min(ms[i].Index, len(inputs)-1)])) < len(showCall(inputs[min(ms[j].Index, len(inputs)-1)]))
+	})
+	failed := len(ms)
 	first := ""
-	if len(rep.Mismatches) > 0 {
-		mm := rep.Mismatches[0]
-		first = showCall(inputs[min(mm.Index, len(inputs)-1)]) + ": " + mm.Detail
+	if len(ms) > 0 {
+		first = showCall(inputs[min(ms[0].Index, len(inputs)-1)]) + ": " + ms[0].Detail
 	}
-	detail := fmt.Sprintf("%d of %d inputs the recording does not hold differ from the original; shortest: %s\n%d of %d fresh and %d of %d perturbed inputs differ%s (seed %d, %.1fs)",
-		failed, rep.Total, first, freshFailed, fresh, perturbedFailed, perturbed, explained, seed, secs)
-	for _, mm := range rep.Mismatches[min(1, len(rep.Mismatches)):min(5, len(rep.Mismatches))] {
+	detail := fmt.Sprintf("%d of %d inputs the recording does not hold differ from the original; shortest: %s\n%d of %d fresh and %d of %d perturbed inputs differ%s (seed %d, %.1fs)%s",
+		failed, rep.Total, first, freshFailed, fresh, perturbedFailed, perturbed, explained, seed, secs(), leftOut)
+	for _, mm := range ms[min(1, len(ms)):min(5, len(ms))] {
 		detail += "\nalso: " + showCall(inputs[min(mm.Index, len(inputs)-1)]) + ": " + mm.Detail
 	}
+	node := ""
+	for _, a := range opts.NodeArgs {
+		node += " --node-arg=" + shellQuote(a)
+	}
 	return Check{Name: name, Status: Fail, Detail: detail,
-		Fix: fmt.Sprintf("make the port compute what the original computes: it matches the recorded cases and not these inputs, which are drawn again on every gate. Replay this draw with `%s gate %s --held-out-seed %d --held-out-cases %d`",
-			core.Name, moduleDir, seed, opts.HeldOutCases)}
+		Fix: fmt.Sprintf("make the port compute what the original computes: it matches the recorded cases and not these inputs, which are drawn again on every gate. Replay this draw with `%s gate %s --held-out-seed %d --held-out-cases %d%s`; `%s fuzz %s --cases %d --keep%s` adds fresh failures to the recording",
+			core.Name, moduleDir, seed, opts.HeldOutCases, node, core.Name, moduleDir, opts.HeldOutCases, node)}, used
+}
+
+// heldOutLimit is how long the replay of the held-out inputs may take: twelve case timeouts, which
+// are 10 seconds each unless GO_ANYTHING_CASE_TIMEOUT says another number of seconds.
+func heldOutLimit() time.Duration {
+	per := 10 * time.Second
+	if s, err := strconv.ParseFloat(os.Getenv("GO_ANYTHING_CASE_TIMEOUT"), 64); err == nil && s > 0 {
+		per = time.Duration(s * float64(time.Second))
+	}
+	return 12 * per
+}
+
+// usedKnown are the labels of the known-diffs.jsonl entries that explained a held-out input: the
+// entries Replay did not report as stale.
+func usedKnown(moduleDir string, stale []string) []string {
+	entries, err := knownDiffs(moduleDir)
+	if err != nil {
+		return nil
+	}
+	isStale := map[string]bool{}
+	for _, l := range stale {
+		isStale[l] = true
+	}
+	var used []string
+	for _, e := range entries {
+		if l := recording.EntryLabel(e); !isStale[l] {
+			used = append(used, l)
+		}
+	}
+	return used
+}
+
+func shellQuote(s string) string {
+	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-./=:@,+") == "" {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }

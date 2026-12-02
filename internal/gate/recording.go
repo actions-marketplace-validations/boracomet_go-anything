@@ -88,7 +88,7 @@ func legacyMarked(moduleDir string) bool {
 // check": deleting it must not switch the other checks off. The zero verification (no problem)
 // is returned when there is no cases.jsonl at all; the behavior check reports "no recorded
 // cases" itself.
-func verifyRecording(moduleDir string, m *core.Manifest, orig Original, perExport bool) verification {
+func verifyRecording(moduleDir string, m *core.Manifest, orig Original, perExport bool, acceptDropped *uint64) verification {
 	var v verification
 	data, err := os.ReadFile(filepath.Join(moduleDir, core.CasesFile))
 	if err != nil {
@@ -173,12 +173,16 @@ func verifyRecording(moduleDir string, m *core.Manifest, orig Original, perExpor
 	if len(lines) == 0 {
 		v.Problems = append(v.Problems, fmt.Sprintf("%s holds no recorded case: run %s (a port checked against nothing proves nothing)", core.CasesFile, record))
 	}
-	if v.Dropped != nil && *v.Dropped > 0 {
+	var accepted uint64
+	if acceptDropped != nil {
+		accepted = *acceptDropped
+	}
+	if v.Dropped != nil && *v.Dropped > accepted {
 		gen := "some"
 		if v.Generated != nil {
 			gen = fmt.Sprint(*v.Generated)
 		}
-		v.Problems = append(v.Problems, fmt.Sprintf("`record` could not record %d of the %s cases it generated (the driver could not encode, decode or finish them), so the port is not checked on them: change the inputs or the original so they record, then %s again", *v.Dropped, gen, record))
+		v.Problems = append(v.Problems, fmt.Sprintf("`record` could not record %d of the %s cases it generated (the driver could not encode, decode or finish them), so the port is not checked on them: change the inputs or the original so they record, then %s again; if you have looked at them and they cannot be recorded, `%s gate %s --accept-dropped %d` says so in the verdict and the audit log", *v.Dropped, gen, record, core.Name, moduleDir, *v.Dropped))
 	}
 	if perExport && len(lines) > 0 {
 		haveFn, haveClass := map[string]bool{}, map[string]bool{}
@@ -251,7 +255,7 @@ func recordingCheck(moduleDir string, m *core.Manifest, orig Original, base *Bas
 			return nil
 		}
 	}
-	v := verifyRecording(moduleDir, m, orig, true)
+	v := verifyRecording(moduleDir, m, orig, true, opts.AcceptDropped)
 	problems := append([]string(nil), v.Problems...)
 	if base != nil && base.RecordedCases != nil && v.Cases < *base.RecordedCases {
 		if opts.AcceptSmallerRecording {
@@ -259,6 +263,9 @@ func recordingCheck(moduleDir string, m *core.Manifest, orig Original, base *Bas
 		} else {
 			problems = append(problems, fmt.Sprintf("the recording shrank: %d cases at the last passing gate, %d now. A port passes more easily against fewer cases; if the original really lost behavior, `%s gate %s --accept-smaller-recording` says so in the verdict", *base.RecordedCases, v.Cases, core.Name, moduleDir))
 		}
+	}
+	if v.Dropped != nil && *v.Dropped > 0 && len(problems) == 0 {
+		*notes = append(*notes, fmt.Sprintf("record could not record %d generated cases: accepted with --accept-dropped", *v.Dropped))
 	}
 	*notes = append(*notes, v.Notes...)
 	how := "; this recording does not say how many cases record dropped"

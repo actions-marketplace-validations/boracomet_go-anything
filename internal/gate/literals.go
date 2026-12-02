@@ -248,6 +248,20 @@ func literalsCheck(files []*goFile, cases []core.Case, original string) Check {
 		for _, l := range marked {
 			markedLines[l] = true
 		}
+		// `//go:embed cases.jsonl` names the recording in a comment, not in a string.
+		for _, cg := range f.AST.Comments {
+			for _, c := range cg.List {
+				if !strings.HasPrefix(c.Text, "//go:embed") {
+					continue
+				}
+				for _, name := range recordingFiles {
+					if strings.Contains(c.Text, name) {
+						reads = append(reads, fmt.Sprintf("%s:%d", f.Rel, f.line(c.Pos())))
+						break
+					}
+				}
+			}
+		}
 		strs, nums, joined := scanLiterals(f)
 		for _, s := range strs {
 			for _, name := range recordingFiles {

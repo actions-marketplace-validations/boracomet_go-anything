@@ -147,7 +147,7 @@ func TestGateJSONAndEvents(t *testing.T) {
 
 func TestGateOfAFolderThatIsNotAPortModuleIsAnError(t *testing.T) {
 	_, errText, status := run(t, "gate", t.TempDir())
-	if status == 0 || !strings.Contains(errText, "is not a port module") {
+	if status == 0 || !strings.Contains(errText, "run `go-anything bridge` first") {
 		t.Errorf("%d %q", status, errText)
 	}
 }

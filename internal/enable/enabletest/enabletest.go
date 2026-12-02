@@ -221,9 +221,16 @@ func Need(t *testing.T, tools ...string) {
 // Cleanup removes the shared templates; a package that uses New calls it from TestMain after its
 // tests.
 func Cleanup() {
+	templateMu.Lock()
+	defer templateMu.Unlock()
 	if templateDir != "" {
 		os.RemoveAll(templateDir)
 	}
+	// A test that runs after a Cleanup (another file of the package calls it too) builds its
+	// templates again instead of reading ones that are gone.
+	templateDir = ""
+	clear(templates)
+	clear(templateErr)
 }
 
 func template(t *testing.T, lang core.Lang) string {

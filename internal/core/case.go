@@ -269,7 +269,7 @@ func ReadCases(moduleDir string) ([]Case, error) {
 	path := filepath.Join(moduleDir, CasesFile)
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("no recording in %s: run `%s record` first: %w", moduleDir, Name, err)
+		return nil, fmt.Errorf("no %s in %s (run `%s record` first): %w", CasesFile, moduleDir, Name, err)
 	}
 	var cases []Case
 	sc := bufio.NewScanner(bytes.NewReader(data))

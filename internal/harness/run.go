@@ -123,6 +123,9 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 		case core.LangPython:
 			name = python()
 			args = []string{driver, inputsFile, string(s)}
+			if wrapper := runExtras(ctx).pythonWrapper; wrapper != "" {
+				args = append([]string{wrapper}, args...)
+			}
 			if s == port {
 				args = append(args, filepath.Join(moduleDir, "python"), codegen.LibName(m))
 			}
@@ -181,6 +184,7 @@ func runDriver(ctx context.Context, name string, args []string, dir string, env 
 	cmd.Dir = dir
 	cmd.ExtraFiles = []*os.File{w}
 	cmd.Env = append(append(os.Environ(), "PYTHONHASHSEED=0", "PYTHONDONTWRITEBYTECODE=1", "PYTHONUTF8=1", "NODE_NO_WARNINGS=1"), env...)
+	cmd.Env = append(cmd.Env, runExtras(ctx).env...)
 	var stderr bytes.Buffer
 	cmd.Stdout = nil // the null device: what the code prints outside a call is not part of any case
 	cmd.Stderr = &stderr

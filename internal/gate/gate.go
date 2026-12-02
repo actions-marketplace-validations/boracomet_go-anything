@@ -23,6 +23,11 @@ type Options struct {
 	// AcceptSmallerRecording: the recording has fewer cases than at the last passing gate, and
 	// that is meant.
 	AcceptSmallerRecording bool
+	// AcceptDropped (`--accept-dropped N`): `record` could not record N of the cases it generated
+	// and the caller has looked at them.
+	AcceptDropped *uint64
+	// NodeArgs (`--node-arg`) are extra arguments for the node processes the harness starts.
+	NodeArgs []string
 	// HeldOutCases is how many fresh inputs per function, and as many perturbed ones, the
 	// held-out check runs after behavior passes; 0 turns it off.
 	HeldOutCases int
@@ -187,6 +192,9 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 	} else {
 		addIf(recordingCheck(moduleDir, m, deps.Original, base, opts, &out.Notes))
 	}
+	cov, covered := coverageCheck(ctx, h, harnessErr, moduleDir, m, sources, cases, casesErr, opts, &out.Notes)
+	out.Coverage = covered
+	add(cov)
 	add(apiCheck(m, files))
 
 	var rep *core.DiffReport
@@ -200,13 +208,14 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 	case !built && harnessErr != nil && errors.Is(harnessErr, core.ErrNotImplemented):
 		add(Check{Name: "behavior", Status: Fail, Detail: harnessMissing("the recorded cases were not replayed against the port", harnessErr), Fix: harnessFix})
 		if opts.HeldOutCases != 0 {
-			add(heldOutCheck(ctx, h, harnessErr, moduleDir, m, cases, opts, &out.Notes))
+			c, _ := heldOutCheck(ctx, h, harnessErr, moduleDir, m, cases, opts, &out.Notes)
+			add(c)
 		}
 	case !built:
 		add(fail("behavior", "not run: the port did not build"))
 	default:
 		var derr error
-		rep, derr = h.Diff(ctx, moduleDir, core.DiffOptions{})
+		rep, derr = h.Diff(ctx, moduleDir, core.DiffOptions{NodeArgs: opts.NodeArgs})
 		b := behaviorCheck(moduleDir, rep, derr)
 		add(b)
 		if derr == nil {
@@ -221,10 +230,13 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 				}
 				add(*c)
 			}
+			stale := rep.StaleKnown
 			if b.Passed() {
-				add(heldOutCheck(ctx, h, nil, moduleDir, m, cases, opts, &out.Notes))
+				c, used := heldOutCheck(ctx, h, nil, moduleDir, m, cases, opts, &out.Notes)
+				add(c)
+				stale = withoutLabels(stale, used)
 			}
-			addIf(staleKnownCheck(rep.StaleKnown))
+			addIf(staleKnownCheck(stale))
 		}
 	}
 	for i := range out.Checks {
@@ -247,7 +259,7 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 	}
 	if !opts.NoAudit {
 		if out.Passed {
-			if err := saveBaseline(moduleDir, files, cases, acceptedKnown); err != nil {
+			if err := saveBaseline(moduleDir, files, cases, acceptedKnown, opts.AcceptDropped); err != nil {
 				out.Notes = append(out.Notes, "warning: the baseline was not saved: "+err.Error())
 			}
 		}
@@ -259,6 +271,18 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 		}
 	}
 	return out, nil
+}
+
+// withoutLabels is labels without the ones in drop: a known difference that explains an input the
+// recording does not hold is not stale.
+func withoutLabels(labels, drop []string) []string {
+	var out []string
+	for _, l := range labels {
+		if !contains(drop, l) {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 func derefInt(p *int) int {
@@ -311,7 +335,7 @@ func markerCounts(files []*goFile) (n markers) {
 }
 
 // saveBaseline saves the counts the next gate compares with. Only a passing gate calls it.
-func saveBaseline(moduleDir string, files []*goFile, cases []core.Case, accepted int) error {
+func saveBaseline(moduleDir string, files []*goFile, cases []core.Case, accepted int, acceptedDropped *uint64) error {
 	tests, asserts, ignored := countTests(files)
 	b := Baseline{Tests: tests, Asserts: asserts, Ignored: ignored}
 	entries, err := knownDiffs(moduleDir)
@@ -324,6 +348,9 @@ func saveBaseline(moduleDir string, files []*goFile, cases []core.Case, accepted
 	b.RecordedCases = &n
 	if accepted > 0 {
 		b.KnownDiffsAccepted = &accepted
+	}
+	if acceptedDropped != nil && *acceptedDropped > 0 {
+		b.DroppedAccepted = acceptedDropped
 	}
 	return writeJSON(filepath.Join(moduleDir, baselineFile), b)
 }

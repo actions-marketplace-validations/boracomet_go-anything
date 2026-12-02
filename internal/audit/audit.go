@@ -115,14 +115,56 @@ func Read(path string) (*Log, error) {
 		if len(line) == 0 {
 			continue
 		}
-		var e Entry
-		if err := json.Unmarshal(line, &e); err != nil {
+		e, ok := decode(line)
+		if !ok {
 			log.Unreadable++
 			continue
 		}
 		log.Entries = append(log.Entries, e)
 	}
 	return log, nil
+}
+
+// requiredKeys are the fields an entry cannot do without. In rust-anything's `Entry` they are the
+// ones with no serde default, so a line lacking one (`{}`, `null`, a hand edit) is not an entry.
+var requiredKeys = []string{"time", "command", "change", "version"}
+
+// decode reads one line of the log as an entry. It reports false for anything that is not one:
+// not a JSON object, a required field missing or null, a field of the wrong type, a negative
+// count.
+func decode(line []byte) (Entry, bool) {
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(line, &keys); err != nil {
+		return Entry{}, false
+	}
+	for _, k := range requiredKeys {
+		if raw, ok := keys[k]; !ok || string(raw) == "null" {
+			return Entry{}, false
+		}
+	}
+	var e Entry
+	if err := json.Unmarshal(line, &e); err != nil {
+		return Entry{}, false
+	}
+	if e.Cases != nil && (e.Cases.Matched < 0 || e.Cases.Total < 0) {
+		return Entry{}, false
+	}
+	if e.Gate != nil && (e.Gate.ChecksPassed < 0 || e.Gate.Checks < 0) {
+		return Entry{}, false
+	}
+	return e, true
+}
+
+// marshal is the entry as one line with its newline. `<`, `>` and `&` stay as written, as they do
+// in rust-anything's log, so a note that quotes code reads the same in the file.
+func marshal(e Entry) ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(e); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
 }
 
 // Append writes one line. A file whose last line was torn gets a newline first, so the new entry
@@ -143,11 +185,10 @@ func Append(repo string, e Entry) error {
 		return fmt.Errorf("locking %s: %w", path, err)
 	}
 	defer unlock()
-	line, err := json.Marshal(e)
+	line, err := marshal(e)
 	if err != nil {
 		return err
 	}
-	line = append(line, '\n')
 	if info, err := f.Stat(); err == nil && info.Size() > 0 {
 		var last [1]byte
 		if _, err := f.ReadAt(last[:], info.Size()-1); err != nil && err != io.EOF {
@@ -238,6 +279,14 @@ func ModuleEntry(moduleDir string) (repo string, e Entry, ok bool) {
 	}, true
 }
 
+// counted writes a count with its noun: "1 unit", "2 units".
+func counted(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
 // Summary is one line on what the entry changed, for `log`.
 func Summary(e Entry) string {
 	count := func(c *Count) string {
@@ -287,7 +336,7 @@ func Summary(e Entry) string {
 			out += ", gate SKIPPED"
 		}
 	case "lift":
-		out = fmt.Sprintf("lifted to pure Go (%d unit(s))", len(e.Units))
+		out = "lifted to pure Go (" + counted(len(e.Units), "unit") + ")"
 	default:
 		out = e.Change
 	}
@@ -327,7 +376,9 @@ func Text(l *Log) string {
 		}
 		commit := ""
 		if e.Commit != "" {
-			commit = ", commit " + e.Commit[:min(12, len(e.Commit))]
+			// 12 characters, not bytes: a hand-edited commit that is not ASCII stays valid text.
+			runes := []rune(e.Commit)
+			commit = ", commit " + string(runes[:min(12, len(runes))])
 		}
 		fmt.Fprintf(&b, "    %s %s%s\n", core.Name, e.Version, commit)
 	}
