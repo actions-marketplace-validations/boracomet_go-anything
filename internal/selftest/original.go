@@ -69,10 +69,6 @@ def half(x: float) -> float:
     return x / 2
 `
 
-// longText is the length in bytes from which the held-out bug differs: no recorded text is
-// that long, and the held-out generator draws strings that are.
-const longText = 36
-
 // spec is what differs between the languages of the built-in originals.
 type spec struct {
 	lang core.Lang
@@ -88,6 +84,9 @@ type spec struct {
 	errPrefix string
 	// wrongPrefix is a class the original never raises.
 	wrongPrefix string
+	// long is the length in bytes from which the held-out bug differs: one more than the longest
+	// recorded `shout` text (set when the recording is made).
+	long int
 	// wholeFloats: Python's `x / 2` is always a float (`50.0`), JavaScript's a number (`50`).
 	wholeFloats bool
 }
@@ -188,6 +187,12 @@ func (s spec) recording() (string, error) {
 		ok, errText := s.Model(in.fn, args.Items())
 		c := core.Case{Fn: in.fn, Args: args.Items(), Post: true}
 		if errText != "" {
+			// TS/JS recordings keep the message alone and the class in error_type, as `record`
+			// writes them; Python's keep "Class: message".
+			if class, msg, ok := strings.Cut(errText, ": "); ok && s.lang == core.LangTS {
+				c.ErrorType = &class
+				errText = msg
+			}
 			c.Error = &errText
 		} else {
 			c.OK = ok
@@ -219,4 +224,11 @@ func (s spec) manifest() *core.Manifest {
 			export("half", " half(", "x", "number", "number"),
 		},
 	}
+}
+
+// exports is what the language plugin should read from the built-in original, given by hand: the
+// fallback when the plugin cannot read it.
+func (s spec) exports() *core.UnitExports {
+	m := s.manifest()
+	return &core.UnitExports{Files: []string{s.unit}, Exports: m.Exports}
 }

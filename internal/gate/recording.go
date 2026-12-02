@@ -1,15 +1,14 @@
 package gate
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/recording"
 )
 
 // recordingLines splits a recording the way Rust's str::lines does, which is the way `record`
@@ -27,20 +26,6 @@ func recordingLines(text string) []string {
 		parts[i] = strings.TrimSuffix(p, "\r")
 	}
 	return parts
-}
-
-// casesHash is FNV-1a over the first n lines of cases.jsonl, each with its line end: the
-// `cases_hash` of recorded-from.json.
-func casesHash(lines []string, n int) string {
-	h := uint64(fnvOffset)
-	for i, l := range lines {
-		if i >= n {
-			break
-		}
-		h = fnvAdd(h, []byte(l))
-		h = fnvAdd(h, []byte{'\n'})
-	}
-	return fmt.Sprintf("%016x", h)
 }
 
 // verification is what verifyRecording found out about a recording.
@@ -162,7 +147,7 @@ func verifyRecording(moduleDir string, m *core.Manifest, orig Original, perExpor
 			case fp.Str() != now:
 				v.Problems = append(v.Problems, fmt.Sprintf("%s changed since it was recorded: re-run %s so the port is checked against what the original does now", m.Unit, record))
 			}
-			if uint64(len(all)) < n || casesHash(all, int(n)) != hash.Str() {
+			if uint64(len(all)) < n || recording.CasesHash([]byte(text), int(n)) != hash.Str() {
 				v.Problems = append(v.Problems, fmt.Sprintf("%s changed since `record` wrote it: its %d recorded lines were edited or removed (appending cases is fine); record again instead of editing the recording", core.CasesFile, n))
 			}
 		}
@@ -295,49 +280,9 @@ func recordingCheck(moduleDir string, m *core.Manifest, orig Original, base *Bas
 	return &c
 }
 
-// knownDiffs reads known-diffs.jsonl: one accepted difference per line, each with `fn`, `args`,
-// `actual` and a `reason`. A missing file is no entries; a malformed one is an error, never
-// "no entries".
-func knownDiffs(moduleDir string) ([]jsonv.Value, error) {
-	path := filepath.Join(moduleDir, core.KnownDiffsFile)
-	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, fmt.Errorf("cannot read %s: %w", core.KnownDiffsFile, err)
-	}
-	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
-	if !isUTF8(data) {
-		return nil, fmt.Errorf("%s is not UTF-8 (UTF-16 from PowerShell?): save it as UTF-8", core.KnownDiffsFile)
-	}
-	var entries []jsonv.Value
-	for i, raw := range recordingLines(string(data)) {
-		line := strings.TrimSpace(raw)
-		if line == "" || strings.HasPrefix(line, "//") {
-			continue
-		}
-		e, err := jsonv.Parse([]byte(line))
-		if err != nil || e.Kind() != jsonv.Object {
-			return nil, fmt.Errorf("%s:%d: not a JSON object", core.KnownDiffsFile, i+1)
-		}
-		if _, ok := e.Get("when"); ok {
-			return nil, fmt.Errorf("%s:%d: an entry with `when` covers a class of inputs, which this version does not support yet", core.KnownDiffsFile, i+1)
-		}
-		for _, key := range []string{"fn", "args", "actual"} {
-			if _, ok := e.Get(key); !ok {
-				return nil, fmt.Errorf("%s:%d: an entry needs `%s`", core.KnownDiffsFile, i+1, key)
-			}
-		}
-		if r, ok := e.Get("reason"); !ok || r.Kind() != jsonv.String || strings.TrimSpace(r.Str()) == "" {
-			return nil, fmt.Errorf("%s:%d: an entry needs a `reason`: why the port is meant to differ here", core.KnownDiffsFile, i+1)
-		}
-		entries = append(entries, e)
-	}
-	return entries, nil
-}
-
-func isUTF8(b []byte) bool { return utf8.Valid(b) }
+// knownDiffs reads known-diffs.jsonl with recording.KnownDiffs, the reader every command uses: a
+// missing file is no entries; a malformed one is an error, never "no entries".
+func knownDiffs(moduleDir string) ([]jsonv.Value, error) { return recording.KnownDiffs(moduleDir) }
 
 // tolPtr reads the manifest's float tolerance: 0 is no tolerance, as `omitempty` writes it.
 func tolPtr(f float64) *float64 {
@@ -347,10 +292,10 @@ func tolPtr(f float64) *float64 {
 	return &f
 }
 
-// SaveRecordedFrom writes recorded-from.json for the recording as it stands: the fingerprint of
-// the original, the hash and count of the recorded lines, the comparison settings. It is what
-// `record` does at its end, for the callers that make a recording without `record` (selftest's
-// built-in original, the tests of the checks). A nil orig reads the original with tree-sitter.
+// SaveRecordedFrom writes recorded-from.json for the recording as it stands, with
+// recording.SaveRecordedFrom: for the callers that make a recording without `record` (selftest
+// when the harness cannot record, the tests of the checks). A nil orig reads the original with
+// tree-sitter.
 func SaveRecordedFrom(moduleDir string, orig Original) error {
 	if orig == nil {
 		orig = SourceOriginal{}
@@ -367,14 +312,6 @@ func SaveRecordedFrom(moduleDir string, orig Original) error {
 	if err != nil {
 		return err
 	}
-	lines := recordingLines(string(data))
-	saved := map[string]any{
-		"unit": m.Unit, "files": files, "fingerprint": hash,
-		"loosened":   map[string]any{"float_tolerance": tolPtr(m.FloatTolerance), "ignore_key_order": m.IgnoreKeyOrder, "messages": m.Messages},
-		"cases":      len(lines),
-		"cases_hash": casesHash(lines, len(lines)),
-		"generated":  len(lines),
-		"dropped":    0,
-	}
-	return writeJSON(filepath.Join(moduleDir, core.RecordedFromFile), saved)
+	n := len(recordingLines(string(data)))
+	return recording.SaveRecordedFrom(moduleDir, m, hash, files, recording.RecordedFrom{Generated: n})
 }

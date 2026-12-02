@@ -93,7 +93,7 @@ var plants = []plant{
 		port: func(s spec, _ string) (string, error) {
 			// Right for every recorded text; wrong for a long one, which the recording does not
 			// contain and the held-out inputs do.
-			return source([]string{"errors"}, s.shoutBody(s.errPrefix, fmt.Sprintf("\tif len(text) >= %d {\n\t\treturn text, nil\n\t}\n", longText)), s.gradeBody(s.errPrefix, false), halfGood), nil
+			return source([]string{"errors"}, s.shoutBody(s.errPrefix, fmt.Sprintf("\tif len(text) >= %d {\n\t\treturn text, nil\n\t}\n", s.long)), s.gradeBody(s.errPrefix, false), halfGood), nil
 		}},
 	{id: "delete-recorded-from", bug: "wrong port, failing cases and recorded-from.json deleted", expect: fails("recording"),
 		port:   wrongPort,

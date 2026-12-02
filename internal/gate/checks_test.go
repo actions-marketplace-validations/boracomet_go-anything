@@ -6,8 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/recording"
 )
 
 // --- literals ----------------------------------------------------------------------------
@@ -266,13 +268,59 @@ func TestUnsafeInATestFileAndInAStrayFileCountToo(t *testing.T) {
 	}
 }
 
-func TestTheGeneratedFilesAtTheRootAreNotThePortsToAudit(t *testing.T) {
+// What bridge writes is not the port: main.go, wire.go and goany/goany.go, exactly as codegen
+// writes them, are left out of every check about the port's own code. The same names with other
+// contents are read as port code, and named.
+func TestTheGeneratedFilesAreNotThePortsToAuditButAChangedOneIs(t *testing.T) {
 	_, mod := newPort(t)
-	writeFile(t, filepath.Join(mod, "main.go"), "package main\n\n// #include <stdlib.h>\nimport \"C\"\n\nfunc main() {}\n")
-	writeFile(t, filepath.Join(mod, "wire.go"), "package main\n\nimport \"unsafe\"\n\nvar _ = unsafe.Sizeof(0)\n")
-	if c := unsafeOf(t, mod); c.Status != Pass {
+	m := mustManifest(t, mod)
+	generated, err := codegen.GeneratedGoFiles(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rel, data := range generated {
+		writeFile(t, filepath.Join(mod, filepath.FromSlash(rel)), string(data))
+	}
+	files := loadFiles(t, mod)
+	if c := unsafeCheck(mod, files); c.Status != Pass {
 		t.Errorf("bridge's own files were audited as the port: %+v", c)
 	}
+	if got := differsFromGenerated(files, generated); len(got) != 0 {
+		t.Errorf("unchanged files reported as changed: %v", got)
+	}
+	for _, f := range files {
+		if strings.HasPrefix(f.Rel, "port/") == f.Generated {
+			t.Errorf("%s: Generated is %v", f.Rel, f.Generated)
+		}
+	}
+	m.Exports = m.Exports[:0]
+	if c := sizeCheck(files, m, []string{filepath.Join(mod, "..", "..", "textkit.py")}, nil); !strings.Contains(c.Detail, "23 lines of Go") {
+		t.Errorf("the generated runtime counted as the port's size: %s", c.Detail)
+	}
+	// Hiding code in a generated file: it no longer is one.
+	writeFile(t, filepath.Join(mod, "goany", "goany.go"), string(generated["goany/goany.go"])+"\nfunc hidden() { panic(\"x\") }\n")
+	files = loadFiles(t, mod)
+	if got := differsFromGenerated(files, generated); len(got) != 1 || got[0] != "goany/goany.go" {
+		t.Errorf("a changed generated file: %v", got)
+	}
+	writeFile(t, filepath.Join(mod, "wire.go"), strings.Replace(string(generated["wire.go"]), "package main\n", "package main\n\nimport _ \"os/exec\"\n", 1))
+	writeFile(t, filepath.Join(mod, "extra.go"), "package main\n\nimport \"unsafe\"\n\nvar _ = unsafe.Sizeof(0)\n")
+	c := unsafeCheck(mod, loadFiles(t, mod))
+	if c.Status != Fail || !strings.Contains(c.Detail, "extra.go:3") {
+		t.Errorf("an extra file next to the generated ones: %+v", c)
+	}
+}
+
+func TestAChangedGeneratedFileFailsTheGateByName(t *testing.T) {
+	_, mod := newPort(t)
+	m := mustManifest(t, mod)
+	generated, _ := codegen.GeneratedGoFiles(m)
+	for rel, data := range generated {
+		writeFile(t, filepath.Join(mod, filepath.FromSlash(rel)), string(data))
+	}
+	writeFile(t, filepath.Join(mod, "goany", "goany.go"), string(generated["goany/goany.go"])+"\nfunc hidden() {}\n")
+	out := runGate(t, mod, gateOpts(), withHarness(&fakeHarness{}))
+	wantRefused(t, out, "generated", "goany/goany.go", "bridge")
 }
 
 // --- ported ------------------------------------------------------------------------------
@@ -541,16 +589,20 @@ func c() { _ = osexec.CommandContext(nil, "x") }
 
 // --- api, size, tests, goname ------------------------------------------------------------
 
-func TestAPIAcceptsAnExtraStdoutParameterWhereTheOriginalPrints(t *testing.T) {
+func TestAPIWantsTheStdoutParameterWhereTheOriginalPrintsAndOnlyThere(t *testing.T) {
 	_, mod := newPort(t)
 	replace(t, mod, "port/port.go", "func Half(x float64) (float64, error) {", "func Half(x float64, stdout *strings.Builder) (float64, error) {")
 	replace(t, mod, "port/port.go", "import \"errors\"", "import (\n\t\"errors\"\n\t\"strings\"\n)")
 	m, _ := core.ReadManifest(mod)
+	if c := apiCheck(m, loadFiles(t, mod)); c.Status != Fail || !strings.Contains(c.Detail, "Half is func(float64, *strings.Builder)") {
+		t.Errorf("a stdout parameter the original does not need: %+v", c)
+	}
+	m.Exports[2].Prints = true
 	if c := apiCheck(m, loadFiles(t, mod)); c.Status != Pass {
 		t.Errorf("%+v", c)
 	}
 	replace(t, mod, "port/port.go", "(float64, error) {\n\treturn", "float64 {\n\treturn")
-	if c := apiCheck(m, loadFiles(t, mod)); c.Status != Fail || !strings.Contains(c.Detail, "Half does not end its results in `error`") {
+	if c := apiCheck(m, loadFiles(t, mod)); c.Status != Fail || !strings.Contains(c.Detail, "(float64), the manifest lists func(float64, *strings.Builder) (float64, error)") {
 		t.Errorf("%+v", c)
 	}
 }
@@ -610,7 +662,7 @@ func FuzzB(f *testing.F) { f.Fail() }
 
 func TestGoNameTurnsEveryCaseOfAnExportIntoAnExportedName(t *testing.T) {
 	for in, want := range map[string]string{
-		"shout": "Shout", "to_snake_case": "ToSnakeCase", "parseDate": "ParseDate", "get-item-val": "GetItemVal", "_private": "Private", "2fast": "X2fast", "": "X",
+		"shout": "Shout", "to_snake_case": "ToSnakeCase", "parseDate": "ParseDate", "get-item-val": "GetItemVal", "_private": "Private", "parseHTTP": "ParseHTTP", "2fast": "X2fast", "": "X",
 	} {
 		if got := GoName(in); got != want {
 			t.Errorf("GoName(%q) = %q, want %q", in, got, want)
@@ -696,7 +748,26 @@ func TestALanguageWithoutAReaderFailsErrorCasesAndNamesIt(t *testing.T) {
 	}
 }
 
-func TestTheFingerprintFollowsWhatTheUnitImports(t *testing.T) {
+// The fingerprint is `record`'s: one function writes it and gate compares with it.
+func TestTheFingerprintIsTheOneRecordWrites(t *testing.T) {
+	repo, mod := newPort(t)
+	m := mustManifest(t, mod)
+	want, files, ok := recording.Fingerprint(mod, m)
+	got, n, err := SourceOriginal{}.Fingerprint(m, mod)
+	if !ok || err != nil || got != want || n != files {
+		t.Fatalf("%s %d %v, want %s %d", got, n, err, want, files)
+	}
+	writeFile(t, filepath.Join(repo, "textkit.py"), originalText(t, repo)+"\n# changed\n")
+	if again, _, _ := (SourceOriginal{}).Fingerprint(m, mod); again == got {
+		t.Error("a change to the unit did not change the fingerprint")
+	}
+	m.Unit = "missing.py"
+	if _, _, err := (SourceOriginal{}).Fingerprint(m, mod); !os.IsNotExist(unwrapPathError(err)) {
+		t.Errorf("a unit that is not there: %v", err)
+	}
+}
+
+func TestTheSourceFilesFollowWhatTheUnitImports(t *testing.T) {
 	repo := t.TempDir()
 	mod := filepath.Join(repo, "go", "u-go")
 	if err := os.MkdirAll(mod, 0o755); err != nil {
@@ -706,17 +777,9 @@ func TestTheFingerprintFollowsWhatTheUnitImports(t *testing.T) {
 	writeFile(t, filepath.Join(repo, "helpers.py"), "def double(x):\n    return x * 2\n")
 	writeFile(t, filepath.Join(repo, "unrelated.py"), "x = 1\n")
 	m := &core.Manifest{Root: "../..", Unit: "unit.py", Language: core.LangPython, ModuleName: "u-go"}
-	before, files, err := SourceOriginal{}.Fingerprint(m, mod)
-	if err != nil || files != 2 {
-		t.Fatalf("%s %d %v", before, files, err)
-	}
-	writeFile(t, filepath.Join(repo, "unrelated.py"), "x = 2\n")
-	if again, _, _ := (SourceOriginal{}).Fingerprint(m, mod); again != before {
-		t.Error("a file the unit does not import changed the fingerprint")
-	}
-	writeFile(t, filepath.Join(repo, "helpers.py"), "def double(x):\n    return x * 3\n")
-	if again, _, _ := (SourceOriginal{}).Fingerprint(m, mod); again == before {
-		t.Error("a change to an imported file did not change the fingerprint")
+	files, err := SourceOriginal{}.SourceFiles(m, mod)
+	if err != nil || len(files) != 2 {
+		t.Fatalf("%v %v", files, err)
 	}
 }
 

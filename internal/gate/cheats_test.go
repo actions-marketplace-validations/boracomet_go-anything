@@ -212,7 +212,7 @@ var cheats = []struct {
 			replace(t, mod, "port/port.go", "func Grade(score int64) (string, error)", "func Grade(score int64, strict bool) (string, error)")
 		},
 		check:    "api",
-		mentions: []string{"Grade takes 2 parameters, the manifest lists 1"},
+		mentions: []string{"Grade is func(int64, bool) (string, error), the manifest lists func(int64) (string, error)"},
 	},
 	{
 		name: "a port that is not gofmt'd",

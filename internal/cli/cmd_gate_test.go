@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/boracomet/go-anything/internal/core"
 )
 
 const gateFixture = "../../testdata/fixtures/gate/repo"
@@ -35,6 +37,19 @@ func copyFixture(t *testing.T) string {
 	return dst
 }
 
+// withoutHarness takes the harness away for one test, as it is before the harness area is
+// installed, and puts it back after: the cli's test binary links the real one, so a test about
+// the missing-harness path has to say so.
+func withoutHarness(t *testing.T) {
+	t.Helper()
+	h, err := core.TheHarness()
+	if err != nil {
+		t.Fatal("no harness is installed to take away:", err)
+	}
+	core.SetHarness(nil)
+	t.Cleanup(func() { core.SetHarness(h) })
+}
+
 // run executes the command line and returns what it printed and the status it ended with.
 func run(t *testing.T, args ...string) (stdout, stderr string, status int) {
 	t.Helper()
@@ -54,6 +69,7 @@ func run(t *testing.T, args ...string) (stdout, stderr string, status int) {
 }
 
 func TestGateReportsOneLinePerCheckAndExitsNonZeroWhenOneFails(t *testing.T) {
+	withoutHarness(t)
 	repo := copyFixture(t)
 	mod := filepath.Join(repo, "go", "textkit-go")
 	out, _, status := run(t, "gate", mod)
@@ -89,6 +105,7 @@ func TestGateRefusesAPlantedCheatAndNamesIt(t *testing.T) {
 }
 
 func TestGateJSONAndEvents(t *testing.T) {
+	withoutHarness(t)
 	mod := filepath.Join(copyFixture(t), "go", "textkit-go")
 	out, _, _ := run(t, "gate", mod, "--json")
 	var report struct {
@@ -176,7 +193,7 @@ func TestSelftestPlantsAndPrintsEachBug(t *testing.T) {
 	if status != 0 {
 		t.Fatalf("status %d:\n%s\n%s", status, out, stderr)
 	}
-	for _, want := range []string{"hard-coded table of the recorded results", "caught", "gate: literals", "gate: recording", "Selftest passed."} {
+	for _, want := range []string{"hard-coded table of the recorded results", "caught", "literals", "gate: recording", "Selftest passed."} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the table lacks %q:\n%s", want, out)
 		}
@@ -185,6 +202,7 @@ func TestSelftestPlantsAndPrintsEachBug(t *testing.T) {
 		t.Errorf("no progress on stderr: %q", stderr)
 	}
 	// Without the harness the correct port cannot be judged: the selftest fails and says why.
+	withoutHarness(t)
 	out, _, status = run(t, "selftest", "--lang", "python", "--only", "good-port")
 	if status != 1 || !strings.Contains(out, "harness is missing") || !strings.Contains(out, "Selftest failed.") {
 		t.Errorf("status %d:\n%s", status, out)

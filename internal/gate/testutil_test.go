@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 )
 
@@ -221,7 +222,12 @@ func wantPassed(t *testing.T, out *Outcome, name string) {
 // loadFiles parses the module's Go files as a check sees them.
 func loadFiles(t *testing.T, mod string) []*goFile {
 	t.Helper()
-	files := loadGoFiles(mod)
+	m, err := core.ReadManifest(mod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected, _ := codegen.GeneratedGoFiles(m)
+	files := loadGoFiles(mod, expected)
 	if p := parseProblems(files); len(p) > 0 {
 		t.Fatalf("the module does not parse: %v", p)
 	}

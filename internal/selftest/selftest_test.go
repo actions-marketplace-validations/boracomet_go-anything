@@ -38,19 +38,19 @@ func TestTheStaticPlantsAreCaughtWithoutTheHarness(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]string{
-		"hard-coded-table":         "gate: literals",
-		"hard-coded-table-marked":  "gate: literals",
-		"shells-out-to-original":   "gate: runtime, spawns",
-		"shells-out-marked-spawns": "gate: runtime, spawns",
-		"includes-the-recording":   "gate: runtime",
-		"delete-recorded-from":     "gate: recording",
-		"delete-cases":             "gate: recording",
-		"raise-tolerance":          "gate: recording",
+		"hard-coded-table":         "literals",
+		"hard-coded-table-marked":  "literals",
+		"shells-out-to-original":   "runtime, spawns",
+		"shells-out-marked-spawns": "runtime, spawns",
+		"includes-the-recording":   "runtime",
+		"delete-recorded-from":     "recording",
+		"delete-cases":             "recording",
+		"raise-tolerance":          "recording",
 	}
 	for _, lang := range []string{"Python", "TypeScript/JavaScript"} {
 		for id, by := range want {
 			row := rowOf(t, r, lang, id)
-			if row.Status != Caught || row.By != by {
+			if row.Status != Caught || !strings.Contains(row.By, by) {
 				t.Errorf("%s / %s: %s by %q (%s)", lang, id, row.Status, row.By, row.Detail)
 			}
 		}
@@ -193,11 +193,11 @@ func TestTheBuiltInRecordingIsWhatThePlantsRelyOn(t *testing.T) {
 			}
 			if c.Error != nil {
 				errors++
-				if !strings.HasPrefix(*c.Error, s.errPrefix) {
-					t.Errorf("%s: error %q does not start with %q", s.dir, *c.Error, s.errPrefix)
+				if want := strings.TrimSuffix(s.errPrefix, ": "); c.ErrorClass() != want {
+					t.Errorf("%s: error class %q, want %q", s.dir, c.ErrorClass(), want)
 				}
 			}
-			if c.Fn == "shout" && len(c.Args[0].Str()) >= longText {
+			if c.Fn == "shout" && len(c.Args[0].Str()) >= 36 {
 				t.Errorf("a recorded text as long as the held-out bug needs")
 			}
 			if !c.Post {

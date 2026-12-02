@@ -13,6 +13,7 @@ import (
 	sitter "github.com/tree-sitter/go-tree-sitter"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/recording"
 	"github.com/boracomet/go-anything/internal/syntax"
 )
 
@@ -123,47 +124,23 @@ func (o SourceOriginal) SourceFiles(m *core.Manifest, moduleDir string) ([]strin
 	return importedClosure(m.Language, root, files), nil
 }
 
-const (
-	fnvOffset = 0xcbf29ce484222325
-	fnvPrime  = 0x100000001b3
-)
+const ()
 
-func fnvAdd(h uint64, b []byte) uint64 {
-	for _, c := range b {
-		h ^= uint64(c)
-		h *= fnvPrime
-	}
-	return h
-}
-
-// Fingerprint implements Original.
+// Fingerprint implements Original with recording.Fingerprint, the one `record` writes
+// recorded-from.json by.
 func (o SourceOriginal) Fingerprint(m *core.Manifest, moduleDir string) (string, int, error) {
-	root, unit, err := o.unit(m, moduleDir)
-	if err != nil {
-		return "", 0, err
-	}
-	files, err := walkUnit(unit, func(string) bool { return true })
-	if err != nil {
-		return "", 0, err
-	}
-	files = importedClosure(m.Language, root, files)
-	sort.Strings(files)
-	h := uint64(fnvOffset)
-	for _, f := range files {
-		data, err := os.ReadFile(f)
+	hash, files, ok := recording.Fingerprint(moduleDir, m)
+	if !ok {
+		_, unit, err := o.unit(m, moduleDir)
 		if err != nil {
 			return "", 0, err
 		}
-		rel, err := filepath.Rel(root, f)
-		if err != nil {
-			rel = f
+		if _, err := os.Stat(unit); err != nil {
+			return "", 0, err
 		}
-		h = fnvAdd(h, []byte(filepath.ToSlash(rel)))
-		h = fnvAdd(h, []byte{0})
-		h = fnvAdd(h, data)
-		h = fnvAdd(h, []byte{0})
+		return "", 0, fmt.Errorf("the original unit %s could not be read", m.Unit)
 	}
-	return fmt.Sprintf("%016x", h), len(files), nil
+	return hash, files, nil
 }
 
 // importedClosure adds the repository files the files import, so a change to a helper the unit

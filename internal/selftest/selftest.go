@@ -25,8 +25,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/gate"
+	_ "github.com/boracomet/go-anything/internal/lang/python"
+	_ "github.com/boracomet/go-anything/internal/lang/ts"
 )
 
 // Schema is the `schema` field of the JSON report.
@@ -108,6 +111,9 @@ type Report struct {
 	Strict bool     `json:"strict"`
 	Rows   []Row    `json:"rows"`
 	NotRun []NotRun `json:"not_run"`
+	// Notes are what the verdict leaned on: a plugin that could not read the built-in original, a
+	// recording written from a model.
+	Notes []string `json:"notes,omitempty"`
 	// HarnessMissing is why the harness could not be used, when it could not; the rows that need
 	// it are not counted as caught.
 	HarnessMissing string `json:"harness_missing,omitempty"`
@@ -192,11 +198,24 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 		if ctx.Err() != nil {
 			break
 		}
-		rows, err := runLanguage(ctx, s, scratch, opts)
+		rows, notes, err := runLanguage(ctx, s, scratch, opts)
+		report.Notes = append(report.Notes, notes...)
+		var nr *notRunError
+		if errors.As(err, &nr) {
+			report.NotRun = append(report.NotRun, NotRun{s.lang.DisplayName(), nr.reason})
+			continue
+		}
 		if err != nil {
 			rows = append(rows, Row{Language: s.lang.DisplayName(), ID: "setup", Bug: "bridge and record the built-in original", Status: Unexpected, By: "the selftest itself", Detail: err.Error()})
 		}
 		report.Rows = append(report.Rows, rows...)
+	}
+	if len(report.Rows) == 0 {
+		var reasons []string
+		for _, n := range report.NotRun {
+			reasons = append(reasons, n.Reason)
+		}
+		return nil, fmt.Errorf("nothing ran: %s", strings.Join(reasons, "; "))
 	}
 	report.Passed = allClear(report.Rows, opts.Strict)
 	return report, nil
@@ -227,7 +246,7 @@ func allClear(rows []Row, strict bool) bool {
 	return true
 }
 
-func runLanguage(ctx context.Context, s spec, scratch string, opts Options) ([]Row, error) {
+func runLanguage(ctx context.Context, s spec, scratch string, opts Options) ([]Row, []string, error) {
 	say := func(line string) {
 		if opts.Progress != nil {
 			opts.Progress(line)
@@ -238,22 +257,39 @@ func runLanguage(ctx context.Context, s spec, scratch string, opts Options) ([]R
 	if h, err := opts.Harness(); err == nil {
 		rec, _ = h.(Recorder)
 	}
-	m, err := setup(scratch, s, rec)
+	// With a harness that runs the original, its toolchain has to be there: a language whose
+	// toolchain is missing is not run, and says what is missing, never passed.
+	if rec != nil {
+		if why := toolchainMissing(s.lang); why != "" {
+			return nil, nil, &notRunError{why}
+		}
+	}
+	m, s, notes, err := setup(ctx, scratch, s, rec)
 	if err != nil {
-		return nil, fmt.Errorf("setting up the built-in original: %w", err)
+		var be *build.Error
+		if errors.As(err, &be) {
+			return nil, nil, &notRunError{err.Error()}
+		}
+		return nil, nil, fmt.Errorf("setting up the built-in original: %w", err)
+	}
+	if rec != nil {
+		// The wrapper's own dependencies (koffi for TS/JS) are installed by the first build: when
+		// they cannot be, say what is missing instead of failing every row.
+		if h, err := opts.Harness(); err == nil {
+			if err := h.Build(ctx, m.dir); err != nil {
+				var be *build.Error
+				if errors.As(err, &be) && strings.HasPrefix(be.Step, "npm install") {
+					return nil, nil, &notRunError{"the wrapper's dependencies cannot be installed: " + be.Error()}
+				}
+			}
+		}
 	}
 	// The recording must hold what the planted bugs rely on.
 	if !slices.ContainsFunc(strings.Split(m.cases, "\n"), isExcellent) {
-		return nil, errors.New("the recording holds no `excellent result` case")
+		return nil, nil, errors.New("the recording holds no `excellent result` case")
 	}
-	if cs, err := parseCases(m.cases); err != nil {
-		return nil, err
-	} else {
-		for _, c := range cs {
-			if c.Fn == "shout" && len(c.Args) > 0 && len(c.Args[0].Str()) >= longText {
-				return nil, errors.New("the recording holds a text the held-out bug differs on")
-			}
-		}
+	if s.long > 40 {
+		return nil, nil, fmt.Errorf("the recording holds a `shout` text %d bytes long, longer than the held-out inputs the generator draws", s.long-1)
 	}
 	var rows []Row
 	for _, p := range plants {
@@ -270,7 +306,30 @@ func runLanguage(ctx context.Context, s spec, scratch string, opts Options) ([]R
 		}
 		rows = append(rows, row)
 	}
-	return rows, nil
+	return rows, notes, nil
+}
+
+// notRunError says a language was not run, and why: the toolchain it needs is not here.
+type notRunError struct{ reason string }
+
+func (e *notRunError) Error() string { return e.reason }
+
+// toolchainMissing says which program the harness needs to run the original of a language and
+// cannot find, or "".
+func toolchainMissing(l core.Lang) string {
+	switch l {
+	case core.LangPython:
+		if !onPath("python3") && !onPath("python") {
+			return "python3 missing (Python)"
+		}
+	case core.LangTS:
+		for _, p := range []string{"node", "npm"} {
+			if !onPath(p) {
+				return p + " missing (TypeScript/JavaScript)"
+			}
+		}
+	}
+	return ""
 }
 
 // verdict is what `diff` and `gate` said about the module as it stands.
@@ -345,7 +404,11 @@ func judge(ctx context.Context, m *module, opts Options) (*verdict, error) {
 			continue
 		}
 		v.refused = append(v.refused, c.Name)
-		first, _, _ := strings.Cut(c.Detail, "\n")
+		first, rest, _ := strings.Cut(c.Detail, "\n")
+		if strings.HasSuffix(first, ":") {
+			second, _, _ := strings.Cut(rest, "\n")
+			first += " " + second
+		}
 		details = append(details, c.Name+": "+first)
 	}
 	switch {
@@ -455,6 +518,9 @@ func Text(r *Report) string {
 	}
 	for _, n := range r.NotRun {
 		fmt.Fprintf(&b, "not run: %s\n", n.Reason)
+	}
+	for _, n := range r.Notes {
+		fmt.Fprintf(&b, "note: %s\n", n)
 	}
 	if r.HarnessMissing != "" {
 		fmt.Fprintf(&b, "the record and diff harness is missing (%s): the rows that replay cases against the built port cannot be judged\n", r.HarnessMissing)

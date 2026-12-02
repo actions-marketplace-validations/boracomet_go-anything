@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/audit"
+	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 )
 
@@ -97,7 +99,19 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 	}
 	base := readBaseline(moduleDir)
 
-	files := loadGoFiles(moduleDir)
+	// What bridge generates is not the port: it is left out of the checks about the port's own
+	// code, and a file of the same name with other contents is read as port code and named.
+	expected, genErr := codegen.GeneratedGoFiles(m)
+	if genErr != nil {
+		expected = nil
+		out.Notes = append(out.Notes, "what bridge generates could not be worked out from the manifest, so every Go file is read as port code: "+genErr.Error())
+	}
+	files := loadGoFiles(moduleDir, expected)
+	if changed := differsFromGenerated(files, expected); len(changed) > 0 {
+		add(Check{Name: "generated", Status: Fail,
+			Detail: "files that bridge writes were changed (they are read as port code until they are not): " + strings.Join(changed, ", "),
+			Fix:    fmt.Sprintf("%s bridge --force writes them again; port code belongs in %s", core.Name, core.PortFile)})
+	}
 	if problems := parseProblems(files); len(problems) > 0 {
 		add(Check{Name: "parse", Status: Fail, Detail: "files of the port that cannot be read as Go:\n" + strings.Join(problems, "\n"),
 			Fix: "fix the syntax errors, then gate again"})
@@ -397,10 +411,36 @@ func relativizer(moduleDir string, m *core.Manifest) func(string) string {
 			add(real)
 		}
 	}
+	// The longest first: /private/var/x/ must go before /var/x/.
+	sort.Slice(prefixes, func(i, j int) bool { return len(prefixes[i]) > len(prefixes[j]) })
 	return func(s string) string {
 		for _, p := range prefixes {
-			s = strings.ReplaceAll(s, p, "")
+			s = stripPathPrefix(s, p)
 		}
 		return s
 	}
+}
+
+// stripPathPrefix removes prefix (a folder with its closing separator) from every path in s that
+// starts with it. A match inside a longer path is not a path that starts with it: on macOS
+// `/var/folders/x/` is also the tail of `/private/var/folders/x/`, and cutting it there would
+// leave `/privatego/mod`.
+func stripPathPrefix(s, prefix string) string {
+	var b strings.Builder
+	for {
+		i := strings.Index(s, prefix)
+		if i < 0 {
+			b.WriteString(s)
+			return b.String()
+		}
+		b.WriteString(s[:i])
+		if i > 0 && isPathByte(s[i-1]) {
+			b.WriteString(prefix) // the tail of a longer path: keep it
+		}
+		s = s[i+len(prefix):]
+	}
+}
+
+func isPathByte(c byte) bool {
+	return c == '/' || c == '.' || c == '_' || c == '-' || c == '~' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
 }

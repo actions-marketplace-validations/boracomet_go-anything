@@ -204,7 +204,8 @@ func goModReplaces(moduleDir string) (paths []string, notes []string) {
 // in the original's language and does not look up where its repository lives. Path
 // dependencies (`replace x => ../x`) are read the same way, each from its own folder. In test
 // code the same things only note.
-func runtimeCheck(moduleDir string, m *core.Manifest, files []*goFile, cases []core.Case) Check {
+func runtimeCheck(moduleDir string, m *core.Manifest, all []*goFile, cases []core.Case) Check {
+	files := owned(all)
 	rec := loadRecorded(cases)
 	exts := sourceExtensions(m.Language)
 	var found, notes []string
@@ -234,7 +235,7 @@ func runtimeCheck(moduleDir string, m *core.Manifest, files []*goFile, cases []c
 			continue
 		}
 		seen[dep] = true
-		scan(loadGoFiles(dep), dep)
+		scan(loadGoFiles(dep, nil), dep)
 	}
 	if testOnly > 0 {
 		notes = append(notes, fmt.Sprintf("%s in tests (not part of the port that runs)", count(testOnly, "such use")))

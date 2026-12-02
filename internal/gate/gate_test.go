@@ -329,3 +329,44 @@ func TestTheEventCallbackSeesEveryCheckAsItIsKnown(t *testing.T) {
 		t.Errorf("order: %v", seen)
 	}
 }
+
+// On macOS /var is a link to /private/var, so a temporary folder is spelled two ways. The
+// report is relative to the repository either way, and never cuts a longer path short.
+func TestTheReportIsRelativeEvenWhenTheRepositoryIsReachedThroughALink(t *testing.T) {
+	real := t.TempDir()
+	if r, err := filepath.EvalSymlinks(real); err == nil {
+		real = r
+	}
+	link := filepath.Join(t.TempDir(), "var")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip("no symlinks here:", err)
+	}
+	copyTree(t, fixtureRepo, real)
+	mod := filepath.Join(link, "go", "textkit-go")
+	out := runGate(t, mod, gateOpts(), withHarness(&fakeHarness{}))
+	text := Text(out)
+	for _, bad := range []string{real, link} {
+		if strings.Contains(text, bad) {
+			t.Errorf("the report holds %s:\n%s", bad, text)
+		}
+	}
+	rel := relativizer(mod, mustManifest(t, mod))
+	// A path that ends with the link's own spelling inside a longer path is left whole.
+	in := "see " + real + "/go/textkit-go/port/port.go:3 and " + link + "/go/x and /privatego/x"
+	if got := rel(in); got != "see go/textkit-go/port/port.go:3 and go/x and /privatego/x" {
+		t.Errorf("rel(%q) = %q", in, got)
+	}
+	// The tail of a longer path is not a path that starts with the prefix.
+	if got := stripPathPrefix("/private/var/x/go/mod and /var/x/go/mod", "/var/x/"); got != "/private/var/x/go/mod and go/mod" {
+		t.Errorf("stripPathPrefix: %q", got)
+	}
+}
+
+func mustManifest(t *testing.T, mod string) *core.Manifest {
+	t.Helper()
+	m, err := core.ReadManifest(mod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return m
+}

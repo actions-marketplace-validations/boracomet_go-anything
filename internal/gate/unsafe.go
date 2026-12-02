@@ -20,7 +20,8 @@ var foreignSource = map[string]bool{".s": true, ".c": true, ".h": true, ".cc": t
 // `//go:linkname`, the `plugin` package, reflect's pointer tricks and code in other languages
 // are refused outright. The scan covers every Go file of the module (tests included, as cargo
 // compiles a crate's tests) and any file that is not Go.
-func unsafeCheck(moduleDir string, files []*goFile) Check {
+func unsafeCheck(moduleDir string, all []*goFile) Check {
+	files := owned(all)
 	var bad []string
 	explained := 0
 	add := func(f *goFile, line int, what string) {

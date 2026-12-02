@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 )
 
@@ -21,8 +22,9 @@ func harnessMissing(what string, err error) string {
 const harnessFix = "install the harness (`internal/harness` registers itself with core.SetHarness), then run gate again"
 
 // apiCheck: the port still has the signatures the manifest lists. Every export is a top-level
-// function `port.<GoName>` that takes the export's parameters (and `stdout *strings.Builder`
-// after them, when the original prints) and ends its results in `error`.
+// function `port.<GoName>` whose parameter types and results are the ones codegen writes into
+// the stub (`stdout *strings.Builder` last where the original prints, a pointer for a parameter
+// the original changes in place, `error` last in the results).
 func apiCheck(m *core.Manifest, files []*goFile) Check {
 	funcs := map[string]*ast.FuncDecl{}
 	for _, f := range production(files) {
@@ -35,27 +37,33 @@ func apiCheck(m *core.Manifest, files []*goFile) Check {
 			}
 		}
 	}
-	var missing, wrong []string
-	var names []string
-	for _, e := range m.Exports {
-		name := GoName(e.Name)
-		names = append(names, name)
-		fd, ok := funcs[name]
+	plan, err := codegen.Plan(m)
+	if err != nil {
+		return fail("api", "the manifest's exports cannot be mapped to Go functions: "+err.Error())
+	}
+	var missing, wrong, names []string
+	for _, f := range plan {
+		names = append(names, f.GoName)
+		fd, ok := funcs[f.GoName]
 		if !ok {
-			missing = append(missing, name)
+			missing = append(missing, f.GoName)
 			continue
 		}
-		params := paramTypes(fd)
-		want := len(e.Params)
-		switch {
-		case len(params) == want:
-		case len(params) == want+1 && params[len(params)-1] == "*strings.Builder":
-		default:
-			wrong = append(wrong, fmt.Sprintf("%s takes %d parameters, the manifest lists %d", name, len(params), want))
-			continue
+		var want []string
+		for _, p := range f.Params {
+			want = append(want, p.GoParamType())
 		}
-		if !returnsError(fd) {
-			wrong = append(wrong, name+" does not end its results in `error`")
+		if f.Prints {
+			want = append(want, "*strings.Builder")
+		}
+		wantRes := []string{"error"}
+		if t := codegen.GoType(f.Ret); t != "" {
+			wantRes = []string{t, "error"}
+		}
+		got, gotRes := paramTypes(fd.Type.Params), paramTypes(fd.Type.Results)
+		if strings.Join(got, ", ") != strings.Join(want, ", ") || strings.Join(gotRes, ", ") != strings.Join(wantRes, ", ") {
+			wrong = append(wrong, fmt.Sprintf("%s is func(%s) (%s), the manifest lists func(%s) (%s)",
+				f.GoName, strings.Join(got, ", "), strings.Join(gotRes, ", "), strings.Join(want, ", "), strings.Join(wantRes, ", ")))
 		}
 	}
 	var problems []string
@@ -77,27 +85,20 @@ func apiCheck(m *core.Manifest, files []*goFile) Check {
 	return pass("api", detail)
 }
 
-// paramTypes spells out the type of every parameter, one entry per parameter.
-func paramTypes(fd *ast.FuncDecl) []string {
+// paramTypes spells out the type of every field of a parameter or result list, one entry each.
+func paramTypes(list *ast.FieldList) []string {
+	if list == nil {
+		return nil
+	}
 	var out []string
-	for _, field := range fd.Type.Params.List {
+	for _, field := range list.List {
 		var b strings.Builder
 		_ = printer.Fprint(&b, token.NewFileSet(), field.Type)
-		n := max(len(field.Names), 1)
-		for i := 0; i < n; i++ {
+		for i := 0; i < max(len(field.Names), 1); i++ {
 			out = append(out, b.String())
 		}
 	}
 	return out
-}
-
-func returnsError(fd *ast.FuncDecl) bool {
-	res := fd.Type.Results
-	if res == nil || len(res.List) == 0 {
-		return false
-	}
-	id, ok := res.List[len(res.List)-1].Type.(*ast.Ident)
-	return ok && id.Name == "error"
 }
 
 // summarize groups mismatches by their id, so forty failing cases from one bug read as one

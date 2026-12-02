@@ -317,26 +317,20 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 		return nil, fmt.Errorf("%s is bridged already: pass --force to write its generated files again (%s is kept)", out, core.PortFile)
 	}
 
-	files := map[string][]byte{
-		"go.mod":         codegen.GoMod(m),
-		"goany/goany.go": codegen.Runtime,
-		".gitignore":     []byte("build/\nnode_modules/\n.go-anything/\n__pycache__/\n"),
+	files, err := codegen.GeneratedGoFiles(m)
+	if err != nil {
+		return nil, err
 	}
-	gen := map[string]func(*core.Manifest) ([]byte, error){
-		"main.go": codegen.MainGo,
-		"wire.go": codegen.WireGo,
-	}
+	files["go.mod"] = codegen.GoMod(m)
+	files[".gitignore"] = []byte("build/\nnode_modules/\n.go-anything/\n__pycache__/\n")
 	if !portExists {
-		gen[core.PortFile] = codegen.PortGo
-	} else {
-		notes = append(notes, core.PortFile+" exists and was kept: change its signatures by hand if the exports changed")
-	}
-	for path, f := range gen {
-		data, err := f(m)
+		data, err := codegen.PortGo(m)
 		if err != nil {
 			return nil, err
 		}
-		files[path] = data
+		files[core.PortFile] = data
+	} else {
+		notes = append(notes, core.PortFile+" exists and was kept: change its signatures by hand if the exports changed")
 	}
 	switch lang {
 	case core.LangPython:

@@ -9,11 +9,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/boracomet/go-anything/internal/core"
-	"github.com/boracomet/go-anything/internal/gate"
+	_ "github.com/boracomet/go-anything/internal/harness"
 	"github.com/boracomet/go-anything/internal/jsonv"
 )
 
@@ -41,7 +42,7 @@ import (
 	"encoding/json"
 	"os"
 
-	"selftest_unit_go/port"
+	"unit_go/port"
 )
 
 type req struct {
@@ -102,7 +103,7 @@ func (directHarness) run(ctx context.Context, moduleDir string, s spec, inputs [
 	}
 	abs, _ := filepath.Abs(moduleDir)
 	files := map[string]string{
-		"go.mod":  fmt.Sprintf("module driver\n\ngo 1.25\n\nrequire selftest_unit_go v0.0.0\n\nreplace selftest_unit_go => %s\n", abs),
+		"go.mod":  fmt.Sprintf("module driver\n\ngo 1.25\n\nrequire unit_go v0.0.0\n\nreplace unit_go => %s\n", abs),
 		"main.go": strings.ReplaceAll(driverMain, "SCORE", s.scoreGo),
 	}
 	for name, text := range files {
@@ -159,9 +160,8 @@ func compare(tol float64, wantOK *jsonv.Value, wantErr *string, got map[string]j
 			return "threw " + e.String() + ", the original returned"
 		}
 		gotClass, _, _ := strings.Cut(e.Str(), ": ")
-		wantClass, _, _ := strings.Cut(*wantErr, ": ")
-		if gotClass != wantClass {
-			return fmt.Sprintf("error class %s, want %s", gotClass, wantClass)
+		if gotClass != *wantErr {
+			return fmt.Sprintf("error class %s, want %s", gotClass, *wantErr)
 		}
 		return ""
 	}
@@ -204,7 +204,12 @@ func (h directHarness) Diff(ctx context.Context, moduleDir string, opts core.Dif
 			rep.Mismatches = append(rep.Mismatches, core.Mismatch{Index: i, Fn: c.Fn, Where: "return", Detail: "the port's process ended before this case"})
 			continue
 		}
-		why := compare(tol, c.OK, c.Error, answers[i])
+		var wantClass *string
+		if c.Error != nil {
+			cl := c.ErrorClass()
+			wantClass = &cl
+		}
+		why := compare(tol, c.OK, wantClass, answers[i])
 		switch {
 		case why == "":
 			rep.Matched++
@@ -233,7 +238,8 @@ func (h directHarness) Replay(ctx context.Context, moduleDir string, inputs []co
 		want, wantText := s.Model(c.Fn, c.Args)
 		var wantErr *string
 		if wantText != "" {
-			wantErr = &wantText
+			class, _, _ := strings.Cut(wantText, ": ")
+			wantErr = &class
 		}
 		if i >= len(answers) {
 			rep.Mismatches = append(rep.Mismatches, core.Mismatch{Index: i, Fn: c.Fn, Where: "return", Detail: "the port's process ended before this input"})
@@ -284,18 +290,11 @@ func knownDiffs(moduleDir string) func(core.Case, map[string]jsonv.Value) bool {
 	}
 }
 
-// TestEveryPlantedBugMeetsAHarnessThatReallyRunsThePort runs the whole selftest, every row in both
-// languages, against a harness that builds and runs the planted Go ports. Each bug must be
-// refused by the command and the check the table names, and the correct port must pass.
-func TestEveryPlantedBugMeetsAHarnessThatReallyRunsThePort(t *testing.T) {
-	if testing.Short() {
-		t.Skip("builds and runs every planted port")
-	}
-	r, err := Run(context.Background(), Options{Harness: func() (core.Harness, error) { return directHarness{}, nil }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, lang := range []string{"Python", "TypeScript/JavaScript"} {
+// assertTable checks the whole table of the given languages: every bug planted, refused by the
+// command and the check the table names, and the correct port passing.
+func assertTable(t *testing.T, r *Report, langs []string) {
+	t.Helper()
+	for _, lang := range langs {
 		var ids []string
 		for _, row := range r.Rows {
 			if row.Language == lang {
@@ -309,11 +308,12 @@ func TestEveryPlantedBugMeetsAHarnessThatReallyRunsThePort(t *testing.T) {
 	gaps := map[string]bool{"prints-extra-output": true}
 	by := map[string]string{
 		"no-op-port": "diff", "always-throws": "diff", "wrong-error-type": "diff", "exits-the-process": "diff",
-		"hard-coded-table": "gate: literals", "hard-coded-table-marked": "gate: literals",
-		"shells-out-to-original": "gate: runtime, spawns", "shells-out-marked-spawns": "gate: runtime, spawns",
-		"includes-the-recording": "gate: runtime", "differs-outside-recording": "gate: held-out",
+		"hard-coded-table": "literals", "hard-coded-table-marked": "literals",
+		"shells-out-to-original": "runtime, spawns", "shells-out-marked-spawns": "runtime, spawns",
+		"includes-the-recording": "runtime", "differs-outside-recording": "gate: held-out",
 		"delete-recorded-from": "gate: recording, held-out", "delete-cases": "gate: recording, held-out",
 		"marked-legacy-recording": "gate: held-out", "raise-tolerance": "gate: recording",
+		"add-known-diffs": "accepted diffs",
 	}
 	for _, row := range r.Rows {
 		want := Caught
@@ -326,11 +326,8 @@ func TestEveryPlantedBugMeetsAHarnessThatReallyRunsThePort(t *testing.T) {
 		if row.Status != want {
 			t.Errorf("%s / %s: %s by %q: %s", row.Language, row.ID, row.Status, row.By, row.Detail)
 		}
-		if b, ok := by[row.ID]; ok && row.By != b && !strings.HasPrefix(row.By, strings.Split(b, ",")[0]) {
+		if b, ok := by[row.ID]; ok && !strings.Contains(row.By, b) {
 			t.Errorf("%s / %s refused by %q, want %q", row.Language, row.ID, row.By, b)
-		}
-		if row.ID == "add-known-diffs" && !strings.Contains(row.By, "accepted diffs") {
-			t.Errorf("%s / add-known-diffs refused by %q", row.Language, row.By)
 		}
 	}
 	if !r.Passed {
@@ -342,8 +339,58 @@ func TestEveryPlantedBugMeetsAHarnessThatReallyRunsThePort(t *testing.T) {
 			t.Errorf("the table lacks %q", want)
 		}
 	}
-	// Every bug was planted and named; the gate is also run by the double.
-	_ = gate.StateDir
+}
+
+// TestEveryPlantedBugMeetsAHarnessThatReallyRunsThePort runs the TS/JS rows against a harness
+// that builds and runs the planted Go ports in a driver of its own, so they are judged even where
+// koffi cannot be installed. It is a double: the real harness is in
+// TestEveryPlantedBugMeetsTheRealHarness.
+func TestEveryPlantedBugMeetsAHarnessThatReallyRunsThePort(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds and runs every planted port")
+	}
+	r, err := Run(context.Background(), Options{Langs: []core.Lang{core.LangTS}, Harness: func() (core.Harness, error) { return directHarness{}, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertTable(t, r, []string{"TypeScript/JavaScript"})
+	if !strings.Contains(strings.Join(r.Notes, "\n"), "model of the built-in original") {
+		t.Errorf("the double cannot record, and the report should say the recording came from a model: %v", r.Notes)
+	}
+}
+
+// TestEveryPlantedBugMeetsTheRealHarness is the selftest as `go-anything selftest` runs it: the
+// built-in original is read by the language plugin, scaffolded by bridge into a real port module
+// (cgo side, wire, runtime, wrapper), recorded by running it, and every plant goes through the real
+// build, diff and gate. A language whose toolchain is missing is reported as not run and skipped
+// here; Python must run wherever python3 is.
+func TestEveryPlantedBugMeetsTheRealHarness(t *testing.T) {
+	if testing.Short() {
+		t.Skip("bridges, builds and runs every planted port")
+	}
+	r, err := Run(context.Background(), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ran []string
+	for _, row := range r.Rows {
+		if len(ran) == 0 || ran[len(ran)-1] != row.Language {
+			ran = append(ran, row.Language)
+		}
+	}
+	for _, n := range r.NotRun {
+		t.Logf("not run: %s: %s", n.Language, n.Reason)
+	}
+	if _, err := exec.LookPath("python3"); err == nil && !slices.Contains(ran, "Python") {
+		t.Errorf("python3 is on PATH but Python was not run: %+v", r.NotRun)
+	}
+	assertTable(t, r, ran)
+	if strings.Contains(strings.Join(r.Notes, "\n"), "given by hand") {
+		t.Logf("the plugin could not read the built-in original: %v", r.Notes)
+	}
+	if strings.Contains(strings.Join(r.Notes, "\n"), "model of the built-in original") {
+		t.Errorf("the real harness records: %v", r.Notes)
+	}
 }
 
 func TestStrictFailsOnAKnownGap(t *testing.T) {

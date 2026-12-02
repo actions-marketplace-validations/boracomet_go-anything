@@ -1,6 +1,7 @@
 package gate
 
 import (
+	"bytes"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -11,10 +12,6 @@ import (
 	"strings"
 	"unicode"
 )
-
-// The files `bridge` generates at the root of a port module; everything else in the module is
-// the port, or something that tries to look like it.
-var generatedRoot = map[string]bool{"main.go": true, "wire.go": true}
 
 // Folders of a port module that hold no Go the build compiles.
 var skippedDirs = map[string]bool{
@@ -32,16 +29,21 @@ type goFile struct {
 	// ParseErr is the first syntax error; AST still holds what could be read.
 	ParseErr error
 	Test     bool // a _test.go file
+	// Generated: a file `bridge` writes, with exactly the contents it writes (see
+	// codegen.GeneratedGoFiles). It is not the port and the checks about the port's own code leave
+	// it out; a file of the same name with other contents is not Generated and is read as port code.
+	Generated bool
 
 	lines []string
 	// comments maps a line to the text of every comment that starts or runs through it.
 	comments map[int][]string
 }
 
-// loadGoFiles reads and parses every Go file of the module that is not generated, hidden
-// folders and ignored files included: `go build` does not look at `.gitignore`, so neither may
-// the guard. Files are ordered by path.
-func loadGoFiles(moduleDir string) []*goFile {
+// loadGoFiles reads and parses every Go file of the module, hidden folders and ignored files
+// included: `go build` does not look at `.gitignore`, so neither may the guard. A file that is
+// one of `generated` (path relative to the module, with /) with exactly those contents is marked
+// Generated. Files are ordered by path.
+func loadGoFiles(moduleDir string, generated map[string][]byte) []*goFile {
 	var files []*goFile
 	_ = filepath.WalkDir(moduleDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -55,10 +57,14 @@ func loadGoFiles(moduleDir string) []*goFile {
 			}
 			return nil
 		}
-		if !strings.HasSuffix(d.Name(), ".go") || (generatedRoot[rel]) {
+		if !strings.HasSuffix(d.Name(), ".go") {
 			return nil
 		}
-		files = append(files, parseGoFile(path, rel))
+		f := parseGoFile(path, rel)
+		if want, ok := generated[rel]; ok && bytes.Equal(want, f.Src) {
+			f.Generated = true
+		}
+		files = append(files, f)
 		return nil
 	})
 	sort.Slice(files, func(i, j int) bool { return files[i].Rel < files[j].Rel })
@@ -89,12 +95,36 @@ func parseGoFile(path, rel string) *goFile {
 	return f
 }
 
-// production returns the files that are compiled into the port: not tests.
+// production returns the files that are the port's own code compiled into it: not tests, not
+// what bridge generates.
 func production(files []*goFile) []*goFile {
 	var out []*goFile
 	for _, f := range files {
-		if !f.Test {
+		if !f.Test && !f.Generated {
 			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// owned returns the files that are not generated: the port's code and its tests.
+func owned(files []*goFile) []*goFile {
+	var out []*goFile
+	for _, f := range files {
+		if !f.Generated {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// differsFromGenerated names the files that carry the name of a generated file and other
+// contents: they are read as port code, and someone should know.
+func differsFromGenerated(files []*goFile, generated map[string][]byte) []string {
+	var out []string
+	for _, f := range files {
+		if _, ok := generated[f.Rel]; ok && !f.Generated {
+			out = append(out, f.Rel)
 		}
 	}
 	return out
