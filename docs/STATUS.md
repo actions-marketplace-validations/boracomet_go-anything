@@ -9,7 +9,7 @@ been run on the code it is in.
 | Milestone | What works at the end | State |
 | --- | --- | --- |
 | M0 | Skeleton, shared contracts, `jsonv`, `syntax`, the porting plan | done |
-| M1 | The unit loop by hand for Python and TypeScript/JavaScript functions: `analyze`, `bridge`, `build`, `record`, `diff`, `gate`, `selftest`, `doctor`, `rules`, `log` | in progress |
+| M1 | The unit loop by hand for Python and TypeScript/JavaScript functions: `analyze`, `bridge`, `build`, `record`, `diff`, `gate`, `selftest`, `doctor`, `rules`, `log` | works end to end: two ports pass `gate`; parity with every reference test has not been audited |
 | M2 | The rest of the unit loop: `refresh`, `fuzz`, `bench`, `shadow`, `enable`/`disable`, `report`, `map`, `clean`; classes and methods; batches | planned |
 | M3 | One-command loop and coding agents: `profile`, `go`, `setup`, `mcp` | planned |
 | M4 | Whole apps: `app record`, `front-door`, `wire`, `replay`, `lift`, `drift`, `obligations` | planned |
@@ -38,8 +38,10 @@ The full plan, with the reference modules each milestone ports, is in [PLAN.md](
 Every other command is not built and not registered yet: running it gives the unknown-command error
 from the command line.
 
-No port of real code someone else wrote has been made with go-anything yet. Everything above was
-run on this repository's own small fixtures, so no language is "verified" in the README's sense.
+Two units have been taken through the whole loop and pass `gate`: [demo/py-textkit](../demo/py-textkit/README.md)
+and [demo/ts-textkit](../demo/ts-textkit/README.md), the originals of rust-anything's two textkit
+evals (62 and 53 lines). They are small, so Python and TypeScript/JavaScript are "tested" in the
+README's sense, not "verified": no library someone uses in production has been ported yet.
 
 ## How it was checked
 
@@ -86,8 +88,23 @@ On 2026-12-02, after the `panics` and `size` changes: `go run ./cmd/go-anything 
 in `demo/py-textkit` passed every check and exited 0 (size 405 lines for 62, 6.5x, allowed up to 7x by
 ADR-001); `go test -count=1 ./...` passed in every package; `selftest` exited 0.
 
-Not checked yet: the CI workflow in `.github/workflows/ci.yml` has been written but has not run on
-GitHub. Nothing in this file has been checked on Linux.
+On 2026-12-02, on the same machine, with the gate fixes merged (`panics` judged by types, size
+decisions, staticcheck without ST1005):
+
+- `go test -count=1 ./...` passed in all 23 packages.
+- `demo/py-textkit/check.sh` exited 0: `diff` matched 2,416 of 2,416 recorded cases with error
+  messages compared, `gate` passed every check (`size` at 6.5x under the unit's size decision,
+  ADR-001), and `cli.py`, unchanged, printed the same bytes for 2,099 calls from the original and
+  from the Go port.
+- `demo/ts-textkit/check.sh` exited 0: `diff` matched 2,379 of 2,379, `gate` passed every check
+  including 200 fresh and 200 perturbed held-out inputs, and `cli.ts`, unchanged, printed the same
+  bytes for 1,236 calls.
+
+On GitHub, the `ci` workflow's Linux job passed on commit `f38972f` (gofmt, `go vet`, `go test`).
+Its macOS job was cancelled by GitHub before it started, for lack of a runner.
+
+Not checked yet: the macOS job of the CI workflow has not run on GitHub. On Linux only what CI
+runs has been checked (`go test`); the two demo checks have been run on macOS only.
 
 ## Not yet
 
@@ -110,5 +127,15 @@ Later milestones, not M1: classes and methods, `--from-tests`, `--pin-clock`, sa
 batches, and the binary wire for structured values (the JSON wire comes first). Each is in
 [PLAN.md](../PLAN.md#milestones) under the milestone that owns it.
 
-The evals that check the first two ports end to end (`evals/py-textkit`, `evals/ts-textkit`) do
-not exist yet. They are the next step of M1, and M1 stays "in progress" until they have run.
+What the two demo ports showed about the tool itself, still open:
+
+- `record` cannot guess the inputs of an untyped Python parameter or of a text format: on its own
+  it recorded one successful call of `title_case` and two of `parseDuration`. Both demos give it
+  `--inputs`. rust-anything infers no more than this; `record --from-tests` (M2) is the remedy.
+- The Python plugin typed `format_number`'s `value` as `number`, which loses the difference
+  between an int and a float; the demo overrides the exports with `bridge --exports`.
+- A dict or object argument whose only key is a wire marker (`{"$num": "NaN"}`) is read as the
+  value the marker stands for. rust-anything's wire has the same property.
+- `enable` is M2, so each demo switches its caller over with a small runner of its own.
+- rust-anything's eval harness (`evals/`: prompts, graders, scoring of an agent doing the port) is
+  not ported; the two originals were ported by hand.

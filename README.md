@@ -76,8 +76,8 @@ go-anything doctor            # checks the runtimes your original needs, with th
 
 | Language | Status | Checked on |
 | --- | --- | --- |
-| TypeScript/JavaScript | In progress | nothing yet |
-| Python | In progress | nothing yet |
+| TypeScript/JavaScript | Tested | this repository's fixtures; [ts-textkit](demo/ts-textkit/README.md) (2,379/2,379 cases) |
+| Python | Tested | this repository's fixtures; [py-textkit](demo/py-textkit/README.md) (2,416/2,416 cases) |
 | Rust | Planned | nothing yet |
 | Ruby | Planned | nothing yet |
 | Java | Planned | nothing yet |
@@ -88,7 +88,7 @@ go-anything doctor            # checks the runtimes your original needs, with th
 | PowerShell | Planned | nothing yet |
 | Swift | Planned | nothing yet |
 
-**Verified** means ported end to end on real code someone else wrote; **Tested** means covered by this repository's tests on fixtures. No language has reached either yet. Every run, with dates and how it was checked: [docs/STATUS.md](docs/STATUS.md).
+**Verified** means ported end to end on real code someone else wrote; **Tested** means covered by this repository's tests on fixtures. No language is verified yet. Every run, with dates and how it was checked: [docs/STATUS.md](docs/STATUS.md).
 
 ## Commands
 
