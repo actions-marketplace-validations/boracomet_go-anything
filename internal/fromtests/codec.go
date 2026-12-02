@@ -13,12 +13,6 @@ import (
 //go:embed capture.js
 var jsCapture string
 
-//go:embed hook_head.py
-var pyHookHead string
-
-//go:embed hook_tail.py
-var pyHookTail string
-
 // The first and the last line of the capture block appended to a TS/JS file.
 const (
 	captureHead = "// go-anything record --from-tests: removed when the tests finish.\n"
@@ -94,16 +88,6 @@ func jsBlock(names []string) (string, error) {
 		fmt.Fprintf(&wraps, "  %s = __gaWrap('%s', %s)\n", n, n, n)
 	}
 	return limits(jsCapture, map[string]string{"__CODEC__": strings.TrimRight(codec, "\n"), "__WRAPS__": wraps.String()}), nil
-}
-
-// pythonHook is the sitecustomize.py that wraps the unit's functions when their module loads,
-// with the `enc` of the Python driver.
-func pythonHook() (string, error) {
-	codec, err := harness.PythonCodec()
-	if err != nil {
-		return "", err
-	}
-	return pyHookHead + "\n" + codec + "\n" + limits(pyHookTail, nil), nil
 }
 
 func limits(text string, more map[string]string) string {

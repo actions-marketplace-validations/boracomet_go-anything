@@ -19,7 +19,6 @@ package fromtests
 
 import (
 	"bufio"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"hash/fnv"
@@ -37,7 +36,6 @@ import (
 	"github.com/boracomet/go-anything/internal/enable/block"
 	"github.com/boracomet/go-anything/internal/harness"
 	"github.com/boracomet/go-anything/internal/jsonv"
-	"github.com/boracomet/go-anything/internal/process"
 )
 
 const (
@@ -61,6 +59,34 @@ const (
 )
 
 // runsDir is where a capture keeps its files, inside the port module's work folder.
+// Capturer runs a language's test command with every call the tests make to the unit's
+// exports captured: written, one JSON line per call, to the file the environment's
+// GO_ANYTHING_CAPTURE names (docs/wire.md). A language registers one from an init function in
+// its own file (python.go, ts.go).
+type Capturer interface {
+	// Run puts the capture in place, runs r.Cmd with r.Env and what the capture adds to it,
+	// waits for it and takes the capture out again. The error of a command that could not run
+	// says so with r.Shown.
+	Run(r TestRun) (*os.ProcessState, error)
+}
+
+// TestRun is one test command to capture.
+type TestRun struct {
+	Cmd      *exec.Cmd
+	Env      []string // the command's environment, the capture file's variables included
+	Root     string   // the original's repository
+	Dir      string   // this module's folder for the runs' files
+	ID       string   // this run's id, for its files
+	Manifest *core.Manifest
+	Shown    string    // the command as the user wrote it
+	Skipped  *[]string // exports the capture cannot wrap, with why
+}
+
+// Capturers are the registered languages' Capturer parts.
+var Capturers = core.NewRegistry[Capturer](core.StepTests, func(l core.Lang, have []core.Lang) string {
+	return fmt.Sprintf("--from-tests captures %s test suites; this unit is %s", core.ShortList(core.InOrder(have)), l.DisplayName())
+})
+
 func runsDir(moduleDir string) string {
 	return filepath.Join(moduleDir, harness.WorkDir, "from-tests")
 }
@@ -176,59 +202,13 @@ func run(moduleDir string, command []string, maxBytes uint64) (*Capture, rawStat
 	var skipped []string
 	shown := strings.Join(command, " ")
 	var state *os.ProcessState
-	switch m.Language {
-	case core.LangTS:
-		r, err := instrumentJS(root, m.Exports, &skipped)
-		if err != nil {
-			return nil, stats, err
-		}
-		cmd.Env = env
-		state, err = process.Status(cmd, process.Tests)
-		if rerr := r.Close(); rerr != nil {
-			fmt.Fprintln(os.Stderr, rerr)
-		}
-		if err != nil {
-			return nil, stats, fmt.Errorf("running `%s`: %w", shown, err)
-		}
-	case core.LangPython:
-		hook := filepath.Join(dir, "hook-"+id)
-		if err := os.MkdirAll(hook, 0o755); err != nil {
-			return nil, stats, err
-		}
-		defer os.RemoveAll(hook)
-		text, err := pythonHook()
-		if err != nil {
-			return nil, stats, err
-		}
-		if err := os.WriteFile(filepath.Join(hook, "sitecustomize.py"), []byte(text), 0o644); err != nil {
-			return nil, stats, err
-		}
-		want := map[string][]string{}
-		for _, e := range m.Exports {
-			path, err := filepath.Abs(filepath.Join(root, e.File))
-			if err != nil {
-				return nil, stats, err
-			}
-			if real, err := filepath.EvalSymlinks(path); err == nil {
-				path = real
-			}
-			want[path] = append(want[path], e.Name)
-		}
-		funcs, err := json.Marshal(want)
-		if err != nil {
-			return nil, stats, err
-		}
-		pythonPath := hook
-		if old := os.Getenv("PYTHONPATH"); old != "" {
-			pythonPath += string(os.PathListSeparator) + old
-		}
-		cmd.Env = append(env, "PYTHONPATH="+pythonPath, envFuncs+"="+string(funcs), "PYTHONDONTWRITEBYTECODE=1")
-		state, err = process.Status(cmd, process.Tests)
-		if err != nil {
-			return nil, stats, fmt.Errorf("running `%s`: %w", shown, err)
-		}
-	default:
-		return nil, stats, fmt.Errorf("--from-tests captures TS/JS and Python test suites; this unit is %s", m.Language.DisplayName())
+	capturer, err := Capturers.For(m.Language, m, moduleDir)
+	if err != nil {
+		return nil, stats, err
+	}
+	state, err = capturer.Run(TestRun{Cmd: cmd, Env: env, Root: root, Dir: dir, ID: id, Manifest: m, Shown: shown, Skipped: &skipped})
+	if err != nil {
+		return nil, stats, err
 	}
 
 	exported := map[string]bool{}
