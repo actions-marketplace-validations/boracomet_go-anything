@@ -6,8 +6,9 @@ The examples were run with `go run` (Go 1.27) in a scratch folder, and the outpu
 what it printed. Where a Python line is shown, it is what Python 3.14 prints for the same input. Back to
 the [README](../README.md).
 
-Nothing here is a check by itself. `gate` (in progress, see [STATUS](STATUS.md)) is what refuses a
-port that falls into one of these, by comparing it with the recorded behavior.
+Nothing here is a check by itself. `gate` is what refuses a port that falls into one of these, by
+comparing it with the recorded behavior; [how it works](how-it-works.md#what-gate-refuses-to-count) lists
+its checks.
 
 ## Regular expressions: `\d`, `\w`, `\b` are ASCII in Go
 
@@ -311,3 +312,143 @@ ValueError: strconv.Atoi: parsing "12a": invalid syntax
 
 A `panic` stands in for an error only where the source cannot fail. Mark that line
 `// INFALLIBLE: <why>` (see [how it works](how-it-works.md#what-gate-refuses-to-count)); without the mark it is a finding.
+
+## Found by the two demos and by CI
+
+The two demo ports ([examples](examples.md)) and the first runs of CI found the four traps below. Each
+example was run on the machine described in [STATUS](STATUS.md) on 2026-12-03.
+
+### A port's answer can depend on the Go toolchain
+
+Go's `unicode` package carries the Unicode tables of its release, and so does Python's `unicodedata`. A
+character assigned in a later Unicode version is a letter in one toolchain and not in another.
+
+```go
+package main
+
+import (
+	"fmt"
+	"unicode"
+)
+
+func main() {
+	// U+088F is an Arabic letter first assigned in Unicode 17.0.
+	r := '\u088F'
+	fmt.Println("unicode.Version:", unicode.Version, " IsLetter(U+088F):", unicode.IsLetter(r))
+}
+```
+
+```text
+go 1.25.0:  unicode.Version: 15.0.0  IsLetter(U+088F): false
+go 1.26.0:  unicode.Version: 15.0.0  IsLetter(U+088F): false
+go 1.27.4:  unicode.Version: 17.0.0  IsLetter(U+088F): true
+python 3.14.7: "\u088f".isalpha() is False (unicodedata 16.0.0)
+```
+
+The `py-textkit` demo's `isidentifier` depends on these tables. The first CI run, on an older Go than
+the port was written with, found the one recorded case where it matters: a zero width non-joiner inside a
+key, allowed in identifiers since Unicode 15.1. The port now spells that rule out. A character added to
+Unicode after the toolchain's tables would still be judged differently, so a case that depends on the
+tables needs the toolchain it was recorded on. The Go toolchains checked here are the ones in the module
+cache of this machine; the release that CI uses is the one in its workflow.
+
+### strconv rounds a tie to even; JavaScript's toFixed rounds it up
+
+```go
+package main
+
+import (
+	"fmt"
+	"strconv"
+)
+
+func main() {
+	for _, x := range []float64{0.5, 1.5, 2.5} {
+		fmt.Println("Go FormatFloat(x, 'f', 0, 64):", x, strconv.FormatFloat(x, 'f', 0, 64))
+	}
+}
+```
+
+```text
+Go FormatFloat(x, 'f', 0, 64): 0.5 0
+Go FormatFloat(x, 'f', 0, 64): 1.5 2
+Go FormatFloat(x, 'f', 0, 64): 2.5 2
+```
+
+```js
+for (const x of [0.5, 1.5, 2.5]) console.log("JS toFixed(0):", x, x.toFixed(0));
+```
+
+```text
+JS toFixed(0): 0.5 1
+JS toFixed(0): 1.5 2
+JS toFixed(0): 2.5 3
+```
+
+For an exact tie (`2.5`), Go's `strconv` and `%.0f` give the even neighbour and JavaScript's `toFixed`
+gives the larger. The `ts-textkit` port writes `toFixed` by hand, with exact fractions. The same goes for
+`Math.round`: `Math.round(-2.5)` is -2 in JavaScript, and Go's `math.Round(-2.5)` is -3.
+
+### A Go float64 cannot tell an int from a float
+
+Python keeps `1234567` and `1234567.0` apart, and so does its formatting. A Go `float64` holds only the
+value.
+
+```go
+package main
+
+import (
+	"fmt"
+	"strconv"
+)
+
+func main() {
+	// A Python int and a Python float with the same value.
+	var asInt float64 = 1234567
+	asFloat := 1234567.0
+	fmt.Println("same float64:", asInt == asFloat)
+	fmt.Println("Go prints:", strconv.FormatFloat(asInt, 'g', -1, 64), strconv.FormatFloat(asFloat, 'g', -1, 64))
+}
+```
+
+```text
+same float64: true
+Go prints: 1.234567e+06 1.234567e+06
+```
+
+```python
+print("Python prints:", str(1234567), str(1234567.0))
+```
+
+```text
+Python prints: 1234567 1234567.0
+```
+
+The plugin typed `format_number`'s `value` as a number. The `py-textkit` demo's README gives the reason it
+overrides that: a Go `float64` cannot tell `1234567` from `1234567.0`, and Python formats the two
+differently, so `exports.json` hands every parameter over as a JSON value and the port reads the type itself. Check a port for this whenever a Python
+function formats its argument: the same number can be two different Python values.
+
+### gate needs a Go at least as new as the port's go line
+
+`gate` type-checks the port, so go-anything has to run on a Go at least as new as the `go` line of the port
+module's `go.mod`. A module that asks for a newer Go than the tool was built with fails the `panics` check,
+which says so. The error from the toolchain itself looks like this:
+
+```go
+// go.mod: module example.com/gover, go 1.27.0
+package main
+
+import "fmt"
+
+func main() { fmt.Println("hello") }
+```
+
+```text
+GOTOOLCHAIN=local go build (go 1.25.0): go: go.mod requires go >= 1.27.0 (running go 1.25.0; GOTOOLCHAIN=local)
+GOTOOLCHAIN=local go build (go 1.27.4): builds, exit 0
+```
+
+The demos pin `golang.org/x/text` to a version that needs Go 1.25, the oldest Go this repository supports.
+CI's first run found a port module whose `go.mod` asked for a newer Go than the tool was built with. STATUS
+records it as fixed; [install](install.md#what-the-machine-needs) says what to check.
