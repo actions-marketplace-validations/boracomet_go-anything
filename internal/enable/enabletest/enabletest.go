@@ -20,8 +20,7 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/harness"
 
-	_ "github.com/boracomet/go-anything/internal/lang/python"
-	_ "github.com/boracomet/go-anything/internal/lang/ts"
+	_ "github.com/boracomet/go-anything/internal/languages"
 )
 
 // The fixtures are real: an original in a scratch repository, bridged with the language plugin,
