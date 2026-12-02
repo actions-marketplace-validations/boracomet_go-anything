@@ -141,7 +141,8 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 			original.WriteByte('\n')
 		}
 	}
-	add(sizeCheck(files, m, sources, srcErr))
+	repoRoot, _ := m.OriginalRoot(moduleDir)
+	add(sizeCheck(files, m, sources, srcErr, repoRoot, &out.Notes))
 	if haveCases && casesErr == nil {
 		add(literalsCheck(files, cases, original.String()))
 	}
@@ -150,7 +151,7 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 	add(testsCheck(files, base))
 	raised, raiseErr := deps.Original.RaiseSites(m, moduleDir)
 	add(errorCasesCheck(raised, raiseErr, m.Language, cases))
-	add(panicsCheck(files, failingExports(m, raised, cases)))
+	add(panicsCheck(moduleDir, files, failingExports(m, raised, cases)))
 	if base == nil && passedBefore(moduleDir, m.ModuleName) {
 		out.Notes = append(out.Notes, "the tests baseline is missing although this module passed gate before: tests or assertions removed since then are not noticed")
 	}
