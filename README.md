@@ -1,4 +1,10 @@
-# go-anything
+<p align="center">
+  <img src="docs/assets/gondalf.png" width="220" alt="Gondalf, the go-anything mascot: a Go gopher in a wizard's hat and robe, holding a staff">
+</p>
+
+<h1 align="center">go-anything</h1>
+
+<p align="center"><i>"You shall not pass... until <code>gate</code> does."</i><br>Gondalf the Gopher</p>
 
 go-anything is a Go port of [rust-anything](https://github.com/erkamyaman/rust-anything) by
 Erkam Yaman. It keeps the same commands, the same loop and the same definition of done, with Go as
@@ -98,6 +104,10 @@ scheduled for.
 | `go-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Port a whole CLI or server | planned (M4) |
 | `go-anything obligations <repo>` | What the original offers, and what still blocks `app lift` | planned (M4) |
 | `go-anything package` | Release builds and packages | planned (M6) |
+
+## Mascot
+
+Gondalf the Gopher guards the gate: a port that does not match the original does not get through. He is based on the Go gopher, designed by Renee French and licensed under [CC BY 4.0](https://go.dev/blog/gopher).
 
 ## License
 
