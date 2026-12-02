@@ -135,3 +135,41 @@ func TestAToolThatCannotStartFailsItsCheckWithAnInstallHint(t *testing.T) {
 		t.Errorf("%+v", seen[0])
 	}
 }
+
+// The bridge's convention is an error text of "Class: message", and a plain JavaScript Error has
+// the class `Error`: a port that follows it must not fail staticcheck's ST1005, while every other
+// finding still fails.
+func TestStaticcheckLeavesOutST1005ButKeepsEveryOtherFinding(t *testing.T) {
+	if !(ExecRunner{}).Has("staticcheck") {
+		t.Skip("staticcheck is not installed (go install honnef.co/go/tools/cmd/staticcheck@latest): the ST1005 exception cannot be tested")
+	}
+	_, mod := newPort(t)
+	replace(t, mod, "port/port.go", `errors.New("ValueError: text must not be empty")`, `errors.New("Error: boom")`)
+	var seen []Check
+	toolChecks(t.Context(), ExecRunner{}, mod, new([]string), func(c Check) { seen = append(seen, c) })
+	find := func(name string) Check {
+		for _, c := range seen {
+			if c.Name == name {
+				return c
+			}
+		}
+		t.Fatalf("no check %s", name)
+		return Check{}
+	}
+	if c := find("staticcheck"); c.Status != Pass {
+		t.Errorf("a port with errors.New(\"Error: boom\") failed staticcheck: %s", c.Detail)
+	}
+	// Without the exception the same port is refused, so the test is about the flag.
+	out, err := ExecRunner{}.Run(t.Context(), mod, nil, "staticcheck", "./...")
+	if err == nil || !strings.Contains(string(out), "ST1005") {
+		t.Fatalf("plain staticcheck does not flag the capitalized error (%v): %s", err, out)
+	}
+	// Any other finding still fails: an unused function (U1000) and a useless comparison (SA4000).
+	writeFile(t, filepath.Join(mod, "port", "finding.go"), "package port\n\nfunc unused() {}\n\nfunc same(x int) bool { return x == x }\n")
+	seen = nil
+	toolChecks(t.Context(), ExecRunner{}, mod, new([]string), func(c Check) { seen = append(seen, c) })
+	c := find("staticcheck")
+	if c.Status != Fail || !strings.Contains(c.Detail, "SA4000") || strings.Contains(c.Detail, "ST1005") {
+		t.Errorf("a real finding: %+v", c)
+	}
+}

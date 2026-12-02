@@ -104,7 +104,13 @@ func toolChecks(ctx context.Context, r Runner, moduleDir string, notes *[]string
 		add(Check{Name: "go vet", Status: Fail, Detail: vetDetail(out, err), Fix: "go vet ./... in " + moduleDir + ", then fix each finding"})
 	}
 	if r.Has("staticcheck") {
-		out, err = run("staticcheck", "./...")
+		// Every check staticcheck runs by default (and whatever the module's staticcheck.conf says),
+		// except ST1005, "error strings should not be capitalized". The bridge's convention is that
+		// a port returns an error whose text is "Class: message", and a plain JavaScript Error has
+		// the class `Error`: `errors.New("Error: boom")` is a correct port, and ST1005 would fail
+		// it (it lets `RangeError: ...` through, but not a class that is one capitalized word).
+		// The convention is the tool's, so the tool does not fail a port for following it.
+		out, err = run("staticcheck", "-checks", "inherit,-ST1005", "./...")
 		if err == nil {
 			add(pass("staticcheck", "no findings"))
 		} else {
