@@ -346,3 +346,35 @@ func tolPtr(f float64) *float64 {
 	}
 	return &f
 }
+
+// SaveRecordedFrom writes recorded-from.json for the recording as it stands: the fingerprint of
+// the original, the hash and count of the recorded lines, the comparison settings. It is what
+// `record` does at its end, for the callers that make a recording without `record` (selftest's
+// built-in original, the tests of the checks). A nil orig reads the original with tree-sitter.
+func SaveRecordedFrom(moduleDir string, orig Original) error {
+	if orig == nil {
+		orig = SourceOriginal{}
+	}
+	m, err := core.ReadManifest(moduleDir)
+	if err != nil {
+		return err
+	}
+	hash, files, err := orig.Fingerprint(m, moduleDir)
+	if err != nil {
+		return err
+	}
+	data, err := os.ReadFile(filepath.Join(moduleDir, core.CasesFile))
+	if err != nil {
+		return err
+	}
+	lines := recordingLines(string(data))
+	saved := map[string]any{
+		"unit": m.Unit, "files": files, "fingerprint": hash,
+		"loosened":   map[string]any{"float_tolerance": tolPtr(m.FloatTolerance), "ignore_key_order": m.IgnoreKeyOrder, "messages": m.Messages},
+		"cases":      len(lines),
+		"cases_hash": casesHash(lines, len(lines)),
+		"generated":  len(lines),
+		"dropped":    0,
+	}
+	return writeJSON(filepath.Join(moduleDir, core.RecordedFromFile), saved)
+}

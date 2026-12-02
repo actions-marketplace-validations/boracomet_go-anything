@@ -82,7 +82,9 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 		return nil, err
 	}
 	out := &Outcome{Schema: Schema, Version: opts.Version, Module: m.ModuleName, Notes: []string{}}
+	rel := relativizer(moduleDir, m)
 	add := func(c Check) {
+		c.Detail, c.Fix = rel(c.Detail), rel(c.Fix)
 		out.Checks = append(out.Checks, c)
 		if opts.OnCheck != nil {
 			opts.OnCheck(c)
@@ -224,6 +226,9 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 			out.Passed = false
 			out.Failed = append(out.Failed, c.Name)
 		}
+	}
+	for i := range out.Notes {
+		out.Notes[i] = rel(out.Notes[i])
 	}
 	if !opts.NoAudit {
 		if out.Passed {
@@ -374,4 +379,28 @@ func fixFor(name, moduleDir string) string {
 		return "export the missing functions from " + core.PortFile + ", then build again"
 	}
 	return ""
+}
+
+// relativizer writes paths relative to the repository in what the report says, so a verdict reads
+// the same on every machine and the audit log never holds an absolute path.
+func relativizer(moduleDir string, m *core.Manifest) func(string) string {
+	var prefixes []string
+	add := func(p string) {
+		p += string(os.PathSeparator)
+		if p != string(os.PathSeparator) && !contains(prefixes, p) {
+			prefixes = append(prefixes, p)
+		}
+	}
+	if root, err := m.OriginalRoot(moduleDir); err == nil {
+		add(root)
+		if real, err := filepath.EvalSymlinks(root); err == nil {
+			add(real)
+		}
+	}
+	return func(s string) string {
+		for _, p := range prefixes {
+			s = strings.ReplaceAll(s, p, "")
+		}
+		return s
+	}
 }

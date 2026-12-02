@@ -24,7 +24,10 @@ var (
 // judged by its syntax alone. Keys are `file:line:column`.
 type callTypes struct {
 	returnsError map[string]bool
-	known        map[string]bool
+	// neverFails holds the calls whose error is documented as always nil: fmt.Println, a write to
+	// a strings.Builder or bytes.Buffer. They are not unchecked errors.
+	neverFails map[string]bool
+	known      map[string]bool
 	// problem is why the types could not be read at all, when they could not.
 	problem string
 }
@@ -40,7 +43,7 @@ func callKey(f *goFile, pos token.Pos) string {
 func typeCalls(files []*goFile) *callTypes {
 	srcMu.Lock()
 	defer srcMu.Unlock()
-	ct := &callTypes{returnsError: map[string]bool{}, known: map[string]bool{}}
+	ct := &callTypes{returnsError: map[string]bool{}, neverFails: map[string]bool{}, known: map[string]bool{}}
 	byDir := map[string][]*goFile{}
 	var dirs []string
 	for _, f := range files {
@@ -68,7 +71,7 @@ func typeCalls(files []*goFile) *callTypes {
 		if len(parsed) == 0 {
 			continue
 		}
-		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
+		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Uses: map[*ast.Ident]types.Object{}}
 		conf := types.Config{Importer: srcImporter, Error: func(error) {}, FakeImportC: true}
 		_, _ = conf.Check(parsed[0].Name.Name, srcFset, parsed, info)
 		for pf, gf := range byParsed {
@@ -94,6 +97,9 @@ func typeCalls(files []*goFile) *callTypes {
 				}
 				if types.Identical(last, errType) {
 					ct.returnsError[key] = true
+					if fn := calledFunc(info, call); fn != nil && neverFailing[fn.FullName()] {
+						ct.neverFails[key] = true
+					}
 				}
 				return true
 			})
@@ -103,4 +109,28 @@ func typeCalls(files []*goFile) *callTypes {
 		ct.problem = "the port's types could not be resolved"
 	}
 	return ct
+}
+
+// neverFailing are the functions whose error result is always nil, so that checking it is noise:
+// the ones errcheck leaves out by default.
+var neverFailing = map[string]bool{
+	"fmt.Print": true, "fmt.Printf": true, "fmt.Println": true,
+	"(*strings.Builder).Write": true, "(*strings.Builder).WriteByte": true, "(*strings.Builder).WriteRune": true, "(*strings.Builder).WriteString": true,
+	"(*bytes.Buffer).Write": true, "(*bytes.Buffer).WriteByte": true, "(*bytes.Buffer).WriteRune": true, "(*bytes.Buffer).WriteString": true,
+	"(hash.Hash).Write": true,
+}
+
+// calledFunc is the function a call names, when it names one.
+func calledFunc(info *types.Info, call *ast.CallExpr) *types.Func {
+	var id *ast.Ident
+	switch fun := call.Fun.(type) {
+	case *ast.Ident:
+		id = fun
+	case *ast.SelectorExpr:
+		id = fun.Sel
+	default:
+		return nil
+	}
+	fn, _ := info.Uses[id].(*types.Func)
+	return fn
 }

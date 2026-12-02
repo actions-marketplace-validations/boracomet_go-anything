@@ -392,11 +392,16 @@ func TestDroppedErrorsOfEveryShapeAreFound(t *testing.T) {
 	writeFile(t, filepath.Join(mod, "port", "drop.go"), `package port
 
 import (
+	"fmt"
 	"os"
 	"strconv"
+	"strings"
 )
 
 func Shout2(s string) (string, error) {
+	fmt.Println("an error nobody checks, which is fine")
+	var sb strings.Builder
+	sb.WriteString("a write that cannot fail")
 	n, _ := strconv.Atoi(s)
 	_ = os.Remove("x")
 	os.Setenv("A", "B")

@@ -2,7 +2,6 @@ package gate
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
@@ -96,23 +95,9 @@ func replace(t *testing.T, mod, rel, old, new string) {
 // tampering.
 func rerecord(t *testing.T, mod string) {
 	t.Helper()
-	m, err := core.ReadManifest(mod)
-	if err != nil {
+	if err := SaveRecordedFrom(mod, nil); err != nil {
 		t.Fatal(err)
 	}
-	hash, files, err := SourceOriginal{}.Fingerprint(m, mod)
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := recordingLines(readFile(t, filepath.Join(mod, core.CasesFile)))
-	saved := map[string]any{
-		"unit": m.Unit, "files": files, "fingerprint": hash,
-		"loosened": map[string]any{"float_tolerance": nil, "ignore_key_order": false, "messages": false},
-		"cases":    len(lines), "cases_hash": casesHash(lines, len(lines)),
-		"generated": len(lines), "dropped": 0,
-	}
-	data, _ := json.MarshalIndent(saved, "", "  ")
-	writeFile(t, filepath.Join(mod, core.RecordedFromFile), string(data)+"\n")
 }
 
 // TestRegenerateFixtureRecording rewrites the fixture's recorded-from.json after the original or

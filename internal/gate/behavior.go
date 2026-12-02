@@ -15,7 +15,7 @@ import (
 // harnessMissing is the line a check that needs the two sides run says when the harness is not
 // there: never a pass, never a silent skip.
 func harnessMissing(what string, err error) string {
-	return fmt.Sprintf("the record and diff harness is missing, so %s did not run: %v", what, err)
+	return fmt.Sprintf("the record and diff harness is missing, so %s: %v", what, err)
 }
 
 const harnessFix = "install the harness (`internal/harness` registers itself with core.SetHarness), then run gate again"

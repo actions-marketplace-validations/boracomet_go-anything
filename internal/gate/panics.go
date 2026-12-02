@@ -116,7 +116,7 @@ func panicSites(files []*goFile, failing map[string]bool, ct *callTypes) (sites 
 		returnsErr := func(call *ast.CallExpr) bool {
 			key := callKey(f, call.Pos())
 			if ct != nil && ct.known[key] {
-				return ct.returnsError[key]
+				return ct.returnsError[key] && !ct.neverFails[key]
 			}
 			return true // not resolved: a dropped result of a call is read as a dropped error
 		}
@@ -138,7 +138,7 @@ func panicSites(files []*goFile, failing map[string]bool, ct *callTypes) (sites 
 				}
 			case *ast.ExprStmt:
 				// An error nobody looks at: only the type checker can tell a call that returns one.
-				if call, ok := x.X.(*ast.CallExpr); ok && ct != nil && ct.known[callKey(f, call.Pos())] && ct.returnsError[callKey(f, call.Pos())] {
+				if call, ok := x.X.(*ast.CallExpr); ok && ct != nil && ct.known[callKey(f, call.Pos())] && ct.returnsError[callKey(f, call.Pos())] && !ct.neverFails[callKey(f, call.Pos())] {
 					report(x, "an unchecked error")
 				}
 			case *ast.DeferStmt, *ast.GoStmt:

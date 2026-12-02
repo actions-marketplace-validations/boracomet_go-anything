@@ -77,6 +77,10 @@ func TestAFailedGateIsLoggedWithTheChecksThatFailed(t *testing.T) {
 	if strings.Contains(raw, repo) {
 		t.Errorf("the log holds an absolute path:\n%s", raw)
 	}
+	// The report reads the same on every machine: paths are relative to the repository.
+	if text := Text(out); strings.Contains(text, repo) {
+		t.Errorf("the report holds an absolute path:\n%s", text)
+	}
 	// No baseline from a failing run.
 	if _, err := os.Stat(filepath.Join(mod, baselineFile)); !os.IsNotExist(err) {
 		t.Error("a failing gate saved a baseline")
