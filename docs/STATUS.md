@@ -24,6 +24,11 @@ The full plan, with the reference modules each milestone ports, is in [PLAN.md](
 | --- | --- |
 | `doctor` | Works. The M1 subset: Go 1.25 or newer, gofmt, a working C compiler for cgo, python3, node, and staticcheck and govulncheck as optional. Exits non-zero only when a required check fails. |
 | `rules <repo>` and `rules <repo> --add "<rule>"` | Works. Reads and appends `go/RULES.md`, with the file format of rust-anything's `rules.rs`. Two adds at once keep both rules on unix; the lock is not taken on Windows yet. |
+| `analyze <repo>` | Works for Python and TS/JS. Units, waves, readiness, priority, "start here", the risks with `file:line`, as Markdown and as `--json` (schema `go-anything/analyze@1`). `--whole-app` is not built. |
+| `bridge <repo> <unit>` | Works for Python and TS/JS functions. Reads the unit's exports through the language plugin and writes the port module: `go.mod`, `go-anything.json`, stubs in `port/port.go`, the generated `main.go`, `wire.go` and `goany/goany.go`, and the wrapper the original's callers load. Classes, generators, callables and `**kwargs` stay in the original, each with its reason. |
+| `build <module>` | Works. Builds the C shared library into `build/`. |
+| `record <module>` | Works for Python and TS/JS functions. Runs the original on generated inputs, the semantic traps and `--inputs`, and writes `cases.jsonl` with the arguments after the call and what was printed. |
+| `diff <module>` | Works for Python and TS/JS functions. Replays every recorded case through the wrapper and reports where each first differs; exits 1 when any case differs. |
 | `gate <module>` | Works against the real bridge and harness for Python and TS/JS. Runs gofmt, go vet, staticcheck (when installed), go test, the unsafe audit, nothing unported, size, the cheat guard (`literals`), `runtime`, `spawns`, the tests baseline, a recorded failing case per error path, no panic or dropped error where the original returns an error, build, API, behavior, held-out inputs, the recording checks (stale, altered, missing `recorded-from.json`, shrunk, dropped) and accepted diffs. What `bridge` generates (`main.go`, `wire.go`, `goany/goany.go`) is left out of the checks about the port's own code, and a changed copy of it fails `generated`. A missing go.sum and govulncheck findings only warn. |
 | `selftest` | Works. Bridges a built-in original (Python, TS/JS) with the language plugin and `bridge.Scaffold`, records it with the real `record`, plants the reference's 17 bugs and runs each through the real build, `diff` and `gate`. A language whose toolchain is missing is listed as not run. |
 | `log <repo>` | Works. Reads `go/audit.jsonl`, with `--json`; every `gate` appends a line. |
@@ -31,8 +36,10 @@ The full plan, with the reference modules each milestone ports, is in [PLAN.md](
 | `internal/syntax` | Skeleton (M0). tree-sitter wrapper. Its tests run under `go test ./...`. |
 
 Every other command is not built and not registered yet: running it gives the unknown-command error
-from the command line. The commands that M1 adds are `analyze`, `bridge`, `build`, `record`, `diff`,
-`gate`, `selftest` and `log`.
+from the command line.
+
+No port of real code someone else wrote has been made with go-anything yet. Everything above was
+run on this repository's own small fixtures, so no language is "verified" in the README's sense.
 
 ## How it was checked
 
@@ -63,17 +70,31 @@ On 2026-12-02, on the same machine, on branch `claude/m1-gate-bdb900` after merg
 - The gate tests scaffold a Python original with `bridge.Scaffold`, record it, build it and require
   `gate` to pass every check with the real harness, then fail each of 13 planted cheats.
 
+On 2026-12-02, on the same machine, with the four M1 areas merged:
+
+- `go-anything analyze` printed a plan for the Python fixture (`testdata/fixtures/analyze/python`)
+  and for the TS/JS fixture (`testdata/fixtures/analyze/mini`), and `--json` printed the
+  `go-anything/analyze@1` report.
+- On a copy of the Python fixture: `bridge . src/textkit/` wrote the port module through the real
+  Python plugin (6 functions to port, 5 exports kept in the original with their reasons); `record`
+  wrote 1,253 cases; `build` produced the shared library; `diff` on the unported stubs reported
+  1,253 of 1,253 cases differing and exited 1; `gate` on the same stubs failed and exited 1.
+- The harness tests (`go test ./internal/harness`) bridge, record, port, build and diff a Python
+  and a TS/JS fixture: a correct port matches every case, and each planted wrong port is refused.
+
 Not checked yet: the CI workflow in `.github/workflows/ci.yml` has been written but has not run on
 GitHub. Nothing in this file has been checked on Linux.
 
 ## Not yet
 
-These are the reference modules of M1 that go-anything has not ported yet, from
-`PLAN.md`'s M1 row, and the commands they serve:
+What the M1 areas leave out, with the reference module each comes from:
 
-- `analyze`, `risks`, `walk`, `lang/python`, `ts/*`: the analyze area (`analyze`).
-- `bridge`, `codegen`, `codegen_py`: the bridge area (`bridge`, `build`).
-- `harness`, `harness_py`, `recording`, `mismatch`: the harness area (`record`, `diff`).
+- `analyze`: `--whole-app` (`whole_app`), and the nine other source languages (`lang/*`).
+- `bridge`, `build`, `record`, `diff`: classes and methods, batches (`codegen_batch*`), the binary
+  wire (`wire`), `refresh`, `record --from-tests` (`from_tests`), `--pin-clock` (`pin`),
+  `--sandbox` (`process`), Android (`android*`) and the wasm bridge.
+- `selftest`: one planted bug is not caught in either language, a port that prints extra output
+  (`prints-extra-output`). `selftest` lists it as a known gap and still exits 0.
 - `gate`, `selftest`, `audit`: ported, see above. Not in them yet: `--accept-dropped`, size decisions
   with ADRs, the `coverage` check, `batch_check`, anything about classes, the import closure in the
   recording's fingerprint (`recording.Fingerprint` does not follow it yet), and the `--node-arg` flag.
@@ -84,5 +105,5 @@ Later milestones, not M1: classes and methods, `--from-tests`, `--pin-clock`, sa
 batches, and the binary wire for structured values (the JSON wire comes first). Each is in
 [PLAN.md](../PLAN.md#milestones) under the milestone that owns it.
 
-The evals that check the first two ports end to end (`evals/py-textkit`, `evals/ts-textkit`) come
-after the four M1 areas are merged. They do not exist yet.
+The evals that check the first two ports end to end (`evals/py-textkit`, `evals/ts-textkit`) do
+not exist yet. They are the next step of M1, and M1 stays "in progress" until they have run.
