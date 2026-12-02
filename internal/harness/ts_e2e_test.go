@@ -14,6 +14,9 @@ import (
 
 // tsExports is what the TS plugin reads from testdata/fixtures/port/ts/src, written by hand
 // until that plugin is merged.
+// extendsError is the blocker the TS plugin gives `class EmptyError extends Error`.
+var extendsError = "extends another class"
+
 func tsExports() *core.UnitExports {
 	text, nums, effects := "src/text.ts", "src/nums.ts", "src/effects.ts"
 	p := func(name, ts string) core.Param { return core.Param{Name: name, TSType: ts} }
@@ -30,7 +33,7 @@ func tsExports() *core.UnitExports {
 			{Name: "divide", File: effects, Line: 15, Returns: "number", Params: []core.Param{p("a", "number"), p("b", "number")}},
 			{Name: "first", File: effects, Line: 27, Returns: "string", Params: []core.Param{p("xs", "string[]")}},
 		},
-		Classes: []core.Class{{Name: "EmptyError", File: effects, Line: 21}},
+		Classes: []core.Class{{Name: "EmptyError", File: effects, Line: 21, Blocker: &extendsError}},
 		Kept:    []core.Kept{{Name: "initials", File: text, Line: 5, Reason: "returns the first UTF-16 unit of each word, which may be half a surrogate pair"}},
 	}
 }

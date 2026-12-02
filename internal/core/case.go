@@ -21,6 +21,13 @@ import (
 // Values JSON cannot express travel as markers: {"$undefined":true}, {"$num":"NaN"},
 // {"$num":"Infinity"}, {"$num":"-Infinity"}, {"$num":"-0"}, {"$utf16":[...]} for a string with a
 // lone surrogate. docs/wire.md lists them all.
+//
+// A class scenario is a line of its own: construct, then call methods in turn, with what each
+// step answered (the constructor's step is `{"ok": true}` when it did not throw):
+//
+//	{"class":"Stack","ctor":[2],"calls":[{"args":["a"],"method":"push"}],"results":[{"ok":true},{"ok":1}]}
+//
+// Such a line has Class, Ctor, Calls and Results set, and no Fn, OK or Error.
 type Case struct {
 	Fn     string
 	Args   []jsonv.Value
@@ -38,6 +45,15 @@ type Case struct {
 	KwargsAfter *jsonv.Value
 	Stdout      *string // what it wrote to standard output
 	Post        bool    // the line was recorded with post-call state
+
+	// Class names the class of a scenario line; "" for a function's line.
+	Class string
+	Ctor  []jsonv.Value // the constructor's arguments
+	// Calls are the method calls after the constructor, each {"args": [..], "method": name}.
+	Calls []jsonv.Value
+	// Results are what each step answered, the constructor first: {"ok": ..} or {"error": ..}
+	// (TS/JS with "error_type").
+	Results []jsonv.Value
 
 	// Extra holds members this version does not know, in order, so rewriting a recording made
 	// by a newer version loses nothing.
@@ -65,6 +81,9 @@ func ParseCase(line []byte) (Case, error) {
 	}
 	if v.Kind() != jsonv.Object {
 		return Case{}, fmt.Errorf("a case is a JSON object, got %s", v.Kind())
+	}
+	if _, ok := v.Get("class"); ok {
+		return parseScenario(v)
 	}
 	var c Case
 	var hasFn bool
@@ -119,10 +138,96 @@ func ParseCase(line []byte) (Case, error) {
 	return c, nil
 }
 
+// parseScenario reads a class scenario line.
+func parseScenario(v jsonv.Value) (Case, error) {
+	var c Case
+	seen := map[string]bool{}
+	for _, m := range v.Members() {
+		val := m.Value
+		switch m.Key {
+		case "class":
+			if val.Kind() != jsonv.String || val.Str() == "" {
+				return Case{}, fmt.Errorf(`"class" is the name of a class`)
+			}
+			c.Class = val.Str()
+		case "ctor", "calls", "results":
+			if val.Kind() != jsonv.Array {
+				return Case{}, fmt.Errorf(`%q is an array, got %s`, m.Key, val.Kind())
+			}
+			items := val.Items()
+			if items == nil {
+				items = []jsonv.Value{}
+			}
+			switch m.Key {
+			case "ctor":
+				c.Ctor = items
+			case "calls":
+				c.Calls = items
+			default:
+				c.Results = items
+			}
+		default:
+			c.Extra = append(c.Extra, m)
+			continue
+		}
+		seen[m.Key] = true
+	}
+	for _, k := range []string{"ctor", "calls", "results"} {
+		if !seen[k] {
+			return Case{}, fmt.Errorf(`a class scenario needs %q`, k)
+		}
+	}
+	for i, call := range c.Calls {
+		name, _ := call.Get("method")
+		args, ok := call.Get("args")
+		if call.Kind() != jsonv.Object || name.Kind() != jsonv.String || name.Str() == "" || !ok || args.Kind() != jsonv.Array {
+			return Case{}, fmt.Errorf(`"calls"[%d] is {"method": name, "args": [..]}`, i)
+		}
+	}
+	if len(c.Results) == 0 || len(c.Results) > len(c.Calls)+1 {
+		return Case{}, fmt.Errorf(`"results" has one step for the constructor and one per call that ran: %d for %d calls`, len(c.Results), len(c.Calls))
+	}
+	for i, r := range c.Results {
+		_, ok := r.Get("ok")
+		_, failed := r.Get("error")
+		if r.Kind() != jsonv.Object || ok == failed {
+			return Case{}, fmt.Errorf(`"results"[%d] holds exactly one of "ok" and "error"`, i)
+		}
+	}
+	return c, nil
+}
+
+// IsScenario reports a class scenario line.
+func (c Case) IsScenario() bool { return c.Class != "" }
+
+// Name is what the case calls: its function, or its class.
+func (c Case) Name() string {
+	if c.Class != "" {
+		return c.Class
+	}
+	return c.Fn
+}
+
 // Value is the case as a JSON object, members in the order `record` writes them, which is
 // rust-anything's: fn, args, kwargs, ok, error, error_type, post, args_after, kwargs_after,
-// stdout, then members this version does not know.
+// stdout, then members this version does not know. A class scenario is class, ctor, calls,
+// results.
 func (c Case) Value() jsonv.Value {
+	if c.Class != "" {
+		nonNil := func(v []jsonv.Value) []jsonv.Value {
+			if v == nil {
+				return []jsonv.Value{}
+			}
+			return v
+		}
+		members := []jsonv.Member{
+			{Key: "class", Value: jsonv.StringValue(c.Class)},
+			{Key: "ctor", Value: jsonv.ArrayValue(nonNil(c.Ctor)...)},
+			{Key: "calls", Value: jsonv.ArrayValue(nonNil(c.Calls)...)},
+			{Key: "results", Value: jsonv.ArrayValue(nonNil(c.Results)...)},
+		}
+		return jsonv.ObjectValue(append(members, c.Extra...)...)
+	}
 	args := c.Args
 	if args == nil {
 		args = []jsonv.Value{}

@@ -63,4 +63,33 @@ func TestBridgeRecordFlagsThroughTheCommandLine(t *testing.T) {
 	if _, err := runBridgeCLI(t, "diff", dir); err == nil || !strings.Contains(err.Error(), "go-anything build") {
 		t.Fatalf("diff before build: %v", err)
 	}
+	if _, err := runBridgeCLI(t, "record", dir, "--cases", "5", "--allow-dropped", "2", "--node-arg=--no-warnings"); err != nil {
+		t.Fatal(err)
+	}
+
+	// refresh, build, diff and bench on a port.
+	port := "package port\n\nimport \"errors\"\n\nfunc F(n int64) (int64, error) {\n\tif n < 0 {\n\t\treturn 0, errors.New(\"ValueError: negative\")\n\t}\n\treturn n * 2, nil\n}\n"
+	os.WriteFile(filepath.Join(dir, core.PortFile), []byte(port), 0o644)
+	os.WriteFile(filepath.Join(dir, core.KnownDiffsFile), []byte(`{"fn": "f", "when": "int-beyond-i64", "reason": "Python ints are unbounded"}`+"\n"), 0o644)
+	out, err = runBridgeCLI(t, "refresh", dir)
+	if err != nil || !strings.Contains(out, "Regenerated ") || !strings.Contains(out, " for f\n") || strings.Contains(out, "Changed:") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := runBridgeCLI(t, "build", dir); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if out, err := runBridgeCLI(t, "diff", dir); err != nil || !strings.Contains(out, "cases match") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	out, err = runBridgeCLI(t, "bench", dir, "--min-ms", "1", "--json")
+	if err != nil || !strings.Contains(out, `"fn": "f"`) || !strings.Contains(out, `"go_ns": `) || !strings.Contains(out, `"original_ns": `) {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	out, err = runBridgeCLI(t, "bench", dir, "--min-ms", "1")
+	if err != nil || !strings.Contains(out, "orig ns/call   Go ns/call") || !strings.Contains(out, "Timed as callers call it, crossing included.") {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if _, err := runBridgeCLI(t, "bench", dir, "--min-ms", "0"); err == nil || !strings.Contains(err.Error(), "--min-ms") {
+		t.Fatalf("--min-ms 0: %v", err)
+	}
 }

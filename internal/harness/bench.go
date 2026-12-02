@@ -1,0 +1,289 @@
+package harness
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/boracomet/go-anything/internal/codegen"
+	"github.com/boracomet/go-anything/internal/core"
+)
+
+// Bench implements core.Bencher.
+func (Harness) Bench(ctx context.Context, moduleDir string, opts core.BenchOptions) ([]core.BenchRow, error) {
+	return Bench(ctx, moduleDir, opts)
+}
+
+// Bench times the recorded cases on the original and on the Go port, bridge included, as the
+// original's callers call it (rust-anything's `bench`): per function, whole passes over its
+// recorded arguments until MinMs has passed on each side; per class, whole scenarios
+// (construct, then every call). Errors count as calls. A function whose recorded cases do not
+// all match is marked Failing: its time is the cost of failing, not of the work.
+func Bench(ctx context.Context, moduleDir string, opts core.BenchOptions) ([]core.BenchRow, error) {
+	if opts.MinMs < 1 {
+		return nil, errors.New("`--min-ms` must be at least 1")
+	}
+	moduleDir, err := filepath.Abs(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	m, err := core.ReadManifest(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	cases, err := core.ReadCases(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	if len(cases) == 0 {
+		return nil, fmt.Errorf("%s in %s holds no case: run `%s record` first", core.CasesFile, moduleDir, core.Name)
+	}
+	if err := checkBuilt(moduleDir, m); err != nil {
+		return nil, err
+	}
+	// A run that ends early must not leave the previous timings to be read as its own.
+	saved := filepath.Join(moduleDir, BenchFile)
+	if err := os.Remove(saved); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	rows, err := timeCases(ctx, moduleDir, m, cases, opts)
+	if err != nil {
+		return nil, err
+	}
+	// A bench is not a change to the port: the diff it runs only says which rows to trust.
+	d, err := Diff(ctx, moduleDir, core.DiffOptions{NodeArgs: opts.NodeArgs})
+	if err != nil {
+		return nil, err
+	}
+	failing := map[string]bool{}
+	for _, n := range d.Missing {
+		failing[n] = true
+	}
+	for _, s := range d.Mismatches {
+		failing[s.Fn] = true
+	}
+	for i := range rows {
+		rows[i].Failing = failing[strings.TrimPrefix(rows[i].Fn, "class ")]
+	}
+	if rows == nil {
+		rows = []core.BenchRow{}
+	}
+	data, err := json.MarshalIndent(rows, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	if err := writeAtomic(saved, append(data, '\n')); err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+// BenchFile is where `bench` leaves its rows, relative to the port module, for `report`: a JSON
+// array of core.BenchRow (`fn`, `cases`, `original_ns`, `go_ns`, `speedup`, `failing` when
+// set), the same rows `bench --json` prints. rust-anything keeps its timings in
+// `.rust-anything/bench.json`.
+const BenchFile = WorkDir + "/bench.json"
+
+// timeCases runs the driver in its bench mode: one process with the original and the port
+// loaded, one row per function and class.
+func timeCases(ctx context.Context, moduleDir string, m *core.Manifest, cases []core.Case, opts core.BenchOptions) ([]core.BenchRow, error) {
+	root, err := m.OriginalRoot(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	work := filepath.Join(moduleDir, WorkDir)
+	if err := os.MkdirAll(work, 0o755); err != nil {
+		return nil, err
+	}
+	modules, classModules := map[string]string{}, map[string]string{}
+	var sources []string
+	async := []string{}
+	for _, e := range m.Exports {
+		modules[e.Name] = filepath.Join(root, e.File)
+		sources = append(sources, filepath.Join(root, e.File))
+		if e.IsAsync {
+			async = append(async, e.Name)
+		}
+	}
+	for _, c := range m.Classes {
+		classModules[c.Name] = filepath.Join(root, c.File)
+		sources = append(sources, filepath.Join(root, c.File))
+	}
+	var list []map[string]any
+	for _, c := range cases {
+		list = append(list, driverCase(inputOf(c), modules, classModules))
+	}
+	payload, err := json.Marshal(map[string]any{"sources": sources, "cases": list, "async": async})
+	if err != nil {
+		return nil, err
+	}
+	inputsFile := filepath.Join(work, fmt.Sprintf("bench-%d.json", os.Getpid()))
+	if err := os.WriteFile(inputsFile, payload, 0o644); err != nil {
+		return nil, err
+	}
+	defer os.Remove(inputsFile)
+	minMs := strconv.Itoa(opts.MinMs)
+	var name string
+	var args []string
+	switch m.Language {
+	case core.LangPython:
+		driver := filepath.Join(work, "driver.py")
+		if err := writeAtomic(driver, driverPy); err != nil {
+			return nil, err
+		}
+		name = python()
+		args = []string{driver, inputsFile, "bench", filepath.Join(moduleDir, "python"), codegen.LibName(m), minMs}
+	case core.LangTS:
+		driver := filepath.Join(work, "driver.mjs")
+		if err := writeAtomic(driver, driverMjs); err != nil {
+			return nil, err
+		}
+		name = "node"
+		args = append(append([]string(nil), opts.NodeArgs...), driver, inputsFile, "bench", filepath.Join(moduleDir, "index.cjs"), minMs)
+	default:
+		return nil, fmt.Errorf("source language %s: this milestone benches Python and TS/JS", m.Language.DisplayName())
+	}
+	r, w, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir = root
+	cmd.ExtraFiles = []*os.File{w}
+	cmd.Env = append(os.Environ(), "PYTHONHASHSEED=0", "PYTHONDONTWRITEBYTECODE=1", "PYTHONUTF8=1", "NODE_NO_WARNINGS=1")
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Start(); err != nil {
+		r.Close()
+		w.Close()
+		return nil, fmt.Errorf("starting %s: %w", name, err)
+	}
+	w.Close()
+	var line []byte
+	sc := bufio.NewScanner(r)
+	sc.Buffer(nil, 1<<30)
+	for sc.Scan() {
+		line = append(line[:0], sc.Bytes()...)
+	}
+	r.Close()
+	if err := cmd.Wait(); err != nil {
+		return nil, fmt.Errorf("%s %s failed: %v\n%s", name, driverName(args), err, lastLines(stderr.String(), 25))
+	}
+	var out struct {
+		Rows []core.BenchRow `json:"rows"`
+	}
+	if err := json.Unmarshal(line, &out); err != nil {
+		return nil, fmt.Errorf("the bench driver wrote no timings: %v\n%s", err, lastLines(stderr.String(), 25))
+	}
+	return out.Rows, nil
+}
+
+// Verdict is what `bench` concludes: the geometric-mean speedup of the rows that match, and
+// what to do.
+type Verdict struct {
+	Speedup float64  `json:"speedup"`
+	Faster  []string `json:"faster"`
+	Slower  []string `json:"slower"`
+	Advice  string   `json:"advice"`
+	// LeftOut are the rows whose recorded cases do not all match: timed, not counted.
+	LeftOut []string `json:"left_out,omitempty"`
+}
+
+// VerdictOf is rust-anything's `verdict`: faster means at least 1.1x, slower below 0.9x, and
+// between is a tie (timing noise). Rows whose cases do not all match are left out.
+func VerdictOf(rows []core.BenchRow, lang core.Lang) Verdict {
+	var v Verdict
+	var kept []core.BenchRow
+	for _, r := range rows {
+		if r.Failing {
+			v.LeftOut = append(v.LeftOut, r.Fn)
+			continue
+		}
+		kept = append(kept, r)
+		switch {
+		case r.Speedup >= 1.1:
+			v.Faster = append(v.Faster, r.Fn)
+		case r.Speedup < 0.9:
+			v.Slower = append(v.Slower, r.Fn)
+		}
+	}
+	v.Speedup = 1
+	if len(kept) > 0 {
+		sum := 0.0
+		for _, r := range kept {
+			sum += math.Log(math.Max(r.Speedup, 1e-9))
+		}
+		v.Speedup = math.Exp(sum / float64(len(kept)))
+	}
+	slower := strings.Join(v.Slower, ", ")
+	switch {
+	case len(kept) == 0 && len(v.LeftOut) > 0:
+		v.Advice = "Nothing to compare: no function matches all its recorded cases yet. Run `diff`."
+	case len(kept) == 0:
+		v.Advice = "Nothing to compare: record cases that do not throw first."
+	case len(v.Slower) == 0 && len(v.Faster) == len(kept):
+		v.Advice = "Ship it: every function is faster in Go, call included."
+	case len(v.Slower) == 0 && len(kept) == 1:
+		v.Advice = "Ship it: the function is not slower in Go; it ties."
+	case len(v.Slower) == 0:
+		v.Advice = "Ship it: no function is slower in Go; some only tie."
+	case lang == core.LangC && len(v.Slower) == 1:
+		// C links the port directly: there is no crossing to blame.
+		v.Advice = fmt.Sprintf("No call overhead in C: %s is slower as Go code. Profile and optimize it, or keep it in C.", slower)
+	case lang == core.LangC:
+		v.Advice = fmt.Sprintf("No call overhead in C: these are slower as Go code. Profile and optimize them, or keep them in C: %s.", slower)
+	case v.Speedup >= 1.1 && len(v.Slower) == 1:
+		v.Advice = fmt.Sprintf("Ship the faster functions. Keep the slower one in the original (`bridge --keep`) or move its callers to Go too: %s.", slower)
+	case v.Speedup >= 1.1:
+		v.Advice = fmt.Sprintf("Ship the faster functions. Keep the slower ones in the original (`bridge --keep`) or move their callers to Go too: %s.", slower)
+	case len(kept) == 1:
+		v.Advice = "Do not ship this unit for speed: calling across costs more than the work this function does. Port a bigger unit (this function together with its callers), so one call does more work."
+	default:
+		v.Advice = "Do not ship this unit for speed: calling across costs more than the work these functions do. Port a bigger unit (these functions together with their callers), so one call does more work."
+	}
+	return v
+}
+
+// SpeedPhrase is "Nx faster" at or above parity, "Nx slower" below it; within 5% of parity it
+// gets a second decimal, so a port a few percent behind does not read as "1.0x slower".
+func SpeedPhrase(speedup float64) string {
+	if speedup >= 1 {
+		if speedup < 1.05 {
+			return fmt.Sprintf("%.2fx faster", speedup)
+		}
+		return fmt.Sprintf("%.1fx faster", speedup)
+	}
+	slower := 1 / math.Max(speedup, 1e-9)
+	if slower < 1.05 {
+		return fmt.Sprintf("%.2fx slower", slower)
+	}
+	return fmt.Sprintf("%.1fx slower", slower)
+}
+
+// BenchSummary is the lines `bench` prints below its table (rust-anything's
+// `bench_summary_lines`).
+func BenchSummary(rows []core.BenchRow, v Verdict) []string {
+	lines := []string{""}
+	if compared := len(rows) - len(v.LeftOut); compared > 0 {
+		noun := "functions"
+		if compared == 1 {
+			noun = "function"
+		}
+		lines = append(lines, fmt.Sprintf("Timed as callers call it, crossing included. Overall %s (geometric mean); %d of %d %s at least 1.1x faster.",
+			SpeedPhrase(v.Speedup), len(v.Faster), compared, noun))
+	}
+	if len(v.LeftOut) > 0 {
+		lines = append(lines, fmt.Sprintf("Left out of the overall: %s (their recorded cases do not all match, so their time is the cost of failing, not of the work; run `diff`).",
+			strings.Join(v.LeftOut, ", ")))
+	}
+	return append(lines, v.Advice)
+}

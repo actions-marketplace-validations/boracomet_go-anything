@@ -257,3 +257,38 @@ func TestFloatTolerance(t *testing.T) {
 		}
 	}
 }
+
+// A class scenario is located at the step where it first differs: rust-anything's
+// `an_error_against_a_value_is_return_vs_throw`, its scenario half, and what Go adds to it.
+func TestAScenarioIsLocatedAtTheCallWhereItDiffers(t *testing.T) {
+	var o Options
+	at := LocateValue(j(t, `[{"ok":true},{"ok":1},{"ok":2}]`), j(t, `[{"ok":true},{"ok":1},{"ok":5}]`), o)
+	if at.Channel != "call 2" || at.PathText() != "$" || at.Kind != "value" {
+		t.Fatalf("%+v", at)
+	}
+	// A constructor that accepts what the original rejects differs at call 0.
+	at = LocateValue(j(t, `[{"error":"ValueError: capacity must be at least 1"}]`), j(t, `[{"ok":true},{"ok":1}]`), o)
+	if at.Channel != "call 0" || at.Kind != "type" || at.ExpectedType != "throw" || at.ActualType != "return" {
+		t.Fatalf("%+v", at)
+	}
+	// Two errors of another text come second to a step whose value differs.
+	at = LocateValue(j(t, `[{"ok":true},{"error":"E: a"},{"ok":"x"}]`), j(t, `[{"ok":true},{"error":"E: b"},{"ok":"y"}]`), Options{Messages: true})
+	if at.Channel != "call 2" || at.Context == nil {
+		t.Fatalf("%+v", at)
+	}
+	// Agreeing steps, but fewer of them.
+	at = LocateValue(j(t, `[{"ok":true},{"ok":1}]`), j(t, `[{"ok":true}]`), o)
+	if at.Channel != "call 1" || at.Kind != "length" || *at.ExpectedLen != 2 || *at.ActualLen != 1 {
+		t.Fatalf("%+v", at)
+	}
+	// The class is not in the port.
+	at = LocateSteps(j(t, `[{"ok":true}]`), j(t, `{"missing":true}`), o, nil)
+	if at.Channel != "call 0" || at.Kind != "no response" {
+		t.Fatalf("%+v", at)
+	}
+	// The same wrong step in two scenarios is one difference.
+	g := Groups([]Located{{Fn: "Stack", At: at}, {Fn: "Stack", At: at}})
+	if len(g) != 1 || g[0].Cases != 2 || g[0].Label() != "Stack: call 0 (no response)" {
+		t.Fatalf("%+v", g)
+	}
+}

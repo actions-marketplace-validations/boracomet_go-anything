@@ -215,10 +215,10 @@ func TestParseInputs(t *testing.T) {
 	for line, want := range map[string]string{
 		`{"args":[]}`:                        `"fn" is missing`,
 		`{"fn":"g","args":[]}`:               "stays in the original",
-		`{"fn":"h","args":[]}`:               "it has: f",
+		`{"fn":"h","args":[]}`:               "`h` is not an export of this unit (exports: f)",
 		`{"fn":"f","args":{}}`:               `"args" must be an array`,
 		`{"fn":"f","args":[],"kwargs":[]}`:   `"kwargs" must be an object`,
-		`{"class":"C","ctor":[],"calls":[]}`: "later milestone",
+		`{"class":"C","ctor":[],"calls":[]}`: "`C` is not a ported class of this unit, which has no ported classes",
 		`{"fn":"f","args":[NaN]}`:            "record codec",
 	} {
 		if _, err := ParseInputs(m, []byte(line), at); err == nil || !strings.Contains(err.Error(), want) || !strings.HasPrefix(err.Error(), "in.jsonl:1") {
@@ -227,6 +227,84 @@ func TestParseInputs(t *testing.T) {
 	}
 	if _, err := ParseInputs(manifest(core.LangTS), []byte(`{"fn":"f","args":[],"kwargs":{"a":1}}`), at); err == nil || !strings.Contains(err.Error(), "only for Python") {
 		t.Errorf("TS kwargs: %v", err)
+	}
+}
+
+// Ported from rust-anything's tests/recording.rs
+// `record_inputs_says_what_a_kept_function_or_a_class_only_unit_does_have`.
+func TestInputsSayWhatAKeptFunctionOrAClassOnlyUnitDoesHave(t *testing.T) {
+	m := &core.Manifest{Schema: core.ManifestSchema, Root: ".", Unit: "counter.ts", Language: core.LangTS, ModuleName: "counter-go",
+		Classes: []core.Class{{Name: "Counter", File: "counter.ts", Line: 1, Constructor: []core.Param{},
+			Methods: []core.Export{{Name: "inc", Params: params("by", "number"), Returns: "number"}}}},
+		Kept: []core.Kept{{Name: "whisper", File: "counter.ts", Line: 9, Reason: "uses locale"}}}
+	refused := func(line string) string {
+		_, err := ParseInputs(m, []byte(line), func(int) string { return "in" })
+		if err == nil {
+			t.Fatalf("%s was accepted", line)
+		}
+		return strings.TrimPrefix(err.Error(), "in: ")
+	}
+	if got := refused(`{"fn":"whisper","args":["Hi"]}`); got != "`whisper` stays in the original (uses locale), so it is not recorded" {
+		t.Error(got)
+	}
+	unknown := refused(`{"fn":"inc","args":[1]}`)
+	if !strings.Contains(unknown, "classes: Counter") || !strings.Contains(unknown, `"class": name`) || strings.Contains(unknown, "exports:") {
+		t.Error(unknown)
+	}
+	if got := refused(`{"class":"Cnt","ctor":[],"calls":[]}`); got != "`Cnt` is not a ported class of this unit (classes: Counter)" {
+		t.Error(got)
+	}
+	for line, want := range map[string]string{
+		`{"class":"Counter","calls":[]}`:                                     `"ctor" must be an array`,
+		`{"class":"Counter","ctor":[],"calls":{}}`:                           `"calls" must be an array`,
+		`{"class":"Counter","ctor":[],"calls":[{"method":"inc"}]}`:           `"calls"[0] must be {"method": name, "args": [..]}`,
+		`{"class":"Counter","ctor":[],"calls":[{"method":"dec","args":[]}]}`: "`dec` is not a method of Counter (methods: inc)",
+	} {
+		if got := refused(line); !strings.Contains(got, want) {
+			t.Errorf("%s: %s, want %q", line, got, want)
+		}
+	}
+	ins, err := ParseInputs(m, []byte(`{"class":"Counter","ctor":[],"calls":[{"method":"inc","args":[2]}]}`), func(int) string { return "in" })
+	if err != nil || len(ins) != 1 || ins[0].Class != "Counter" || ins[0].Calls[0].String() != `{"args":[2],"method":"inc"}` {
+		t.Fatalf("%v %+v", err, ins)
+	}
+}
+
+func TestScenariosConstructThenCallAndReuseStrings(t *testing.T) {
+	c := core.Class{Name: "LruCache", Constructor: params("capacity", "number"), Methods: []core.Export{
+		{Name: "get", Params: params("key", "string"), Returns: "string | undefined"},
+		{Name: "set", Params: append(params("key", "string"), params("value", "string")...), Returns: "string[]"},
+	}}
+	a, b := Scenarios(c, 50, 0), Scenarios(c, 50, 0)
+	if len(a) != 50 {
+		t.Fatalf("%d scenarios", len(a))
+	}
+	reused := 0
+	for i, sc := range a {
+		if sc.Class != "LruCache" || len(sc.Ctor) != 1 || len(sc.Calls) < 1 || len(sc.Calls) > 12 {
+			t.Fatalf("%+v", sc)
+		}
+		if sc.Value().String() != b[i].Value().String() {
+			t.Fatal("scenarios are not reproducible")
+		}
+		seen := map[string]bool{}
+		for _, call := range sc.Calls {
+			args, _ := call.Get("args")
+			for _, x := range args.Items() {
+				if x.Kind() == jsonv.String {
+					if seen[x.Str()] {
+						reused++
+					}
+					seen[x.Str()] = true
+				}
+			}
+		}
+	}
+	if reused == 0 {
+		t.Error("no scenario calls a method with a string seen earlier in it")
+	}
+	if Scenarios(c, 5, 0x9e37)[0].Value().String() == a[0].Value().String() {
+		t.Error("another salt gave the same scenario")
 	}
 }
 
@@ -325,5 +403,51 @@ func TestRTypeTreatsRecordsAsJSON(t *testing.T) {
 	}
 	if got := paramType(core.Param{Name: "d", TSType: "int", Optional: true, Default: "1"}); got.Kind != codegen.Opt {
 		t.Fatalf("%v", got)
+	}
+}
+
+// Ported from rust-anything's tests/recording.rs `a_changed_helper_makes_the_recording_stale`:
+// the fingerprint covers what the unit imports from the rest of the repository.
+func TestAChangedHelperMakesTheRecordingStale(t *testing.T) {
+	for _, c := range []struct {
+		lang                                        core.Lang
+		unit, unitText, helper, helperText, changed string
+	}{
+		{core.LangPython, "calc.py", "from helper import double\n\n\ndef calc(n: int) -> int:\n    return double(n) + 1\n",
+			"helper.py", "def double(n: int) -> int:\n    return n * 2\n", "def double(n: int) -> int:\n    return n * 3\n"},
+		{core.LangTS, "calc.ts", "import { double } from './helper.ts'\nimport type { T } from './types'\n\nexport function calc(n: number): number {\n  return double(n) + 1\n}\n",
+			"helper.ts", "export function double(n: number): number {\n  return n * 2\n}\n", "export function double(n: number): number {\n  return n * 3\n}\n"},
+	} {
+		root := t.TempDir()
+		write := func(name, text string) {
+			if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		write(c.unit, c.unitText)
+		write(c.helper, c.helperText)
+		write("types.ts", "export type T = number\n")
+		write("other.py", "x = 1\n")
+		moduleDir := filepath.Join(root, "go", "calc-go")
+		if err := os.MkdirAll(moduleDir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		m := &core.Manifest{Schema: core.ManifestSchema, Root: "../..", Unit: c.unit, Language: c.lang, ModuleName: "calc-go"}
+		hash, files, ok := Fingerprint(moduleDir, m)
+		if !ok || files != 2 {
+			t.Fatalf("%s: %d files hashed, want the unit and its helper (a type-only import is erased)", c.lang, files)
+		}
+		if err := SaveRecordedFrom(moduleDir, m, hash, files, RecordedFrom{}); err != nil {
+			t.Fatal(err)
+		}
+		write("other.py", "x = 2\n")
+		write("types.ts", "export type T = string\n")
+		if why := Stale(moduleDir, m); why != "" {
+			t.Errorf("%s: a file the unit does not import made it stale: %s", c.lang, why)
+		}
+		write(c.helper, c.changed)
+		if Stale(moduleDir, m) == "" {
+			t.Errorf("%s: a changed helper left the recording fresh", c.lang)
+		}
 	}
 }

@@ -22,6 +22,36 @@ func TestCaseRoundTrip(t *testing.T) {
 	}
 }
 
+func TestScenarioRoundTrip(t *testing.T) {
+	for _, line := range []string{
+		`{"class":"TextStats","ctor":["a:b"],"calls":[{"args":["x y"],"method":"add"},{"args":[],"method":"stats"}],"results":[{"ok":true},{"ok":2},{"ok":{"words":2,"lines":1}}]}`,
+		`{"class":"LruCache","ctor":[0],"calls":[{"args":[],"method":"keys"}],"results":[{"error":"capacity must be at least 1","error_type":"RangeError"}]}`,
+		`{"class":"Stack","ctor":[],"calls":[],"results":[{"ok":true}],"later":1}`,
+	} {
+		c, err := ParseCase([]byte(line))
+		if err != nil {
+			t.Fatalf("ParseCase(%s): %v", line, err)
+		}
+		if !c.IsScenario() || c.Name() != c.Class || c.Fn != "" {
+			t.Errorf("%s: not read as a scenario: %+v", line, c)
+		}
+		if got := string(c.Line()); got != line {
+			t.Errorf("round trip\n got %s\nwant %s", got, line)
+		}
+	}
+	for _, line := range []string{
+		`{"class":"C","calls":[],"results":[{"ok":true}]}`,
+		`{"class":"C","ctor":[],"calls":[{"method":"m"}],"results":[{"ok":true}]}`,
+		`{"class":"C","ctor":[],"calls":[],"results":[]}`,
+		`{"class":"C","ctor":[],"calls":[],"results":[{"ok":true,"error":"x"}]}`,
+		`{"class":"","ctor":[],"calls":[],"results":[{"ok":true}]}`,
+	} {
+		if _, err := ParseCase([]byte(line)); err == nil {
+			t.Errorf("ParseCase(%s) succeeded", line)
+		}
+	}
+}
+
 func TestCaseErrors(t *testing.T) {
 	for _, line := range []string{
 		`[]`,

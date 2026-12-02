@@ -91,6 +91,9 @@ type DiffOptions struct {
 	FloatTolerance *float64
 	IgnoreKeyOrder *bool
 	Messages       *bool
+	// NodeArgs are extra arguments for node when the original is TS/JS (`--node-arg`, e.g.
+	// `--import=tsx`); Python ignores them.
+	NodeArgs []string
 }
 
 // Mismatch is one recorded case the port answered differently.
@@ -124,6 +127,49 @@ type DiffReport struct {
 // OK reports whether every case matched.
 func (r *DiffReport) OK() bool {
 	return r != nil && len(r.Mismatches) == 0 && r.Matched+r.Known == r.Total
+}
+
+// Bencher is the part of the harness that times a port module (`bench`): the recorded cases on
+// the original and on the Go port, bridge included. The installed Harness implements it; `report`
+// reads the timings through TheBencher. It is an interface of its own so a stand-in Harness need
+// not time anything.
+type Bencher interface {
+	Bench(ctx context.Context, moduleDir string, opts BenchOptions) ([]BenchRow, error)
+}
+
+// BenchOptions are `bench`'s settings.
+type BenchOptions struct {
+	// MinMs is the least time measured per function (or class) and side, in milliseconds.
+	MinMs int
+	// NodeArgs are extra arguments for node (`--node-arg`), for a TS/JS original.
+	NodeArgs []string
+}
+
+// BenchRow is one function's timing: rust-anything's `BenchRow`, with `go_ns` where it has
+// `rust_ns`. A class's row is named `class <Name>` and times whole scenarios.
+type BenchRow struct {
+	Fn         string  `json:"fn"`
+	Cases      int     `json:"cases"`
+	OriginalNs float64 `json:"original_ns"` // nanoseconds per call
+	GoNs       float64 `json:"go_ns"`
+	// Speedup is OriginalNs / GoNs: above 1 means the port is faster, bridge included.
+	Speedup float64 `json:"speedup"`
+	// Failing is set when some recorded cases of this function do not match (or the port lacks
+	// it): its time is the cost of failing, and the verdict leaves it out.
+	Failing bool `json:"failing,omitempty"`
+}
+
+// TheBencher returns the installed harness's Bencher, or ErrNotImplemented.
+func TheBencher() (Bencher, error) {
+	h, err := TheHarness()
+	if err != nil {
+		return nil, err
+	}
+	b, ok := h.(Bencher)
+	if !ok {
+		return nil, fmt.Errorf("timing a port module: %w", ErrNotImplemented)
+	}
+	return b, nil
 }
 
 var (
