@@ -196,6 +196,10 @@ func Tools() []Tool {
 					Description: `Read the unit's exports from this JSON file instead of the language plugin: {"files", "exports", "classes", "kept"}.`},
 				{Name: "keep", Kind: Strings, Flag: "keep",
 					Description: "Exports to keep in the original: `name` or `name: reason`."},
+				{Name: "batch", Kind: Strings, Flag: "batch",
+					Description: "Batch classes, `function:param`: the function runs over many `param` values kept in Go, on all cores, in one call. A `<Function>Index` type in port/port.go replaces the default per-item loop."},
+				{Name: "as_json", Kind: Strings, Flag: "as-json",
+					Description: "Type parameters the app only fills with data (`T` in `paginate<T>(items: T[])`): bridged as JSON values instead of keeping the export in the original."},
 			},
 		},
 		{
@@ -204,7 +208,10 @@ func Tools() []Tool {
 			Description: "Regenerate the port module's cgo side and its wrapper (the Python package or index.cjs) from the " +
 				"signatures in port/port.go, after changing them. A parameter the port now takes by pointer is changed in " +
 				"place and written back to the caller's object. Never touches port/port.go.",
-			Params: []Param{moduleParam()},
+			Params: []Param{moduleParam(),
+				{Name: "batch", Kind: Strings, Flag: "batch",
+					Description: "Batch classes to add, `function:param`: the function runs over many `param` values kept in Go, on all cores, in one call. A `<Function>Index` type in port/port.go replaces the default per-item loop."},
+			},
 		},
 		{
 			Name: "record", Title: "Record original behavior", Command: []string{"record"},

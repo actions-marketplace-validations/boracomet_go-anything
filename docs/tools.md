@@ -31,6 +31,8 @@ Write the port module of one unit, `<root>/go/<unit>-go/`: go.mod, go-anything.j
 | `force` | boolean |  | Write the generated files of an existing port module again (port/port.go is kept). |
 | `exports` | string |  | Read the unit's exports from this JSON file instead of the language plugin: {"files", "exports", "classes", "kept"}. |
 | `keep` | string[] |  | Exports to keep in the original: `name` or `name: reason`. |
+| `batch` | string[] |  | Batch classes, `function:param`: the function runs over many `param` values kept in Go, on all cores, in one call. A `<Function>Index` type in port/port.go replaces the default per-item loop. |
+| `as_json` | string[] |  | Type parameters the app only fills with data (`T` in `paginate<T>(items: T[])`): bridged as JSON values instead of keeping the export in the original. |
 
 ## Regenerate bindings
 
@@ -41,6 +43,7 @@ Regenerate the port module's cgo side and its wrapper (the Python package or ind
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `batch` | string[] |  | Batch classes to add, `function:param`: the function runs over many `param` values kept in Go, on all cores, in one call. A `<Function>Index` type in port/port.go replaces the default per-item loop. |
 
 ## Record original behavior
 
