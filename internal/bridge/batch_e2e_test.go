@@ -235,6 +235,10 @@ assert raised(lambda: g.ScoreBatch(["\ud800"])) == ("TypeError", "argument 'text
 assert raised(lambda: g.PagesBatch([True]))[0] == "TypeError"
 assert g.ScoreBatch([]).run("x") == [] and g.ScoreBatch([]).rank("x", 0) == []
 
+# A parameter named like a local of the wrapper reaches either wire as the caller's value.
+assert g.pair("x", "y") == "x/y"
+assert raised(lambda: g.pair("x", 5)) == ("TypeError", "argument 'r': expected a string, got number")
+
 # Values of every shape still cross, with the answer the JSON wire gives.
 class Thing:
     def __init__(self):
@@ -313,6 +317,10 @@ assert(raised(() => new g.ScoreBatch(['a', 3])) === 'TypeError: ScoreBatch: item
 assert(raised(() => new g.ScoreBatch(['\ud800'])) === "TypeError: argument 'text': the string holds a lone surrogate, which a Go string cannot hold", 'lone surrogate')
 assert(raised(() => new g.PagesBatch(['1'])).startsWith('TypeError'), 'number items')
 assert(new g.ScoreBatch([]).run('x').length === 0, 'no items')
+
+// A parameter named like a global of the wrapper reaches either wire as the caller's value.
+assert(g.pair('x', 'y') === 'x/y', 'pair')
+assert(raised(() => g.pair('x', 5)) === "TypeError: argument 'busy': expected a string, got number", raised(() => g.pair('x', 5)))
 
 // Values of every shape still cross, with the answer the JSON wire gives.
 const show = v => v === undefined ? 'undefined' : typeof v === 'number' ? (Object.is(v, -0) ? '-0' : String(v)) : typeof v === 'bigint' ? v + 'n'

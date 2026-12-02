@@ -189,6 +189,20 @@ const wire = (op, handle) => {
   e.code = 'GO_PANIC'
   throw e
 }
+// A wired call: its answer, or NO_WIRE when the call goes through the JSON wire instead (the
+// arguments do not fit, the library has no binary wire for this wrapper, or a call is encoding).
+const NO_WIRE = Symbol('go-anything: use the JSON wire')
+const viaWire = (index, encode, decode, args) => {
+  if (busy || !wireReady()) return NO_WIRE
+  busy = true
+  try {
+    at = 0
+    if (encode(...args) && wire(index, 0)) return decode === undefined ? undefined : decode()
+  } finally {
+    busy = false
+  }
+  return NO_WIRE
+}
 const need = n => {
   if (at + n <= wIn.length) return
   const grown = new Uint8Array(Math.max(wIn.length * 2, at + n))
@@ -439,21 +453,8 @@ const dec_Slugify = () => {
 
 // Go port of `slugify` (textkit.ts:1).
 function slugify(input) {
-  if (!busy && wireReady()) {
-    busy = true
-    let done = false
-    let out
-    try {
-      at = 0
-      if (enc_Slugify(input) && wire(0, 0)) {
-        out = dec_Slugify()
-        done = true
-      }
-    } finally {
-      busy = false
-    }
-    if (done) return out
-  }
+  const goAnythingAnswer = viaWire(0, enc_Slugify, dec_Slugify, [input])
+  if (goAnythingAnswer !== NO_WIRE) return goAnythingAnswer
   return call("slugify", [input], [])
 }
 exports.slugify = slugify
@@ -474,21 +475,8 @@ const dec_Truncate = () => {
 
 // Go port of `truncate` (textkit.ts:14).
 function truncate(input, max) {
-  if (!busy && wireReady()) {
-    busy = true
-    let done = false
-    let out
-    try {
-      at = 0
-      if (enc_Truncate(input, max) && wire(1, 0)) {
-        out = dec_Truncate()
-        done = true
-      }
-    } finally {
-      busy = false
-    }
-    if (done) return out
-  }
+  const goAnythingAnswer = viaWire(1, enc_Truncate, dec_Truncate, [input, max])
+  if (goAnythingAnswer !== NO_WIRE) return goAnythingAnswer
   return call("truncate", [input, max], [])
 }
 exports.truncate = truncate
@@ -513,21 +501,8 @@ const dec_FormatBytes = () => {
 
 // Go port of `formatBytes` (textkit.ts:31).
 function formatBytes(bytes, decimals) {
-  if (!busy && wireReady()) {
-    busy = true
-    let done = false
-    let out
-    try {
-      at = 0
-      if (enc_FormatBytes(bytes, decimals) && wire(2, 0)) {
-        out = dec_FormatBytes()
-        done = true
-      }
-    } finally {
-      busy = false
-    }
-    if (done) return out
-  }
+  const goAnythingAnswer = viaWire(2, enc_FormatBytes, dec_FormatBytes, [bytes, decimals])
+  if (goAnythingAnswer !== NO_WIRE) return goAnythingAnswer
   return call("formatBytes", [bytes, decimals], [])
 }
 exports.formatBytes = formatBytes
@@ -546,21 +521,8 @@ const dec_ParseDuration = () => {
 
 // Go port of `parseDuration` (textkit.ts:47).
 function parseDuration(text) {
-  if (!busy && wireReady()) {
-    busy = true
-    let done = false
-    let out
-    try {
-      at = 0
-      if (enc_ParseDuration(text) && wire(3, 0)) {
-        out = dec_ParseDuration()
-        done = true
-      }
-    } finally {
-      busy = false
-    }
-    if (done) return out
-  }
+  const goAnythingAnswer = viaWire(3, enc_ParseDuration, dec_ParseDuration, [text])
+  if (goAnythingAnswer !== NO_WIRE) return goAnythingAnswer
   return call("parseDuration", [text], [])
 }
 exports.parseDuration = parseDuration

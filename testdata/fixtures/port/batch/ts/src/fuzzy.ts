@@ -40,3 +40,8 @@ export function pages(total: number, perPage: number): number {
 export function echo(value: unknown): unknown {
   return value;
 }
+
+// Parameters named like the wrapper's own globals.
+export function pair(at: string, busy: string): string {
+  return at + "/" + busy;
+}

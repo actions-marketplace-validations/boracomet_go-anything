@@ -65,3 +65,5 @@ func Pages(total float64, perPage float64) (float64, error) {
 }
 
 func Echo(value goany.Value) (goany.Value, error) { return value, nil }
+
+func Pair(a string, b string) (string, error) { return a + "/" + b, nil }

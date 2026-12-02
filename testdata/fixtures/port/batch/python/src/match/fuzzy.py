@@ -40,3 +40,8 @@ def pages(total: int, per_page: int) -> int:
 def echo(value):
     """Gives back what it was given: values of every shape cross the bridge and come back."""
     return value
+
+
+def pair(a: str, r: str) -> str:
+    """Parameters named like the wrapper's own locals once were."""
+    return a + "/" + r

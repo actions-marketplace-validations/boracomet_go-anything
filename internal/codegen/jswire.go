@@ -142,12 +142,14 @@ func jsWired(b *strings.Builder, f Func, index int, pass []string) string {
 		l.line(0, "}")
 	}
 	b.WriteString(l.b.String())
-	result := "undefined"
+	decode := "undefined"
 	if hasResult {
-		result = "dec_" + f.GoName + "()"
+		decode = "dec_" + f.GoName
 	}
-	return fmt.Sprintf("  if (!busy && wireReady()) {\n    busy = true\n    let done = false\n    let out\n    try {\n      at = 0\n      if (enc_%s(%s) && wire(%d, 0)) {\n        out = %s\n        done = true\n      }\n    } finally {\n      busy = false\n    }\n    if (done) return out\n  }\n",
-		f.GoName, strings.Join(pass, ", "), index, result)
+	// The body assigns no global and declares one local whose name no parameter is likely to
+	// have, so a parameter named `at` or `busy` cannot change what the call sends.
+	return fmt.Sprintf("  const goAnythingAnswer = viaWire(%d, enc_%s, %s, %s)\n  if (goAnythingAnswer !== NO_WIRE) return goAnythingAnswer\n",
+		index, f.GoName, decode, "["+strings.Join(pass, ", ")+"]")
 }
 
 // jsBatches writes the batch classes of index.cjs.
@@ -240,6 +242,20 @@ const wire = (op, handle) => {
   e.name = 'GoPanic'
   e.code = 'GO_PANIC'
   throw e
+}
+// A wired call: its answer, or NO_WIRE when the call goes through the JSON wire instead (the
+// arguments do not fit, the library has no binary wire for this wrapper, or a call is encoding).
+const NO_WIRE = Symbol('go-anything: use the JSON wire')
+const viaWire = (index, encode, decode, args) => {
+  if (busy || !wireReady()) return NO_WIRE
+  busy = true
+  try {
+    at = 0
+    if (encode(...args) && wire(index, 0)) return decode === undefined ? undefined : decode()
+  } finally {
+    busy = false
+  }
+  return NO_WIRE
 }
 const need = n => {
   if (at + n <= wIn.length) return

@@ -558,13 +558,13 @@ def _r_TitleCase(b):
 def title_case(text):
     """Go port of `title_case` (textkit.py:4)."""
     try:
-        a = _w_TitleCase(text)
+        _go_args = _w_TitleCase(text)
     except Exception:  # noqa: BLE001
-        a = None
-    if a is not None:
-        r = _wire(0, a)
-        if r is not None:
-            return _r_TitleCase(r)
+        _go_args = None
+    if _go_args is not None:
+        _go_answer = _wire(0, _go_args)
+        if _go_answer is not None:
+            return _r_TitleCase(_go_answer)
     return _call("title_case", (text,), ())
 
 
@@ -586,13 +586,13 @@ def _r_FormatNumber(b):
 def format_number(value, places=2, sep=","):
     """Go port of `format_number` (textkit.py:16)."""
     try:
-        a = _w_FormatNumber(value, places, sep)
+        _go_args = _w_FormatNumber(value, places, sep)
     except Exception:  # noqa: BLE001
-        a = None
-    if a is not None:
-        r = _wire(1, a)
-        if r is not None:
-            return _r_FormatNumber(r)
+        _go_args = None
+    if _go_args is not None:
+        _go_answer = _wire(1, _go_args)
+        if _go_answer is not None:
+            return _r_FormatNumber(_go_answer)
     return _call("format_number", (value, places, sep), ())
 
 
@@ -612,13 +612,13 @@ def _r_ParseKv(b):
 def parse_kv(text):
     """Go port of `parse_kv` (textkit.py:30)."""
     try:
-        a = _w_ParseKv(text)
+        _go_args = _w_ParseKv(text)
     except Exception:  # noqa: BLE001
-        a = None
-    if a is not None:
-        r = _wire(2, a)
-        if r is not None:
-            return _r_ParseKv(r)
+        _go_args = None
+    if _go_args is not None:
+        _go_answer = _wire(2, _go_args)
+        if _go_answer is not None:
+            return _r_ParseKv(_go_answer)
     return _call("parse_kv", (text,), ())
 
 
@@ -639,13 +639,13 @@ def _r_Wrap(b):
 def wrap(text, width):
     """Go port of `wrap` (textkit.py:49)."""
     try:
-        a = _w_Wrap(text, width)
+        _go_args = _w_Wrap(text, width)
     except Exception:  # noqa: BLE001
-        a = None
-    if a is not None:
-        r = _wire(3, a)
-        if r is not None:
-            return _r_Wrap(r)
+        _go_args = None
+    if _go_args is not None:
+        _go_answer = _wire(3, _go_args)
+        if _go_answer is not None:
+            return _r_Wrap(_go_answer)
     return _call("wrap", (text, width), ())
 
 

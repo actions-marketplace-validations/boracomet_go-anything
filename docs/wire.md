@@ -1,26 +1,32 @@
 # The wire
 
 How a call crosses from the original's runtime into a Go port module and back, and how
-`record` and `diff` write and read what calls did. Everything here is JSON (UTF-8); the
-binary wire rust-anything generates for structured values is a later optimization.
+`record` and `diff` write and read what calls did. A call crosses as JSON (UTF-8), or, when
+its arguments have the declared shape, as the compact bytes of the [binary wire](#the-binary-wire),
+whose answer is the same. [Batches](#batches) take many values of one parameter once and run
+the function over all of them per call.
 
 ## The C ABI
 
 Every port module builds (`go-anything build`, which runs `go build -buildmode=c-shared`) into
-`build/lib<name>.dylib` (`.so` on Linux, `<name>.dll` on Windows) exporting two symbols and
+`build/lib<name>.dylib` (`.so` on Linux, `<name>.dll` on Windows) exporting three symbols and
 nothing else:
 
 ```c
-char* GoAnythingCall(const char* request, size_t len, size_t* out_len);
-void  GoAnythingFree(char* answer);
+char*   GoAnythingCall(const char* request, size_t len, size_t* out_len);
+void    GoAnythingFree(char* answer);
+int64_t GoAnythingWire(int64_t op, int64_t handle, const uint8_t* in, size_t len, uint8_t* out, size_t cap);
 ```
+
+The first two are the JSON wire, described below; the third is the [binary wire](#the-binary-wire).
 
 `request` is `len` bytes of JSON, not NUL-terminated. The answer is allocated with `malloc`,
 its length written to `*out_len`; the caller copies it and hands the pointer back to
 `GoAnythingFree`. A function call keeps no state between calls; the objects of a ported class
-are the only state the library holds ([Classes](#classes)). Both symbols are generated
-(`main.go`); the dispatch table is `wire.go`; the decoding and encoding is the `goany` package
-copied into every port module (`goany/objects.go` too when the unit has classes).
+are the only state the library holds ([Classes](#classes)). The symbols are generated
+(`main.go`); the dispatch tables are `wire.go`; the decoding and encoding is the `goany` package
+copied into every port module (`goany/wire.go` for the binary wire, `goany/objects.go` too when
+the unit has classes), and a unit with batches has a generated `batch` package.
 
 The source language loads the library with its FFI: `ctypes` in Python
 (`python/<name>/__init__.py`), `koffi` in Node (`index.cjs`, with `koffi` pinned in the port
@@ -165,6 +171,135 @@ never written. It reads three things a port may change:
 
 Constructors and methods are read the same way, except that they cannot print or change their
 caller's arguments.
+
+`refresh` also reads the index a port defines for a batch (`<Fn>Index`, see [Batches](#batches))
+and records it in the manifest, and `refresh --batch function:param` adds a batch to a bridged
+module; a batch the port cannot serve leaves the module as it was.
+
+## The binary wire
+
+rust-anything's `wire.rs` and `codegen_tswire.rs`, with a C ABI where it has napi-rs and PyO3.
+A call crosses as compact bytes instead of JSON text, written and read by code `bridge` and
+`refresh` generate per function on both sides: an encoder in the wrapper (`_w_<Fn>` in
+`__init__.py`, `enc_<Fn>` in `index.cjs`) and a reader in `wire.go` (`wire<Fn>`), a writer of
+the result in `wire.go` and a decoder in the wrapper (`_r_<Fn>`, `dec_<Fn>`).
+
+Which functions: as the reference decides, every function that is synchronous, changes none of
+its arguments, does not print and has no rest parameter (a function with effects answers with
+more than a result). The others, and every class, keep the JSON wire. Every type of the table
+above crosses, `goany.Value` included; bytes and paths from Python only.
+
+A call goes through the JSON wire instead, and gets exactly the answer it got before, when:
+
+- an argument does not have the declared type at run time (a number for a `string`, a `bool` for
+  an `int`, a list where a dict was declared, an int beyond int64, a string with a lone
+  surrogate, a JS object of a class, a `Map`, a `BigInt`...); the encoder answers None or false;
+- Go cannot read the bytes (the answer's status 3);
+- the library was built from other signatures than the wrapper (the wrappers ask once for the
+  library's wire table, op -2, and compare it with the one they were generated with) or before
+  the binary wire existed (no `GoAnythingWire`);
+- in JS, a call arrives while another is encoding (a getter that calls the port).
+
+Bytes, little endian: an int64 or a float64 is 8 bytes, a boolean 1, a count or a length 4 (u32),
+a string its length and its UTF-8 bytes (bytes Go holds that are not UTF-8 are written as U+FFFD
+one by one, as `encoding/json` writes them on the JSON wire). A list is its count and its items,
+an optional value a presence byte (0 none, 1 a value) and the value, an ordered map its count and
+its keys and values. A JS `int` crosses as a float64. A `goany.Value` is tagged:
+
+| Tag | Value |
+| --- | --- |
+| 0 | undefined (`{"$undefined": true}` in Go) |
+| 1, 2, 3 | null, false, true |
+| 4 | an integer: int64 (from the wrappers) |
+| 5 | a number: its JSON literal, as `json.dumps` or `String(n)` writes it, so the port reads the same literal |
+| 6 | a string |
+| 7 | an array: count, items |
+| 8 | an object: count, then a key (string) and a value per member, in order |
+
+What JSON cannot express crosses inside a value as the JSON wire's markers, which are objects:
+NaN is `{"$num": "NaN"}` (tag 8, one member). The Python wrapper writes every value as `_enc`
+would send it; the JS wrapper writes plain objects, arrays, numbers, strings, booleans, null and
+undefined, and sends anything else through the JSON wire. A result that holds an object whose
+only key is a marker goes through the wrapper's `_dec`/`dec`, as every JSON answer does.
+
+An answer is a status byte and what follows: 0 the result, 1 an error's `"Class: message"`
+(raised as on the JSON wire), 2 a panic's text (`GoPanic`), 3 "use the JSON wire".
+
+`op` is a function's index in the wire table (the wired functions in manifest order), or:
+
+| op | What |
+| --- | --- |
+| -1 | `in` is the 8-byte token of an answer that did not fit `out`: write it into this larger `out` |
+| -2 | the wire table: `goany-wire/1`, a line per wired function, a line `;`, a line per batch class |
+| -3 | make a batch: `in` is the class's index (u32) and its items; answers its handle (int64) |
+| -4 | run batch `handle`: `in` is the other arguments; answers every item's result |
+| -5 | rank batch `handle`: the other arguments and min (float64); answers indexes (u32 each) |
+| -6 | release batch `handle` |
+| -7 | how many batches are held (int64) |
+
+The wrapper hands its own buffers with every call (`out` is 64 KiB, one per thread in Python): Go
+writes the answer into `out` and returns its length. An answer larger than `out` is kept in Go,
+`GoAnythingWire` returns minus its length and writes a token into `out`, and the wrapper fetches
+it with op -1 and a buffer that large. Nothing is allocated for the caller to free, and a call
+is one crossing. Python's ctypes releases the GIL during a call.
+
+## Batches
+
+rust-anything's `codegen_batch.rs` and `codegen_batch_native.rs`. `bridge --batch fn:param` (or
+`refresh --batch` later) gives the wrapper a class `<Fn>Batch` (`ScoreBatch` for `score`):
+
+```python
+search = ScoreBatch(keys)       # the keys cross once and stay in Go
+search.run(query)               # [score(k, query) for k in keys], in one call, on all cores
+search.rank(query, 0.5)         # indexes of the keys whose score is at least 0.5, best first
+```
+
+```js
+const search = new ScoreBatch(keys)
+search.run(query)               // Float64Array
+search.rank(query, 0.5)         // Uint32Array
+```
+
+What can be batched, with the reference's refusals: a function of the port that changes no
+argument and does not print, is not async, whose batched parameter is a string, a number, an
+int or a boolean and whose result is one of those. `run` takes the other parameters in order,
+`rank` the same and `min` last (only for numeric results). Results: a Python list; in JS a
+`Float64Array` for numbers, a `Uint8Array` for booleans, an array of strings. Items cross once:
+strings as one joined UTF-8 text and each item's end offset (UTF-16 code units from JS, code
+points from Python), numbers as float64s. An item of another type, or a string with a lone
+surrogate, is refused when the batch is made (`TypeError`). The other arguments cross as for a
+function, or as JSON when they do not fit, so a wrong one is refused with the JSON wire's
+message.
+
+`run` answers what calling the function once per item answers: every result, in order, or the
+error of the first item (by index) that fails, as a loop stopping at the first error would. The
+default index runs the port per item on a pool of `GOMAXPROCS` goroutines (rayon in the
+reference; no allocator choice), each recovering its own panics. `rank` keeps the items whose
+result is at least `min` (NaN never is) and orders them highest first, equal results in the
+items' order, -0 below +0 (the total order of rust-anything's `total_cmp`).
+
+A port prepares the items once by defining, in `port/port.go`:
+
+```go
+type ScoreIndex struct{ ... }
+func NewScoreIndex(items []string) *ScoreIndex
+func (x *ScoreIndex) Run(query string) ([]float64, error)
+func (x *ScoreIndex) Rank(query string, min float64) ([]uint32, error) // optional
+```
+
+`bridge` and `refresh` find it, check its signatures and record it in the manifest (`"index":
+"ScoreIndex"`, `"index_ranks": true`), and the generated `batch` package then runs it instead
+of the default index. The manifest's `batches` entries are `{"function", "param"}` plus those
+two fields. A batch's items are released when the caller's object is collected (`__del__`, a
+`FinalizationRegistry`); `_batches_live()` and `__goAnythingBatches()` count them.
+
+`gate`'s `batch` check (rust-anything's `batch_check.rs`) holds every batch, the default index
+included, to the per-item answers: the recorded cases of the function grouped by their other
+arguments (a case that threw is a batch of one and must throw an error that agrees, as diff
+compares errors), rank at a min below, in the middle of and above the run's results, and fresh
+items with the other arguments of recorded groups, compared with the port called once per item.
+It runs the generated `batch` package in a program it writes into `<module>/.go-anything/` and
+removes. `--held-out-seed` replays its fresh items.
 
 
 ## Markers

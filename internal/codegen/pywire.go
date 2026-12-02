@@ -176,11 +176,13 @@ func pyWired(b *strings.Builder, f Func, index int, args string) string {
 		l.line(1, "return _dec(v) if seen else v")
 	}
 	b.WriteString(l.b.String())
+	// The locals have a prefix no parameter of the original is likely to have: a parameter named
+	// `a` must reach the JSON wire as the caller's value, not as the encoded bytes.
 	ret := "None"
 	if f.Ret.Kind != Unit && GoType(f.Ret) != "" {
-		ret = "_r_" + f.GoName + "(r)"
+		ret = "_r_" + f.GoName + "(_go_answer)"
 	}
-	return fmt.Sprintf("    try:\n        a = _w_%s(%s)\n    except Exception:  # noqa: BLE001\n        a = None\n    if a is not None:\n        r = _wire(%d, a)\n        if r is not None:\n            return %s\n",
+	return fmt.Sprintf("    try:\n        _go_args = _w_%s(%s)\n    except Exception:  # noqa: BLE001\n        _go_args = None\n    if _go_args is not None:\n        _go_answer = _wire(%d, _go_args)\n        if _go_answer is not None:\n            return %s\n",
 		f.GoName, strings.TrimSuffix(args, ","), index, ret)
 }
 
