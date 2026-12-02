@@ -1,0 +1,1097 @@
+# Go packages for the libraries each source language's code imports: the counterpart of
+# rust-anything's crates.toml. `analyze` reports the first entry that matches: `names` match
+# exactly, `prefixes` match the start of the name. A library missing here is reported as
+# `unknown`, never guessed. `go` is a standard library package or a module path, comma
+# separated when several. fit: good (a maintained package does the same job), partial (the
+# common case; the rest needs checking), none (keep it in the source language).
+#
+# The first entries of each language are rust-anything's, in its order, judged again for Go;
+# the entries after the marker line "# --- beyond the reference ---" are new.
+
+# ---------------------------------------------------------------- TypeScript/JavaScript (npm)
+
+[[ts]]
+names = ["yaml", "js-yaml"]
+go = "github.com/goccy/go-yaml, go.yaml.in/yaml/v3"
+fit = "partial"
+note = "Parsing is covered. Rewriting YAML while keeping comments and layout needs goccy's AST API; YAML 1.1 and 1.2 differ on booleans and octals."
+
+[[ts]]
+names = ["json5"]
+go = "github.com/tailscale/hujson"
+fit = "partial"
+note = "hujson reads comments and trailing commas; unquoted keys and single-quoted strings (JSON5) are not covered."
+
+[[ts]]
+names = ["jsonc-parser"]
+go = "github.com/tailscale/hujson"
+fit = "good"
+note = "Parses, edits and formats JSON with comments, keeping the layout."
+
+[[ts]]
+names = ["oxc-parser", "@babel/parser", "acorn", "espree"]
+go = "github.com/dop251/goja/parser"
+fit = "partial"
+note = "An ECMAScript parser, no TypeScript or JSX. For other syntax use tree-sitter (cgo)."
+
+[[ts]]
+names = ["typescript"]
+go = "github.com/tree-sitter/go-tree-sitter, github.com/tree-sitter/tree-sitter-typescript"
+fit = "partial"
+note = "Parsing is covered (cgo). Type checking has no Go library."
+
+[[ts]]
+names = ["valibot", "zod", "yup", "superstruct"]
+go = "github.com/go-playground/validator/v10"
+fit = "partial"
+note = "Schemas become struct types plus validation tags; error messages will differ."
+
+[[ts]]
+names = ["ajv"]
+go = "github.com/santhosh-tekuri/jsonschema/v6"
+fit = "good"
+
+[[ts]]
+names = ["picomatch", "minimatch", "micromatch"]
+go = "github.com/bmatcuk/doublestar/v4"
+fit = "partial"
+note = "path.Match has no `**`. Brace and extglob edge cases differ."
+
+[[ts]]
+names = ["tinyglobby", "fast-glob", "globby", "glob"]
+go = "io/fs, github.com/bmatcuk/doublestar/v4"
+fit = "good"
+
+[[ts]]
+names = ["ignore"]
+go = "github.com/go-git/go-git/v5/plumbing/format/gitignore"
+fit = "good"
+
+[[ts]]
+names = ["chokidar"]
+go = "github.com/fsnotify/fsnotify"
+fit = "partial"
+note = "fsnotify does not watch folders recursively and does not debounce or glob: both are yours to write."
+
+[[ts]]
+names = ["cac", "commander", "yargs", "minimist", "citty"]
+go = "github.com/spf13/cobra, flag"
+fit = "partial"
+note = "cobra is strict; minimist and yargs accept what it rejects: record the argument shapes your CLI really gets."
+
+[[ts]]
+names = ["vscode-languageserver"]
+go = "github.com/tliron/glsp"
+fit = "partial"
+note = "Protocol types and a server loop; the protocol version it covers lags the specification."
+
+[[ts]]
+names = ["vscode-languageserver-textdocument"]
+go = "github.com/tliron/glsp"
+fit = "partial"
+note = "LSP positions are UTF-16 by default: convert with unicode/utf16."
+
+[[ts]]
+names = ["vscode-jsonrpc"]
+go = "github.com/sourcegraph/jsonrpc2"
+fit = "partial"
+
+[[ts]]
+names = ["jiti", "tsx", "esbuild-register", "unconfig", "c12"]
+go = ""
+fit = "none"
+note = "Loads TS/JS config or plugins at runtime. Keep loading in JS and pass data to Go."
+
+[[ts]]
+names = ["@vue/compiler-sfc", "@vue/compiler-dom"]
+go = ""
+fit = "none"
+note = "No Go Vue compiler. Keep SFC parsing in JS or split blocks before the bridge."
+
+[[ts]]
+names = ["svelte"]
+go = ""
+fit = "none"
+note = "The Svelte compiler is JS only. Keep it in JS."
+
+[[ts]]
+names = ["semver"]
+go = "github.com/Masterminds/semver/v3"
+fit = "good"
+note = "Supports npm's caret, tilde and hyphen ranges; prerelease matching rules differ slightly."
+
+[[ts]]
+names = ["pathe", "upath"]
+go = "path, path/filepath"
+fit = "good"
+note = "Normalize to `/` separators with the path package."
+
+[[ts]]
+names = ["picocolors", "chalk", "kleur", "colorette"]
+go = "github.com/fatih/color"
+fit = "good"
+
+[[ts]]
+names = ["ws"]
+go = "github.com/coder/websocket"
+fit = "good"
+
+[[ts]]
+names = ["express", "fastify", "h3", "hono", "koa"]
+go = "net/http, github.com/go-chi/chi/v5"
+fit = "partial"
+note = "Middleware ports by hand."
+
+[[ts]]
+names = ["fast-xml-parser", "xml2js", "sax"]
+go = "encoding/xml"
+fit = "partial"
+note = "The first two return JS objects; encoding/xml fills structs or yields tokens, so the result shape is yours to build."
+
+[[ts]]
+names = ["smol-toml", "toml", "@iarna/toml"]
+go = "github.com/pelletier/go-toml/v2"
+fit = "good"
+
+[[ts]]
+names = ["dotenv"]
+go = "github.com/joho/godotenv"
+fit = "good"
+
+[[ts]]
+names = ["uuid", "nanoid"]
+go = "github.com/google/uuid, github.com/matoous/go-nanoid/v2"
+fit = "good"
+
+[[ts]]
+names = ["dayjs", "date-fns", "luxon", "moment"]
+go = "time"
+fit = "partial"
+note = "Format tokens, lenient non-ISO parsing, locales and (moment, dayjs) mutability differ from time: port the calls you use and test them."
+
+[[ts]]
+names = ["diff", "jsdiff"]
+go = "github.com/aymanbagabas/go-udiff"
+fit = "partial"
+note = "Unified diffs are covered; the hunk and word-level APIs of jsdiff are not."
+
+[[ts]]
+names = ["lru-cache", "quick-lru"]
+go = "github.com/hashicorp/golang-lru/v2"
+fit = "good"
+
+[[ts]]
+names = ["p-limit", "p-queue"]
+go = "golang.org/x/sync/semaphore, golang.org/x/sync/errgroup"
+fit = "good"
+
+[[ts]]
+names = ["ofetch", "axios", "node-fetch", "undici", "ky"]
+go = "net/http"
+fit = "good"
+
+[[ts]]
+names = ["pino", "debug", "consola", "winston"]
+go = "log/slog"
+fit = "partial"
+note = "Output format and the DEBUG namespace variable differ from slog's."
+
+[[ts]]
+names = ["lodash", "lodash-es", "es-toolkit", "radash"]
+go = "slices, maps, github.com/samber/lo"
+fit = "partial"
+note = "Only the simple helpers have a standard library or lo counterpart; merge, get, template, debounce and isEqual need work."
+
+[[ts]]
+names = ["fuse.js"]
+go = "github.com/lithammer/fuzzysearch"
+fit = "partial"
+note = "Scores and ranking order differ."
+
+[[ts]]
+names = ["magic-string"]
+go = ""
+fit = "none"
+note = "No Go counterpart of its edit-and-source-map API."
+
+[[ts]]
+names = ["devframe", "vite", "nuxt", "@nuxt/kit", "vitepress"]
+go = ""
+fit = "none"
+note = "Dev server or UI framework: keep in JS."
+
+[[ts]]
+names = ["fluent-ffmpeg", "ffmpeg-static", "@ffmpeg/ffmpeg", "@ffmpeg/core"]
+go = "github.com/asticode/go-astiav"
+fit = "partial"
+note = "Binds the C libraries (cgo). There is no pure Go codec set that covers ffmpeg's."
+
+[[ts]]
+names = ["@discordjs/opus", "opusscript"]
+go = "github.com/hraban/opus"
+fit = "good"
+note = "Binds libopus (cgo)."
+
+[[ts]]
+names = ["lamejs"]
+go = "github.com/hajimehoshi/go-mp3"
+fit = "partial"
+note = "A decoder only: Go has no pure MP3 encoder."
+
+[[ts]]
+names = ["joi", "@hapi/joi"]
+go = "github.com/go-playground/validator/v10"
+fit = "partial"
+
+[[ts]]
+names = ["graphql", "@apollo/server", "graphql-yoga", "apollo-server"]
+go = "github.com/99designs/gqlgen"
+fit = "partial"
+note = "The schema carries; the resolvers are rewritten."
+
+[[ts]]
+names = ["mongoose"]
+go = "go.mongodb.org/mongo-driver/v2/mongo"
+fit = "partial"
+note = "An ODM: schemas, middleware and populate do not carry."
+
+[[ts]]
+names = ["ioredis", "redis"]
+go = "github.com/redis/go-redis/v9"
+fit = "good"
+
+[[ts]]
+names = ["rxjs"]
+go = "iter, context, golang.org/x/sync/errgroup"
+fit = "partial"
+note = "Operators become channels and iterators."
+
+[[ts]]
+names = ["socket.io", "socket.io-client"]
+go = ""
+fit = "none"
+note = "No maintained complete Socket.IO implementation for Go: keep it in JS or speak plain WebSocket."
+
+[[ts]]
+names = ["puppeteer", "puppeteer-core", "playwright", "playwright-core"]
+go = "github.com/chromedp/chromedp"
+fit = "partial"
+note = "Drives Chrome over CDP; the page API differs."
+
+[[ts]]
+names = ["sharp"]
+go = "image, golang.org/x/image"
+fit = "partial"
+note = "Decoding and basic resampling are covered; WebP and AVIF encoding and sharp's pipeline are not."
+
+[[ts]]
+names = ["bcrypt", "bcryptjs"]
+go = "golang.org/x/crypto/bcrypt, golang.org/x/crypto/argon2"
+fit = "good"
+
+[[ts]]
+names = ["jsonwebtoken", "jose"]
+go = "github.com/golang-jwt/jwt/v5, github.com/go-jose/go-jose/v4"
+fit = "good"
+
+[[ts]]
+names = ["execa", "cross-spawn"]
+go = "os/exec"
+fit = "good"
+
+[[ts]]
+names = ["pg", "postgres"]
+go = "github.com/jackc/pgx/v5"
+fit = "good"
+
+[[ts]]
+names = ["mysql2", "mysql"]
+go = "github.com/go-sql-driver/mysql, database/sql"
+fit = "good"
+
+[[ts]]
+names = ["better-sqlite3", "sqlite3"]
+go = "modernc.org/sqlite, database/sql"
+fit = "good"
+
+[[ts]]
+names = ["csv-parse", "papaparse"]
+go = "encoding/csv"
+fit = "partial"
+note = "papaparse guesses delimiters and converts types; encoding/csv does neither."
+
+[[ts]]
+names = ["cheerio", "node-html-parser"]
+go = "github.com/PuerkitoBio/goquery"
+fit = "partial"
+
+[[ts]]
+names = ["marked", "markdown-it", "remark"]
+go = "github.com/yuin/goldmark"
+fit = "partial"
+note = "The HTML differs by flavour and plugins: compare on your own documents."
+
+[[ts]]
+names = ["helmet", "cors", "compression"]
+go = "net/http, github.com/rs/cors"
+fit = "good"
+note = "Middleware wraps the http.Handler."
+
+[[ts]]
+names = ["multer"]
+go = "mime/multipart"
+fit = "partial"
+note = "Parses multipart bodies; storing the files is up to the handler."
+
+[[ts]]
+names = ["inquirer", "prompts", "enquirer"]
+go = "github.com/charmbracelet/huh"
+fit = "good"
+
+[[ts]]
+names = ["ora", "listr2", "cli-progress"]
+go = "github.com/schollz/progressbar/v3"
+fit = "partial"
+note = "progressbar draws progress; listr2 is a task runner and has no counterpart."
+
+[[ts]]
+names = ["@prisma/client", "knex", "drizzle-orm", "sequelize", "typeorm"]
+go = "database/sql, github.com/jmoiron/sqlx, gorm.io/gorm, entgo.io/ent"
+fit = "partial"
+note = "An ORM's dynamic queries need redesign."
+
+# --- beyond the reference ---
+
+[[ts]]
+names = [
+  "vue", "react", "react-dom", "preact", "solid-js", "next", "@angular/core", "@angular/common",
+  "react-native", "lit", "alpinejs", "electron", "astro", "@sveltejs/kit", "remix",
+  "@remix-run/react", "gatsby",
+]
+go = ""
+fit = "none"
+note = "UI framework: keep in JS."
+
+[[ts]]
+names = [
+  "vitest", "jest", "mocha", "chai", "sinon", "ava", "tap", "supertest", "@jest/globals",
+  "ts-jest", "ts-node", "tsup", "tsdown", "rollup", "webpack", "esbuild", "parcel", "unbuild",
+  "turbo", "nx", "lerna", "prettier", "eslint", "husky", "lint-staged", "nodemon", "concurrently",
+  "cross-env", "npm-run-all", "typedoc", "tslib", "ts-node-dev", "tsc-alias",
+  "@changesets/cli", "release-it", "semantic-release", "@playwright/test",
+  "cypress", "storybook", "@vitest/coverage-v8", "c8", "nyc", "istanbul", "knip", "publint",
+]
+go = ""
+fit = "none"
+note = "Tooling, not runtime."
+tooling = true
+
+[[ts]]
+prefixes = ["@types/", "eslint-", "@typescript-eslint/", "@eslint/", "@babel/", "@swc/", "@storybook/", "prettier-plugin-", "vite-plugin-", "rollup-plugin-", "babel-"]
+go = ""
+fit = "none"
+note = "Tooling, not runtime."
+tooling = true
+
+[[ts]]
+names = ["react-router", "react-router-dom", "redux", "react-redux", "@reduxjs/toolkit", "zustand", "mobx", "recoil", "jotai", "swr", "@tanstack/react-query", "styled-components", "@emotion/react", "tailwindcss", "classnames", "clsx", "framer-motion", "three", "d3", "chart.js"]
+go = ""
+fit = "none"
+note = "Front-end library: keep in JS."
+
+[[ts]]
+names = ["fs-extra", "rimraf", "mkdirp", "make-dir", "del", "graceful-fs", "cpy", "copyfiles", "tmp", "tempy"]
+go = "os, io/fs, path/filepath"
+fit = "good"
+note = "os.RemoveAll, os.MkdirAll and os.CopyFS cover the common calls."
+
+[[ts]]
+names = ["ms", "pretty-ms", "humanize-duration"]
+go = "time"
+fit = "partial"
+note = "time.ParseDuration reads a different syntax; the human-readable forms are yours to write."
+
+[[ts]]
+names = ["qs", "query-string", "url-parse", "whatwg-url", "url-join"]
+go = "net/url"
+fit = "partial"
+note = "net/url follows RFC 3986, not the WHATWG URL standard: host normalization and the handling of odd inputs differ."
+
+[[ts]]
+names = ["cookie", "cookie-parser", "js-cookie", "tough-cookie"]
+go = "net/http, net/http/cookiejar"
+fit = "good"
+
+[[ts]]
+names = ["body-parser", "express-session", "passport", "morgan", "serve-static", "http-proxy", "http-proxy-middleware", "express-rate-limit"]
+go = "net/http, net/http/httputil"
+fit = "partial"
+note = "Middleware ports by hand."
+
+[[ts]]
+names = ["crypto-js", "md5", "sha.js", "sha1", "sha256", "blueimp-md5", "hash.js", "js-sha256"]
+go = "crypto/md5, crypto/sha1, crypto/sha256, crypto/sha512"
+fit = "good"
+
+[[ts]]
+names = ["node-forge", "tweetnacl", "libsodium-wrappers"]
+go = "crypto, golang.org/x/crypto"
+fit = "partial"
+note = "Primitives are covered; node-forge's certificate and PKI helpers map to crypto/x509 only in part."
+
+[[ts]]
+names = ["iconv-lite", "iconv", "encoding"]
+go = "golang.org/x/text/encoding"
+fit = "good"
+
+[[ts]]
+names = ["he", "entities", "html-entities", "escape-html", "escape-string-regexp", "xss", "sanitize-html", "dompurify"]
+go = "html, regexp"
+fit = "partial"
+note = "html.EscapeString and UnescapeString cover escaping; sanitizing HTML needs github.com/microcosm-cc/bluemonday."
+
+[[ts]]
+names = ["mime", "mime-types"]
+go = "mime"
+fit = "good"
+note = "The standard library's table is smaller than the mime-db package's."
+
+[[ts]]
+names = ["bignumber.js", "big.js", "decimal.js", "bn.js", "jsbi"]
+go = "math/big, github.com/shopspring/decimal"
+fit = "partial"
+note = "Rounding modes and printing of exponents differ from the JS libraries."
+
+[[ts]]
+names = ["bluebird", "async", "p-map", "p-retry", "p-timeout", "p-all", "async-retry", "retry", "promise-retry", "p-throttle"]
+go = "context, golang.org/x/sync/errgroup, github.com/cenkalti/backoff/v5"
+fit = "partial"
+note = "Promises become goroutines and channels; the bridge call is synchronous."
+
+[[ts]]
+names = ["eventemitter3", "events", "mitt", "nanoevents", "emittery"]
+go = "sync, context"
+fit = "partial"
+note = "Channels or callbacks; there is no standard event emitter."
+
+[[ts]]
+names = ["underscore", "ramda", "remeda", "immer", "immutable", "deepmerge", "fast-deep-equal", "dequal", "lodash.merge", "lodash.get", "lodash.clonedeep", "lodash.debounce", "lodash.isequal", "just-diff", "klona", "rfdc"]
+go = "slices, maps, reflect, github.com/samber/lo"
+fit = "partial"
+note = "Only the simple helpers have a counterpart; deep merge, clone and equality over arbitrary values need reflection."
+
+[[ts]]
+names = ["ini", "properties-reader", "configstore", "conf", "cosmiconfig", "rc"]
+go = "github.com/pelletier/go-toml/v2, encoding/json"
+fit = "partial"
+note = "Config discovery is yours to write; INI needs a separate module such as github.com/go-ini/ini or gopkg.in/ini.v1 and its dialect differs."
+
+[[ts]]
+names = ["archiver", "adm-zip", "jszip", "yauzl", "yazl", "unzipper", "extract-zip"]
+go = "archive/zip"
+fit = "good"
+
+[[ts]]
+names = ["tar", "tar-stream", "tar-fs"]
+go = "archive/tar"
+fit = "good"
+
+[[ts]]
+names = ["pako", "zlib", "fflate", "browserify-zlib", "node-gzip"]
+go = "compress/flate, compress/gzip, compress/zlib"
+fit = "good"
+note = "Compressed bytes can differ at the same level: compare by decompressing."
+
+[[ts]]
+names = ["msgpack-lite", "@msgpack/msgpack", "msgpackr", "notepack.io"]
+go = "github.com/vmihailenco/msgpack/v5"
+fit = "good"
+
+[[ts]]
+names = ["protobufjs", "google-protobuf", "@bufbuild/protobuf", "ts-proto"]
+go = "google.golang.org/protobuf"
+fit = "good"
+
+[[ts]]
+names = ["@grpc/grpc-js", "grpc", "@grpc/proto-loader", "@connectrpc/connect"]
+go = "google.golang.org/grpc"
+fit = "good"
+
+[[ts]]
+names = ["@aws-sdk/client-s3", "aws-sdk", "@aws-sdk/client-dynamodb", "@aws-sdk/lib-storage"]
+go = "github.com/aws/aws-sdk-go-v2"
+fit = "partial"
+note = "One package per AWS service."
+
+[[ts]]
+names = ["nodemailer", "mailparser"]
+go = "net/smtp, net/mail"
+fit = "partial"
+note = "net/smtp is frozen and has no OAuth2 or HTML helpers; github.com/wneessen/go-mail covers more."
+
+[[ts]]
+names = ["bull", "bullmq", "agenda", "bee-queue"]
+go = "github.com/hibiken/asynq"
+fit = "partial"
+note = "Job options and the queue's Redis layout differ."
+
+[[ts]]
+names = ["node-cron", "cron", "node-schedule"]
+go = "github.com/robfig/cron/v3"
+fit = "good"
+
+[[ts]]
+names = ["node-os-utils", "systeminformation", "pidusage", "os-utils"]
+go = "github.com/shirou/gopsutil/v4"
+fit = "good"
+
+[[ts]]
+names = ["open", "opn", "clipboardy", "terminal-link", "boxen", "figures", "log-symbols", "cli-table3", "table", "string-width", "strip-ansi", "ansi-colors", "ansi-styles", "supports-color", "cli-cursor", "wrap-ansi", "chalk-template"]
+go = "github.com/fatih/color, github.com/olekukonko/tablewriter, github.com/mattn/go-runewidth"
+fit = "partial"
+note = "Terminal output helpers: string width and ANSI handling follow different tables."
+
+[[ts]]
+names = ["which", "shelljs", "shx", "tinyexec", "zx"]
+go = "os/exec"
+fit = "partial"
+note = "exec.LookPath replaces which; a shell DSL is rewritten by hand."
+
+[[ts]]
+names = ["yaml-front-matter", "gray-matter", "front-matter"]
+go = "github.com/adrg/frontmatter"
+fit = "good"
+
+[[ts]]
+names = ["handlebars", "mustache", "ejs", "pug", "nunjucks", "eta", "liquidjs", "squirrelly"]
+go = "text/template, html/template"
+fit = "partial"
+note = "Template syntax and helper semantics differ: the templates have to be translated."
+
+[[ts]]
+names = ["jsdom", "happy-dom", "linkedom", "domhandler", "htmlparser2", "parse5"]
+go = "golang.org/x/net/html, github.com/PuerkitoBio/goquery"
+fit = "partial"
+note = "The HTML5 parser is covered; a DOM with scripts and layout is not."
+
+[[ts]]
+names = ["highlight.js", "prismjs", "shiki", "refractor"]
+go = "github.com/alecthomas/chroma/v2"
+fit = "partial"
+note = "Token boundaries and class names differ per lexer."
+
+[[ts]]
+names = ["slugify", "slug", "@sindresorhus/slugify", "speakingurl"]
+go = "golang.org/x/text/unicode/norm, github.com/gosimple/slug"
+fit = "partial"
+note = "Transliteration tables differ; compare on non-ASCII text."
+
+[[ts]]
+names = ["change-case", "camelcase", "decamelize", "pascal-case", "snake-case", "param-case", "title-case", "capital-case", "case-anything"]
+go = "strings, unicode, github.com/iancoleman/strcase"
+fit = "partial"
+note = "Word-splitting rules for digits, acronyms and non-ASCII letters differ."
+
+[[ts]]
+names = ["sqlite", "knex-sqlite", "kysely", "slonik", "pg-promise", "sql-template-strings", "sql.js"]
+go = "database/sql, github.com/jmoiron/sqlx"
+fit = "partial"
+
+[[ts]]
+names = ["mongodb", "mongoist", "monk"]
+go = "go.mongodb.org/mongo-driver/v2/mongo"
+fit = "good"
+
+[[ts]]
+names = ["typescript-json-schema", "ts-json-schema-generator", "json-schema", "jsonschema", "json-schema-to-typescript"]
+go = "github.com/santhosh-tekuri/jsonschema/v6"
+fit = "partial"
+note = "Validation is covered; generating schemas from TypeScript types is not."
+
+[[ts]]
+names = ["openai"]
+go = "github.com/openai/openai-go"
+fit = "good"
+
+[[ts]]
+names = ["@anthropic-ai/sdk"]
+go = "github.com/anthropics/anthropic-sdk-go"
+fit = "good"
+
+# ---------------------------------------------------------------- Python (PyPI)
+
+[[python]]
+names = ["requests", "httpx", "urllib3", "aiohttp"]
+go = "net/http"
+fit = "good"
+
+[[python]]
+names = ["numpy"]
+go = "gonum.org/v1/gonum"
+fit = "partial"
+note = "Broadcasting and dtype rules differ; check numerics."
+
+[[python]]
+names = ["pandas"]
+go = "github.com/apache/arrow-go/v18"
+fit = "partial"
+note = "Columnar storage and compute only, no pandas API: port by behavior onto slices or Arrow arrays."
+
+[[python]]
+names = ["pyyaml", "yaml", "ruamel-yaml"]
+go = "github.com/goccy/go-yaml, go.yaml.in/yaml/v3"
+fit = "partial"
+note = "Round-tripping comments is only partly covered."
+
+[[python]]
+names = ["regex"]
+go = "github.com/dlclark/regexp2"
+fit = "partial"
+note = "regexp2 follows .NET syntax: Python `regex` features such as fuzzy matching, POSIX classes and Unicode properties need checks."
+
+[[python]]
+names = ["click", "typer", "docopt"]
+go = "github.com/spf13/cobra"
+fit = "good"
+
+[[python]]
+names = ["toml", "tomli", "tomli-w"]
+go = "github.com/pelletier/go-toml/v2"
+fit = "good"
+
+[[python]]
+names = ["pydantic", "attrs", "marshmallow"]
+go = "github.com/go-playground/validator/v10"
+fit = "partial"
+note = "Models become structs with tags; validation errors will differ."
+
+[[python]]
+names = ["jinja2"]
+go = "github.com/nikolalohinski/gonja/v2"
+fit = "partial"
+note = "A Jinja2 implementation for Go; filters, extensions and sandboxing do not all match. text/template is a different language."
+
+[[python]]
+names = ["lxml", "beautifulsoup4", "bs4"]
+go = "encoding/xml, github.com/PuerkitoBio/goquery, github.com/antchfx/xmlquery"
+fit = "partial"
+
+[[python]]
+names = ["python-dateutil", "dateutil", "pendulum", "arrow"]
+go = "time"
+fit = "partial"
+note = "dateutil's lenient parser and relativedelta have no counterpart in time; ISO formats and zones are covered."
+
+[[python]]
+names = ["orjson", "ujson", "simplejson"]
+go = "encoding/json"
+fit = "partial"
+note = "encoding/json sorts map keys, escapes <, > and &, and reads numbers into float64 inside `any`: use internal/jsonv where order or exact numbers reach the output."
+
+[[python]]
+names = ["rich", "colorama", "termcolor"]
+go = "github.com/fatih/color, github.com/charmbracelet/lipgloss"
+fit = "partial"
+note = "Colors are covered; rich's tables, markup and live displays are not."
+
+[[python]]
+names = ["tqdm"]
+go = "github.com/schollz/progressbar/v3"
+fit = "good"
+
+[[python]]
+names = ["cryptography", "pycryptodome"]
+go = "crypto, golang.org/x/crypto"
+fit = "partial"
+note = "Primitives are covered; Fernet and the x509 builders are yours to write on crypto/x509."
+
+[[python]]
+names = ["pillow", "pil"]
+go = "image, golang.org/x/image"
+fit = "partial"
+
+[[python]]
+names = ["sqlalchemy", "psycopg2", "psycopg"]
+go = "database/sql, github.com/jackc/pgx/v5"
+fit = "partial"
+note = "ORM layers port by hand."
+
+[[python]]
+names = ["django", "flask", "fastapi", "starlette"]
+go = ""
+fit = "none"
+note = "Web framework: keep the app in Python."
+
+[[python]]
+names = [
+  "pytest", "hypothesis", "mypy", "pytest-cov", "coverage", "pytest-xdist", "pytest-mock",
+  "setuptools", "wheel", "build", "twine", "tox", "nox", "flake8", "black", "ruff", "isort",
+  "pylint", "pre-commit",
+]
+go = ""
+fit = "none"
+note = "Tooling, not runtime."
+tooling = true
+
+[[python]]
+names = ["av", "ffmpeg-python", "ffmpeg", "imageio-ffmpeg"]
+go = "github.com/asticode/go-astiav"
+fit = "partial"
+note = "Binds the C libraries (cgo). There is no pure Go codec set that covers ffmpeg's."
+
+[[python]]
+names = ["opuslib"]
+go = "github.com/hraban/opus"
+fit = "good"
+note = "Binds libopus (cgo)."
+
+[[python]]
+names = ["redis", "aioredis"]
+go = "github.com/redis/go-redis/v9"
+fit = "good"
+
+[[python]]
+names = ["websockets", "websocket-client", "websocket"]
+go = "github.com/coder/websocket"
+fit = "good"
+
+[[python]]
+names = ["pyjwt", "jwt", "python-jose", "jose"]
+go = "github.com/golang-jwt/jwt/v5, github.com/go-jose/go-jose/v4"
+fit = "good"
+
+[[python]]
+names = ["authlib"]
+go = ""
+fit = "none"
+note = "An OAuth/OIDC client: the flows are rewritten, not replaced by a JWT package."
+
+[[python]]
+names = ["bcrypt", "passlib"]
+go = "golang.org/x/crypto/bcrypt, golang.org/x/crypto/argon2"
+fit = "good"
+
+[[python]]
+names = ["grpcio", "grpc", "grpclib"]
+go = "google.golang.org/grpc"
+fit = "good"
+
+[[python]]
+names = ["protobuf", "google.protobuf"]
+go = "google.golang.org/protobuf"
+fit = "good"
+
+[[python]]
+names = ["tenacity", "backoff"]
+go = "github.com/cenkalti/backoff/v5"
+fit = "good"
+
+[[python]]
+names = ["structlog", "loguru"]
+go = "log/slog"
+fit = "good"
+
+[[python]]
+names = ["aiofiles"]
+go = "os, io"
+fit = "good"
+
+[[python]]
+names = ["anyio", "trio", "gevent"]
+go = "context, golang.org/x/sync/errgroup"
+fit = "partial"
+note = "Tasks become goroutines; structured concurrency is errgroup plus context."
+
+[[python]]
+names = ["motor", "pymongo"]
+go = "go.mongodb.org/mongo-driver/v2/mongo"
+fit = "good"
+
+[[python]]
+names = ["boto3", "botocore"]
+go = "github.com/aws/aws-sdk-go-v2"
+fit = "partial"
+note = "One package per AWS service."
+
+[[python]]
+names = ["celery", "rq", "dramatiq"]
+go = "github.com/hibiken/asynq"
+fit = "partial"
+
+[[python]]
+names = ["paramiko", "asyncssh"]
+go = "golang.org/x/crypto/ssh"
+fit = "partial"
+
+[[python]]
+names = ["scipy"]
+go = "gonum.org/v1/gonum"
+fit = "partial"
+
+[[python]]
+names = ["scikit-learn", "sklearn", "xgboost"]
+go = ""
+fit = "none"
+note = "No maintained Go counterpart: load an exported model (ONNX) or keep it in Python."
+
+[[python]]
+names = ["matplotlib", "seaborn"]
+go = "gonum.org/v1/plot"
+fit = "partial"
+
+[[python]]
+names = ["uvicorn", "gunicorn", "hypercorn"]
+go = "net/http"
+fit = "none"
+note = "A server is an application rewrite, not a port."
+
+# --- beyond the reference ---
+
+[[python]]
+names = ["six", "future", "past", "typing-extensions", "typing_extensions", "mypy-extensions", "importlib-metadata", "importlib-resources", "zipp", "exceptiongroup"]
+go = "the standard library"
+fit = "good"
+note = "A compatibility shim: nothing to port."
+
+[[python]]
+prefixes = ["types-", "pytest-", "flake8-", "sphinx", "mkdocs", "pylint-", "mypy-", "black-", "ruff-", "django-", "flask-"]
+go = ""
+fit = "none"
+note = "Tooling or a framework plugin, not runtime."
+tooling = true
+
+[[python]]
+names = [
+  "poetry", "poetry-core", "pip", "pipenv", "hatch", "hatchling", "flit", "flit-core", "pdm",
+  "pdm-backend", "maturin", "setuptools-scm", "cython", "pip-tools", "uv", "virtualenv", "pyright",
+  "bandit", "pycodestyle", "pydocstyle", "autopep8", "yapf", "codecov", "coveralls", "towncrier", "bump2version", "bumpversion", "invoke", "pyinstaller", "cibuildwheel", "interrogate",
+  "pytest-asyncio", "pytest-django", "responses", "freezegun", "faker", "factory-boy", "mock",
+  "nose", "unittest2", "vcrpy", "pytest-benchmark", "ipython", "jupyter", "notebook", "ipykernel",
+  "pdbpp", "ipdb", "debugpy", "snakeviz", "memory-profiler", "line-profiler",
+]
+go = ""
+fit = "none"
+note = "Tooling, not runtime."
+tooling = true
+
+[[python]]
+names = ["torch", "pytorch", "tensorflow", "keras", "jax", "jaxlib", "transformers", "diffusers", "onnx", "lightgbm", "catboost", "spacy", "nltk", "gensim", "sympy", "shapely", "geopandas", "statsmodels", "dask", "ray", "numba", "cupy", "pyspark", "polars"]
+go = ""
+fit = "none"
+note = "Numerical or machine-learning stack with no Go counterpart: keep it in Python and pass data across the bridge."
+
+[[python]]
+names = ["opencv-python", "opencv-python-headless", "cv2"]
+go = "gocv.io/x/gocv"
+fit = "partial"
+note = "Binds OpenCV (cgo); the API is close but not identical."
+
+[[python]]
+names = ["packaging", "semantic-version", "semver"]
+go = "github.com/Masterminds/semver/v3"
+fit = "partial"
+note = "PEP 440 versions and specifiers differ from semver."
+
+[[python]]
+names = ["python-dotenv", "dotenv", "environs", "decouple", "python-decouple"]
+go = "github.com/joho/godotenv"
+fit = "good"
+
+[[python]]
+names = ["jsonschema", "fastjsonschema"]
+go = "github.com/santhosh-tekuri/jsonschema/v6"
+fit = "good"
+
+[[python]]
+names = ["psutil"]
+go = "github.com/shirou/gopsutil/v4"
+fit = "good"
+
+[[python]]
+names = ["watchdog", "watchfiles"]
+go = "github.com/fsnotify/fsnotify"
+fit = "partial"
+note = "fsnotify does not watch folders recursively or debounce."
+
+[[python]]
+names = ["pygments"]
+go = "github.com/alecthomas/chroma/v2"
+fit = "partial"
+note = "Token boundaries and class names differ per lexer."
+
+[[python]]
+names = ["markdown", "markdown2", "mistune", "commonmark", "markdown-it-py"]
+go = "github.com/yuin/goldmark"
+fit = "partial"
+note = "The HTML differs by flavour and extensions: compare on your own documents."
+
+[[python]]
+names = ["markupsafe", "html5lib", "bleach", "nh3"]
+go = "html, golang.org/x/net/html, github.com/microcosm-cc/bluemonday"
+fit = "partial"
+
+[[python]]
+names = ["cachetools", "diskcache", "lru-dict", "async-lru"]
+go = "github.com/hashicorp/golang-lru/v2"
+fit = "partial"
+note = "TTL and size policies differ; diskcache has no counterpart."
+
+[[python]]
+names = ["more-itertools", "toolz", "cytoolz", "funcy", "boltons", "sortedcontainers"]
+go = "slices, maps, iter"
+fit = "partial"
+note = "Only the common helpers have a counterpart in the standard library."
+
+[[python]]
+names = ["networkx", "igraph", "python-igraph"]
+go = "gonum.org/v1/gonum/graph"
+fit = "partial"
+
+[[python]]
+names = ["pytz", "tzdata", "tzlocal", "backports.zoneinfo"]
+go = "time"
+fit = "good"
+note = "time.LoadLocation reads the same IANA database, embedded with time/tzdata."
+
+[[python]]
+names = ["humanize", "humanfriendly"]
+go = "github.com/dustin/go-humanize"
+fit = "partial"
+note = "Wording and rounding differ."
+
+[[python]]
+names = ["fire", "configargparse", "plac", "cleo", "cement"]
+go = "github.com/spf13/cobra, flag"
+fit = "partial"
+
+[[python]]
+names = ["zstandard", "zstd", "lz4", "brotli", "brotlicffi", "snappy", "python-snappy"]
+go = "github.com/klauspost/compress"
+fit = "good"
+note = "Compressed bytes can differ at the same level: compare by decompressing."
+
+[[python]]
+names = ["msgpack", "msgpack-python", "cbor2", "bson"]
+go = "github.com/vmihailenco/msgpack/v5, github.com/fxamacker/cbor/v2"
+fit = "good"
+
+[[python]]
+names = ["xmltodict", "defusedxml", "untangle", "dicttoxml"]
+go = "encoding/xml"
+fit = "partial"
+note = "encoding/xml fills structs or yields tokens, so the dict shape is yours to build."
+
+[[python]]
+names = ["tabulate", "prettytable", "texttable", "terminaltables"]
+go = "github.com/olekukonko/tablewriter"
+fit = "partial"
+note = "Table styles and alignment rules differ."
+
+[[python]]
+names = ["asyncpg", "aiopg"]
+go = "github.com/jackc/pgx/v5"
+fit = "good"
+
+[[python]]
+names = ["aiosqlite", "apsw"]
+go = "modernc.org/sqlite, database/sql"
+fit = "good"
+
+[[python]]
+names = ["pymysql", "mysqlclient", "mysql-connector-python", "aiomysql"]
+go = "github.com/go-sql-driver/mysql, database/sql"
+fit = "good"
+
+[[python]]
+names = ["peewee", "tortoise-orm", "sqlmodel", "alembic", "pony", "records", "databases"]
+go = "database/sql, github.com/jmoiron/sqlx, gorm.io/gorm"
+fit = "partial"
+note = "An ORM's dynamic queries and migrations need redesign."
+
+[[python]]
+names = ["openai"]
+go = "github.com/openai/openai-go"
+fit = "good"
+
+[[python]]
+names = ["anthropic"]
+go = "github.com/anthropics/anthropic-sdk-go"
+fit = "good"
+
+[[python]]
+names = ["unidecode", "text-unidecode", "python-slugify", "slugify", "awesome-slugify"]
+go = "golang.org/x/text/unicode/norm, github.com/gosimple/slug"
+fit = "partial"
+note = "Transliteration tables differ; compare on non-ASCII text."
+
+[[python]]
+names = ["emoji", "wcwidth", "ftfy", "charset-normalizer", "chardet"]
+go = "golang.org/x/text, github.com/mattn/go-runewidth"
+fit = "partial"
+note = "Unicode tables follow different versions."
+
+[[python]]
+names = ["mako", "chameleon", "genshi"]
+go = "text/template, html/template"
+fit = "partial"
+note = "Template syntax differs: the templates have to be translated."
+
+[[python]]
+names = ["pexpect", "sh", "plumbum", "delegator", "sarge", "subprocess32"]
+go = "os/exec"
+fit = "partial"
+note = "A pty-driven expect is not in the standard library; github.com/creack/pty covers the terminal side."
+
+[[python]]
+names = ["docker", "kubernetes", "openshift"]
+go = ""
+fit = "none"
+note = "Large client SDK: call the Go client of that system by hand or keep it in Python."
+
+[[python]]
+names = ["google-cloud-storage", "google-cloud-pubsub", "google-cloud-bigquery", "google-auth", "google-api-python-client"]
+go = "cloud.google.com/go"
+fit = "partial"
+note = "One module per Google Cloud service."
+
+[[python]]
+names = ["azure-storage-blob", "azure-identity", "azure-core", "azure-servicebus", "azure-keyvault-secrets"]
+go = "github.com/Azure/azure-sdk-for-go/sdk"
+fit = "partial"
+note = "One module per Azure service."
+
+[[python]]
+names = ["aiosmtplib", "sendgrid", "yagmail"]
+go = "net/smtp, net/mail"
+fit = "partial"
+note = "net/smtp is frozen and has no OAuth2 or HTML helpers; github.com/wneessen/go-mail covers more."
+
+[[python]]
+names = ["schedule", "apscheduler", "croniter", "python-crontab"]
+go = "github.com/robfig/cron/v3"
+fit = "partial"
+note = "Cron syntax is covered; APScheduler's job stores are not."
+
+[[python]]
+names = ["jsonpickle", "dill", "cloudpickle"]
+go = ""
+fit = "none"
+note = "Pickle-like serialization of Python objects has no Go counterpart: keep it in Python or switch the format."
+
+[[python]]
+names = ["pyserial", "serial", "pyusb", "pybluez", "smbus", "smbus2", "rpi.gpio", "gpiozero", "bleak"]
+go = ""
+fit = "none"
+note = "Hardware access: keep it in Python, or choose a Go library for the device by hand."
+
+[[python]]
+names = ["zope.interface", "wrapt", "decorator", "deprecated", "makefun", "pluggy", "stevedore", "entrypoints", "pkg-resources", "pkg_resources", "setuptools-rust"]
+go = ""
+fit = "none"
+note = "Runtime introspection or plugin loading: no Go counterpart, redesign instead."
+
+[[python]]
+names = ["tkinter", "pyqt5", "pyqt6", "pyside2", "pyside6", "kivy", "wxpython", "pygame", "pyglet", "streamlit", "gradio", "dash", "plotly", "bokeh", "panel", "nicegui", "flet"]
+go = ""
+fit = "none"
+note = "UI or interactive-notebook framework: keep in Python."

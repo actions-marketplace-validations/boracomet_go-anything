@@ -89,6 +89,12 @@ type Export struct {
 	IsGenerator    bool     `json:"is_generator"`
 	TypeParams     []string `json:"type_params"`
 	UsesInstanceof bool     `json:"uses_instanceof"`
+	// Mutates names the parameters the body changes in place (TS/JS and Python): the port takes
+	// them by pointer and `record` keeps their value after the call.
+	Mutates []string `json:"mutates,omitempty"`
+	// Prints is set when the body writes to standard output: the port takes `stdout
+	// *strings.Builder` and `record` keeps what was printed.
+	Prints bool `json:"prints,omitempty"`
 }
 
 // Class is a class of the unit whose objects live in Go once ported.
