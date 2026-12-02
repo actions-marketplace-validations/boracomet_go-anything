@@ -175,6 +175,35 @@ The action has not been run on GitHub: that needs a workflow in a repository the
 were run locally (a test, `internal/pack/action_test.go`, runs the gate step with this tree's binary
 on the Python demo's module, and the install step was run as written in a scratch `GOPATH`).
 
+## Releases of go-anything itself
+
+[`.github/workflows/release.yml`](../.github/workflows/release.yml) builds the `go-anything` binary
+and attaches it to a GitHub release. It runs **only when a tag `v*` is pushed**, so merging it runs
+nothing, and it writes nothing but the release: no registry, no secret.
+
+- `check`: the tag is `v<major>.<minor>.<patch>[-prerelease]`, `gofmt -l .` prints nothing, `go vet
+  ./...` and the quick tests (`core`, `jsonv`, `spec`, `setup`) pass. The whole suite runs in `ci.yml`
+  on the same commit.
+- `build`: one runner per platform, natively, since the binary links tree-sitter through cgo and
+  needs that platform's C compiler (see the table above): `ubuntu-22.04` and `ubuntu-22.04-arm`
+  (glibc 2.35 or newer), `macos-latest` (arm64), `macos-15-intel`, `windows-latest`. The version is
+  set with `-ldflags "-X github.com/boracomet/go-anything/internal/cli.Version=<tag without v>"`, the
+  binary is run with `--version` and must print the tag's version, and the archive
+  `go-anything-<tag>-<key>.tar.gz` (`.zip` on Windows) holds the binary, `LICENSE-MIT`,
+  `LICENSE-APACHE`, `NOTICE` and `README.md`. `<key>` is `linux-x64`, `linux-arm64`, `darwin-arm64`,
+  `darwin-x64` or `win32-x64`.
+- `github`: `SHA256SUMS` over every archive, and the release (a prerelease when the tag has a `-`),
+  with generated notes.
+
+This is the contract [`npm/go-anything`](../npm/go-anything/package.json) downloads from: the asset
+names and `SHA256SUMS`.
+
+It has not run on GitHub, and no tag or release exists. Checked here: the file parses as YAML, runs on
+tags only, and its tag check, `Build`, `Check the binary` and `Archive` steps were run on this machine
+(macOS arm64) with a tag that is not released, through `bash -eo pipefail` as GitHub runs them
+(`internal/pack/release_test.go`). The other four platforms, the Windows `7z` step and the `github`
+job were not run.
+
 ## Not covered
 
 - **A whole app's front door.** rust-anything's `package` also packs a CLI front door (`rust/app`)

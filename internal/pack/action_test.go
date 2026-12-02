@@ -53,7 +53,7 @@ func TestActionGateStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	gate := func(modules string) (string, error) {
-		cmd := exec.Command("bash", script)
+		cmd := exec.Command("bash", "--noprofile", "--norc", "-eo", "pipefail", script) // how GitHub runs `shell: bash`
 		cmd.Dir = filepath.Dir(module)
 		cmd.Env = append(os.Environ(), "MODULES="+modules, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 		out, err := cmd.CombinedOutput()
