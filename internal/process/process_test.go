@@ -5,6 +5,7 @@ package process
 import (
 	"errors"
 	"math"
+	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -127,5 +128,18 @@ func TestANonZeroExitIsAStatus(t *testing.T) {
 	state, err := Status(exec.Command("sh", "-c", "exit 3"), 5*time.Second)
 	if err != nil || state.ExitCode() != 3 {
 		t.Fatalf("%v %v", state, err)
+	}
+}
+
+func TestStatusWithInputGivesTheProgramItsInput(t *testing.T) {
+	dir := t.TempDir()
+	cmd := exec.Command("sh", "-c", "cat > got.txt")
+	cmd.Dir = dir
+	state, err := StatusWithInput(cmd, []byte("the prompt\n"), 5*time.Second)
+	if err != nil || !state.Success() {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(dir + "/got.txt"); string(data) != "the prompt\n" {
+		t.Errorf("%q", data)
 	}
 }

@@ -9,6 +9,7 @@
 package process
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -124,6 +125,13 @@ func Run(cmd *exec.Cmd, def time.Duration) (*Output, error) {
 	return &Output{State: state, Stdout: stdout.bytes(), Stderr: stderr.bytes()}, nil
 }
 
+// StatusWithInput runs cmd with input on its stdin and the output streams it was given, under
+// the limit: an agent reading its prompt.
+func StatusWithInput(cmd *exec.Cmd, input []byte, def time.Duration) (*os.ProcessState, error) {
+	cmd.Stdin = bytes.NewReader(input)
+	return wait(cmd, Limit(def), nil)
+}
+
 func started(cmd *exec.Cmd) bool { return cmd.Process != nil }
 
 // Status runs cmd with the output streams it was given and stdin closed, under the limit.
@@ -134,7 +142,9 @@ func Status(cmd *exec.Cmd, def time.Duration) (*os.ProcessState, error) {
 // wait starts cmd in a process group of its own and waits for it, at most limit. A non-zero
 // exit is not an error here: the caller reads the state.
 func wait(cmd *exec.Cmd, limit time.Duration, afterStart func()) (*os.ProcessState, error) {
-	cmd.Stdin = nil
+	if _, given := cmd.Stdin.(*bytes.Reader); !given {
+		cmd.Stdin = nil
+	}
 	ownGroup(cmd)
 	err := cmd.Start()
 	if afterStart != nil {
