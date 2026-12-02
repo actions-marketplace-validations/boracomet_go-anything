@@ -28,6 +28,8 @@ import time
 BIG = 2 ** 53
 OUT = os.fdopen(3, "w", encoding="utf-8")
 
+# go-anything: pinned clock goes here
+
 
 def enc(v, stack=()):
     if v is None or isinstance(v, bool):
@@ -335,6 +337,8 @@ def bench(inputs, port, min_ms):
 
 
 def main():
+    # Before the original is imported: `from time import time` must get the pinned one.
+    pin_clock()
     inputs_path, side, *rest = sys.argv[1:]
     with open(inputs_path, encoding="utf-8") as f:
         inputs = json.load(f)
@@ -362,6 +366,8 @@ def main():
             mod = modules[c["module"]]
         # The per-case time limit runs from here: importing the module is not the call.
         emit({"start": index})
+        if PIN_CASE:
+            PIN_CASE(index)
         result = run_case(mod, c)
         result["i"] = index
         emit(result)

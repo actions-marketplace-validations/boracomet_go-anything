@@ -16,6 +16,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/pin"
 )
 
 // Bench implements core.Bencher.
@@ -137,14 +138,14 @@ func timeCases(ctx context.Context, moduleDir string, m *core.Manifest, cases []
 	switch m.Language {
 	case core.LangPython:
 		driver := filepath.Join(work, "driver.py")
-		if err := writeAtomic(driver, driverPy); err != nil {
+		if err := writeAtomic(driver, pythonDriver()); err != nil {
 			return nil, err
 		}
 		name = python()
 		args = []string{driver, inputsFile, "bench", filepath.Join(moduleDir, "python"), codegen.LibName(m), minMs}
 	case core.LangTS:
 		driver := filepath.Join(work, "driver.mjs")
-		if err := writeAtomic(driver, driverMjs); err != nil {
+		if err := writeAtomic(driver, nodeDriver()); err != nil {
 			return nil, err
 		}
 		name = "node"
@@ -159,7 +160,11 @@ func timeCases(ctx context.Context, moduleDir string, m *core.Manifest, cases []
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = root
 	cmd.ExtraFiles = []*os.File{w}
-	cmd.Env = append(os.Environ(), "PYTHONHASHSEED=0", "PYTHONDONTWRITEBYTECODE=1", "PYTHONUTF8=1", "NODE_NO_WARNINGS=1")
+	pinned, err := pin.Load(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	cmd.Env = append(pin.Environ(os.Environ(), pinned), "PYTHONHASHSEED=0", "PYTHONDONTWRITEBYTECODE=1", "PYTHONUTF8=1", "NODE_NO_WARNINGS=1")
 	// One process loads both sides. The original's files may hold an `enable` block that rebinds
 	// their functions to the port: the unit's switch keeps the original's side the original. The
 	// port's side is loaded through its wrapper, which the switch does not touch.

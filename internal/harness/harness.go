@@ -21,6 +21,7 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/mismatch"
+	"github.com/boracomet/go-anything/internal/pin"
 	"github.com/boracomet/go-anything/internal/recording"
 )
 
@@ -75,6 +76,12 @@ type RecordOptions struct {
 	AllowDropped int
 	// NodeArgs are extra arguments for node (`--node-arg`), for a TS/JS original.
 	NodeArgs []string
+	// PinClock turns the pinned clock and random numbers on (`--pin-clock`) or off
+	// (`--no-pin-clock`) for this recording and every later run; nil keeps what pinned.json says.
+	PinClock *bool
+	// Sandbox runs the original in the sandbox (`--sandbox`); a missing sandbox tool fails the
+	// recording.
+	Sandbox bool
 }
 
 // EnvAllowDropped raises `record --allow-dropped` for every run, as rust-anything's
@@ -116,6 +123,10 @@ type RecordOutcome struct {
 	RegexFunctions []string
 	TimedOut       []recording.Left
 	Dropped        []recording.Left
+	// Pinned is the clock and seed the recording ran with, when it is pinned.
+	Pinned *pin.Pin
+	// Helper is the port's pinned helper when this run wrote it (pin.HelperPath).
+	Helper string
 }
 
 // MostlyThrew warns when most cases threw: the generated inputs miss the function's domain.
@@ -134,6 +145,37 @@ func Record(ctx context.Context, moduleDir string, opts RecordOptions) (*RecordO
 		return nil, err
 	}
 	m, err := core.ReadManifest(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	if opts.Sandbox {
+		if ctx, err = Sandboxed(ctx); err != nil {
+			return nil, err
+		}
+	}
+	// pinned.json and the port's helper are put back as they were when the recording fails, as
+	// the manifest's settings are (written only once it succeeded).
+	var helper string
+	if opts.PinClock != nil {
+		snapshot, err := pin.Save(moduleDir)
+		if err != nil {
+			return nil, err
+		}
+		if helper, err = pin.Set(moduleDir, *opts.PinClock); err != nil {
+			return nil, errors.Join(err, snapshot.PutBack())
+		}
+		out, err := record(ctx, moduleDir, m, opts)
+		if err != nil {
+			return nil, errors.Join(err, snapshot.PutBack())
+		}
+		out.Helper = helper
+		return out, nil
+	}
+	return record(ctx, moduleDir, m, opts)
+}
+
+func record(ctx context.Context, moduleDir string, m *core.Manifest, opts RecordOptions) (*RecordOutcome, error) {
+	pinned, err := pin.Load(moduleDir)
 	if err != nil {
 		return nil, err
 	}
@@ -171,6 +213,7 @@ func Record(ctx context.Context, moduleDir string, opts RecordOptions) (*RecordO
 	out := &RecordOutcome{
 		Path: filepath.Join(moduleDir, core.CasesFile), Traps: plan.Traps, FromFile: plan.FromFile,
 		Generated: len(plan.Inputs), PerFunction: map[string]int{}, RegexFunctions: plan.RegexFunctions,
+		Pinned: pinned,
 	}
 	var buf bytes.Buffer
 	for i, in := range plan.Inputs {

@@ -3,9 +3,12 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -13,9 +16,12 @@ import (
 	"github.com/boracomet/go-anything/internal/bridge"
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/fromtests"
 	"github.com/boracomet/go-anything/internal/harness"
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/mismatch"
+	"github.com/boracomet/go-anything/internal/pin"
+	"github.com/boracomet/go-anything/internal/process"
 	"github.com/boracomet/go-anything/internal/recording"
 )
 
@@ -161,16 +167,45 @@ func boolPair(cmd *cobra.Command, name string) *bool {
 func recordCmd() *cobra.Command {
 	var opts harness.RecordOptions
 	var tolerance float64
+	var fromTests, pinClock, noPinClock bool
 	cmd := &cobra.Command{
-		Use:   "record [module]",
+		Use:   "record [module] [-- test command]",
 		Short: "Run the original on generated and given inputs and save what each call did",
 		Long: `record runs the original in its own runtime on generated inputs (edge cases per type and
 the semantic traps) and on --inputs, and writes cases.jsonl: what each call returned or threw,
 its arguments after the call when they changed, and what it printed. It also writes
-recorded-from.json, and saves the comparison settings in go-anything.json for diff and gate.`,
-		Args: cobra.MaximumNArgs(1),
+recorded-from.json, and saves the comparison settings in go-anything.json for diff and gate.
+
+--from-tests -- <command> also records every call the original's own test suite makes to the
+unit's functions (` + "`-- npx jest`" + ` or any runner for TS/JS, ` + "`-- pytest`" + ` for Python); the calls are kept
+in test-inputs.jsonl. --pin-clock fixes the clock and random numbers on both sides for this and
+every later run (pinned.json), and writes pinned/pinned.go for the port to read them from.
+--sandbox runs the original with no network, its repository read-only and a CPU limit.`,
+		Args: func(cmd *cobra.Command, args []string) error {
+			if dash := cmd.ArgsLenAtDash(); dash >= 0 {
+				args = args[:dash]
+			}
+			return cobra.MaximumNArgs(1)(cmd, args)
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
+			var testCommand []string
+			if dash := cmd.ArgsLenAtDash(); dash >= 0 {
+				args, testCommand = args[:dash], args[dash:]
+			}
 			dir := moduleArg(args)
+			switch {
+			case opts.Sandbox && fromTests:
+				return errors.New(fromtests.NotSandboxed)
+			case !fromTests && len(testCommand) > 0:
+				return errors.New("a command after `--` is the test suite for `--from-tests`; add the flag")
+			case fromTests && len(testCommand) == 0:
+				return errors.New("--from-tests needs the test command after `--`, e.g. `-- npx jest` or `-- pytest`")
+			case pinClock && noPinClock:
+				return errors.New("--pin-clock and --no-pin-clock cannot be used together")
+			}
+			if pinClock || noPinClock {
+				opts.PinClock = &pinClock
+			}
 			if cmd.Flags().Changed("float-tolerance") {
 				opts.FloatTolerance = &tolerance
 			}
@@ -179,11 +214,52 @@ recorded-from.json, and saves the comparison settings in go-anything.json for di
 			}
 			opts.IgnoreKeyOrder = boolPair(cmd, "ignore-key-order")
 			opts.Messages = boolPair(cmd, "messages")
+			w := cmd.OutOrStdout()
+			if fromTests {
+				c, err := fromtests.Run(dir, testCommand)
+				if err != nil {
+					return err
+				}
+				defer c.Remove()
+				failed := ""
+				if !c.TestsPassed {
+					failed = " (the test command failed; calls made before that are kept)"
+				}
+				fmt.Fprintf(w, "Captured %s from the tests%s:\n", plural(c.Calls(), "call"), failed)
+				names := make([]string, 0, len(c.PerFunction))
+				for n := range c.PerFunction {
+					names = append(names, n)
+				}
+				sort.Strings(names)
+				for _, n := range names {
+					fmt.Fprintf(w, "  %s: %d\n", n, c.PerFunction[n])
+				}
+				for _, s := range c.Skipped {
+					fmt.Fprintf(w, "  not captured: %s\n", s)
+				}
+				if notice := c.CappedNotice(); notice != "" {
+					fmt.Fprintf(w, "  %s\n", notice)
+				}
+				combined, err := fromtests.WithOwnInputs(dir, opts.Inputs, c.Inputs)
+				if err != nil {
+					return err
+				}
+				if combined != c.Inputs {
+					defer os.Remove(combined)
+				}
+				if err := fromtests.Publish(dir, c.Inputs); err != nil {
+					return err
+				}
+				opts.Inputs = combined
+			}
 			out, err := harness.Record(cmd.Context(), dir, opts)
 			if err != nil {
 				return err
 			}
-			w := cmd.OutOrStdout()
+			if out.Helper != "" {
+				fmt.Fprintf(w, "Wrote %s: import %q in %s and call pinned.NowMs() (or NowSecs()) and pinned.Random() where the original reads the clock or draws a number\n",
+					out.Helper, pin.ImportPath(dir), core.PortFile)
+			}
 			fmt.Fprintf(w, "Recorded %s (%d threw) in %s\n", plural(out.Cases, "case"), out.Errors, filepath.Join(dir, core.CasesFile))
 			m, err := core.ReadManifest(dir)
 			if err == nil {
@@ -213,6 +289,9 @@ recorded-from.json, and saves the comparison settings in go-anything.json for di
 					fmt.Fprintf(w, "  %s(%s): %s\n", l.Fn, l.Args, firstLine(l.Why))
 				}
 			}
+			if out.Pinned != nil {
+				fmt.Fprintf(w, "Clock pinned at %d ms (UTC), random numbers from seed %d (%s)\n", out.Pinned.NowMs, out.Pinned.Seed, pin.File)
+			}
 			if err == nil {
 				fmt.Fprintln(w, comparisonLine(mismatch.Options{FloatTolerance: m.FloatTolerance, IgnoreKeyOrder: m.IgnoreKeyOrder, Messages: m.Messages}, 0))
 			}
@@ -232,6 +311,10 @@ recorded-from.json, and saves the comparison settings in go-anything.json for di
 	f.Bool("no-messages", false, `save "compare errors by class only", undoing an earlier --messages`)
 	f.IntVar(&opts.AllowDropped, "allow-dropped", 0, "leave out up to N generated inputs the original could not be recorded on (it ended the run); without it record fails and keeps the old recording")
 	f.StringArrayVar(&opts.NodeArgs, "node-arg", nil, "an extra argument for node, e.g. --node-arg=--experimental-transform-types (repeatable)")
+	f.BoolVar(&fromTests, "from-tests", false, "also record every call the original's own test suite makes to the unit's functions: --from-tests -- npx jest (TS/JS, any runner) or -- pytest (Python)")
+	f.BoolVar(&pinClock, "pin-clock", false, "pin the clock and random numbers (TZ=UTC, Date.now, new Date, Math.random; time.time, datetime.now, date.today, random) on both sides, now and in every later run, saved in pinned.json; writes pinned/pinned.go for the port")
+	f.BoolVar(&noPinClock, "no-pin-clock", false, "stop pinning the clock and random numbers")
+	f.BoolVar(&opts.Sandbox, "sandbox", false, "run the original with no network, its repository read-only and a CPU limit ("+process.EnvSandboxCPU+" seconds, 600 by default; "+process.EnvSandboxMemoryMB+", 4096, Linux only): bubblewrap on Linux, sandbox-exec on macOS; fails when the tool is missing")
 	return cmd
 }
 
