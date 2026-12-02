@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/core"
@@ -56,6 +58,29 @@ func percent(reached, lines int) string {
 	return fmt.Sprintf("%d%%", reached*100/max(lines, 1))
 }
 
+// recordingNotOpened is why cases.jsonl may not be read, or "" when it may (or is absent).
+func recordingNotOpened(moduleDir string) string {
+	p := filepath.Join(moduleDir, core.CasesFile)
+	if _, err := os.Lstat(p); err != nil {
+		return ""
+	}
+	real, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return err.Error()
+	}
+	root, err := filepath.EvalSymlinks(moduleDir)
+	if err != nil {
+		return err.Error()
+	}
+	if rel, err := filepath.Rel(root, real); err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "it is a link that leaves the port module"
+	}
+	if info, err := os.Stat(real); err != nil || !info.Mode().IsRegular() {
+		return "it is not an ordinary file"
+	}
+	return ""
+}
+
 // exportsWithoutCase are the exports and classes of the manifest that no recorded case calls.
 func exportsWithoutCase(m *core.Manifest, cases []core.Case) []string {
 	haveFn, haveClass := map[string]bool{}, map[string]bool{}
@@ -91,6 +116,12 @@ func exportsWithoutCase(m *core.Manifest, cases []core.Case) []string {
 func coverageCheck(ctx context.Context, h core.Harness, harnessErr error, moduleDir string, m *core.Manifest, sources []string, cases []core.Case, casesErr error, notes *[]string) (Check, *core.Coverage) {
 	var line string
 	var measured *core.Coverage
+	// The recording is read under the same guard as every other file of the module: a link that
+	// leaves it, or a file that is not ordinary, fails the check with the reason instead of
+	// reading as "no cases" (which would look like missing exports) or as what the link leads to.
+	if why := recordingNotOpened(moduleDir); why != "" {
+		return fail("coverage", fmt.Sprintf("%s is not opened: %s", core.CasesFile, why)), nil
+	}
 	if casesErr == nil && len(cases) > 0 && harnessErr == nil && h != nil {
 		cov, err := h.Coverage(ctx, moduleDir, sources)
 		switch {

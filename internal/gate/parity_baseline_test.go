@@ -82,7 +82,7 @@ func TestParityKnownDifferencesAddedOrBeyondATenthFailUntilAcceptedByNumber(t *t
 		t.Errorf("unseen, named: %+v", c)
 	}
 	// After a passing gate they are the baseline; one more is new again.
-	if err := saveBaseline(mod, nil, nil, 2); err != nil {
+	if err := saveBaseline(mod, nil, nil, 2, nil); err != nil {
 		t.Fatal(err)
 	}
 	base := readBaseline(mod)

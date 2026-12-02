@@ -28,12 +28,11 @@ func init() {
 var exit = os.Exit
 
 func printJSON(w io.Writer, v any) error {
-	data, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		return err
-	}
-	_, err = fmt.Fprintln(w, string(data))
-	return err
+	// Markup is not escaped: a path or a message with `<` or `&` reads as written.
+	enc := json.NewEncoder(w)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	return enc.Encode(v)
 }
 
 func newGateCmd() *cobra.Command {
