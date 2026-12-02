@@ -198,6 +198,28 @@ func LangList(langs []Lang) string {
 	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 }
 
+// Langs are the source languages in rust-anything's order (its `Lang` enum, with Rust where it
+// has Go): the order a sentence that lists languages the way the reference does keeps.
+var Langs = []Lang{LangTS, LangPython, LangC, LangRust, LangRuby, LangJava, LangKotlin, LangPHP, LangCSharp, LangPowerShell, LangSwift}
+
+// InOrder is langs in the order of Langs, languages not in it last by name.
+func InOrder(langs []Lang) []Lang {
+	rank := func(l Lang) int {
+		for i, x := range Langs {
+			if x == l {
+				return i
+			}
+		}
+		return len(Langs)
+	}
+	out := append([]Lang(nil), langs...)
+	sort.SliceStable(out, func(i, j int) bool {
+		ri, rj := rank(out[i]), rank(out[j])
+		return ri < rj || ri == rj && out[i] < out[j]
+	})
+	return out
+}
+
 // ShortList is languages by their short names: "Python and TS/JS".
 func ShortList(langs []Lang) string {
 	names := make([]Lang, len(langs))
