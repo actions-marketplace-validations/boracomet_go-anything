@@ -7,6 +7,11 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/lang"
+	"github.com/boracomet/go-anything/internal/lang/python"
+	"github.com/boracomet/go-anything/internal/risks"
 )
 
 // pstatsPy turns cProfile's output into JSON: one entry per function, with its callers.
@@ -57,6 +62,50 @@ func (c entryCaller) relKey(root string) (key, bool) {
 }
 
 // runPython runs a Python workload under cProfile and reads its statistics.
+func init() { Profilers.Register(core.LangPython, pythonProfiler{}) }
+
+// pythonProfiler runs the workload under cProfile.
+type pythonProfiler struct{}
+
+func (pythonProfiler) Run(ctx context.Context, root string, command []string, work string) (map[key]*acc, float64, float64, error) {
+	return runPython(ctx, root, command, work)
+}
+
+func (pythonProfiler) Note() string {
+	return "Python is profiled with cProfile, which traces every call and slows call-heavy code several " +
+		"times: the times are of the profiled run, and a function with many small calls looks hotter " +
+		"than it is."
+}
+
+func (pythonProfiler) SpawnCalls(_, source string) []spawnCall { return pythonSpawnCalls(source) }
+
+func (pythonProfiler) Functions(file string, data []byte) []lang.Fn {
+	fns, _ := python.FileExports(file, data)
+	return fns
+}
+
+// Compiled finds every Python function in the repository that a decorator compiles.
+func (pythonProfiler) Compiled(root string) []Compiled {
+	ws, err := python.Plugin{}.Discover(root)
+	if err != nil {
+		return nil
+	}
+	var out []Compiled
+	for _, f := range ws.Files {
+		if f.Kind != lang.Source {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f.Path)))
+		if err != nil {
+			continue
+		}
+		for _, c := range risks.PythonCompiled(string(data)) {
+			out = append(out, Compiled{Name: c.Name, File: f.Path, Line: c.Line, By: c.Compiler})
+		}
+	}
+	return out
+}
+
 func runPython(ctx context.Context, root string, command []string, work string) (map[key]*acc, float64, float64, error) {
 	program := filepath.Base(command[0])
 	if !strings.HasPrefix(program, "python") {
