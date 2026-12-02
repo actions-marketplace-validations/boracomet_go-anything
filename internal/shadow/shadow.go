@@ -12,26 +12,15 @@
 package shadow
 
 import (
-	_ "embed"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 
-	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
-	"github.com/boracomet/go-anything/internal/enable/block"
-	"github.com/boracomet/go-anything/internal/harness"
 )
-
-//go:embed python.py.tmpl
-var pythonTemplate string
-
-//go:embed ts.ts.tmpl
-var tsTemplate string
 
 // Outcome is what `shadow` wrote.
 type Outcome struct {
@@ -61,28 +50,18 @@ func Shadow(moduleDir, out string) (*Outcome, error) {
 	if real, err := filepath.EvalSymlinks(root); err == nil {
 		root = real
 	}
-	var code string
-	var path string
+	sh, err := Shadowers.For(m.Language, m, dir)
+	if err != nil {
+		return nil, err
+	}
 	stem := strings.TrimSuffix(m.ModuleName, core.ModuleSuffix)
-	switch m.Language {
-	case core.LangPython:
-		path = filepath.Join(dir, "shadow", strings.ReplaceAll(stem, "-", "_")+"_shadow.py")
-		if out != "" {
-			path = out
-		}
-		if code, err = pythonShadow(dir, root, m, targetDir(path)); err != nil {
-			return nil, err
-		}
-	case core.LangTS:
-		path = filepath.Join(dir, "shadow", stem+".shadow.ts")
-		if out != "" {
-			path = out
-		}
-		if code, err = tsShadow(dir, root, m, targetDir(path)); err != nil {
-			return nil, err
-		}
-	default:
-		return nil, fmt.Errorf("there is no shadow module for %s yet: this milestone does Python and TS/JS", m.Language.DisplayName())
+	path := filepath.Join(dir, "shadow", sh.File(stem))
+	if out != "" {
+		path = out
+	}
+	code, err := sh.Code(dir, root, m, targetDir(path))
+	if err != nil {
+		return nil, err
 	}
 	if _, err := os.Stat(path); err == nil {
 		return nil, fmt.Errorf("%s exists; remove it first or pass --out", path)
@@ -102,6 +81,24 @@ func Shadow(moduleDir, out string) (*Outcome, error) {
 	}
 	return o, nil
 }
+
+// Shadower writes a language's shadow module: a drop-in for the original module that runs the
+// original and the port, returns the original's result and reports mismatches, switched by
+// GO_ANYTHING_MODE=old|shadow|new. A language registers one from an init function in its own
+// file (python.go, ts.go). A language that cannot be shadowed (rust-anything: PHP, C#,
+// PowerShell, Swift) registers a refusal that says what to do instead.
+type Shadower interface {
+	// File is the shadow module's file name in <module>/shadow/ for the module name's stem.
+	File(stem string) string
+	// Code is the shadow module for the port module at dir, of the original at root, written
+	// to the folder shadowDir (relative paths in it are from there).
+	Code(dir, root string, m *core.Manifest, shadowDir string) (string, error)
+}
+
+// Shadowers are the registered languages' Shadower parts.
+var Shadowers = core.NewRegistry[Shadower](core.StepShadow, func(l core.Lang, have []core.Lang) string {
+	return fmt.Sprintf("there is no shadow module for %s yet: this milestone does %s", l.DisplayName(), core.ShortList(have))
+})
 
 // targetDir is the folder the shadow is written to, made absolute and free of symlinks as far as
 // it exists, so the relative paths in it hold wherever the repository is.
@@ -196,85 +193,6 @@ func fill(template string, values map[string]string) string {
 		pairs = append(pairs, "{{"+k+"}}", v)
 	}
 	return strings.NewReplacer(pairs...).Replace(template)
-}
-
-func pythonShadow(dir, root string, m *core.Manifest, shadowDir string) (string, error) {
-	codec, err := harness.PythonCodec()
-	if err != nil {
-		return "", err
-	}
-	files := sources(m)
-	var paths []string
-	for _, f := range files {
-		paths = append(paths, "os.path.join(_HERE, "+strconv.Quote(relative(shadowDir, filepath.Join(root, filepath.FromSlash(f))))+")")
-	}
-	set := "set()"
-	if names := effectful(m); len(names) > 0 {
-		set = "{" + strings.Join(quoteAll(names, strconv.Quote), ", ") + "}"
-	}
-	code := fill(pythonTemplate, map[string]string{
-		"MODE":        `"old" if os.environ.get("` + block.KillSwitch(m.ModuleName) + `") == "original" else os.environ.get("` + core.EnvMode + `", "shadow")`,
-		"SOURCES":     strings.Join(paths, ", "),
-		"PACKAGE_DIR": strconv.Quote(relative(shadowDir, filepath.Join(dir, "python"))),
-		"CODEC":       strings.TrimRight(codec, "\n"),
-		"LIB":         strconv.Quote(codegen.LibName(m)),
-		"EFFECTFUL":   set,
-	})
-	var b strings.Builder
-	b.WriteString(code)
-	for _, e := range m.Exports {
-		fmt.Fprintf(&b, "\n\ndef %s(*args, **kwargs):\n    return _call(%d, %s, args, kwargs)\n", e.Name, indexOf(files, e.File), strconv.Quote(e.Name))
-	}
-	for _, c := range m.Classes {
-		fmt.Fprintf(&b, "\n\n# Stays in Python (classes are not ported yet).\n%s = _legacy[%d].%s\n", c.Name, indexOf(files, c.File), c.Name)
-	}
-	for _, k := range m.Kept {
-		fmt.Fprintf(&b, "\n\n# Stays in Python (%s).\n%s = _legacy[%d].%s\n", oneLine(k.Reason), k.Name, indexOf(files, k.File), k.Name)
-	}
-	return b.String(), nil
-}
-
-func tsShadow(dir, root string, m *core.Manifest, shadowDir string) (string, error) {
-	codec, err := harness.NodeCodec()
-	if err != nil {
-		return "", err
-	}
-	files := sources(m)
-	var imports []string
-	for i, f := range files {
-		spec := relative(shadowDir, filepath.Join(root, filepath.FromSlash(f)))
-		if !strings.HasPrefix(spec, ".") {
-			spec = "./" + spec
-		}
-		imports = append(imports, fmt.Sprintf("import * as legacy%d from '%s'", i, spec))
-	}
-	native := relative(shadowDir, filepath.Join(dir, "index.cjs"))
-	lib := codegen.LibName(m)
-	libs := fmt.Sprintf("['lib%s.dylib', 'lib%s.so', '%s.dll']", lib, lib, lib)
-	mode := "((globalThis as any).process?.env?." + block.KillSwitch(m.ModuleName) + " === 'original' ? 'old' : ((globalThis as any).process?.env?." + core.EnvMode + " ?? 'shadow'))"
-	code := fill(tsTemplate, map[string]string{
-		"IMPORTS":   strings.Join(imports, "\n"),
-		"MODE":      mode,
-		"NATIVE":    jsonString(native),
-		"LIBS":      libs,
-		"CODEC":     strings.TrimRight(codec, "\n"),
-		"EFFECTFUL": jsonList(effectful(m)),
-	})
-	var b strings.Builder
-	b.WriteString(code)
-	for _, e := range m.Exports {
-		i := indexOf(files, e.File)
-		fmt.Fprintf(&b, "\nexport const %s: typeof legacy%d.%s = ((...args: unknown[]) => call('%s', legacy%d.%s, args)) as any\n", e.Name, i, e.Name, e.Name, i, e.Name)
-	}
-	for _, c := range m.Classes {
-		i := indexOf(files, c.File)
-		fmt.Fprintf(&b, "\n/** Stays in TS/JS (classes are not ported yet). */\nexport const %s = legacy%d.%s\n", c.Name, i, c.Name)
-	}
-	for _, k := range m.Kept {
-		i := indexOf(files, k.File)
-		fmt.Fprintf(&b, "\n/** Stays in TS/JS (%s). */\nexport const %s = legacy%d.%s\n", oneLine(k.Reason), k.Name, i, k.Name)
-	}
-	return b.String(), nil
 }
 
 func quoteAll(list []string, quote func(string) string) []string {
