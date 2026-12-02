@@ -145,6 +145,36 @@ inside the output folder, with `working-directory` set to that folder relative t
 root, and says where to move it. The generated workflows have not been run on GitHub, so the other
 platforms' libraries are untested until they are.
 
+## In CI: the GitHub Action
+
+[`action.yml`](../action.yml) at the root of this repository is a composite action that runs
+`go-anything gate` on each port module and fails the job when any of them fails, so a port cannot
+drift from the original unnoticed. It sets Go up with `actions/setup-go`, installs go-anything with
+`go install github.com/boracomet/go-anything/cmd/go-anything@<version>` (cgo and a C compiler, which
+GitHub's runners have), then gates every module in a group of its own, going on after a failure.
+The runner needs the runtime of the original too (Node and Python are on GitHub's images).
+
+```yaml
+- uses: actions/checkout@v4
+- uses: boracomet/go-anything@<ref>
+  with:
+    modules: |
+      go/parse-go
+      go/format-go
+```
+
+| Input | Default |
+| --- | --- |
+| `modules` | `.`: port module folders, one per line or separated by spaces. An empty list fails the step instead of passing with nothing gated |
+| `version` | `latest`: what `go install` takes after the `@`: a tag such as `v0.1.0`, a branch, a commit, or `latest` |
+
+Nothing is tagged or released yet, so `<ref>` and `version` can only name a branch or a commit
+today; `latest` then resolves to the newest commit of the default branch.
+
+The action has not been run on GitHub: that needs a workflow in a repository there. Its shell steps
+were run locally (a test, `internal/pack/action_test.go`, runs the gate step with this tree's binary
+on the Python demo's module, and the install step was run as written in a scratch `GOPATH`).
+
 ## Not covered
 
 - **A whole app's front door.** rust-anything's `package` also packs a CLI front door (`rust/app`)
