@@ -660,11 +660,8 @@ func parseErrors(root string, ux *core.UnitExports, unit string) int {
 		if err != nil {
 			continue
 		}
-		g := tsGrammar(f)
-		if strings.EqualFold(filepath.Ext(f), ".py") {
-			g = syntax.Python
-		}
-		if g == "" {
+		g, ok := recording.Grammar(f)
+		if !ok {
 			continue
 		}
 		if bytes.HasPrefix(src, []byte{0xff, 0xfe}) || bytes.HasPrefix(src, []byte{0xfe, 0xff}) {

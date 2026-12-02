@@ -189,7 +189,7 @@ func (o SourceOriginal) RaiseSites(m *core.Manifest, moduleDir string) ([]RaiseS
 		if err != nil {
 			continue // a missing file is the stale check's to report
 		}
-		g, ok := lang.Grammar(path)
+		g, ok := recording.Grammar(path)
 		if !ok {
 			continue
 		}
@@ -293,13 +293,11 @@ func sourceLines(text string, lang core.Lang) int {
 }
 
 // Language is how gate reads a source language's original beyond what `record` reads
-// (recording.Source): the grammar each file parses with, the statement that raises, which lines
+// (recording.Source, which also gives each file's grammar): the statement that raises, which lines
 // are code, and whether the text of a port's error, as Go returned it and before any wrapper
 // rebuilt it (the batch check), agrees with a recorded error. A language registers one from an
 // init function in its own file (python.go, ts.go).
 type Language interface {
-	// Grammar is the tree-sitter grammar of a source file of the language.
-	Grammar(path string) (syntax.Grammar, bool)
 	// RaiseKind is the node kind of a statement that raises or throws (`raise_statement`).
 	RaiseKind() string
 	// CodeLines counts the lines of text that are neither blank nor a comment.

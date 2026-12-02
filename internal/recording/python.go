@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/syntax"
 )
 
 func init() { Sources.Register(core.LangPython, pythonSource{}) }
@@ -25,7 +26,12 @@ func (pythonSource) UsesRegex(source string) bool {
 	return false
 }
 
-func (pythonSource) Extensions() []string   { return []string{".py"} }
+func (pythonSource) Extensions() []string { return []string{".py"} }
+
+func (pythonSource) Grammar(path string) (syntax.Grammar, bool) {
+	return syntax.Python, strings.ToLower(filepath.Ext(path)) == ".py"
+}
+
 func (pythonSource) IntsForFloats() bool    { return true }
 func (pythonSource) KeywordArguments() bool { return true }
 

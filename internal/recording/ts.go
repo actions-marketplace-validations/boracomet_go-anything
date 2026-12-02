@@ -25,7 +25,10 @@ func (tsSource) UsesRegex(source string) bool {
 func (tsSource) Extensions() []string {
 	return []string{".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"}
 }
-func (tsSource) IntsForFloats() bool    { return false }
+func (tsSource) IntsForFloats() bool { return false }
+
+func (tsSource) Grammar(path string) (syntax.Grammar, bool) { return grammarFor(path) }
+
 func (tsSource) KeywordArguments() bool { return false }
 
 func grammarFor(path string) (syntax.Grammar, bool) {

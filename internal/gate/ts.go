@@ -1,30 +1,16 @@
 package gate
 
 import (
-	"path/filepath"
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/mismatch"
-	"github.com/boracomet/go-anything/internal/syntax"
 )
 
 func init() { Languages.Register(core.LangTS, tsLanguage{}) }
 
 // tsLanguage reads TS/JS originals: `throw` statements, `//` and `/* */` comments.
 type tsLanguage struct{}
-
-func (tsLanguage) Grammar(path string) (syntax.Grammar, bool) {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".ts", ".mts", ".cts":
-		return syntax.TypeScript, true
-	case ".tsx":
-		return syntax.TSX, true
-	case ".js", ".mjs", ".cjs", ".jsx":
-		return syntax.JavaScript, true
-	}
-	return "", false
-}
 
 func (tsLanguage) RaiseKind() string { return "throw_statement" }
 

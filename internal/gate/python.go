@@ -1,22 +1,16 @@
 package gate
 
 import (
-	"path/filepath"
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/mismatch"
-	"github.com/boracomet/go-anything/internal/syntax"
 )
 
 func init() { Languages.Register(core.LangPython, pythonLanguage{}) }
 
 // pythonLanguage reads Python originals: `raise` statements, `#` comments.
 type pythonLanguage struct{}
-
-func (pythonLanguage) Grammar(path string) (syntax.Grammar, bool) {
-	return syntax.Python, strings.ToLower(filepath.Ext(path)) == ".py"
-}
 
 func (pythonLanguage) RaiseKind() string { return "raise_statement" }
 

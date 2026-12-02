@@ -7,6 +7,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/syntax"
 )
 
 // Source is what `record` needs to know about a source language besides its runtime: what a
@@ -27,6 +28,9 @@ type Source interface {
 	// Extensions are the file name extensions of the language's source files (".py"), lower
 	// case: how a unit's files and a file's language are told apart.
 	Extensions() []string
+	// Grammar is the tree-sitter grammar of a source file of the language, false for a file it
+	// does not parse.
+	Grammar(path string) (syntax.Grammar, bool)
 	// KeywordArguments is true when the language's callers pass arguments by name (Python
 	// `kwargs`); `--inputs` lines may then hold "kwargs", and keyword-only parameters are sent
 	// by name.
@@ -76,6 +80,15 @@ func LangOfFile(file string) core.Lang {
 		}
 	}
 	return ""
+}
+
+// Grammar is the tree-sitter grammar of a source file: its language's Source.Grammar.
+func Grammar(path string) (syntax.Grammar, bool) {
+	src, ok := Sources.Lookup(LangOfFile(path))
+	if !ok {
+		return "", false
+	}
+	return src.Grammar(path)
 }
 
 // Extensions are a language's source file extensions, nil for a language without a Source.
