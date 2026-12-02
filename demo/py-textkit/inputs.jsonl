@@ -1,0 +1,2099 @@
+{"fn": "title_case", "args": [""]}
+{"fn": "title_case", "args": [" "]}
+{"fn": "title_case", "args": ["   "]}
+{"fn": "title_case", "args": ["x"]}
+{"fn": "title_case", "args": ["the"]}
+{"fn": "title_case", "args": ["THE of AND"]}
+{"fn": "title_case", "args": ["the lord of the rings"]}
+{"fn": "title_case", "args": ["HELLO world"]}
+{"fn": "title_case", "args": ["a tale of two cities"]}
+{"fn": "title_case", "args": ["of mice and men"]}
+{"fn": "title_case", "args": ["to be or not to be"]}
+{"fn": "title_case", "args": ["in the heat of the night"]}
+{"fn": "title_case", "args": ["an"]}
+{"fn": "title_case", "args": ["an apple a day"]}
+{"fn": "title_case", "args": ["war and peace and"]}
+{"fn": "title_case", "args": ["The The the THE"]}
+{"fn": "title_case", "args": ["o'neil mc-donald 123abc éCOLE"]}
+{"fn": "title_case", "args": ["ß straße OF the ΟΔΟΣ ǆ ﬁ İSTANBUL ŉ"]}
+{"fn": "title_case", "args": ["ΑΣ ΣΑΣ Σ"]}
+{"fn": "title_case", "args": ["ǅ ǈ ᾳ ᾼ"]}
+{"fn": "title_case", "args": ["😀 a"]}
+{"fn": "title_case", "args": ["naïve café"]}
+{"fn": "title_case", "args": ["ǰ ΐ ΰ և ẖ ẗ ẘ ẙ ẚ ﬀ ﬃ ﬆ"]}
+{"fn": "title_case", "args": ["ⅰ ⅱ Ⅲ"]}
+{"fn": "title_case", "args": ["ａｂｃ ＤＥＦ"]}
+{"fn": "title_case", "args": ["a\u001cb the ofx​y"]}
+{"fn": "title_case", "args": ["tab\tseparated\nlines\r\nand\u000bmore\ffeeds"]}
+{"fn": "title_case", "args": ["  leading and trailing  "]}
+{"fn": "title_case", "args": ["a  b   c"]}
+{"fn": "title_case", "args": ["in　the of a x"]}
+{"fn": "title_case", "args": ["\u001d\u001e\u001f"]}
+{"fn": "title_case", "args": ["日本語のテキスト"]}
+{"fn": "title_case", "args": ["é É"]}
+{"fn": "title_case", "args": ["İ i̇ I ı"]}
+{"fn": "title_case", "args": ["στιγμας ΣΤΙΓΜΑΣ"]}
+{"fn": "title_case", "args": ["ǆungla Ǆ"]}
+{"fn": "title_case", "args": ["1st 2ND 3rd"]}
+{"fn": "title_case", "args": [null]}
+{"fn": "parse_kv", "args": [null]}
+{"fn": "title_case", "args": [5]}
+{"fn": "parse_kv", "args": [5]}
+{"fn": "title_case", "args": [2.5]}
+{"fn": "parse_kv", "args": [2.5]}
+{"fn": "title_case", "args": [true]}
+{"fn": "parse_kv", "args": [true]}
+{"fn": "title_case", "args": [["a"]]}
+{"fn": "parse_kv", "args": [["a"]]}
+{"fn": "title_case", "args": [{"a": 1}]}
+{"fn": "parse_kv", "args": [{"a": 1}]}
+{"fn": "format_number", "args": [0]}
+{"fn": "format_number", "args": [0, 0]}
+{"fn": "format_number", "args": [0, 1]}
+{"fn": "format_number", "args": [0, 2]}
+{"fn": "format_number", "args": [0, 3]}
+{"fn": "format_number", "args": [0, 7]}
+{"fn": "format_number", "args": [0, 20]}
+{"fn": "format_number", "args": [0, 21]}
+{"fn": "format_number", "args": [0, -1]}
+{"fn": "format_number", "args": [0, 100]}
+{"fn": "format_number", "args": [0, true]}
+{"fn": "format_number", "args": [0, false]}
+{"fn": "format_number", "args": [0, 2.0]}
+{"fn": "format_number", "args": [0, 2.5]}
+{"fn": "format_number", "args": [0, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [0, 25.5]}
+{"fn": "format_number", "args": [0, 1e+16]}
+{"fn": "format_number", "args": [0, -1e-07]}
+{"fn": "format_number", "args": [0, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [0, null]}
+{"fn": "format_number", "args": [0, "2"]}
+{"fn": "format_number", "args": [0, [2]]}
+{"fn": "format_number", "args": [0, {}]}
+{"fn": "format_number", "args": [1]}
+{"fn": "format_number", "args": [1, 0]}
+{"fn": "format_number", "args": [1, 1]}
+{"fn": "format_number", "args": [1, 2]}
+{"fn": "format_number", "args": [1, 3]}
+{"fn": "format_number", "args": [1, 7]}
+{"fn": "format_number", "args": [1, 20]}
+{"fn": "format_number", "args": [1, 21]}
+{"fn": "format_number", "args": [1, -1]}
+{"fn": "format_number", "args": [1, 100]}
+{"fn": "format_number", "args": [1, true]}
+{"fn": "format_number", "args": [1, false]}
+{"fn": "format_number", "args": [1, 2.0]}
+{"fn": "format_number", "args": [1, 2.5]}
+{"fn": "format_number", "args": [1, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [1, 25.5]}
+{"fn": "format_number", "args": [1, 1e+16]}
+{"fn": "format_number", "args": [1, -1e-07]}
+{"fn": "format_number", "args": [1, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [1, null]}
+{"fn": "format_number", "args": [1, "2"]}
+{"fn": "format_number", "args": [1, [2]]}
+{"fn": "format_number", "args": [1, {}]}
+{"fn": "format_number", "args": [-1]}
+{"fn": "format_number", "args": [-1, 0]}
+{"fn": "format_number", "args": [-1, 1]}
+{"fn": "format_number", "args": [-1, 2]}
+{"fn": "format_number", "args": [-1, 3]}
+{"fn": "format_number", "args": [-1, 7]}
+{"fn": "format_number", "args": [-1, 20]}
+{"fn": "format_number", "args": [-1, 21]}
+{"fn": "format_number", "args": [-1, -1]}
+{"fn": "format_number", "args": [-1, 100]}
+{"fn": "format_number", "args": [-1, true]}
+{"fn": "format_number", "args": [-1, false]}
+{"fn": "format_number", "args": [-1, 2.0]}
+{"fn": "format_number", "args": [-1, 2.5]}
+{"fn": "format_number", "args": [-1, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [-1, 25.5]}
+{"fn": "format_number", "args": [-1, 1e+16]}
+{"fn": "format_number", "args": [-1, -1e-07]}
+{"fn": "format_number", "args": [-1, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [-1, null]}
+{"fn": "format_number", "args": [-1, "2"]}
+{"fn": "format_number", "args": [-1, [2]]}
+{"fn": "format_number", "args": [-1, {}]}
+{"fn": "format_number", "args": [7]}
+{"fn": "format_number", "args": [7, 0]}
+{"fn": "format_number", "args": [7, 1]}
+{"fn": "format_number", "args": [7, 2]}
+{"fn": "format_number", "args": [7, 3]}
+{"fn": "format_number", "args": [7, 7]}
+{"fn": "format_number", "args": [7, 20]}
+{"fn": "format_number", "args": [7, 21]}
+{"fn": "format_number", "args": [7, -1]}
+{"fn": "format_number", "args": [7, 100]}
+{"fn": "format_number", "args": [7, true]}
+{"fn": "format_number", "args": [7, false]}
+{"fn": "format_number", "args": [7, 2.0]}
+{"fn": "format_number", "args": [7, 2.5]}
+{"fn": "format_number", "args": [7, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [7, 25.5]}
+{"fn": "format_number", "args": [7, 1e+16]}
+{"fn": "format_number", "args": [7, -1e-07]}
+{"fn": "format_number", "args": [7, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [7, null]}
+{"fn": "format_number", "args": [7, "2"]}
+{"fn": "format_number", "args": [7, [2]]}
+{"fn": "format_number", "args": [7, {}]}
+{"fn": "format_number", "args": [12]}
+{"fn": "format_number", "args": [12, 0]}
+{"fn": "format_number", "args": [12, 1]}
+{"fn": "format_number", "args": [12, 2]}
+{"fn": "format_number", "args": [12, 3]}
+{"fn": "format_number", "args": [12, 7]}
+{"fn": "format_number", "args": [12, 20]}
+{"fn": "format_number", "args": [12, 21]}
+{"fn": "format_number", "args": [12, -1]}
+{"fn": "format_number", "args": [12, 100]}
+{"fn": "format_number", "args": [12, true]}
+{"fn": "format_number", "args": [12, false]}
+{"fn": "format_number", "args": [12, 2.0]}
+{"fn": "format_number", "args": [12, 2.5]}
+{"fn": "format_number", "args": [12, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [12, 25.5]}
+{"fn": "format_number", "args": [12, 1e+16]}
+{"fn": "format_number", "args": [12, -1e-07]}
+{"fn": "format_number", "args": [12, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [12, null]}
+{"fn": "format_number", "args": [12, "2"]}
+{"fn": "format_number", "args": [12, [2]]}
+{"fn": "format_number", "args": [12, {}]}
+{"fn": "format_number", "args": [999]}
+{"fn": "format_number", "args": [999, 0]}
+{"fn": "format_number", "args": [999, 1]}
+{"fn": "format_number", "args": [999, 2]}
+{"fn": "format_number", "args": [999, 3]}
+{"fn": "format_number", "args": [999, 7]}
+{"fn": "format_number", "args": [999, 20]}
+{"fn": "format_number", "args": [999, 21]}
+{"fn": "format_number", "args": [999, -1]}
+{"fn": "format_number", "args": [999, 100]}
+{"fn": "format_number", "args": [999, true]}
+{"fn": "format_number", "args": [999, false]}
+{"fn": "format_number", "args": [999, 2.0]}
+{"fn": "format_number", "args": [999, 2.5]}
+{"fn": "format_number", "args": [999, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [999, 25.5]}
+{"fn": "format_number", "args": [999, 1e+16]}
+{"fn": "format_number", "args": [999, -1e-07]}
+{"fn": "format_number", "args": [999, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [999, null]}
+{"fn": "format_number", "args": [999, "2"]}
+{"fn": "format_number", "args": [999, [2]]}
+{"fn": "format_number", "args": [999, {}]}
+{"fn": "format_number", "args": [1000]}
+{"fn": "format_number", "args": [1000, 0]}
+{"fn": "format_number", "args": [1000, 1]}
+{"fn": "format_number", "args": [1000, 2]}
+{"fn": "format_number", "args": [1000, 3]}
+{"fn": "format_number", "args": [1000, 7]}
+{"fn": "format_number", "args": [1000, 20]}
+{"fn": "format_number", "args": [1000, 21]}
+{"fn": "format_number", "args": [1000, -1]}
+{"fn": "format_number", "args": [1000, 100]}
+{"fn": "format_number", "args": [1000, true]}
+{"fn": "format_number", "args": [1000, false]}
+{"fn": "format_number", "args": [1000, 2.0]}
+{"fn": "format_number", "args": [1000, 2.5]}
+{"fn": "format_number", "args": [1000, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [1000, 25.5]}
+{"fn": "format_number", "args": [1000, 1e+16]}
+{"fn": "format_number", "args": [1000, -1e-07]}
+{"fn": "format_number", "args": [1000, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [1000, null]}
+{"fn": "format_number", "args": [1000, "2"]}
+{"fn": "format_number", "args": [1000, [2]]}
+{"fn": "format_number", "args": [1000, {}]}
+{"fn": "format_number", "args": [-1000]}
+{"fn": "format_number", "args": [-1000, 0]}
+{"fn": "format_number", "args": [-1000, 1]}
+{"fn": "format_number", "args": [-1000, 2]}
+{"fn": "format_number", "args": [-1000, 3]}
+{"fn": "format_number", "args": [-1000, 7]}
+{"fn": "format_number", "args": [-1000, 20]}
+{"fn": "format_number", "args": [-1000, 21]}
+{"fn": "format_number", "args": [-1000, -1]}
+{"fn": "format_number", "args": [-1000, 100]}
+{"fn": "format_number", "args": [-1000, true]}
+{"fn": "format_number", "args": [-1000, false]}
+{"fn": "format_number", "args": [-1000, 2.0]}
+{"fn": "format_number", "args": [-1000, 2.5]}
+{"fn": "format_number", "args": [-1000, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [-1000, 25.5]}
+{"fn": "format_number", "args": [-1000, 1e+16]}
+{"fn": "format_number", "args": [-1000, -1e-07]}
+{"fn": "format_number", "args": [-1000, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [-1000, null]}
+{"fn": "format_number", "args": [-1000, "2"]}
+{"fn": "format_number", "args": [-1000, [2]]}
+{"fn": "format_number", "args": [-1000, {}]}
+{"fn": "format_number", "args": [1234567]}
+{"fn": "format_number", "args": [1234567, 0]}
+{"fn": "format_number", "args": [1234567, 1]}
+{"fn": "format_number", "args": [1234567, 2]}
+{"fn": "format_number", "args": [1234567, 3]}
+{"fn": "format_number", "args": [1234567, 7]}
+{"fn": "format_number", "args": [1234567, 20]}
+{"fn": "format_number", "args": [1234567, 21]}
+{"fn": "format_number", "args": [1234567, -1]}
+{"fn": "format_number", "args": [1234567, 100]}
+{"fn": "format_number", "args": [1234567, true]}
+{"fn": "format_number", "args": [1234567, false]}
+{"fn": "format_number", "args": [1234567, 2.0]}
+{"fn": "format_number", "args": [1234567, 2.5]}
+{"fn": "format_number", "args": [1234567, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [1234567, 25.5]}
+{"fn": "format_number", "args": [1234567, 1e+16]}
+{"fn": "format_number", "args": [1234567, -1e-07]}
+{"fn": "format_number", "args": [1234567, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [1234567, null]}
+{"fn": "format_number", "args": [1234567, "2"]}
+{"fn": "format_number", "args": [1234567, [2]]}
+{"fn": "format_number", "args": [1234567, {}]}
+{"fn": "format_number", "args": [-1234567]}
+{"fn": "format_number", "args": [-1234567, 0]}
+{"fn": "format_number", "args": [-1234567, 1]}
+{"fn": "format_number", "args": [-1234567, 2]}
+{"fn": "format_number", "args": [-1234567, 3]}
+{"fn": "format_number", "args": [-1234567, 7]}
+{"fn": "format_number", "args": [-1234567, 20]}
+{"fn": "format_number", "args": [-1234567, 21]}
+{"fn": "format_number", "args": [-1234567, -1]}
+{"fn": "format_number", "args": [-1234567, 100]}
+{"fn": "format_number", "args": [-1234567, true]}
+{"fn": "format_number", "args": [-1234567, false]}
+{"fn": "format_number", "args": [-1234567, 2.0]}
+{"fn": "format_number", "args": [-1234567, 2.5]}
+{"fn": "format_number", "args": [-1234567, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [-1234567, 25.5]}
+{"fn": "format_number", "args": [-1234567, 1e+16]}
+{"fn": "format_number", "args": [-1234567, -1e-07]}
+{"fn": "format_number", "args": [-1234567, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [-1234567, null]}
+{"fn": "format_number", "args": [-1234567, "2"]}
+{"fn": "format_number", "args": [-1234567, [2]]}
+{"fn": "format_number", "args": [-1234567, {}]}
+{"fn": "format_number", "args": [1000000000000000]}
+{"fn": "format_number", "args": [1000000000000000, 0]}
+{"fn": "format_number", "args": [1000000000000000, 1]}
+{"fn": "format_number", "args": [1000000000000000, 2]}
+{"fn": "format_number", "args": [1000000000000000, 3]}
+{"fn": "format_number", "args": [1000000000000000, 7]}
+{"fn": "format_number", "args": [1000000000000000, 20]}
+{"fn": "format_number", "args": [1000000000000000, 21]}
+{"fn": "format_number", "args": [1000000000000000, -1]}
+{"fn": "format_number", "args": [1000000000000000, 100]}
+{"fn": "format_number", "args": [1000000000000000, true]}
+{"fn": "format_number", "args": [1000000000000000, false]}
+{"fn": "format_number", "args": [1000000000000000, 2.0]}
+{"fn": "format_number", "args": [1000000000000000, 2.5]}
+{"fn": "format_number", "args": [1000000000000000, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [1000000000000000, 25.5]}
+{"fn": "format_number", "args": [1000000000000000, 1e+16]}
+{"fn": "format_number", "args": [1000000000000000, -1e-07]}
+{"fn": "format_number", "args": [1000000000000000, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [1000000000000000, null]}
+{"fn": "format_number", "args": [1000000000000000, "2"]}
+{"fn": "format_number", "args": [1000000000000000, [2]]}
+{"fn": "format_number", "args": [1000000000000000, {}]}
+{"fn": "format_number", "args": [10000000000000000]}
+{"fn": "format_number", "args": [10000000000000000, 0]}
+{"fn": "format_number", "args": [10000000000000000, 1]}
+{"fn": "format_number", "args": [10000000000000000, 2]}
+{"fn": "format_number", "args": [10000000000000000, 3]}
+{"fn": "format_number", "args": [10000000000000000, 7]}
+{"fn": "format_number", "args": [10000000000000000, 20]}
+{"fn": "format_number", "args": [10000000000000000, 21]}
+{"fn": "format_number", "args": [10000000000000000, -1]}
+{"fn": "format_number", "args": [10000000000000000, 100]}
+{"fn": "format_number", "args": [10000000000000000, true]}
+{"fn": "format_number", "args": [10000000000000000, false]}
+{"fn": "format_number", "args": [10000000000000000, 2.0]}
+{"fn": "format_number", "args": [10000000000000000, 2.5]}
+{"fn": "format_number", "args": [10000000000000000, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [10000000000000000, 25.5]}
+{"fn": "format_number", "args": [10000000000000000, 1e+16]}
+{"fn": "format_number", "args": [10000000000000000, -1e-07]}
+{"fn": "format_number", "args": [10000000000000000, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [10000000000000000, null]}
+{"fn": "format_number", "args": [10000000000000000, "2"]}
+{"fn": "format_number", "args": [10000000000000000, [2]]}
+{"fn": "format_number", "args": [10000000000000000, {}]}
+{"fn": "format_number", "args": [9007199254740992]}
+{"fn": "format_number", "args": [9007199254740992, 0]}
+{"fn": "format_number", "args": [9007199254740992, 1]}
+{"fn": "format_number", "args": [9007199254740992, 2]}
+{"fn": "format_number", "args": [9007199254740992, 3]}
+{"fn": "format_number", "args": [9007199254740992, 7]}
+{"fn": "format_number", "args": [9007199254740992, 20]}
+{"fn": "format_number", "args": [9007199254740992, 21]}
+{"fn": "format_number", "args": [9007199254740992, -1]}
+{"fn": "format_number", "args": [9007199254740992, 100]}
+{"fn": "format_number", "args": [9007199254740992, true]}
+{"fn": "format_number", "args": [9007199254740992, false]}
+{"fn": "format_number", "args": [9007199254740992, 2.0]}
+{"fn": "format_number", "args": [9007199254740992, 2.5]}
+{"fn": "format_number", "args": [9007199254740992, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [9007199254740992, 25.5]}
+{"fn": "format_number", "args": [9007199254740992, 1e+16]}
+{"fn": "format_number", "args": [9007199254740992, -1e-07]}
+{"fn": "format_number", "args": [9007199254740992, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [9007199254740992, null]}
+{"fn": "format_number", "args": [9007199254740992, "2"]}
+{"fn": "format_number", "args": [9007199254740992, [2]]}
+{"fn": "format_number", "args": [9007199254740992, {}]}
+{"fn": "format_number", "args": [9007199254740993]}
+{"fn": "format_number", "args": [9007199254740993, 0]}
+{"fn": "format_number", "args": [9007199254740993, 1]}
+{"fn": "format_number", "args": [9007199254740993, 2]}
+{"fn": "format_number", "args": [9007199254740993, 3]}
+{"fn": "format_number", "args": [9007199254740993, 7]}
+{"fn": "format_number", "args": [9007199254740993, 20]}
+{"fn": "format_number", "args": [9007199254740993, 21]}
+{"fn": "format_number", "args": [9007199254740993, -1]}
+{"fn": "format_number", "args": [9007199254740993, 100]}
+{"fn": "format_number", "args": [9007199254740993, true]}
+{"fn": "format_number", "args": [9007199254740993, false]}
+{"fn": "format_number", "args": [9007199254740993, 2.0]}
+{"fn": "format_number", "args": [9007199254740993, 2.5]}
+{"fn": "format_number", "args": [9007199254740993, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [9007199254740993, 25.5]}
+{"fn": "format_number", "args": [9007199254740993, 1e+16]}
+{"fn": "format_number", "args": [9007199254740993, -1e-07]}
+{"fn": "format_number", "args": [9007199254740993, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [9007199254740993, null]}
+{"fn": "format_number", "args": [9007199254740993, "2"]}
+{"fn": "format_number", "args": [9007199254740993, [2]]}
+{"fn": "format_number", "args": [9007199254740993, {}]}
+{"fn": "format_number", "args": [10000000000000000000000]}
+{"fn": "format_number", "args": [10000000000000000000000, 0]}
+{"fn": "format_number", "args": [10000000000000000000000, 1]}
+{"fn": "format_number", "args": [10000000000000000000000, 2]}
+{"fn": "format_number", "args": [10000000000000000000000, 3]}
+{"fn": "format_number", "args": [10000000000000000000000, 7]}
+{"fn": "format_number", "args": [10000000000000000000000, 20]}
+{"fn": "format_number", "args": [10000000000000000000000, 21]}
+{"fn": "format_number", "args": [10000000000000000000000, -1]}
+{"fn": "format_number", "args": [10000000000000000000000, 100]}
+{"fn": "format_number", "args": [10000000000000000000000, true]}
+{"fn": "format_number", "args": [10000000000000000000000, false]}
+{"fn": "format_number", "args": [10000000000000000000000, 2.0]}
+{"fn": "format_number", "args": [10000000000000000000000, 2.5]}
+{"fn": "format_number", "args": [10000000000000000000000, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [10000000000000000000000, 25.5]}
+{"fn": "format_number", "args": [10000000000000000000000, 1e+16]}
+{"fn": "format_number", "args": [10000000000000000000000, -1e-07]}
+{"fn": "format_number", "args": [10000000000000000000000, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [10000000000000000000000, null]}
+{"fn": "format_number", "args": [10000000000000000000000, "2"]}
+{"fn": "format_number", "args": [10000000000000000000000, [2]]}
+{"fn": "format_number", "args": [10000000000000000000000, {}]}
+{"fn": "format_number", "args": [-10000000000000000000000]}
+{"fn": "format_number", "args": [-10000000000000000000000, 0]}
+{"fn": "format_number", "args": [-10000000000000000000000, 1]}
+{"fn": "format_number", "args": [-10000000000000000000000, 2]}
+{"fn": "format_number", "args": [-10000000000000000000000, 3]}
+{"fn": "format_number", "args": [-10000000000000000000000, 7]}
+{"fn": "format_number", "args": [-10000000000000000000000, 20]}
+{"fn": "format_number", "args": [-10000000000000000000000, 21]}
+{"fn": "format_number", "args": [-10000000000000000000000, -1]}
+{"fn": "format_number", "args": [-10000000000000000000000, 100]}
+{"fn": "format_number", "args": [-10000000000000000000000, true]}
+{"fn": "format_number", "args": [-10000000000000000000000, false]}
+{"fn": "format_number", "args": [-10000000000000000000000, 2.0]}
+{"fn": "format_number", "args": [-10000000000000000000000, 2.5]}
+{"fn": "format_number", "args": [-10000000000000000000000, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [-10000000000000000000000, 25.5]}
+{"fn": "format_number", "args": [-10000000000000000000000, 1e+16]}
+{"fn": "format_number", "args": [-10000000000000000000000, -1e-07]}
+{"fn": "format_number", "args": [-10000000000000000000000, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [-10000000000000000000000, null]}
+{"fn": "format_number", "args": [-10000000000000000000000, "2"]}
+{"fn": "format_number", "args": [-10000000000000000000000, [2]]}
+{"fn": "format_number", "args": [-10000000000000000000000, {}]}
+{"fn": "format_number", "args": [1000000000000000000000000000000]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, 0]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, 1]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, 2]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, 3]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, 7]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, 20]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, 21]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, -1]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, 100]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, true]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, false]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, 2.0]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, 2.5]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, 25.5]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, 1e+16]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, -1e-07]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, null]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, "2"]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, [2]]}
+{"fn": "format_number", "args": [1000000000000000000000000000000, {}]}
+{"fn": "format_number", "args": [12345678901234567890]}
+{"fn": "format_number", "args": [12345678901234567890, 0]}
+{"fn": "format_number", "args": [12345678901234567890, 1]}
+{"fn": "format_number", "args": [12345678901234567890, 2]}
+{"fn": "format_number", "args": [12345678901234567890, 3]}
+{"fn": "format_number", "args": [12345678901234567890, 7]}
+{"fn": "format_number", "args": [12345678901234567890, 20]}
+{"fn": "format_number", "args": [12345678901234567890, 21]}
+{"fn": "format_number", "args": [12345678901234567890, -1]}
+{"fn": "format_number", "args": [12345678901234567890, 100]}
+{"fn": "format_number", "args": [12345678901234567890, true]}
+{"fn": "format_number", "args": [12345678901234567890, false]}
+{"fn": "format_number", "args": [12345678901234567890, 2.0]}
+{"fn": "format_number", "args": [12345678901234567890, 2.5]}
+{"fn": "format_number", "args": [12345678901234567890, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [12345678901234567890, 25.5]}
+{"fn": "format_number", "args": [12345678901234567890, 1e+16]}
+{"fn": "format_number", "args": [12345678901234567890, -1e-07]}
+{"fn": "format_number", "args": [12345678901234567890, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [12345678901234567890, null]}
+{"fn": "format_number", "args": [12345678901234567890, "2"]}
+{"fn": "format_number", "args": [12345678901234567890, [2]]}
+{"fn": "format_number", "args": [12345678901234567890, {}]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, 0]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, 1]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, 2]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, 3]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, 7]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, 20]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, 21]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, -1]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, 100]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, true]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, false]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, 2.0]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, 2.5]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, 25.5]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, 1e+16]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, -1e-07]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, null]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, "2"]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, [2]]}
+{"fn": "format_number", "args": [10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000, {}]}
+{"fn": "format_number", "args": [0.0]}
+{"fn": "format_number", "args": [0.0, 0]}
+{"fn": "format_number", "args": [0.0, 1]}
+{"fn": "format_number", "args": [0.0, 2]}
+{"fn": "format_number", "args": [0.0, 3]}
+{"fn": "format_number", "args": [0.0, 7]}
+{"fn": "format_number", "args": [0.0, 20]}
+{"fn": "format_number", "args": [0.0, 21]}
+{"fn": "format_number", "args": [0.0, -1]}
+{"fn": "format_number", "args": [0.0, 100]}
+{"fn": "format_number", "args": [0.0, true]}
+{"fn": "format_number", "args": [0.0, false]}
+{"fn": "format_number", "args": [0.0, 2.0]}
+{"fn": "format_number", "args": [0.0, 2.5]}
+{"fn": "format_number", "args": [0.0, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [0.0, 25.5]}
+{"fn": "format_number", "args": [0.0, 1e+16]}
+{"fn": "format_number", "args": [0.0, -1e-07]}
+{"fn": "format_number", "args": [0.0, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [0.0, null]}
+{"fn": "format_number", "args": [0.0, "2"]}
+{"fn": "format_number", "args": [0.0, [2]]}
+{"fn": "format_number", "args": [0.0, {}]}
+{"fn": "format_number", "args": [-0.0]}
+{"fn": "format_number", "args": [-0.0, 0]}
+{"fn": "format_number", "args": [-0.0, 1]}
+{"fn": "format_number", "args": [-0.0, 2]}
+{"fn": "format_number", "args": [-0.0, 3]}
+{"fn": "format_number", "args": [-0.0, 7]}
+{"fn": "format_number", "args": [-0.0, 20]}
+{"fn": "format_number", "args": [-0.0, 21]}
+{"fn": "format_number", "args": [-0.0, -1]}
+{"fn": "format_number", "args": [-0.0, 100]}
+{"fn": "format_number", "args": [-0.0, true]}
+{"fn": "format_number", "args": [-0.0, false]}
+{"fn": "format_number", "args": [-0.0, 2.0]}
+{"fn": "format_number", "args": [-0.0, 2.5]}
+{"fn": "format_number", "args": [-0.0, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [-0.0, 25.5]}
+{"fn": "format_number", "args": [-0.0, 1e+16]}
+{"fn": "format_number", "args": [-0.0, -1e-07]}
+{"fn": "format_number", "args": [-0.0, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [-0.0, null]}
+{"fn": "format_number", "args": [-0.0, "2"]}
+{"fn": "format_number", "args": [-0.0, [2]]}
+{"fn": "format_number", "args": [-0.0, {}]}
+{"fn": "format_number", "args": [0.5]}
+{"fn": "format_number", "args": [0.5, 0]}
+{"fn": "format_number", "args": [0.5, 1]}
+{"fn": "format_number", "args": [0.5, 2]}
+{"fn": "format_number", "args": [0.5, 3]}
+{"fn": "format_number", "args": [0.5, 7]}
+{"fn": "format_number", "args": [0.5, 20]}
+{"fn": "format_number", "args": [0.5, 21]}
+{"fn": "format_number", "args": [0.5, -1]}
+{"fn": "format_number", "args": [0.5, 100]}
+{"fn": "format_number", "args": [0.5, true]}
+{"fn": "format_number", "args": [0.5, false]}
+{"fn": "format_number", "args": [0.5, 2.0]}
+{"fn": "format_number", "args": [0.5, 2.5]}
+{"fn": "format_number", "args": [0.5, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [0.5, 25.5]}
+{"fn": "format_number", "args": [0.5, 1e+16]}
+{"fn": "format_number", "args": [0.5, -1e-07]}
+{"fn": "format_number", "args": [0.5, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [0.5, null]}
+{"fn": "format_number", "args": [0.5, "2"]}
+{"fn": "format_number", "args": [0.5, [2]]}
+{"fn": "format_number", "args": [0.5, {}]}
+{"fn": "format_number", "args": [1.5]}
+{"fn": "format_number", "args": [1.5, 0]}
+{"fn": "format_number", "args": [1.5, 1]}
+{"fn": "format_number", "args": [1.5, 2]}
+{"fn": "format_number", "args": [1.5, 3]}
+{"fn": "format_number", "args": [1.5, 7]}
+{"fn": "format_number", "args": [1.5, 20]}
+{"fn": "format_number", "args": [1.5, 21]}
+{"fn": "format_number", "args": [1.5, -1]}
+{"fn": "format_number", "args": [1.5, 100]}
+{"fn": "format_number", "args": [1.5, true]}
+{"fn": "format_number", "args": [1.5, false]}
+{"fn": "format_number", "args": [1.5, 2.0]}
+{"fn": "format_number", "args": [1.5, 2.5]}
+{"fn": "format_number", "args": [1.5, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [1.5, 25.5]}
+{"fn": "format_number", "args": [1.5, 1e+16]}
+{"fn": "format_number", "args": [1.5, -1e-07]}
+{"fn": "format_number", "args": [1.5, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [1.5, null]}
+{"fn": "format_number", "args": [1.5, "2"]}
+{"fn": "format_number", "args": [1.5, [2]]}
+{"fn": "format_number", "args": [1.5, {}]}
+{"fn": "format_number", "args": [2.5]}
+{"fn": "format_number", "args": [2.5, 0]}
+{"fn": "format_number", "args": [2.5, 1]}
+{"fn": "format_number", "args": [2.5, 2]}
+{"fn": "format_number", "args": [2.5, 3]}
+{"fn": "format_number", "args": [2.5, 7]}
+{"fn": "format_number", "args": [2.5, 20]}
+{"fn": "format_number", "args": [2.5, 21]}
+{"fn": "format_number", "args": [2.5, -1]}
+{"fn": "format_number", "args": [2.5, 100]}
+{"fn": "format_number", "args": [2.5, true]}
+{"fn": "format_number", "args": [2.5, false]}
+{"fn": "format_number", "args": [2.5, 2.0]}
+{"fn": "format_number", "args": [2.5, 2.5]}
+{"fn": "format_number", "args": [2.5, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [2.5, 25.5]}
+{"fn": "format_number", "args": [2.5, 1e+16]}
+{"fn": "format_number", "args": [2.5, -1e-07]}
+{"fn": "format_number", "args": [2.5, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [2.5, null]}
+{"fn": "format_number", "args": [2.5, "2"]}
+{"fn": "format_number", "args": [2.5, [2]]}
+{"fn": "format_number", "args": [2.5, {}]}
+{"fn": "format_number", "args": [3.5]}
+{"fn": "format_number", "args": [3.5, 0]}
+{"fn": "format_number", "args": [3.5, 1]}
+{"fn": "format_number", "args": [3.5, 2]}
+{"fn": "format_number", "args": [3.5, 3]}
+{"fn": "format_number", "args": [3.5, 7]}
+{"fn": "format_number", "args": [3.5, 20]}
+{"fn": "format_number", "args": [3.5, 21]}
+{"fn": "format_number", "args": [3.5, -1]}
+{"fn": "format_number", "args": [3.5, 100]}
+{"fn": "format_number", "args": [3.5, true]}
+{"fn": "format_number", "args": [3.5, false]}
+{"fn": "format_number", "args": [3.5, 2.0]}
+{"fn": "format_number", "args": [3.5, 2.5]}
+{"fn": "format_number", "args": [3.5, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [3.5, 25.5]}
+{"fn": "format_number", "args": [3.5, 1e+16]}
+{"fn": "format_number", "args": [3.5, -1e-07]}
+{"fn": "format_number", "args": [3.5, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [3.5, null]}
+{"fn": "format_number", "args": [3.5, "2"]}
+{"fn": "format_number", "args": [3.5, [2]]}
+{"fn": "format_number", "args": [3.5, {}]}
+{"fn": "format_number", "args": [-0.4]}
+{"fn": "format_number", "args": [-0.4, 0]}
+{"fn": "format_number", "args": [-0.4, 1]}
+{"fn": "format_number", "args": [-0.4, 2]}
+{"fn": "format_number", "args": [-0.4, 3]}
+{"fn": "format_number", "args": [-0.4, 7]}
+{"fn": "format_number", "args": [-0.4, 20]}
+{"fn": "format_number", "args": [-0.4, 21]}
+{"fn": "format_number", "args": [-0.4, -1]}
+{"fn": "format_number", "args": [-0.4, 100]}
+{"fn": "format_number", "args": [-0.4, true]}
+{"fn": "format_number", "args": [-0.4, false]}
+{"fn": "format_number", "args": [-0.4, 2.0]}
+{"fn": "format_number", "args": [-0.4, 2.5]}
+{"fn": "format_number", "args": [-0.4, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [-0.4, 25.5]}
+{"fn": "format_number", "args": [-0.4, 1e+16]}
+{"fn": "format_number", "args": [-0.4, -1e-07]}
+{"fn": "format_number", "args": [-0.4, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [-0.4, null]}
+{"fn": "format_number", "args": [-0.4, "2"]}
+{"fn": "format_number", "args": [-0.4, [2]]}
+{"fn": "format_number", "args": [-0.4, {}]}
+{"fn": "format_number", "args": [-1e-09]}
+{"fn": "format_number", "args": [-1e-09, 0]}
+{"fn": "format_number", "args": [-1e-09, 1]}
+{"fn": "format_number", "args": [-1e-09, 2]}
+{"fn": "format_number", "args": [-1e-09, 3]}
+{"fn": "format_number", "args": [-1e-09, 7]}
+{"fn": "format_number", "args": [-1e-09, 20]}
+{"fn": "format_number", "args": [-1e-09, 21]}
+{"fn": "format_number", "args": [-1e-09, -1]}
+{"fn": "format_number", "args": [-1e-09, 100]}
+{"fn": "format_number", "args": [-1e-09, true]}
+{"fn": "format_number", "args": [-1e-09, false]}
+{"fn": "format_number", "args": [-1e-09, 2.0]}
+{"fn": "format_number", "args": [-1e-09, 2.5]}
+{"fn": "format_number", "args": [-1e-09, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [-1e-09, 25.5]}
+{"fn": "format_number", "args": [-1e-09, 1e+16]}
+{"fn": "format_number", "args": [-1e-09, -1e-07]}
+{"fn": "format_number", "args": [-1e-09, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [-1e-09, null]}
+{"fn": "format_number", "args": [-1e-09, "2"]}
+{"fn": "format_number", "args": [-1e-09, [2]]}
+{"fn": "format_number", "args": [-1e-09, {}]}
+{"fn": "format_number", "args": [0.125]}
+{"fn": "format_number", "args": [0.125, 0]}
+{"fn": "format_number", "args": [0.125, 1]}
+{"fn": "format_number", "args": [0.125, 2]}
+{"fn": "format_number", "args": [0.125, 3]}
+{"fn": "format_number", "args": [0.125, 7]}
+{"fn": "format_number", "args": [0.125, 20]}
+{"fn": "format_number", "args": [0.125, 21]}
+{"fn": "format_number", "args": [0.125, -1]}
+{"fn": "format_number", "args": [0.125, 100]}
+{"fn": "format_number", "args": [0.125, true]}
+{"fn": "format_number", "args": [0.125, false]}
+{"fn": "format_number", "args": [0.125, 2.0]}
+{"fn": "format_number", "args": [0.125, 2.5]}
+{"fn": "format_number", "args": [0.125, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [0.125, 25.5]}
+{"fn": "format_number", "args": [0.125, 1e+16]}
+{"fn": "format_number", "args": [0.125, -1e-07]}
+{"fn": "format_number", "args": [0.125, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [0.125, null]}
+{"fn": "format_number", "args": [0.125, "2"]}
+{"fn": "format_number", "args": [0.125, [2]]}
+{"fn": "format_number", "args": [0.125, {}]}
+{"fn": "format_number", "args": [0.005]}
+{"fn": "format_number", "args": [0.005, 0]}
+{"fn": "format_number", "args": [0.005, 1]}
+{"fn": "format_number", "args": [0.005, 2]}
+{"fn": "format_number", "args": [0.005, 3]}
+{"fn": "format_number", "args": [0.005, 7]}
+{"fn": "format_number", "args": [0.005, 20]}
+{"fn": "format_number", "args": [0.005, 21]}
+{"fn": "format_number", "args": [0.005, -1]}
+{"fn": "format_number", "args": [0.005, 100]}
+{"fn": "format_number", "args": [0.005, true]}
+{"fn": "format_number", "args": [0.005, false]}
+{"fn": "format_number", "args": [0.005, 2.0]}
+{"fn": "format_number", "args": [0.005, 2.5]}
+{"fn": "format_number", "args": [0.005, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [0.005, 25.5]}
+{"fn": "format_number", "args": [0.005, 1e+16]}
+{"fn": "format_number", "args": [0.005, -1e-07]}
+{"fn": "format_number", "args": [0.005, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [0.005, null]}
+{"fn": "format_number", "args": [0.005, "2"]}
+{"fn": "format_number", "args": [0.005, [2]]}
+{"fn": "format_number", "args": [0.005, {}]}
+{"fn": "format_number", "args": [1.005]}
+{"fn": "format_number", "args": [1.005, 0]}
+{"fn": "format_number", "args": [1.005, 1]}
+{"fn": "format_number", "args": [1.005, 2]}
+{"fn": "format_number", "args": [1.005, 3]}
+{"fn": "format_number", "args": [1.005, 7]}
+{"fn": "format_number", "args": [1.005, 20]}
+{"fn": "format_number", "args": [1.005, 21]}
+{"fn": "format_number", "args": [1.005, -1]}
+{"fn": "format_number", "args": [1.005, 100]}
+{"fn": "format_number", "args": [1.005, true]}
+{"fn": "format_number", "args": [1.005, false]}
+{"fn": "format_number", "args": [1.005, 2.0]}
+{"fn": "format_number", "args": [1.005, 2.5]}
+{"fn": "format_number", "args": [1.005, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [1.005, 25.5]}
+{"fn": "format_number", "args": [1.005, 1e+16]}
+{"fn": "format_number", "args": [1.005, -1e-07]}
+{"fn": "format_number", "args": [1.005, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [1.005, null]}
+{"fn": "format_number", "args": [1.005, "2"]}
+{"fn": "format_number", "args": [1.005, [2]]}
+{"fn": "format_number", "args": [1.005, {}]}
+{"fn": "format_number", "args": [2.675]}
+{"fn": "format_number", "args": [2.675, 0]}
+{"fn": "format_number", "args": [2.675, 1]}
+{"fn": "format_number", "args": [2.675, 2]}
+{"fn": "format_number", "args": [2.675, 3]}
+{"fn": "format_number", "args": [2.675, 7]}
+{"fn": "format_number", "args": [2.675, 20]}
+{"fn": "format_number", "args": [2.675, 21]}
+{"fn": "format_number", "args": [2.675, -1]}
+{"fn": "format_number", "args": [2.675, 100]}
+{"fn": "format_number", "args": [2.675, true]}
+{"fn": "format_number", "args": [2.675, false]}
+{"fn": "format_number", "args": [2.675, 2.0]}
+{"fn": "format_number", "args": [2.675, 2.5]}
+{"fn": "format_number", "args": [2.675, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [2.675, 25.5]}
+{"fn": "format_number", "args": [2.675, 1e+16]}
+{"fn": "format_number", "args": [2.675, -1e-07]}
+{"fn": "format_number", "args": [2.675, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [2.675, null]}
+{"fn": "format_number", "args": [2.675, "2"]}
+{"fn": "format_number", "args": [2.675, [2]]}
+{"fn": "format_number", "args": [2.675, {}]}
+{"fn": "format_number", "args": [1234.5]}
+{"fn": "format_number", "args": [1234.5, 0]}
+{"fn": "format_number", "args": [1234.5, 1]}
+{"fn": "format_number", "args": [1234.5, 2]}
+{"fn": "format_number", "args": [1234.5, 3]}
+{"fn": "format_number", "args": [1234.5, 7]}
+{"fn": "format_number", "args": [1234.5, 20]}
+{"fn": "format_number", "args": [1234.5, 21]}
+{"fn": "format_number", "args": [1234.5, -1]}
+{"fn": "format_number", "args": [1234.5, 100]}
+{"fn": "format_number", "args": [1234.5, true]}
+{"fn": "format_number", "args": [1234.5, false]}
+{"fn": "format_number", "args": [1234.5, 2.0]}
+{"fn": "format_number", "args": [1234.5, 2.5]}
+{"fn": "format_number", "args": [1234.5, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [1234.5, 25.5]}
+{"fn": "format_number", "args": [1234.5, 1e+16]}
+{"fn": "format_number", "args": [1234.5, -1e-07]}
+{"fn": "format_number", "args": [1234.5, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [1234.5, null]}
+{"fn": "format_number", "args": [1234.5, "2"]}
+{"fn": "format_number", "args": [1234.5, [2]]}
+{"fn": "format_number", "args": [1234.5, {}]}
+{"fn": "format_number", "args": [-1234.5]}
+{"fn": "format_number", "args": [-1234.5, 0]}
+{"fn": "format_number", "args": [-1234.5, 1]}
+{"fn": "format_number", "args": [-1234.5, 2]}
+{"fn": "format_number", "args": [-1234.5, 3]}
+{"fn": "format_number", "args": [-1234.5, 7]}
+{"fn": "format_number", "args": [-1234.5, 20]}
+{"fn": "format_number", "args": [-1234.5, 21]}
+{"fn": "format_number", "args": [-1234.5, -1]}
+{"fn": "format_number", "args": [-1234.5, 100]}
+{"fn": "format_number", "args": [-1234.5, true]}
+{"fn": "format_number", "args": [-1234.5, false]}
+{"fn": "format_number", "args": [-1234.5, 2.0]}
+{"fn": "format_number", "args": [-1234.5, 2.5]}
+{"fn": "format_number", "args": [-1234.5, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [-1234.5, 25.5]}
+{"fn": "format_number", "args": [-1234.5, 1e+16]}
+{"fn": "format_number", "args": [-1234.5, -1e-07]}
+{"fn": "format_number", "args": [-1234.5, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [-1234.5, null]}
+{"fn": "format_number", "args": [-1234.5, "2"]}
+{"fn": "format_number", "args": [-1234.5, [2]]}
+{"fn": "format_number", "args": [-1234.5, {}]}
+{"fn": "format_number", "args": [1234567.891]}
+{"fn": "format_number", "args": [1234567.891, 0]}
+{"fn": "format_number", "args": [1234567.891, 1]}
+{"fn": "format_number", "args": [1234567.891, 2]}
+{"fn": "format_number", "args": [1234567.891, 3]}
+{"fn": "format_number", "args": [1234567.891, 7]}
+{"fn": "format_number", "args": [1234567.891, 20]}
+{"fn": "format_number", "args": [1234567.891, 21]}
+{"fn": "format_number", "args": [1234567.891, -1]}
+{"fn": "format_number", "args": [1234567.891, 100]}
+{"fn": "format_number", "args": [1234567.891, true]}
+{"fn": "format_number", "args": [1234567.891, false]}
+{"fn": "format_number", "args": [1234567.891, 2.0]}
+{"fn": "format_number", "args": [1234567.891, 2.5]}
+{"fn": "format_number", "args": [1234567.891, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [1234567.891, 25.5]}
+{"fn": "format_number", "args": [1234567.891, 1e+16]}
+{"fn": "format_number", "args": [1234567.891, -1e-07]}
+{"fn": "format_number", "args": [1234567.891, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [1234567.891, null]}
+{"fn": "format_number", "args": [1234567.891, "2"]}
+{"fn": "format_number", "args": [1234567.891, [2]]}
+{"fn": "format_number", "args": [1234567.891, {}]}
+{"fn": "format_number", "args": [999.995]}
+{"fn": "format_number", "args": [999.995, 0]}
+{"fn": "format_number", "args": [999.995, 1]}
+{"fn": "format_number", "args": [999.995, 2]}
+{"fn": "format_number", "args": [999.995, 3]}
+{"fn": "format_number", "args": [999.995, 7]}
+{"fn": "format_number", "args": [999.995, 20]}
+{"fn": "format_number", "args": [999.995, 21]}
+{"fn": "format_number", "args": [999.995, -1]}
+{"fn": "format_number", "args": [999.995, 100]}
+{"fn": "format_number", "args": [999.995, true]}
+{"fn": "format_number", "args": [999.995, false]}
+{"fn": "format_number", "args": [999.995, 2.0]}
+{"fn": "format_number", "args": [999.995, 2.5]}
+{"fn": "format_number", "args": [999.995, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [999.995, 25.5]}
+{"fn": "format_number", "args": [999.995, 1e+16]}
+{"fn": "format_number", "args": [999.995, -1e-07]}
+{"fn": "format_number", "args": [999.995, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [999.995, null]}
+{"fn": "format_number", "args": [999.995, "2"]}
+{"fn": "format_number", "args": [999.995, [2]]}
+{"fn": "format_number", "args": [999.995, {}]}
+{"fn": "format_number", "args": [999999.9999999]}
+{"fn": "format_number", "args": [999999.9999999, 0]}
+{"fn": "format_number", "args": [999999.9999999, 1]}
+{"fn": "format_number", "args": [999999.9999999, 2]}
+{"fn": "format_number", "args": [999999.9999999, 3]}
+{"fn": "format_number", "args": [999999.9999999, 7]}
+{"fn": "format_number", "args": [999999.9999999, 20]}
+{"fn": "format_number", "args": [999999.9999999, 21]}
+{"fn": "format_number", "args": [999999.9999999, -1]}
+{"fn": "format_number", "args": [999999.9999999, 100]}
+{"fn": "format_number", "args": [999999.9999999, true]}
+{"fn": "format_number", "args": [999999.9999999, false]}
+{"fn": "format_number", "args": [999999.9999999, 2.0]}
+{"fn": "format_number", "args": [999999.9999999, 2.5]}
+{"fn": "format_number", "args": [999999.9999999, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [999999.9999999, 25.5]}
+{"fn": "format_number", "args": [999999.9999999, 1e+16]}
+{"fn": "format_number", "args": [999999.9999999, -1e-07]}
+{"fn": "format_number", "args": [999999.9999999, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [999999.9999999, null]}
+{"fn": "format_number", "args": [999999.9999999, "2"]}
+{"fn": "format_number", "args": [999999.9999999, [2]]}
+{"fn": "format_number", "args": [999999.9999999, {}]}
+{"fn": "format_number", "args": [1000000000000000.0]}
+{"fn": "format_number", "args": [1000000000000000.0, 0]}
+{"fn": "format_number", "args": [1000000000000000.0, 1]}
+{"fn": "format_number", "args": [1000000000000000.0, 2]}
+{"fn": "format_number", "args": [1000000000000000.0, 3]}
+{"fn": "format_number", "args": [1000000000000000.0, 7]}
+{"fn": "format_number", "args": [1000000000000000.0, 20]}
+{"fn": "format_number", "args": [1000000000000000.0, 21]}
+{"fn": "format_number", "args": [1000000000000000.0, -1]}
+{"fn": "format_number", "args": [1000000000000000.0, 100]}
+{"fn": "format_number", "args": [1000000000000000.0, true]}
+{"fn": "format_number", "args": [1000000000000000.0, false]}
+{"fn": "format_number", "args": [1000000000000000.0, 2.0]}
+{"fn": "format_number", "args": [1000000000000000.0, 2.5]}
+{"fn": "format_number", "args": [1000000000000000.0, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [1000000000000000.0, 25.5]}
+{"fn": "format_number", "args": [1000000000000000.0, 1e+16]}
+{"fn": "format_number", "args": [1000000000000000.0, -1e-07]}
+{"fn": "format_number", "args": [1000000000000000.0, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [1000000000000000.0, null]}
+{"fn": "format_number", "args": [1000000000000000.0, "2"]}
+{"fn": "format_number", "args": [1000000000000000.0, [2]]}
+{"fn": "format_number", "args": [1000000000000000.0, {}]}
+{"fn": "format_number", "args": [1e+16]}
+{"fn": "format_number", "args": [1e+16, 0]}
+{"fn": "format_number", "args": [1e+16, 1]}
+{"fn": "format_number", "args": [1e+16, 2]}
+{"fn": "format_number", "args": [1e+16, 3]}
+{"fn": "format_number", "args": [1e+16, 7]}
+{"fn": "format_number", "args": [1e+16, 20]}
+{"fn": "format_number", "args": [1e+16, 21]}
+{"fn": "format_number", "args": [1e+16, -1]}
+{"fn": "format_number", "args": [1e+16, 100]}
+{"fn": "format_number", "args": [1e+16, true]}
+{"fn": "format_number", "args": [1e+16, false]}
+{"fn": "format_number", "args": [1e+16, 2.0]}
+{"fn": "format_number", "args": [1e+16, 2.5]}
+{"fn": "format_number", "args": [1e+16, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [1e+16, 25.5]}
+{"fn": "format_number", "args": [1e+16, 1e+16]}
+{"fn": "format_number", "args": [1e+16, -1e-07]}
+{"fn": "format_number", "args": [1e+16, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [1e+16, null]}
+{"fn": "format_number", "args": [1e+16, "2"]}
+{"fn": "format_number", "args": [1e+16, [2]]}
+{"fn": "format_number", "args": [1e+16, {}]}
+{"fn": "format_number", "args": [1e+21]}
+{"fn": "format_number", "args": [1e+21, 0]}
+{"fn": "format_number", "args": [1e+21, 1]}
+{"fn": "format_number", "args": [1e+21, 2]}
+{"fn": "format_number", "args": [1e+21, 3]}
+{"fn": "format_number", "args": [1e+21, 7]}
+{"fn": "format_number", "args": [1e+21, 20]}
+{"fn": "format_number", "args": [1e+21, 21]}
+{"fn": "format_number", "args": [1e+21, -1]}
+{"fn": "format_number", "args": [1e+21, 100]}
+{"fn": "format_number", "args": [1e+21, true]}
+{"fn": "format_number", "args": [1e+21, false]}
+{"fn": "format_number", "args": [1e+21, 2.0]}
+{"fn": "format_number", "args": [1e+21, 2.5]}
+{"fn": "format_number", "args": [1e+21, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [1e+21, 25.5]}
+{"fn": "format_number", "args": [1e+21, 1e+16]}
+{"fn": "format_number", "args": [1e+21, -1e-07]}
+{"fn": "format_number", "args": [1e+21, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [1e+21, null]}
+{"fn": "format_number", "args": [1e+21, "2"]}
+{"fn": "format_number", "args": [1e+21, [2]]}
+{"fn": "format_number", "args": [1e+21, {}]}
+{"fn": "format_number", "args": [1e+22]}
+{"fn": "format_number", "args": [1e+22, 0]}
+{"fn": "format_number", "args": [1e+22, 1]}
+{"fn": "format_number", "args": [1e+22, 2]}
+{"fn": "format_number", "args": [1e+22, 3]}
+{"fn": "format_number", "args": [1e+22, 7]}
+{"fn": "format_number", "args": [1e+22, 20]}
+{"fn": "format_number", "args": [1e+22, 21]}
+{"fn": "format_number", "args": [1e+22, -1]}
+{"fn": "format_number", "args": [1e+22, 100]}
+{"fn": "format_number", "args": [1e+22, true]}
+{"fn": "format_number", "args": [1e+22, false]}
+{"fn": "format_number", "args": [1e+22, 2.0]}
+{"fn": "format_number", "args": [1e+22, 2.5]}
+{"fn": "format_number", "args": [1e+22, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [1e+22, 25.5]}
+{"fn": "format_number", "args": [1e+22, 1e+16]}
+{"fn": "format_number", "args": [1e+22, -1e-07]}
+{"fn": "format_number", "args": [1e+22, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [1e+22, null]}
+{"fn": "format_number", "args": [1e+22, "2"]}
+{"fn": "format_number", "args": [1e+22, [2]]}
+{"fn": "format_number", "args": [1e+22, {}]}
+{"fn": "format_number", "args": [1e+300]}
+{"fn": "format_number", "args": [1e+300, 0]}
+{"fn": "format_number", "args": [1e+300, 1]}
+{"fn": "format_number", "args": [1e+300, 2]}
+{"fn": "format_number", "args": [1e+300, 3]}
+{"fn": "format_number", "args": [1e+300, 7]}
+{"fn": "format_number", "args": [1e+300, 20]}
+{"fn": "format_number", "args": [1e+300, 21]}
+{"fn": "format_number", "args": [1e+300, -1]}
+{"fn": "format_number", "args": [1e+300, 100]}
+{"fn": "format_number", "args": [1e+300, true]}
+{"fn": "format_number", "args": [1e+300, false]}
+{"fn": "format_number", "args": [1e+300, 2.0]}
+{"fn": "format_number", "args": [1e+300, 2.5]}
+{"fn": "format_number", "args": [1e+300, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [1e+300, 25.5]}
+{"fn": "format_number", "args": [1e+300, 1e+16]}
+{"fn": "format_number", "args": [1e+300, -1e-07]}
+{"fn": "format_number", "args": [1e+300, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [1e+300, null]}
+{"fn": "format_number", "args": [1e+300, "2"]}
+{"fn": "format_number", "args": [1e+300, [2]]}
+{"fn": "format_number", "args": [1e+300, {}]}
+{"fn": "format_number", "args": [5e-324]}
+{"fn": "format_number", "args": [5e-324, 0]}
+{"fn": "format_number", "args": [5e-324, 1]}
+{"fn": "format_number", "args": [5e-324, 2]}
+{"fn": "format_number", "args": [5e-324, 3]}
+{"fn": "format_number", "args": [5e-324, 7]}
+{"fn": "format_number", "args": [5e-324, 20]}
+{"fn": "format_number", "args": [5e-324, 21]}
+{"fn": "format_number", "args": [5e-324, -1]}
+{"fn": "format_number", "args": [5e-324, 100]}
+{"fn": "format_number", "args": [5e-324, true]}
+{"fn": "format_number", "args": [5e-324, false]}
+{"fn": "format_number", "args": [5e-324, 2.0]}
+{"fn": "format_number", "args": [5e-324, 2.5]}
+{"fn": "format_number", "args": [5e-324, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [5e-324, 25.5]}
+{"fn": "format_number", "args": [5e-324, 1e+16]}
+{"fn": "format_number", "args": [5e-324, -1e-07]}
+{"fn": "format_number", "args": [5e-324, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [5e-324, null]}
+{"fn": "format_number", "args": [5e-324, "2"]}
+{"fn": "format_number", "args": [5e-324, [2]]}
+{"fn": "format_number", "args": [5e-324, {}]}
+{"fn": "format_number", "args": [1.7976931348623157e+308]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, 0]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, 1]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, 2]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, 3]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, 7]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, 20]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, 21]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, -1]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, 100]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, true]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, false]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, 2.0]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, 2.5]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, 25.5]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, 1e+16]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, -1e-07]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, null]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, "2"]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, [2]]}
+{"fn": "format_number", "args": [1.7976931348623157e+308, {}]}
+{"fn": "format_number", "args": [{"$num": "NaN"}]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 0]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 1]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 2]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 3]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 7]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 20]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 21]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, -1]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 100]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, true]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, false]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 2.0]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 2.5]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 25.5]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 1e+16]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, -1e-07]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, null]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, "2"]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, [2]]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, {}]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, 0]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, 1]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, 2]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, 3]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, 7]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, 20]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, 21]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, -1]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, 100]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, true]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, false]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, 2.0]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, 2.5]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, 25.5]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, 1e+16]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, -1e-07]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, null]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, "2"]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, [2]]}
+{"fn": "format_number", "args": [{"$num": "Infinity"}, {}]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, 0]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, 1]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, 2]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, 3]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, 7]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, 20]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, 21]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, -1]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, 100]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, true]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, false]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, 2.0]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, 2.5]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, {"$num": "NaN"}]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, 25.5]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, 1e+16]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, -1e-07]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, 1000000000000000000000000000000]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, null]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, "2"]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, [2]]}
+{"fn": "format_number", "args": [{"$num": "-Infinity"}, {}]}
+{"fn": "format_number", "args": [1234567.891, 0, ","]}
+{"fn": "format_number", "args": [1234567.891, 0, " "]}
+{"fn": "format_number", "args": [1234567.891, 0, ""]}
+{"fn": "format_number", "args": [1234567.891, 0, "_"]}
+{"fn": "format_number", "args": [1234567.891, 0, "."]}
+{"fn": "format_number", "args": [1234567.891, 0, "'"]}
+{"fn": "format_number", "args": [1234567.891, 0, "$1,"]}
+{"fn": "format_number", "args": [1234567.891, 0, "١"]}
+{"fn": "format_number", "args": [1234567.891, 0, null]}
+{"fn": "format_number", "args": [1234567.891, 0, 7]}
+{"fn": "format_number", "args": [1234567.891, 0, [1]]}
+{"fn": "format_number", "args": [1234567.891, 0, 2.5]}
+{"fn": "format_number", "args": [1234567.891, 0, true]}
+{"fn": "format_number", "args": [1234567.891, 2, ","]}
+{"fn": "format_number", "args": [1234567.891, 2, " "]}
+{"fn": "format_number", "args": [1234567.891, 2, ""]}
+{"fn": "format_number", "args": [1234567.891, 2, "_"]}
+{"fn": "format_number", "args": [1234567.891, 2, "."]}
+{"fn": "format_number", "args": [1234567.891, 2, "'"]}
+{"fn": "format_number", "args": [1234567.891, 2, "$1,"]}
+{"fn": "format_number", "args": [1234567.891, 2, "١"]}
+{"fn": "format_number", "args": [1234567.891, 2, null]}
+{"fn": "format_number", "args": [1234567.891, 2, 7]}
+{"fn": "format_number", "args": [1234567.891, 2, [1]]}
+{"fn": "format_number", "args": [1234567.891, 2, 2.5]}
+{"fn": "format_number", "args": [1234567.891, 2, true]}
+{"fn": "format_number", "args": [1234567.891, 21, ","]}
+{"fn": "format_number", "args": [1234567.891, 21, " "]}
+{"fn": "format_number", "args": [1234567.891, 21, ""]}
+{"fn": "format_number", "args": [1234567.891, 21, "_"]}
+{"fn": "format_number", "args": [1234567.891, 21, "."]}
+{"fn": "format_number", "args": [1234567.891, 21, "'"]}
+{"fn": "format_number", "args": [1234567.891, 21, "$1,"]}
+{"fn": "format_number", "args": [1234567.891, 21, "١"]}
+{"fn": "format_number", "args": [1234567.891, 21, null]}
+{"fn": "format_number", "args": [1234567.891, 21, 7]}
+{"fn": "format_number", "args": [1234567.891, 21, [1]]}
+{"fn": "format_number", "args": [1234567.891, 21, 2.5]}
+{"fn": "format_number", "args": [1234567.891, 21, true]}
+{"fn": "format_number", "args": [1234567.891, null, ","]}
+{"fn": "format_number", "args": [1234567.891, null, " "]}
+{"fn": "format_number", "args": [1234567.891, null, ""]}
+{"fn": "format_number", "args": [1234567.891, null, "_"]}
+{"fn": "format_number", "args": [1234567.891, null, "."]}
+{"fn": "format_number", "args": [1234567.891, null, "'"]}
+{"fn": "format_number", "args": [1234567.891, null, "$1,"]}
+{"fn": "format_number", "args": [1234567.891, null, "١"]}
+{"fn": "format_number", "args": [1234567.891, null, null]}
+{"fn": "format_number", "args": [1234567.891, null, 7]}
+{"fn": "format_number", "args": [1234567.891, null, [1]]}
+{"fn": "format_number", "args": [1234567.891, null, 2.5]}
+{"fn": "format_number", "args": [1234567.891, null, true]}
+{"fn": "format_number", "args": [-1234.5, 0, ","]}
+{"fn": "format_number", "args": [-1234.5, 0, " "]}
+{"fn": "format_number", "args": [-1234.5, 0, ""]}
+{"fn": "format_number", "args": [-1234.5, 0, "_"]}
+{"fn": "format_number", "args": [-1234.5, 0, "."]}
+{"fn": "format_number", "args": [-1234.5, 0, "'"]}
+{"fn": "format_number", "args": [-1234.5, 0, "$1,"]}
+{"fn": "format_number", "args": [-1234.5, 0, "١"]}
+{"fn": "format_number", "args": [-1234.5, 0, null]}
+{"fn": "format_number", "args": [-1234.5, 0, 7]}
+{"fn": "format_number", "args": [-1234.5, 0, [1]]}
+{"fn": "format_number", "args": [-1234.5, 0, 2.5]}
+{"fn": "format_number", "args": [-1234.5, 0, true]}
+{"fn": "format_number", "args": [-1234.5, 2, ","]}
+{"fn": "format_number", "args": [-1234.5, 2, " "]}
+{"fn": "format_number", "args": [-1234.5, 2, ""]}
+{"fn": "format_number", "args": [-1234.5, 2, "_"]}
+{"fn": "format_number", "args": [-1234.5, 2, "."]}
+{"fn": "format_number", "args": [-1234.5, 2, "'"]}
+{"fn": "format_number", "args": [-1234.5, 2, "$1,"]}
+{"fn": "format_number", "args": [-1234.5, 2, "١"]}
+{"fn": "format_number", "args": [-1234.5, 2, null]}
+{"fn": "format_number", "args": [-1234.5, 2, 7]}
+{"fn": "format_number", "args": [-1234.5, 2, [1]]}
+{"fn": "format_number", "args": [-1234.5, 2, 2.5]}
+{"fn": "format_number", "args": [-1234.5, 2, true]}
+{"fn": "format_number", "args": [-1234.5, 21, ","]}
+{"fn": "format_number", "args": [-1234.5, 21, " "]}
+{"fn": "format_number", "args": [-1234.5, 21, ""]}
+{"fn": "format_number", "args": [-1234.5, 21, "_"]}
+{"fn": "format_number", "args": [-1234.5, 21, "."]}
+{"fn": "format_number", "args": [-1234.5, 21, "'"]}
+{"fn": "format_number", "args": [-1234.5, 21, "$1,"]}
+{"fn": "format_number", "args": [-1234.5, 21, "١"]}
+{"fn": "format_number", "args": [-1234.5, 21, null]}
+{"fn": "format_number", "args": [-1234.5, 21, 7]}
+{"fn": "format_number", "args": [-1234.5, 21, [1]]}
+{"fn": "format_number", "args": [-1234.5, 21, 2.5]}
+{"fn": "format_number", "args": [-1234.5, 21, true]}
+{"fn": "format_number", "args": [-1234.5, null, ","]}
+{"fn": "format_number", "args": [-1234.5, null, " "]}
+{"fn": "format_number", "args": [-1234.5, null, ""]}
+{"fn": "format_number", "args": [-1234.5, null, "_"]}
+{"fn": "format_number", "args": [-1234.5, null, "."]}
+{"fn": "format_number", "args": [-1234.5, null, "'"]}
+{"fn": "format_number", "args": [-1234.5, null, "$1,"]}
+{"fn": "format_number", "args": [-1234.5, null, "١"]}
+{"fn": "format_number", "args": [-1234.5, null, null]}
+{"fn": "format_number", "args": [-1234.5, null, 7]}
+{"fn": "format_number", "args": [-1234.5, null, [1]]}
+{"fn": "format_number", "args": [-1234.5, null, 2.5]}
+{"fn": "format_number", "args": [-1234.5, null, true]}
+{"fn": "format_number", "args": [1000, 0, ","]}
+{"fn": "format_number", "args": [1000, 0, " "]}
+{"fn": "format_number", "args": [1000, 0, ""]}
+{"fn": "format_number", "args": [1000, 0, "_"]}
+{"fn": "format_number", "args": [1000, 0, "."]}
+{"fn": "format_number", "args": [1000, 0, "'"]}
+{"fn": "format_number", "args": [1000, 0, "$1,"]}
+{"fn": "format_number", "args": [1000, 0, "١"]}
+{"fn": "format_number", "args": [1000, 0, null]}
+{"fn": "format_number", "args": [1000, 0, 7]}
+{"fn": "format_number", "args": [1000, 0, [1]]}
+{"fn": "format_number", "args": [1000, 0, 2.5]}
+{"fn": "format_number", "args": [1000, 0, true]}
+{"fn": "format_number", "args": [1000, 2, ","]}
+{"fn": "format_number", "args": [1000, 2, " "]}
+{"fn": "format_number", "args": [1000, 2, ""]}
+{"fn": "format_number", "args": [1000, 2, "_"]}
+{"fn": "format_number", "args": [1000, 2, "."]}
+{"fn": "format_number", "args": [1000, 2, "'"]}
+{"fn": "format_number", "args": [1000, 2, "$1,"]}
+{"fn": "format_number", "args": [1000, 2, "١"]}
+{"fn": "format_number", "args": [1000, 2, null]}
+{"fn": "format_number", "args": [1000, 2, 7]}
+{"fn": "format_number", "args": [1000, 2, [1]]}
+{"fn": "format_number", "args": [1000, 2, 2.5]}
+{"fn": "format_number", "args": [1000, 2, true]}
+{"fn": "format_number", "args": [1000, 21, ","]}
+{"fn": "format_number", "args": [1000, 21, " "]}
+{"fn": "format_number", "args": [1000, 21, ""]}
+{"fn": "format_number", "args": [1000, 21, "_"]}
+{"fn": "format_number", "args": [1000, 21, "."]}
+{"fn": "format_number", "args": [1000, 21, "'"]}
+{"fn": "format_number", "args": [1000, 21, "$1,"]}
+{"fn": "format_number", "args": [1000, 21, "١"]}
+{"fn": "format_number", "args": [1000, 21, null]}
+{"fn": "format_number", "args": [1000, 21, 7]}
+{"fn": "format_number", "args": [1000, 21, [1]]}
+{"fn": "format_number", "args": [1000, 21, 2.5]}
+{"fn": "format_number", "args": [1000, 21, true]}
+{"fn": "format_number", "args": [1000, null, ","]}
+{"fn": "format_number", "args": [1000, null, " "]}
+{"fn": "format_number", "args": [1000, null, ""]}
+{"fn": "format_number", "args": [1000, null, "_"]}
+{"fn": "format_number", "args": [1000, null, "."]}
+{"fn": "format_number", "args": [1000, null, "'"]}
+{"fn": "format_number", "args": [1000, null, "$1,"]}
+{"fn": "format_number", "args": [1000, null, "١"]}
+{"fn": "format_number", "args": [1000, null, null]}
+{"fn": "format_number", "args": [1000, null, 7]}
+{"fn": "format_number", "args": [1000, null, [1]]}
+{"fn": "format_number", "args": [1000, null, 2.5]}
+{"fn": "format_number", "args": [1000, null, true]}
+{"fn": "format_number", "args": [0, 0, ","]}
+{"fn": "format_number", "args": [0, 0, " "]}
+{"fn": "format_number", "args": [0, 0, ""]}
+{"fn": "format_number", "args": [0, 0, "_"]}
+{"fn": "format_number", "args": [0, 0, "."]}
+{"fn": "format_number", "args": [0, 0, "'"]}
+{"fn": "format_number", "args": [0, 0, "$1,"]}
+{"fn": "format_number", "args": [0, 0, "١"]}
+{"fn": "format_number", "args": [0, 0, null]}
+{"fn": "format_number", "args": [0, 0, 7]}
+{"fn": "format_number", "args": [0, 0, [1]]}
+{"fn": "format_number", "args": [0, 0, 2.5]}
+{"fn": "format_number", "args": [0, 0, true]}
+{"fn": "format_number", "args": [0, 2, ","]}
+{"fn": "format_number", "args": [0, 2, " "]}
+{"fn": "format_number", "args": [0, 2, ""]}
+{"fn": "format_number", "args": [0, 2, "_"]}
+{"fn": "format_number", "args": [0, 2, "."]}
+{"fn": "format_number", "args": [0, 2, "'"]}
+{"fn": "format_number", "args": [0, 2, "$1,"]}
+{"fn": "format_number", "args": [0, 2, "١"]}
+{"fn": "format_number", "args": [0, 2, null]}
+{"fn": "format_number", "args": [0, 2, 7]}
+{"fn": "format_number", "args": [0, 2, [1]]}
+{"fn": "format_number", "args": [0, 2, 2.5]}
+{"fn": "format_number", "args": [0, 2, true]}
+{"fn": "format_number", "args": [0, 21, ","]}
+{"fn": "format_number", "args": [0, 21, " "]}
+{"fn": "format_number", "args": [0, 21, ""]}
+{"fn": "format_number", "args": [0, 21, "_"]}
+{"fn": "format_number", "args": [0, 21, "."]}
+{"fn": "format_number", "args": [0, 21, "'"]}
+{"fn": "format_number", "args": [0, 21, "$1,"]}
+{"fn": "format_number", "args": [0, 21, "١"]}
+{"fn": "format_number", "args": [0, 21, null]}
+{"fn": "format_number", "args": [0, 21, 7]}
+{"fn": "format_number", "args": [0, 21, [1]]}
+{"fn": "format_number", "args": [0, 21, 2.5]}
+{"fn": "format_number", "args": [0, 21, true]}
+{"fn": "format_number", "args": [0, null, ","]}
+{"fn": "format_number", "args": [0, null, " "]}
+{"fn": "format_number", "args": [0, null, ""]}
+{"fn": "format_number", "args": [0, null, "_"]}
+{"fn": "format_number", "args": [0, null, "."]}
+{"fn": "format_number", "args": [0, null, "'"]}
+{"fn": "format_number", "args": [0, null, "$1,"]}
+{"fn": "format_number", "args": [0, null, "١"]}
+{"fn": "format_number", "args": [0, null, null]}
+{"fn": "format_number", "args": [0, null, 7]}
+{"fn": "format_number", "args": [0, null, [1]]}
+{"fn": "format_number", "args": [0, null, 2.5]}
+{"fn": "format_number", "args": [0, null, true]}
+{"fn": "format_number", "args": [10000000000000000000000, 0, ","]}
+{"fn": "format_number", "args": [10000000000000000000000, 0, " "]}
+{"fn": "format_number", "args": [10000000000000000000000, 0, ""]}
+{"fn": "format_number", "args": [10000000000000000000000, 0, "_"]}
+{"fn": "format_number", "args": [10000000000000000000000, 0, "."]}
+{"fn": "format_number", "args": [10000000000000000000000, 0, "'"]}
+{"fn": "format_number", "args": [10000000000000000000000, 0, "$1,"]}
+{"fn": "format_number", "args": [10000000000000000000000, 0, "١"]}
+{"fn": "format_number", "args": [10000000000000000000000, 0, null]}
+{"fn": "format_number", "args": [10000000000000000000000, 0, 7]}
+{"fn": "format_number", "args": [10000000000000000000000, 0, [1]]}
+{"fn": "format_number", "args": [10000000000000000000000, 0, 2.5]}
+{"fn": "format_number", "args": [10000000000000000000000, 0, true]}
+{"fn": "format_number", "args": [10000000000000000000000, 2, ","]}
+{"fn": "format_number", "args": [10000000000000000000000, 2, " "]}
+{"fn": "format_number", "args": [10000000000000000000000, 2, ""]}
+{"fn": "format_number", "args": [10000000000000000000000, 2, "_"]}
+{"fn": "format_number", "args": [10000000000000000000000, 2, "."]}
+{"fn": "format_number", "args": [10000000000000000000000, 2, "'"]}
+{"fn": "format_number", "args": [10000000000000000000000, 2, "$1,"]}
+{"fn": "format_number", "args": [10000000000000000000000, 2, "١"]}
+{"fn": "format_number", "args": [10000000000000000000000, 2, null]}
+{"fn": "format_number", "args": [10000000000000000000000, 2, 7]}
+{"fn": "format_number", "args": [10000000000000000000000, 2, [1]]}
+{"fn": "format_number", "args": [10000000000000000000000, 2, 2.5]}
+{"fn": "format_number", "args": [10000000000000000000000, 2, true]}
+{"fn": "format_number", "args": [10000000000000000000000, 21, ","]}
+{"fn": "format_number", "args": [10000000000000000000000, 21, " "]}
+{"fn": "format_number", "args": [10000000000000000000000, 21, ""]}
+{"fn": "format_number", "args": [10000000000000000000000, 21, "_"]}
+{"fn": "format_number", "args": [10000000000000000000000, 21, "."]}
+{"fn": "format_number", "args": [10000000000000000000000, 21, "'"]}
+{"fn": "format_number", "args": [10000000000000000000000, 21, "$1,"]}
+{"fn": "format_number", "args": [10000000000000000000000, 21, "١"]}
+{"fn": "format_number", "args": [10000000000000000000000, 21, null]}
+{"fn": "format_number", "args": [10000000000000000000000, 21, 7]}
+{"fn": "format_number", "args": [10000000000000000000000, 21, [1]]}
+{"fn": "format_number", "args": [10000000000000000000000, 21, 2.5]}
+{"fn": "format_number", "args": [10000000000000000000000, 21, true]}
+{"fn": "format_number", "args": [10000000000000000000000, null, ","]}
+{"fn": "format_number", "args": [10000000000000000000000, null, " "]}
+{"fn": "format_number", "args": [10000000000000000000000, null, ""]}
+{"fn": "format_number", "args": [10000000000000000000000, null, "_"]}
+{"fn": "format_number", "args": [10000000000000000000000, null, "."]}
+{"fn": "format_number", "args": [10000000000000000000000, null, "'"]}
+{"fn": "format_number", "args": [10000000000000000000000, null, "$1,"]}
+{"fn": "format_number", "args": [10000000000000000000000, null, "١"]}
+{"fn": "format_number", "args": [10000000000000000000000, null, null]}
+{"fn": "format_number", "args": [10000000000000000000000, null, 7]}
+{"fn": "format_number", "args": [10000000000000000000000, null, [1]]}
+{"fn": "format_number", "args": [10000000000000000000000, null, 2.5]}
+{"fn": "format_number", "args": [10000000000000000000000, null, true]}
+{"fn": "format_number", "args": [999, 0, ","]}
+{"fn": "format_number", "args": [999, 0, " "]}
+{"fn": "format_number", "args": [999, 0, ""]}
+{"fn": "format_number", "args": [999, 0, "_"]}
+{"fn": "format_number", "args": [999, 0, "."]}
+{"fn": "format_number", "args": [999, 0, "'"]}
+{"fn": "format_number", "args": [999, 0, "$1,"]}
+{"fn": "format_number", "args": [999, 0, "١"]}
+{"fn": "format_number", "args": [999, 0, null]}
+{"fn": "format_number", "args": [999, 0, 7]}
+{"fn": "format_number", "args": [999, 0, [1]]}
+{"fn": "format_number", "args": [999, 0, 2.5]}
+{"fn": "format_number", "args": [999, 0, true]}
+{"fn": "format_number", "args": [999, 2, ","]}
+{"fn": "format_number", "args": [999, 2, " "]}
+{"fn": "format_number", "args": [999, 2, ""]}
+{"fn": "format_number", "args": [999, 2, "_"]}
+{"fn": "format_number", "args": [999, 2, "."]}
+{"fn": "format_number", "args": [999, 2, "'"]}
+{"fn": "format_number", "args": [999, 2, "$1,"]}
+{"fn": "format_number", "args": [999, 2, "١"]}
+{"fn": "format_number", "args": [999, 2, null]}
+{"fn": "format_number", "args": [999, 2, 7]}
+{"fn": "format_number", "args": [999, 2, [1]]}
+{"fn": "format_number", "args": [999, 2, 2.5]}
+{"fn": "format_number", "args": [999, 2, true]}
+{"fn": "format_number", "args": [999, 21, ","]}
+{"fn": "format_number", "args": [999, 21, " "]}
+{"fn": "format_number", "args": [999, 21, ""]}
+{"fn": "format_number", "args": [999, 21, "_"]}
+{"fn": "format_number", "args": [999, 21, "."]}
+{"fn": "format_number", "args": [999, 21, "'"]}
+{"fn": "format_number", "args": [999, 21, "$1,"]}
+{"fn": "format_number", "args": [999, 21, "١"]}
+{"fn": "format_number", "args": [999, 21, null]}
+{"fn": "format_number", "args": [999, 21, 7]}
+{"fn": "format_number", "args": [999, 21, [1]]}
+{"fn": "format_number", "args": [999, 21, 2.5]}
+{"fn": "format_number", "args": [999, 21, true]}
+{"fn": "format_number", "args": [999, null, ","]}
+{"fn": "format_number", "args": [999, null, " "]}
+{"fn": "format_number", "args": [999, null, ""]}
+{"fn": "format_number", "args": [999, null, "_"]}
+{"fn": "format_number", "args": [999, null, "."]}
+{"fn": "format_number", "args": [999, null, "'"]}
+{"fn": "format_number", "args": [999, null, "$1,"]}
+{"fn": "format_number", "args": [999, null, "١"]}
+{"fn": "format_number", "args": [999, null, null]}
+{"fn": "format_number", "args": [999, null, 7]}
+{"fn": "format_number", "args": [999, null, [1]]}
+{"fn": "format_number", "args": [999, null, 2.5]}
+{"fn": "format_number", "args": [999, null, true]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 0, ","]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 0, " "]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 0, ""]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 0, "_"]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 0, "."]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 0, "'"]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 0, "$1,"]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 0, "١"]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 0, null]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 0, 7]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 0, [1]]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 0, 2.5]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 0, true]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 2, ","]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 2, " "]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 2, ""]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 2, "_"]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 2, "."]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 2, "'"]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 2, "$1,"]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 2, "١"]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 2, null]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 2, 7]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 2, [1]]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 2, 2.5]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 2, true]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 21, ","]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 21, " "]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 21, ""]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 21, "_"]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 21, "."]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 21, "'"]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 21, "$1,"]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 21, "١"]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 21, null]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 21, 7]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 21, [1]]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 21, 2.5]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, 21, true]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, null, ","]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, null, " "]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, null, ""]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, null, "_"]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, null, "."]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, null, "'"]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, null, "$1,"]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, null, "١"]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, null, null]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, null, 7]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, null, [1]]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, null, 2.5]}
+{"fn": "format_number", "args": [{"$num": "NaN"}, null, true]}
+{"fn": "format_number", "args": [true]}
+{"fn": "format_number", "args": [true, 99, null]}
+{"fn": "format_number", "args": [false]}
+{"fn": "format_number", "args": [false, 99, null]}
+{"fn": "format_number", "args": [null]}
+{"fn": "format_number", "args": [null, 99, null]}
+{"fn": "format_number", "args": ["12"]}
+{"fn": "format_number", "args": ["12", 99, null]}
+{"fn": "format_number", "args": [""]}
+{"fn": "format_number", "args": ["", 99, null]}
+{"fn": "format_number", "args": [[1]]}
+{"fn": "format_number", "args": [[1], 99, null]}
+{"fn": "format_number", "args": [{"a": 1}]}
+{"fn": "format_number", "args": [{"a": 1}, 99, null]}
+{"fn": "format_number", "args": [[]]}
+{"fn": "format_number", "args": [[], 99, null]}
+{"fn": "parse_kv", "args": ["a=1\nb = 'two'\n# c=3"]}
+{"fn": "parse_kv", "args": ["novalue"]}
+{"fn": "parse_kv", "args": [""]}
+{"fn": "parse_kv", "args": ["\n\n"]}
+{"fn": "parse_kv", "args": ["# only a comment"]}
+{"fn": "parse_kv", "args": ["a=1"]}
+{"fn": "parse_kv", "args": ["a = 1"]}
+{"fn": "parse_kv", "args": [" a=1 "]}
+{"fn": "parse_kv", "args": ["a==1"]}
+{"fn": "parse_kv", "args": ["a="]}
+{"fn": "parse_kv", "args": ["=x"]}
+{"fn": "parse_kv", "args": ["a b=1"]}
+{"fn": "parse_kv", "args": ["9a=1"]}
+{"fn": "parse_kv", "args": ["_=1"]}
+{"fn": "parse_kv", "args": ["_9=1"]}
+{"fn": "parse_kv", "args": ["a9_=1"]}
+{"fn": "parse_kv", "args": ["it's=1"]}
+{"fn": "parse_kv", "args": ["x\"y'=1"]}
+{"fn": "parse_kv", "args": ["a'\"=1"]}
+{"fn": "parse_kv", "args": ["a\tb=1"]}
+{"fn": "parse_kv", "args": ["k='"]}
+{"fn": "parse_kv", "args": ["k=''"]}
+{"fn": "parse_kv", "args": ["k=\"\""]}
+{"fn": "parse_kv", "args": ["k='v'"]}
+{"fn": "parse_kv", "args": ["k=\"v\""]}
+{"fn": "parse_kv", "args": ["k='v\""]}
+{"fn": "parse_kv", "args": ["k=\"it's\""]}
+{"fn": "parse_kv", "args": ["k=' v '"]}
+{"fn": "parse_kv", "args": ["k='v'x"]}
+{"fn": "parse_kv", "args": ["k=''''"]}
+{"fn": "parse_kv", "args": ["a=1\na=2\nb=3\na=4"]}
+{"fn": "parse_kv", "args": ["a=1\r\nb=\"2\"\u000bc=3\u001cd=4e=5 f='"]}
+{"fn": "parse_kv", "args": ["a=1\rb=2\fc=3\u001dd=4\u001ee=5 f=6"]}
+{"fn": "parse_kv", "args": ["a=1\u001fb=2"]}
+{"fn": "parse_kv", "args": ["  # c\n\n k = v = w "]}
+{"fn": "parse_kv", "args": ["a=1\n\nnovalue\nb=2"]}
+{"fn": "parse_kv", "args": ["a=1\n9=2"]}
+{"fn": "parse_kv", "args": ["a=1\n  \n# x\nbad key=2"]}
+{"fn": "parse_kv", "args": ["é='q'"]}
+{"fn": "parse_kv", "args": ["a·b=1"]}
+{"fn": "parse_kv", "args": ["ℂ=1"]}
+{"fn": "parse_kv", "args": ["ﱞ=1"]}
+{"fn": "parse_kv", "args": ["aͺ=1"]}
+{"fn": "parse_kv", "args": ["ª=1"]}
+{"fn": "parse_kv", "args": ["ａ=1"]}
+{"fn": "parse_kv", "args": ["\u0000=1"]}
+{"fn": "parse_kv", "args": ["=1"]}
+{"fn": "parse_kv", "args": ["​=1"]}
+{"fn": "parse_kv", "args": ["퟿=1"]}
+{"fn": "parse_kv", "args": ["😀=1"]}
+{"fn": "parse_kv", "args": ["­=1"]}
+{"fn": "parse_kv", "args": ["a =1"]}
+{"fn": "parse_kv", "args": [" a = v "]}
+{"fn": "parse_kv", "args": ["á=1"]}
+{"fn": "parse_kv", "args": ["́a=1"]}
+{"fn": "parse_kv", "args": ["a‌=1"]}
+{"fn": "parse_kv", "args": ["a‿=1"]}
+{"fn": "parse_kv", "args": ["℘=1"]}
+{"fn": "parse_kv", "args": ["a·=1"]}
+{"fn": "parse_kv", "args": ["ำ=1"]}
+{"fn": "parse_kv", "args": ["aำ=1"]}
+{"fn": "parse_kv", "args": ["゛=1"]}
+{"fn": "parse_kv", "args": ["a゛=1"]}
+{"fn": "parse_kv", "args": ["日本=語"]}
+{"fn": "parse_kv", "args": ["πλάτος=3"]}
+{"fn": "parse_kv", "args": ["a=#not a comment"]}
+{"fn": "parse_kv", "args": ["#a=1\nb=2"]}
+{"fn": "parse_kv", "args": ["a=1 # trailing"]}
+{"fn": "parse_kv", "args": ["a\n\\=1"]}
+{"fn": "parse_kv", "args": ["class=1"]}
+{"fn": "parse_kv", "args": ["a-b=1"]}
+{"fn": "parse_kv", "args": ["a.b=1"]}
+{"fn": "parse_kv", "args": ["$a=1"]}
+{"fn": "parse_kv", "args": ["a=b=c='d'"]}
+{"fn": "parse_kv", "args": ["K=V"]}
+{"fn": "parse_kv", "args": ["k=v\nK=V"]}
+{"fn": "wrap", "args": ["", 1]}
+{"fn": "wrap", "args": ["", 2]}
+{"fn": "wrap", "args": ["", 3]}
+{"fn": "wrap", "args": ["", 4]}
+{"fn": "wrap", "args": ["", 5]}
+{"fn": "wrap", "args": ["", 9]}
+{"fn": "wrap", "args": ["", 10]}
+{"fn": "wrap", "args": ["", 11]}
+{"fn": "wrap", "args": ["", 80]}
+{"fn": "wrap", "args": ["", 0]}
+{"fn": "wrap", "args": ["", -1]}
+{"fn": "wrap", "args": ["", true]}
+{"fn": "wrap", "args": ["", false]}
+{"fn": "wrap", "args": ["", 2.0]}
+{"fn": "wrap", "args": ["", 2.5]}
+{"fn": "wrap", "args": ["", 1.0]}
+{"fn": "wrap", "args": ["", 0.5]}
+{"fn": "wrap", "args": ["", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["", null]}
+{"fn": "wrap", "args": ["", "3"]}
+{"fn": "wrap", "args": ["", [1]]}
+{"fn": "wrap", "args": ["", {}]}
+{"fn": "wrap", "args": [" ", 1]}
+{"fn": "wrap", "args": [" ", 2]}
+{"fn": "wrap", "args": [" ", 3]}
+{"fn": "wrap", "args": [" ", 4]}
+{"fn": "wrap", "args": [" ", 5]}
+{"fn": "wrap", "args": [" ", 9]}
+{"fn": "wrap", "args": [" ", 10]}
+{"fn": "wrap", "args": [" ", 11]}
+{"fn": "wrap", "args": [" ", 80]}
+{"fn": "wrap", "args": [" ", 0]}
+{"fn": "wrap", "args": [" ", -1]}
+{"fn": "wrap", "args": [" ", true]}
+{"fn": "wrap", "args": [" ", false]}
+{"fn": "wrap", "args": [" ", 2.0]}
+{"fn": "wrap", "args": [" ", 2.5]}
+{"fn": "wrap", "args": [" ", 1.0]}
+{"fn": "wrap", "args": [" ", 0.5]}
+{"fn": "wrap", "args": [" ", {"$num": "NaN"}]}
+{"fn": "wrap", "args": [" ", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": [" ", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": [" ", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": [" ", null]}
+{"fn": "wrap", "args": [" ", "3"]}
+{"fn": "wrap", "args": [" ", [1]]}
+{"fn": "wrap", "args": [" ", {}]}
+{"fn": "wrap", "args": ["x", 1]}
+{"fn": "wrap", "args": ["x", 2]}
+{"fn": "wrap", "args": ["x", 3]}
+{"fn": "wrap", "args": ["x", 4]}
+{"fn": "wrap", "args": ["x", 5]}
+{"fn": "wrap", "args": ["x", 9]}
+{"fn": "wrap", "args": ["x", 10]}
+{"fn": "wrap", "args": ["x", 11]}
+{"fn": "wrap", "args": ["x", 80]}
+{"fn": "wrap", "args": ["x", 0]}
+{"fn": "wrap", "args": ["x", -1]}
+{"fn": "wrap", "args": ["x", true]}
+{"fn": "wrap", "args": ["x", false]}
+{"fn": "wrap", "args": ["x", 2.0]}
+{"fn": "wrap", "args": ["x", 2.5]}
+{"fn": "wrap", "args": ["x", 1.0]}
+{"fn": "wrap", "args": ["x", 0.5]}
+{"fn": "wrap", "args": ["x", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["x", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["x", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["x", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["x", null]}
+{"fn": "wrap", "args": ["x", "3"]}
+{"fn": "wrap", "args": ["x", [1]]}
+{"fn": "wrap", "args": ["x", {}]}
+{"fn": "wrap", "args": ["abc", 1]}
+{"fn": "wrap", "args": ["abc", 2]}
+{"fn": "wrap", "args": ["abc", 3]}
+{"fn": "wrap", "args": ["abc", 4]}
+{"fn": "wrap", "args": ["abc", 5]}
+{"fn": "wrap", "args": ["abc", 9]}
+{"fn": "wrap", "args": ["abc", 10]}
+{"fn": "wrap", "args": ["abc", 11]}
+{"fn": "wrap", "args": ["abc", 80]}
+{"fn": "wrap", "args": ["abc", 0]}
+{"fn": "wrap", "args": ["abc", -1]}
+{"fn": "wrap", "args": ["abc", true]}
+{"fn": "wrap", "args": ["abc", false]}
+{"fn": "wrap", "args": ["abc", 2.0]}
+{"fn": "wrap", "args": ["abc", 2.5]}
+{"fn": "wrap", "args": ["abc", 1.0]}
+{"fn": "wrap", "args": ["abc", 0.5]}
+{"fn": "wrap", "args": ["abc", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["abc", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["abc", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["abc", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["abc", null]}
+{"fn": "wrap", "args": ["abc", "3"]}
+{"fn": "wrap", "args": ["abc", [1]]}
+{"fn": "wrap", "args": ["abc", {}]}
+{"fn": "wrap", "args": ["ab", 1]}
+{"fn": "wrap", "args": ["ab", 2]}
+{"fn": "wrap", "args": ["ab", 3]}
+{"fn": "wrap", "args": ["ab", 4]}
+{"fn": "wrap", "args": ["ab", 5]}
+{"fn": "wrap", "args": ["ab", 9]}
+{"fn": "wrap", "args": ["ab", 10]}
+{"fn": "wrap", "args": ["ab", 11]}
+{"fn": "wrap", "args": ["ab", 80]}
+{"fn": "wrap", "args": ["ab", 0]}
+{"fn": "wrap", "args": ["ab", -1]}
+{"fn": "wrap", "args": ["ab", true]}
+{"fn": "wrap", "args": ["ab", false]}
+{"fn": "wrap", "args": ["ab", 2.0]}
+{"fn": "wrap", "args": ["ab", 2.5]}
+{"fn": "wrap", "args": ["ab", 1.0]}
+{"fn": "wrap", "args": ["ab", 0.5]}
+{"fn": "wrap", "args": ["ab", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["ab", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["ab", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["ab", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["ab", null]}
+{"fn": "wrap", "args": ["ab", "3"]}
+{"fn": "wrap", "args": ["ab", [1]]}
+{"fn": "wrap", "args": ["ab", {}]}
+{"fn": "wrap", "args": ["abcdefghij", 1]}
+{"fn": "wrap", "args": ["abcdefghij", 2]}
+{"fn": "wrap", "args": ["abcdefghij", 3]}
+{"fn": "wrap", "args": ["abcdefghij", 4]}
+{"fn": "wrap", "args": ["abcdefghij", 5]}
+{"fn": "wrap", "args": ["abcdefghij", 9]}
+{"fn": "wrap", "args": ["abcdefghij", 10]}
+{"fn": "wrap", "args": ["abcdefghij", 11]}
+{"fn": "wrap", "args": ["abcdefghij", 80]}
+{"fn": "wrap", "args": ["abcdefghij", 0]}
+{"fn": "wrap", "args": ["abcdefghij", -1]}
+{"fn": "wrap", "args": ["abcdefghij", true]}
+{"fn": "wrap", "args": ["abcdefghij", false]}
+{"fn": "wrap", "args": ["abcdefghij", 2.0]}
+{"fn": "wrap", "args": ["abcdefghij", 2.5]}
+{"fn": "wrap", "args": ["abcdefghij", 1.0]}
+{"fn": "wrap", "args": ["abcdefghij", 0.5]}
+{"fn": "wrap", "args": ["abcdefghij", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["abcdefghij", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["abcdefghij", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["abcdefghij", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["abcdefghij", null]}
+{"fn": "wrap", "args": ["abcdefghij", "3"]}
+{"fn": "wrap", "args": ["abcdefghij", [1]]}
+{"fn": "wrap", "args": ["abcdefghij", {}]}
+{"fn": "wrap", "args": ["the quick brown fox", 1]}
+{"fn": "wrap", "args": ["the quick brown fox", 2]}
+{"fn": "wrap", "args": ["the quick brown fox", 3]}
+{"fn": "wrap", "args": ["the quick brown fox", 4]}
+{"fn": "wrap", "args": ["the quick brown fox", 5]}
+{"fn": "wrap", "args": ["the quick brown fox", 9]}
+{"fn": "wrap", "args": ["the quick brown fox", 10]}
+{"fn": "wrap", "args": ["the quick brown fox", 11]}
+{"fn": "wrap", "args": ["the quick brown fox", 80]}
+{"fn": "wrap", "args": ["the quick brown fox", 0]}
+{"fn": "wrap", "args": ["the quick brown fox", -1]}
+{"fn": "wrap", "args": ["the quick brown fox", true]}
+{"fn": "wrap", "args": ["the quick brown fox", false]}
+{"fn": "wrap", "args": ["the quick brown fox", 2.0]}
+{"fn": "wrap", "args": ["the quick brown fox", 2.5]}
+{"fn": "wrap", "args": ["the quick brown fox", 1.0]}
+{"fn": "wrap", "args": ["the quick brown fox", 0.5]}
+{"fn": "wrap", "args": ["the quick brown fox", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["the quick brown fox", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["the quick brown fox", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["the quick brown fox", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["the quick brown fox", null]}
+{"fn": "wrap", "args": ["the quick brown fox", "3"]}
+{"fn": "wrap", "args": ["the quick brown fox", [1]]}
+{"fn": "wrap", "args": ["the quick brown fox", {}]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", 1]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", 2]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", 3]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", 4]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", 5]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", 9]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", 10]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", 11]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", 80]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", 0]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", -1]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", true]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", false]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", 2.0]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", 2.5]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", 1.0]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", 0.5]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", null]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", "3"]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", [1]]}
+{"fn": "wrap", "args": ["the quick brown fox jumps over the lazy dog", {}]}
+{"fn": "wrap", "args": ["a b c d e f", 1]}
+{"fn": "wrap", "args": ["a b c d e f", 2]}
+{"fn": "wrap", "args": ["a b c d e f", 3]}
+{"fn": "wrap", "args": ["a b c d e f", 4]}
+{"fn": "wrap", "args": ["a b c d e f", 5]}
+{"fn": "wrap", "args": ["a b c d e f", 9]}
+{"fn": "wrap", "args": ["a b c d e f", 10]}
+{"fn": "wrap", "args": ["a b c d e f", 11]}
+{"fn": "wrap", "args": ["a b c d e f", 80]}
+{"fn": "wrap", "args": ["a b c d e f", 0]}
+{"fn": "wrap", "args": ["a b c d e f", -1]}
+{"fn": "wrap", "args": ["a b c d e f", true]}
+{"fn": "wrap", "args": ["a b c d e f", false]}
+{"fn": "wrap", "args": ["a b c d e f", 2.0]}
+{"fn": "wrap", "args": ["a b c d e f", 2.5]}
+{"fn": "wrap", "args": ["a b c d e f", 1.0]}
+{"fn": "wrap", "args": ["a b c d e f", 0.5]}
+{"fn": "wrap", "args": ["a b c d e f", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["a b c d e f", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["a b c d e f", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["a b c d e f", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["a b c d e f", null]}
+{"fn": "wrap", "args": ["a b c d e f", "3"]}
+{"fn": "wrap", "args": ["a b c d e f", [1]]}
+{"fn": "wrap", "args": ["a b c d e f", {}]}
+{"fn": "wrap", "args": ["aa bb cc", 1]}
+{"fn": "wrap", "args": ["aa bb cc", 2]}
+{"fn": "wrap", "args": ["aa bb cc", 3]}
+{"fn": "wrap", "args": ["aa bb cc", 4]}
+{"fn": "wrap", "args": ["aa bb cc", 5]}
+{"fn": "wrap", "args": ["aa bb cc", 9]}
+{"fn": "wrap", "args": ["aa bb cc", 10]}
+{"fn": "wrap", "args": ["aa bb cc", 11]}
+{"fn": "wrap", "args": ["aa bb cc", 80]}
+{"fn": "wrap", "args": ["aa bb cc", 0]}
+{"fn": "wrap", "args": ["aa bb cc", -1]}
+{"fn": "wrap", "args": ["aa bb cc", true]}
+{"fn": "wrap", "args": ["aa bb cc", false]}
+{"fn": "wrap", "args": ["aa bb cc", 2.0]}
+{"fn": "wrap", "args": ["aa bb cc", 2.5]}
+{"fn": "wrap", "args": ["aa bb cc", 1.0]}
+{"fn": "wrap", "args": ["aa bb cc", 0.5]}
+{"fn": "wrap", "args": ["aa bb cc", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["aa bb cc", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["aa bb cc", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["aa bb cc", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["aa bb cc", null]}
+{"fn": "wrap", "args": ["aa bb cc", "3"]}
+{"fn": "wrap", "args": ["aa bb cc", [1]]}
+{"fn": "wrap", "args": ["aa bb cc", {}]}
+{"fn": "wrap", "args": ["a  b\tc\nd", 1]}
+{"fn": "wrap", "args": ["a  b\tc\nd", 2]}
+{"fn": "wrap", "args": ["a  b\tc\nd", 3]}
+{"fn": "wrap", "args": ["a  b\tc\nd", 4]}
+{"fn": "wrap", "args": ["a  b\tc\nd", 5]}
+{"fn": "wrap", "args": ["a  b\tc\nd", 9]}
+{"fn": "wrap", "args": ["a  b\tc\nd", 10]}
+{"fn": "wrap", "args": ["a  b\tc\nd", 11]}
+{"fn": "wrap", "args": ["a  b\tc\nd", 80]}
+{"fn": "wrap", "args": ["a  b\tc\nd", 0]}
+{"fn": "wrap", "args": ["a  b\tc\nd", -1]}
+{"fn": "wrap", "args": ["a  b\tc\nd", true]}
+{"fn": "wrap", "args": ["a  b\tc\nd", false]}
+{"fn": "wrap", "args": ["a  b\tc\nd", 2.0]}
+{"fn": "wrap", "args": ["a  b\tc\nd", 2.5]}
+{"fn": "wrap", "args": ["a  b\tc\nd", 1.0]}
+{"fn": "wrap", "args": ["a  b\tc\nd", 0.5]}
+{"fn": "wrap", "args": ["a  b\tc\nd", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["a  b\tc\nd", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["a  b\tc\nd", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["a  b\tc\nd", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["a  b\tc\nd", null]}
+{"fn": "wrap", "args": ["a  b\tc\nd", "3"]}
+{"fn": "wrap", "args": ["a  b\tc\nd", [1]]}
+{"fn": "wrap", "args": ["a  b\tc\nd", {}]}
+{"fn": "wrap", "args": ["日本語のテキスト です", 1]}
+{"fn": "wrap", "args": ["日本語のテキスト です", 2]}
+{"fn": "wrap", "args": ["日本語のテキスト です", 3]}
+{"fn": "wrap", "args": ["日本語のテキスト です", 4]}
+{"fn": "wrap", "args": ["日本語のテキスト です", 5]}
+{"fn": "wrap", "args": ["日本語のテキスト です", 9]}
+{"fn": "wrap", "args": ["日本語のテキスト です", 10]}
+{"fn": "wrap", "args": ["日本語のテキスト です", 11]}
+{"fn": "wrap", "args": ["日本語のテキスト です", 80]}
+{"fn": "wrap", "args": ["日本語のテキスト です", 0]}
+{"fn": "wrap", "args": ["日本語のテキスト です", -1]}
+{"fn": "wrap", "args": ["日本語のテキスト です", true]}
+{"fn": "wrap", "args": ["日本語のテキスト です", false]}
+{"fn": "wrap", "args": ["日本語のテキスト です", 2.0]}
+{"fn": "wrap", "args": ["日本語のテキスト です", 2.5]}
+{"fn": "wrap", "args": ["日本語のテキスト です", 1.0]}
+{"fn": "wrap", "args": ["日本語のテキスト です", 0.5]}
+{"fn": "wrap", "args": ["日本語のテキスト です", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["日本語のテキスト です", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["日本語のテキスト です", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["日本語のテキスト です", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["日本語のテキスト です", null]}
+{"fn": "wrap", "args": ["日本語のテキスト です", "3"]}
+{"fn": "wrap", "args": ["日本語のテキスト です", [1]]}
+{"fn": "wrap", "args": ["日本語のテキスト です", {}]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", 1]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", 2]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", 3]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", 4]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", 5]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", 9]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", 10]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", 11]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", 80]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", 0]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", -1]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", true]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", false]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", 2.0]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", 2.5]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", 1.0]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", 0.5]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", null]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", "3"]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", [1]]}
+{"fn": "wrap", "args": ["😀😀😀 😀😀", {}]}
+{"fn": "wrap", "args": ["ééé x", 1]}
+{"fn": "wrap", "args": ["ééé x", 2]}
+{"fn": "wrap", "args": ["ééé x", 3]}
+{"fn": "wrap", "args": ["ééé x", 4]}
+{"fn": "wrap", "args": ["ééé x", 5]}
+{"fn": "wrap", "args": ["ééé x", 9]}
+{"fn": "wrap", "args": ["ééé x", 10]}
+{"fn": "wrap", "args": ["ééé x", 11]}
+{"fn": "wrap", "args": ["ééé x", 80]}
+{"fn": "wrap", "args": ["ééé x", 0]}
+{"fn": "wrap", "args": ["ééé x", -1]}
+{"fn": "wrap", "args": ["ééé x", true]}
+{"fn": "wrap", "args": ["ééé x", false]}
+{"fn": "wrap", "args": ["ééé x", 2.0]}
+{"fn": "wrap", "args": ["ééé x", 2.5]}
+{"fn": "wrap", "args": ["ééé x", 1.0]}
+{"fn": "wrap", "args": ["ééé x", 0.5]}
+{"fn": "wrap", "args": ["ééé x", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["ééé x", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["ééé x", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["ééé x", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["ééé x", null]}
+{"fn": "wrap", "args": ["ééé x", "3"]}
+{"fn": "wrap", "args": ["ééé x", [1]]}
+{"fn": "wrap", "args": ["ééé x", {}]}
+{"fn": "wrap", "args": ["one two three", 1]}
+{"fn": "wrap", "args": ["one two three", 2]}
+{"fn": "wrap", "args": ["one two three", 3]}
+{"fn": "wrap", "args": ["one two three", 4]}
+{"fn": "wrap", "args": ["one two three", 5]}
+{"fn": "wrap", "args": ["one two three", 9]}
+{"fn": "wrap", "args": ["one two three", 10]}
+{"fn": "wrap", "args": ["one two three", 11]}
+{"fn": "wrap", "args": ["one two three", 80]}
+{"fn": "wrap", "args": ["one two three", 0]}
+{"fn": "wrap", "args": ["one two three", -1]}
+{"fn": "wrap", "args": ["one two three", true]}
+{"fn": "wrap", "args": ["one two three", false]}
+{"fn": "wrap", "args": ["one two three", 2.0]}
+{"fn": "wrap", "args": ["one two three", 2.5]}
+{"fn": "wrap", "args": ["one two three", 1.0]}
+{"fn": "wrap", "args": ["one two three", 0.5]}
+{"fn": "wrap", "args": ["one two three", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["one two three", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["one two three", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["one two three", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["one two three", null]}
+{"fn": "wrap", "args": ["one two three", "3"]}
+{"fn": "wrap", "args": ["one two three", [1]]}
+{"fn": "wrap", "args": ["one two three", {}]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", 1]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", 2]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", 3]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", 4]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", 5]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", 9]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", 10]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", 11]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", 80]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", 0]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", -1]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", true]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", false]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", 2.0]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", 2.5]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", 1.0]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", 0.5]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", null]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", "3"]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", [1]]}
+{"fn": "wrap", "args": ["supercalifragilistic is long", {}]}
+{"fn": "wrap", "args": ["a\u001cb", 1]}
+{"fn": "wrap", "args": ["a\u001cb", 2]}
+{"fn": "wrap", "args": ["a\u001cb", 3]}
+{"fn": "wrap", "args": ["a\u001cb", 4]}
+{"fn": "wrap", "args": ["a\u001cb", 5]}
+{"fn": "wrap", "args": ["a\u001cb", 9]}
+{"fn": "wrap", "args": ["a\u001cb", 10]}
+{"fn": "wrap", "args": ["a\u001cb", 11]}
+{"fn": "wrap", "args": ["a\u001cb", 80]}
+{"fn": "wrap", "args": ["a\u001cb", 0]}
+{"fn": "wrap", "args": ["a\u001cb", -1]}
+{"fn": "wrap", "args": ["a\u001cb", true]}
+{"fn": "wrap", "args": ["a\u001cb", false]}
+{"fn": "wrap", "args": ["a\u001cb", 2.0]}
+{"fn": "wrap", "args": ["a\u001cb", 2.5]}
+{"fn": "wrap", "args": ["a\u001cb", 1.0]}
+{"fn": "wrap", "args": ["a\u001cb", 0.5]}
+{"fn": "wrap", "args": ["a\u001cb", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["a\u001cb", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["a\u001cb", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["a\u001cb", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["a\u001cb", null]}
+{"fn": "wrap", "args": ["a\u001cb", "3"]}
+{"fn": "wrap", "args": ["a\u001cb", [1]]}
+{"fn": "wrap", "args": ["a\u001cb", {}]}
+{"fn": "wrap", "args": [" lead", 1]}
+{"fn": "wrap", "args": [" lead", 2]}
+{"fn": "wrap", "args": [" lead", 3]}
+{"fn": "wrap", "args": [" lead", 4]}
+{"fn": "wrap", "args": [" lead", 5]}
+{"fn": "wrap", "args": [" lead", 9]}
+{"fn": "wrap", "args": [" lead", 10]}
+{"fn": "wrap", "args": [" lead", 11]}
+{"fn": "wrap", "args": [" lead", 80]}
+{"fn": "wrap", "args": [" lead", 0]}
+{"fn": "wrap", "args": [" lead", -1]}
+{"fn": "wrap", "args": [" lead", true]}
+{"fn": "wrap", "args": [" lead", false]}
+{"fn": "wrap", "args": [" lead", 2.0]}
+{"fn": "wrap", "args": [" lead", 2.5]}
+{"fn": "wrap", "args": [" lead", 1.0]}
+{"fn": "wrap", "args": [" lead", 0.5]}
+{"fn": "wrap", "args": [" lead", {"$num": "NaN"}]}
+{"fn": "wrap", "args": [" lead", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": [" lead", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": [" lead", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": [" lead", null]}
+{"fn": "wrap", "args": [" lead", "3"]}
+{"fn": "wrap", "args": [" lead", [1]]}
+{"fn": "wrap", "args": [" lead", {}]}
+{"fn": "wrap", "args": ["trail ", 1]}
+{"fn": "wrap", "args": ["trail ", 2]}
+{"fn": "wrap", "args": ["trail ", 3]}
+{"fn": "wrap", "args": ["trail ", 4]}
+{"fn": "wrap", "args": ["trail ", 5]}
+{"fn": "wrap", "args": ["trail ", 9]}
+{"fn": "wrap", "args": ["trail ", 10]}
+{"fn": "wrap", "args": ["trail ", 11]}
+{"fn": "wrap", "args": ["trail ", 80]}
+{"fn": "wrap", "args": ["trail ", 0]}
+{"fn": "wrap", "args": ["trail ", -1]}
+{"fn": "wrap", "args": ["trail ", true]}
+{"fn": "wrap", "args": ["trail ", false]}
+{"fn": "wrap", "args": ["trail ", 2.0]}
+{"fn": "wrap", "args": ["trail ", 2.5]}
+{"fn": "wrap", "args": ["trail ", 1.0]}
+{"fn": "wrap", "args": ["trail ", 0.5]}
+{"fn": "wrap", "args": ["trail ", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["trail ", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["trail ", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["trail ", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["trail ", null]}
+{"fn": "wrap", "args": ["trail ", "3"]}
+{"fn": "wrap", "args": ["trail ", [1]]}
+{"fn": "wrap", "args": ["trail ", {}]}
+{"fn": "wrap", "args": ["abc def", 1]}
+{"fn": "wrap", "args": ["abc def", 2]}
+{"fn": "wrap", "args": ["abc def", 3]}
+{"fn": "wrap", "args": ["abc def", 4]}
+{"fn": "wrap", "args": ["abc def", 5]}
+{"fn": "wrap", "args": ["abc def", 9]}
+{"fn": "wrap", "args": ["abc def", 10]}
+{"fn": "wrap", "args": ["abc def", 11]}
+{"fn": "wrap", "args": ["abc def", 80]}
+{"fn": "wrap", "args": ["abc def", 0]}
+{"fn": "wrap", "args": ["abc def", -1]}
+{"fn": "wrap", "args": ["abc def", true]}
+{"fn": "wrap", "args": ["abc def", false]}
+{"fn": "wrap", "args": ["abc def", 2.0]}
+{"fn": "wrap", "args": ["abc def", 2.5]}
+{"fn": "wrap", "args": ["abc def", 1.0]}
+{"fn": "wrap", "args": ["abc def", 0.5]}
+{"fn": "wrap", "args": ["abc def", {"$num": "NaN"}]}
+{"fn": "wrap", "args": ["abc def", {"$num": "Infinity"}]}
+{"fn": "wrap", "args": ["abc def", {"$num": "-Infinity"}]}
+{"fn": "wrap", "args": ["abc def", 1000000000000000000000000000000]}
+{"fn": "wrap", "args": ["abc def", null]}
+{"fn": "wrap", "args": ["abc def", "3"]}
+{"fn": "wrap", "args": ["abc def", [1]]}
+{"fn": "wrap", "args": ["abc def", {}]}
+{"fn": "wrap", "args": [null, 3]}
+{"fn": "wrap", "args": [null, 0]}
+{"fn": "wrap", "args": [null, null]}
+{"fn": "wrap", "args": [null, "3"]}
+{"fn": "wrap", "args": [5, 3]}
+{"fn": "wrap", "args": [5, 0]}
+{"fn": "wrap", "args": [5, null]}
+{"fn": "wrap", "args": [5, "3"]}
+{"fn": "wrap", "args": [2.5, 3]}
+{"fn": "wrap", "args": [2.5, 0]}
+{"fn": "wrap", "args": [2.5, null]}
+{"fn": "wrap", "args": [2.5, "3"]}
+{"fn": "wrap", "args": [true, 3]}
+{"fn": "wrap", "args": [true, 0]}
+{"fn": "wrap", "args": [true, null]}
+{"fn": "wrap", "args": [true, "3"]}
+{"fn": "wrap", "args": [["a"], 3]}
+{"fn": "wrap", "args": [["a"], 0]}
+{"fn": "wrap", "args": [["a"], null]}
+{"fn": "wrap", "args": [["a"], "3"]}
+{"fn": "wrap", "args": [{"a": 1}, 3]}
+{"fn": "wrap", "args": [{"a": 1}, 0]}
+{"fn": "wrap", "args": [{"a": 1}, null]}
+{"fn": "wrap", "args": [{"a": 1}, "3"]}
+{"fn":"title_case","args":["the lord of the rings"]}
+{"fn":"title_case","args":["HELLO world"]}
+{"fn":"format_number","args":[1234567.891]}
+{"fn":"format_number","args":[1234567,0]}
+{"fn":"format_number","args":[-1234.5,1]}
+{"fn":"format_number","args":[1000,2," "]}
+{"fn":"format_number","args":["12"]}
+{"fn":"parse_kv","args":["a=1\nb = 'two'\n# c=3"]}
+{"fn":"parse_kv","args":["novalue"]}
+{"fn":"wrap","args":["the quick brown fox",10]}
+{"fn":"wrap","args":["abcdefghij",4]}
+{"fn":"wrap","args":["x",0]}

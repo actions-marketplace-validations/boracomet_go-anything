@@ -1,0 +1,106 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "textkit.py",
+  "language": "python",
+  "kind": "cshared",
+  "module_name": "textkit-go",
+  "exports": [
+    {
+      "name": "title_case",
+      "file": "textkit.py",
+      "line": 4,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "format_number",
+      "file": "textkit.py",
+      "line": 16,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "places",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "2"
+        },
+        {
+          "name": "sep",
+          "ts_type": "unknown",
+          "optional": true,
+          "rest": false,
+          "default": "\",\""
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_kv",
+      "file": "textkit.py",
+      "line": 30,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "wrap",
+      "file": "textkit.py",
+      "line": 49,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "width",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [],
+  "batches": [],
+  "messages": true
+}

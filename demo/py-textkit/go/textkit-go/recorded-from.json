@@ -1,0 +1,14 @@
+{
+  "unit": "textkit.py",
+  "files": 1,
+  "fingerprint": "293086740554bd8f",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true
+  },
+  "cases": 2416,
+  "cases_hash": "8a1d147eb645e6b7",
+  "generated": 2416,
+  "dropped": 0
+}
