@@ -1,0 +1,98 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "textkit.ts",
+  "language": "ts",
+  "kind": "cshared",
+  "module_name": "textkit-go",
+  "exports": [
+    {
+      "name": "slugify",
+      "file": "textkit.ts",
+      "line": 1,
+      "params": [
+        {
+          "name": "input",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "truncate",
+      "file": "textkit.ts",
+      "line": 14,
+      "params": [
+        {
+          "name": "input",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "max",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "formatBytes",
+      "file": "textkit.ts",
+      "line": 31,
+      "params": [
+        {
+          "name": "bytes",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "decimals",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parseDuration",
+      "file": "textkit.ts",
+      "line": 47,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [],
+  "batches": [],
+  "messages": true
+}

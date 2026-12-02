@@ -1,0 +1,1 @@
+{"time":"2026-12-02T19:56:25Z","command":"gate","change":"gate","unit":"textkit.ts","module":"textkit-go","module_dir":"go/textkit-go","cases":{"matched":2379,"total":2379},"gate":{"passed":false,"checks_passed":18,"checks":19,"failed":["staticcheck"]},"version":"0.0.0-dev","commit":"0a2ab4c47744086cbbcfaf37c79f889e4ecc1470"}
