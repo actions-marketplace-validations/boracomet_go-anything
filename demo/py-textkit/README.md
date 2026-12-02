@@ -52,6 +52,13 @@ includes U+001C to U+001F), `splitlines` with its eleven line boundaries, `iside
 of any size, and `repr` of a float. It also answers wrong argument types with Python's own
 errors, since the original does not check its arguments and callers see those errors.
 
+`isidentifier` follows Unicode's tables, and the two sides do not carry the same version of
+them: Python 3.14 has Unicode 16, Go 1.25 and 1.26 have 15.0, Go 1.27 has 17. The first run on
+CI, with an older Go than the one the port was written with, found the one recorded case where
+that matters (`a\u200c=1`, a zero width non-joiner inside a key, allowed in identifiers since
+Unicode 15.1), and the port now spells that rule out. A key made of letters added to Unicode
+after the toolchain's tables would still be judged differently.
+
 That makes the port several times the size of the original, over the limit `gate` allows by
 default, so the unit has a size decision with its reason.
 

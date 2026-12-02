@@ -350,6 +350,11 @@ func idStart(r rune) bool {
 }
 
 func idContinue(r rune) bool {
+	// Unicode 15.1 made the zero width joiner and non-joiner part of an identifier. Go's tables
+	// are older than that in some toolchains, and Python 3.14 has it, so it is spelled out.
+	if r == 0x200c || r == 0x200d {
+		return true
+	}
 	return (idStart(r) || unicode.In(r, unicode.Mn, unicode.Mc, unicode.Nd, unicode.Pc, unicode.Other_ID_Continue)) &&
 		!unicode.In(r, unicode.Pattern_Syntax, unicode.Pattern_White_Space)
 }
