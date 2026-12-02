@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/boracomet/go-anything/internal/core"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -160,15 +161,34 @@ func grade(ran bool, version Version, found bool, minimum Version) Status {
 // Run checks this machine through r. goos is the platform the fixes are written for
 // (runtime.GOOS in the command; tests pass another to check the other fixes).
 func Run(r Runner, goos string) Report {
-	return Report{Checks: []Check{
+	return Report{Checks: append([]Check{
 		goCheck(r, goos),
 		gofmtCheck(r, goos),
 		cgoCheck(r, goos),
-		runtimeCheck(r, goos, pythonRuntime),
-		runtimeCheck(r, goos, nodeRuntime),
+	}, append(languageChecks(r, goos),
 		optionalTool(r, "staticcheck", "honnef.co/go/tools/cmd/staticcheck@latest"),
-		optionalTool(r, "govulncheck", "golang.org/x/vuln/cmd/govulncheck@latest"),
-	}}
+		optionalTool(r, "govulncheck", "golang.org/x/vuln/cmd/govulncheck@latest"))...)}
+}
+
+// languageChecks check the runtime of every registered language, in the order of their names.
+func languageChecks(r Runner, goos string) []Check {
+	var out []Check
+	for _, l := range Tools.Languages() {
+		spec, _ := Tools.Lookup(l)
+		out = append(out, runtimeCheck(r, goos, *spec))
+	}
+	return out
+}
+
+// Tools are the runtimes a language needs to record and diff its originals (python3, node),
+// each registered from an init function in the language's own file (python.go, ts.go). A
+// language's runtime is optional: it matters only when that language is ported.
+var Tools = core.NewRegistry[*runtimeSpec](core.StepDoctor, nil)
+
+// registerTool registers a language's runtime and makes it one doctor knows how to install.
+func registerTool(l core.Lang, spec *runtimeSpec) {
+	Tools.Register(l, spec)
+	runtimes = append(runtimes, spec)
 }
 
 // Host runs Run on this machine.
@@ -221,35 +241,6 @@ var goRuntime = runtimeSpec{
 	},
 }
 
-var pythonRuntime = runtimeSpec{
-	name: "python3",
-	program: func(goos string) string {
-		if goos == "windows" {
-			return "python"
-		}
-		return "python3"
-	},
-	args:    []string{"--version"},
-	minimum: Version{3, 9, 0},
-	fix: [3]string{
-		"brew install python@3.13 && export PATH=\"$(brew --prefix python@3.13)/libexec/bin:$PATH\"",
-		"winget install Python.Python.3.13",
-		"sudo apt install python3",
-	},
-}
-
-var nodeRuntime = runtimeSpec{
-	name:    "node",
-	program: fixed("node"),
-	args:    []string{"--version"},
-	minimum: Version{22, 6, 0},
-	fix: [3]string{
-		"brew install node@24 && export PATH=\"$(brew --prefix node@24)/bin:$PATH\"",
-		"winget install OpenJS.NodeJS",
-		"fnm install 24 && fnm default 24",
-	},
-}
-
 // ccRuntime is the C compiler cgo needs. It is not graded by version: cgoCheck proves it by
 // building a program, and takes its fix from here. Windows has no command given: the fix says
 // what to install (no Windows machine was available to check an install command against).
@@ -265,7 +256,7 @@ var ccRuntime = runtimeSpec{
 }
 
 // runtimes are the programs doctor knows how to install, by name.
-var runtimes = []*runtimeSpec{&goRuntime, &pythonRuntime, &nodeRuntime, &ccRuntime}
+var runtimes = []*runtimeSpec{&goRuntime, &ccRuntime}
 
 func findRuntime(match func(*runtimeSpec) bool) *runtimeSpec {
 	for _, r := range runtimes {
