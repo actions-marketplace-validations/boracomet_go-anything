@@ -14,6 +14,7 @@ import (
 	"unicode/utf16"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/enable/block"
 	"github.com/boracomet/go-anything/internal/recording"
 )
 
@@ -131,7 +132,7 @@ func relativeTo(root, path string) string {
 // (`python-<pid>.json`: for each file, the lines that hold code and the ones that ran). A line
 // counts as reached when any run reached it.
 func pythonCoverage(dir, root string) *core.Coverage {
-	type fileLines struct{ lines, reached map[int]bool }
+	type fileLines struct{ lines, reached, block map[int]bool }
 	merged := map[string]*fileLines{}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -156,11 +157,13 @@ func pythonCoverage(dir, root string) *core.Coverage {
 			name := relativeTo(root, path)
 			fl := merged[name]
 			if fl == nil {
-				fl = &fileLines{lines: map[int]bool{}, reached: map[int]bool{}}
+				fl = &fileLines{lines: map[int]bool{}, reached: map[int]bool{}, block: blockLinesOf(path)}
 				merged[name] = fl
 			}
 			for _, n := range f.Lines {
-				fl.lines[n] = true
+				if !fl.block[n] {
+					fl.lines[n] = true
+				}
 			}
 			for _, n := range f.Reached {
 				fl.reached[n] = true
@@ -332,8 +335,9 @@ func nodeCoverage(dir, root string, files []string) *core.Coverage {
 		lines = append(lines, cur)
 		fc := core.FileCoverage{File: relativeTo(root, path)}
 		var missed []int
+		inBlock := blockLines(string(data))
 		for _, l := range lines {
-			if !l.code {
+			if !l.code || inBlock[l.n] {
 				continue
 			}
 			fc.Lines++
@@ -349,4 +353,42 @@ func nodeCoverage(dir, root string, files []string) *core.Coverage {
 		out.Files = append(out.Files, fc)
 	}
 	return finish(&out)
+}
+
+// blockLines are the line numbers (from 1) of every block `enable` put into a source file: they
+// are go-anything's, not the original's, so coverage leaves them out. An enabled unit's
+// recording runs the original's own functions (its switch is set to `original`), and the block's
+// lines are never what the cases are meant to reach.
+func blockLines(text string) map[int]bool {
+	out := map[int]bool{}
+	lines := strings.Split(text, "\n")
+	for i := 0; i < len(lines); i++ {
+		at := strings.Index(lines[i], block.Start+" ")
+		if at < 0 {
+			continue
+		}
+		owner, _, ok := strings.Cut(lines[i][at+len(block.Start)+1:], " is on.")
+		if !ok {
+			continue
+		}
+		end := block.End + " " + owner
+		for j := i + 1; j < len(lines); j++ {
+			if strings.HasSuffix(strings.TrimRight(lines[j], " \t\r\v\f"), end) {
+				for n := i; n <= j; n++ {
+					out[n+1] = true
+				}
+				i = j
+				break
+			}
+		}
+	}
+	return out
+}
+
+func blockLinesOf(path string) map[int]bool {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	return blockLines(string(data))
 }

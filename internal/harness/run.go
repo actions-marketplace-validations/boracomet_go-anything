@@ -19,6 +19,8 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/enable/block"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/pin"
+	"github.com/boracomet/go-anything/internal/process"
 	"github.com/boracomet/go-anything/internal/recording"
 )
 
@@ -27,6 +29,17 @@ var driverPy []byte
 
 //go:embed driver.mjs
 var driverMjs []byte
+
+// pythonDriver and nodeDriver are the drivers as they are written for a run: with the pinned
+// clock (internal/pin) where the driver marks its place. It does nothing unless the run is
+// pinned.
+func pythonDriver() []byte {
+	return bytes.Replace(driverPy, []byte("# "+pin.DriverMarker+"\n"), []byte(pin.Python), 1)
+}
+
+func nodeDriver() []byte {
+	return bytes.Replace(driverMjs, []byte("// "+pin.DriverMarker+"\n"), []byte(pin.JS), 1)
+}
 
 // WorkDir holds the drivers and their inputs, inside the port module.
 const WorkDir = ".go-anything"
@@ -82,10 +95,10 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 	switch m.Language {
 	case core.LangPython:
 		driver = filepath.Join(work, "driver.py")
-		err = writeAtomic(driver, driverPy)
+		err = writeAtomic(driver, pythonDriver())
 	case core.LangTS:
 		driver = filepath.Join(work, "driver.mjs")
-		err = writeAtomic(driver, driverMjs)
+		err = writeAtomic(driver, nodeDriver())
 	default:
 		return nil, fmt.Errorf("source language %s: this milestone records Python and TS/JS", m.Language.DisplayName())
 	}
@@ -102,6 +115,21 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 	for _, c := range m.Classes {
 		classModules[c.Name] = filepath.Join(root, c.File)
 		sources = append(sources, filepath.Join(root, c.File))
+	}
+	pinned, err := pin.Load(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	var box *process.Sandbox
+	if s == original && sandboxed(ctx) {
+		// The original's repository read-only, the network shut, under the CPU limit; it may
+		// write to a scratch folder of this run (its TMPDIR on Linux) and to the work folder.
+		scratch, err := os.MkdirTemp("", "go-anything-sandbox-")
+		if err != nil {
+			return nil, err
+		}
+		defer os.RemoveAll(scratch)
+		box = &process.Sandbox{ReadOnly: root, Scratch: scratch, Writable: []string{work}}
 	}
 	out := make([]outcome, len(inputs))
 	for start := 0; start < len(inputs); {
@@ -136,7 +164,8 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 				args = append(args, filepath.Join(moduleDir, "index.cjs"))
 			}
 		}
-		next, err := runDriver(ctx, name, args, root, sideEnv(m, s), len(cases), func(i int, o outcome) { out[start+i] = o })
+		run := driverRun{name: name, args: args, dir: root, env: sideEnv(m, s), pinned: pinned, sandbox: box}
+		next, err := runDriver(ctx, run, len(cases), func(i int, o outcome) { out[start+i] = o })
 		os.Remove(inputsFile)
 		if err != nil {
 			return nil, err
@@ -160,6 +189,25 @@ func driverCase(in recording.Input, modules, classModules map[string]string) map
 	return c
 }
 
+type sandboxKey struct{}
+
+// Sandboxed is ctx with the original's side of every run under it in the sandbox (`record
+// --sandbox`, `fuzz --sandbox`): no network, its repository read-only, the CPU limit of
+// GO_ANYTHING_SANDBOX_CPU and, on Linux, the memory limit of GO_ANYTHING_SANDBOX_MEMORY_MB. It
+// fails when the sandbox tool is missing, rather than letting the original run unsandboxed. The
+// port's side is never sandboxed.
+func Sandboxed(ctx context.Context) (context.Context, error) {
+	if _, err := process.SandboxTool(); err != nil {
+		return ctx, err
+	}
+	return context.WithValue(ctx, sandboxKey{}, true), nil
+}
+
+func sandboxed(ctx context.Context) bool {
+	on, _ := ctx.Value(sandboxKey{}).(bool)
+	return on
+}
+
 // sideEnv is what the original's side runs with: while the unit is enabled (`go-anything enable`)
 // its files rebind the ported functions to the Go port, and a measurement of the original must
 // reach the original, so the unit's switch is set to `original`. Only here: `record`, `diff`,
@@ -171,20 +219,52 @@ func sideEnv(m *core.Manifest, s side) []string {
 	return []string{block.KillSwitch(m.ModuleName) + "=original"}
 }
 
+// driverRun is one driver process to start: the program and its arguments, its folder, the
+// environment it adds, the pinned clock of the module (nil: the real one) and the sandbox to run
+// it in (nil: none).
+type driverRun struct {
+	name    string
+	args    []string
+	dir     string
+	env     []string
+	pinned  *pin.Pin
+	sandbox *process.Sandbox
+}
+
+// command is the driver's command line, in its sandbox when it has one.
+func (d driverRun) command(ctx context.Context) (*exec.Cmd, error) {
+	cmd := exec.Command(d.name, d.args...)
+	cmd.Dir = d.dir
+	env := append(pin.Environ(os.Environ(), d.pinned), "PYTHONHASHSEED=0", "PYTHONDONTWRITEBYTECODE=1", "PYTHONUTF8=1", "NODE_NO_WARNINGS=1")
+	env = append(env, d.env...)
+	cmd.Env = append(env, runExtras(ctx).env...)
+	if d.sandbox != nil {
+		wrapped, err := d.sandbox.Wrap(cmd)
+		if err != nil {
+			return nil, err
+		}
+		cmd = wrapped
+	}
+	out := exec.CommandContext(ctx, cmd.Path, cmd.Args[1:]...)
+	out.Dir, out.Env = cmd.Dir, cmd.Env
+	return out, nil
+}
+
 // runDriver runs one driver process and hands each outcome to put. It returns how many cases
 // it settled (recorded, timed out, or lost to the process ending), at least one.
-func runDriver(ctx context.Context, name string, args []string, dir string, env []string, total int, put func(int, outcome)) (int, error) {
+func runDriver(ctx context.Context, run driverRun, total int, put func(int, outcome)) (int, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	name, args := run.name, run.args
+	cmd, err := run.command(ctx)
+	if err != nil {
+		return 0, err
+	}
 	r, w, err := os.Pipe()
 	if err != nil {
 		return 0, err
 	}
-	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Dir = dir
 	cmd.ExtraFiles = []*os.File{w}
-	cmd.Env = append(append(os.Environ(), "PYTHONHASHSEED=0", "PYTHONDONTWRITEBYTECODE=1", "PYTHONUTF8=1", "NODE_NO_WARNINGS=1"), env...)
-	cmd.Env = append(cmd.Env, runExtras(ctx).env...)
 	var stderr bytes.Buffer
 	cmd.Stdout = nil // the null device: what the code prints outside a call is not part of any case
 	cmd.Stderr = &stderr

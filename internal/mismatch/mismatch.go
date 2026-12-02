@@ -658,11 +658,51 @@ func near(e, a, tol float64) bool {
 
 func isFloatLiteral(lit string) bool { return strings.ContainsAny(lit, ".eE") }
 
+// isFloatMarker is whether v is the wire's {"$float": "<repr>"}: a Python float with an integral
+// value, or one from 2^53 up, which a JSON number would not keep apart from an int
+// (docs/wire.md).
+func isFloatMarker(v jsonv.Value) bool {
+	if v.Kind() != jsonv.Object || len(v.Members()) != 1 {
+		return false
+	}
+	inner, ok := v.Get("$float")
+	return ok && inner.Kind() == jsonv.String
+}
+
+// numeric is v as a float, and whether it is one: a number, or a $float marker.
+func numeric(v jsonv.Value) (f float64, isFloat, ok bool) {
+	if isFloatMarker(v) {
+		inner, _ := v.Get("$float")
+		f, err := strconv.ParseFloat(inner.Str(), 64)
+		return f, true, err == nil
+	}
+	if v.Kind() != jsonv.Number {
+		return 0, false, false
+	}
+	f, ok = v.Float()
+	return f, isFloatLiteral(v.Literal()), ok
+}
+
+// sameFloat compares two values one of which is a $float marker, under a tolerance: the
+// reference's tolerance compares every f64, and on its wire these are plain numbers. An int and
+// a float of one value stay a formatting difference, as Same says for plain numbers.
+func sameFloat(expected, actual jsonv.Value, tol float64) bool {
+	if jsonv.Equal(expected, actual) {
+		return true
+	}
+	x, xFloat, okX := numeric(expected)
+	y, yFloat, okY := numeric(actual)
+	return okX && okY && (xFloat || yFloat) && x != y && near(x, y, tol)
+}
+
 // Same reports whether a port's value matches the recorded one: equal, with floats within the
 // tolerance and objects in any key order when the options say so. The same value written
 // differently (`3` and `3.0`) is a formatting difference, not rounding, and never passes on
 // tolerance alone.
 func Same(expected, actual jsonv.Value, o Options) bool {
+	if o.FloatTolerance != 0 && (isFloatMarker(expected) || isFloatMarker(actual)) {
+		return sameFloat(expected, actual, o.FloatTolerance)
+	}
 	if expected.Kind() != actual.Kind() {
 		return false
 	}

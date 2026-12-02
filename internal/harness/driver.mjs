@@ -110,6 +110,8 @@ const captureStdout = () => {
 }
 const encodeArgs = (args) => args.map(a => enc(a))
 
+// go-anything: pinned clock goes here
+
 const emit = line => writeSync(3, JSON.stringify(line) + '\n')
 
 const [inputsPath, side, wrapper, minMs] = process.argv.slice(2)
@@ -222,6 +224,7 @@ for (const [index, c] of cases.entries()) {
   const mod = await load(side === 'port' ? wrapper : c.module)
   // The per-case time limit runs from here: importing the module is not the call.
   emit({ start: index })
+  pinCase(index)
   if (c.class) {
     const Class = mod[c.class]
     if (typeof Class !== 'function') {

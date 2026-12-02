@@ -1,0 +1,225 @@
+// Package pin is the pinned clock and random numbers of `record --pin-clock`, so units that read
+// them can be recorded and diffed (rust-anything's `pin.rs`).
+//
+// The setting lives in pinned.json next to the recording. While it is there, `record`, `diff`,
+// `fuzz` and `gate` start the original and the port with GO_ANYTHING_NOW_MS, GO_ANYTHING_SEED
+// and TZ=UTC. The JS and Python drivers replace the clock (`Date.now()`, `new Date()`;
+// `time.time`, `datetime.now`) with that instant and the random numbers (`Math.random`; the
+// `random` module) with mulberry32 from that seed (JS and Python below). Before each case they
+// restart the generator and set GO_ANYTHING_CASE, so a case's numbers do not depend on the cases
+// before it. The port reproduces both with the helper in the pinned folder (HelperGo), which
+// `record --pin-clock` writes into the port module.
+package pin
+
+import (
+	"bytes"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/boracomet/go-anything/internal/core"
+)
+
+const (
+	// File is pinned.json, in the port module.
+	File = core.PinnedFile
+	// EnvNowMs is the instant every clock read returns, in milliseconds since the Unix epoch.
+	EnvNowMs = "GO_ANYTHING_NOW_MS"
+	// EnvSeed is the mulberry32 seed every case starts from. It is the variable `fuzz
+	// --generator` gets its seed in too, as in the reference; a run that is not pinned clears it.
+	EnvSeed = core.EnvSeed
+	// EnvCase is the index of the case running, which the drivers change before each case.
+	EnvCase = "GO_ANYTHING_CASE"
+	// HelperPath is where `record --pin-clock` writes the port's helper, relative to the port
+	// module: package `pinned`, imported from port/port.go as "<module>/pinned".
+	HelperPath = "pinned/pinned.go"
+)
+
+// HelperGo is the port's helper, pinned/pinned.go. It is the package in this folder, so it is
+// compiled and tested here before it is written anywhere.
+//
+//go:embed pinned/pinned.go
+var HelperGo []byte
+
+// Pin is what pinned.json holds.
+type Pin struct {
+	// NowMs is the milliseconds since the Unix epoch that every clock read returns.
+	NowMs int64 `json:"now_ms"`
+	// Seed is the mulberry32 seed every case starts from.
+	Seed uint32 `json:"seed"`
+}
+
+// Default is the reference's: 2023-11-14T22:13:20Z and seed 1.
+func Default() Pin { return Pin{NowMs: 1_700_000_000_000, Seed: 1} }
+
+// Supported is nil when pinning reaches this port module's original and port: the Node and
+// Python drivers, and a port that reads the variables through its helper.
+func Supported(m *core.Manifest) error {
+	switch m.Language {
+	case core.LangPython, core.LangTS:
+		return nil
+	}
+	return fmt.Errorf("`--pin-clock` covers TS/JS and Python units; this port module is %s", m.Language.DisplayName())
+}
+
+// Load is the module's pinned values, or nil when it records with the real clock.
+func Load(moduleDir string) (*Pin, error) {
+	path := filepath.Join(moduleDir, File)
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var p Pin
+	if err := json.Unmarshal(data, &p); err != nil {
+		return nil, fmt.Errorf("reading %s (`now_ms`, `seed`): %w", path, err)
+	}
+	return &p, nil
+}
+
+// Set turns pinning on (keeping values already chosen) or off. Turning it on writes the port's
+// helper when the module has none yet, and returns its path then. Turning it off leaves the
+// helper: the port may still import it.
+func Set(moduleDir string, on bool) (string, error) {
+	path := filepath.Join(moduleDir, File)
+	if !on {
+		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", err
+		}
+		return "", nil
+	}
+	m, err := core.ReadManifest(moduleDir)
+	if err != nil {
+		return "", err
+	}
+	if err := Supported(m); err != nil {
+		return "", err
+	}
+	p, err := Load(moduleDir)
+	if err != nil {
+		return "", err
+	}
+	if p == nil {
+		d := Default()
+		p = &d
+	}
+	data, err := json.MarshalIndent(p, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(path, append(data, '\n'), 0o644); err != nil {
+		return "", err
+	}
+	helper := filepath.Join(moduleDir, filepath.FromSlash(HelperPath))
+	if _, err := os.Stat(helper); err == nil {
+		return "", nil
+	}
+	if err := os.MkdirAll(filepath.Dir(helper), 0o755); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(helper, HelperGo, 0o644); err != nil {
+		return "", err
+	}
+	return helper, nil
+}
+
+// ImportPath is the helper's import path in the port module: "<module>/pinned".
+func ImportPath(moduleDir string) string {
+	module := "<module>"
+	if data, err := os.ReadFile(filepath.Join(moduleDir, "go.mod")); err == nil {
+		for _, line := range strings.Split(string(data), "\n") {
+			if rest, ok := strings.CutPrefix(strings.TrimSpace(line), "module "); ok {
+				module = strings.Trim(strings.TrimSpace(rest), `"`)
+				break
+			}
+		}
+	}
+	return module + "/" + filepath.ToSlash(filepath.Dir(HelperPath))
+}
+
+// Environ is env for a driver of this module: without any pinned variable it holds (so a value
+// left in the caller's shell cannot change a recording), plus the pinned ones when p is set.
+func Environ(env []string, p *Pin) []string {
+	out := make([]string, 0, len(env)+4)
+	for _, kv := range env {
+		k, _, _ := strings.Cut(kv, "=")
+		if k == EnvNowMs || k == EnvSeed || k == EnvCase || (p != nil && k == "TZ") {
+			continue
+		}
+		out = append(out, kv)
+	}
+	if p != nil {
+		out = append(out, fmt.Sprintf("%s=%d", EnvNowMs, p.NowMs), fmt.Sprintf("%s=%d", EnvSeed, p.Seed), "TZ=UTC")
+	}
+	return out
+}
+
+// Snapshot is what Set changes (pinned.json and the helper), as it was, so a `record` that fails
+// can put it back with the old recording.
+type Snapshot []struct {
+	path string
+	data []byte
+	had  bool
+}
+
+// Save takes the snapshot.
+func Save(moduleDir string) (Snapshot, error) {
+	var s Snapshot
+	for _, rel := range []string{File, HelperPath} {
+		p := filepath.Join(moduleDir, filepath.FromSlash(rel))
+		data, err := os.ReadFile(p)
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("cannot read %s: %w", p, err)
+		}
+		s = append(s, struct {
+			path string
+			data []byte
+			had  bool
+		}{p, data, err == nil})
+	}
+	return s, nil
+}
+
+// PutBack writes the files back as they were.
+func (s Snapshot) PutBack() error {
+	var errs []error
+	for _, f := range s {
+		if f.had {
+			if now, err := os.ReadFile(f.path); err == nil && bytes.Equal(now, f.data) {
+				continue
+			}
+			if err := os.MkdirAll(filepath.Dir(f.path), 0o755); err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			errs = append(errs, os.WriteFile(f.path, f.data, 0o644))
+		} else if err := os.Remove(f.path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			errs = append(errs, err)
+		}
+	}
+	if removed := filepath.Dir(s[len(s)-1].path); !s[len(s)-1].had {
+		os.Remove(removed) // the pinned folder, when it is empty again
+	}
+	return errors.Join(errs...)
+}
+
+// JS is installed in the Node driver after the codec: a fixed Date and a seeded Math.random
+// when GO_ANYTHING_NOW_MS is set, and pinCase(index) to call before each case.
+//
+//go:embed pin.mjs
+var JS string
+
+// Python is installed in the Python driver: pin_clock() to call before the original is imported,
+// and PIN_CASE(index) before each case once it ran.
+//
+//go:embed pin.py
+var Python string
+
+// DriverMarker is the line of a driver that JS or Python takes the place of.
+const DriverMarker = "go-anything: pinned clock goes here"

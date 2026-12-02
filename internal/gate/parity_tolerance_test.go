@@ -87,7 +87,7 @@ func TestParityAToleranceAlsoForgivesFloatsWrittenAsMarkers(t *testing.T) {
 		{`{"$float":"5.393079404586948e+307"}`, `{"$float":"5.393079404586947e+307"}`},
 	} {
 		if !mismatch.Same(parityJSON(t, c.expected), parityJSON(t, c.actual), o) {
-			t.Skip("PENDING: mismatch.Same compares a {\"$float\": ...} marker (a Python float with an integral value or from 2^53 up) as an object, so --float-tolerance cannot forgive " + c.expected + " against " + c.actual + "; the reference compares every f64 (tolerance.rs:53-64)")
+			t.Errorf("--float-tolerance 1e-9 does not forgive %s against %s; the reference compares every f64 (tolerance.rs:53-64)", c.expected, c.actual)
 		}
 	}
 }
