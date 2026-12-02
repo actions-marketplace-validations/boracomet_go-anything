@@ -243,7 +243,6 @@ func TestParityHeldOutInputsThatCannotBeRecordedFailInsteadOfReadingAsAPass(t *t
 // The reference's fuzz command (`fuzz --seed 3 --cases 3`) is not built yet: the other half of the
 // reference test, kept here for whoever builds it.
 func TestParityFuzzInputsThatCannotBeRecordedFailAndLeaveTheRecordingAlone(t *testing.T) {
-	t.Skip("PENDING: the `fuzz` command is not built (M2, fuzz area); fuzz fails with `could not be recorded` and leaves cases.jsonl as it was, held_out.rs:447-457")
 	flag := filepath.Join(t.TempDir(), "hang")
 	_, mod := pxBuild(t, pxPort{lang: core.LangTS, source: hangingSource(flag), port: goTwice, cases: 2})
 	before := pxRead(t, filepath.Join(mod, core.CasesFile))

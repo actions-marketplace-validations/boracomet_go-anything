@@ -32,7 +32,7 @@ a later milestone or round, or blocked on another area).
 | `build` (`harness::build`, last 15 lines, `spawn_fix`) | `build` through `core.Harness`, last 15 lines, "install `x`, or run `go-anything doctor`" when a tool did not start | same |
 | `recording` (stale, edited, missing `recorded-from.json`, legacy mark, loosened after record, empty, dropped, per-export case, shrank, `--accept-smaller-recording`) | `recording`, every part | same |
 | `recording`: `--accept-dropped N` (dropped cases fail unless named; the note; `dropped_accepted` in the baseline) | `Options.AcceptDropped`, the reference's wording, the note, `dropped_accepted` in `.go-anything/tests.json` | **added in this pass** |
-| `recording`: `fuzz::recover_interrupted` (puts back the recording a killed `fuzz` left) | not there | lacks: `fuzz` is the measure area's (M2 round 1) |
+| `recording`: `fuzz::recover_interrupted` (puts back the recording a killed `fuzz` left) | not there | lacks: `fuzz` exists now (measure area) but gate does not take its recording lock or call its recovery yet |
 | `coverage` (every export has a recorded case; how much of the original the cases ran, as a line; the exports listed up to 20) | `coverage`: the line is measured at gate time by the new `core.Harness.Coverage` (Python: `sys.monitoring`/`sys.settrace`; TS/JS: V8 coverage); the exports without a case fail it; the figure is in `gate --json` as `coverage` | **added in this pass**; differs: rust-anything measures at `record` time and saves it in `recorded-from.json`, here the harness measures the recorded cases again at gate time (nothing in `record` changed). A harness that cannot measure leaves the line out and says so in a note |
 | `coverage`: waived obligations (`[[waive]]`, bound obligations) | not read | lacks: obligation ids are M4 (`obligations`) |
 | `api` (`d.missing`) | `api`: every export is a top-level `port.<GoName>` with the signature the manifest lists | differs: checked from the port's source, so it also runs before a build |
@@ -43,7 +43,7 @@ a later milestone or round, or blocked on another area).
 | `held-out` (fresh and perturbed inputs; seed; `--held-out-seed`; `--held-out-cases N`, 0 off with a note; shortest failure first, `also:` lines; known diffs accepted and counted; "nothing new to try"; none recordable fails; run stopped after twelve case timeouts; replay command in the fix) | `held-out`, all of these | **added in this pass**: known diffs, none recordable, left-out count, shortest first, the twelve-timeout stop (a deadline of twelve case timeouts on the replay), `--node-arg` in the replay command |
 | `held-out`: inputs outside the declared parameter types counted as left out (`ill_typed`) | not needed: the generator draws from the declared types | differs |
 | `held-out`: skipped for a language `fuzz` is untested on | not needed: both languages that exist are run end to end | n/a until M5 |
-| `held-out`: the fix names `fuzz --seed N --keep` | names `gate --held-out-seed N` only | lacks: `fuzz` is round 1 of the measure area |
+| `held-out`: the fix names `fuzz --seed N --keep` | names `gate --held-out-seed N` and `fuzz --cases N --keep` | differs: the fresh half of a draw is not claimed to replay under `fuzz --seed` (the two generators are not tied to one salt) |
 | `lifted` (a unit lifted into an app) | not there | lacks: `app lift` is M4 |
 | `enable_preflight`, `known_diffs_problem`, `tests_baseline` (what `enable` and `map` call) | `gate.EnablePreflight`, `gate.KnownDiffsProblem`, `gate.RecordedCasesAtLastGate` | **added in this pass**, for the switching and measure areas |
 
@@ -96,13 +96,8 @@ turns the row into `UNEXPECTED` if the gap ever closes.
 - The `[[waive]]` and `[[attest]]` tables of the decisions file and the obligation ids of
   `coverage`: M4.
 - `lifted` (`app lift`): M4.
-- The recording lock and `recover_interrupted` of `fuzz`: with `fuzz`.
-- The import closure in the recording's fingerprint: `recording.Fingerprint` hashes the unit's
-  files only, so a change in a helper the unit imports does not make the recording stale (the
-  reference hashes the imported repository files too). `record` and `gate` both call it, so they
-  agree, but the stale check is weaker than the reference's. The code that follows imports exists
-  in `internal/gate/original.go` (`importedClosure`); it belongs in a package both can import. The
-  recording area owns `internal/recording`: a finding for it.
+- The recording lock and `recover_interrupted` of `fuzz`: `fuzz` is built now, gate does not take its lock or call its recovery yet.
+- The import closure in the recording's fingerprint: `main` follows it now (`recording.Fingerprint`), so this gap of the first pass is closed.
 
 ## 5. Test parity
 
@@ -269,7 +264,7 @@ Counts: 2 ported (already), 33 ported (new), 19 not applicable, 0 missing.
 | `a_correct_python_port_passes_the_held_out_check_with_float_arguments` | ported (new) | `TestParityHeldOutCorrectPythonPortPassesWithFloatArguments`; the reference calls `fuzz::held_out` for its counts, here they are read from the gate's line (`N fresh and M perturbed`) |
 | `an_all_keyword_python_function_gets_perturbed_held_out_inputs` | ported (new) | `TestParityHeldOutAllKeywordPythonFunctionGetsPerturbedInputs` |
 | `a_language_whose_ports_nobody_has_run_skips_the_check_and_says_why` | not applicable | `fuzz::unsupported(language, kind)` is a table of the Rust bridge kinds (PyO3, napi, JSON dispatcher). One C shared library carries every language, and the held-out check runs for each one that has a plugin |
-| `inputs_that_cannot_be_recorded_fail_instead_of_reading_as_a_pass` | ported (new) | `TestParityHeldOutInputsThatCannotBeRecordedFailInsteadOfReadingAsAPass`: with the original hanging on every input, `held-out` fails with "generated, and none could be recorded". (Was PENDING; `gate` now fails when the replay holds no input.) The `fuzz` half is `TestParityFuzzInputsThatCannotBeRecordedFailAndLeaveTheRecordingAlone`, PENDING: `fuzz` is not built (measure area). |
+| `inputs_that_cannot_be_recorded_fail_instead_of_reading_as_a_pass` | ported (new) | `TestParityHeldOutInputsThatCannotBeRecordedFailInsteadOfReadingAsAPass`: with the original hanging on every input, `held-out` fails with "generated, and none could be recorded". The `fuzz` half is `TestParityFuzzInputsThatCannotBeRecordedFailAndLeaveTheRecordingAlone`, which passes now that `fuzz` is merged. (Both were PENDING.) |
 | `a_run_with_nothing_new_to_try_passes_and_says_so` | ported (new) | `TestParityHeldOutRunWithNothingNewToTryPassesAndSaysSo` |
 | `an_int_beyond_i64_entry_keeps_held_out_draws_that_overflow_from_failing_gate` | ported (new) | `TestParityHeldOutIntBeyondInt64EntryKeepsDrawsThatOverflowFromFailingGate`. (Was PENDING; the held-out replay now reads `known-diffs.jsonl`, and the fresh half now comes from `record`'s generator, which draws `MaxInt64`, so a draw reaches an int beyond int64.) |
 | `an_int_beyond_i64_entry_does_not_hide_a_wrong_port_where_the_result_fits` | ported (new) | `TestParityHeldOutIntBeyondInt64EntryDoesNotHideAWrongPortWhereTheResultFits` (passes today) |
@@ -355,7 +350,7 @@ Status words: **ported-already** (a Go test existed before this pass), **ported*
 pass), **n/a** (Rust-specific, or a later milestone: the reason is given), **PENDING** (the
 behavior lives in another area; the Go test is skipped with a `PENDING:` line).
 
-Count: 44 reference tests. 3 ported-already, 24 ported, 16 n/a, 1 PENDING (plus 2 more `PENDING`
+Count: 44 reference tests. 3 ported-already, 25 ported, 16 n/a, 0 PENDING (the two that waited for `enable`, `disable` and `map` pass now; the one before them is listed under its owner; 2 more earlier `PENDING`
 Go tests for the halves of ported tests, see below).
 
 ### src/audit.rs (7 tests)
@@ -374,9 +369,9 @@ Go tests for the halves of ported tests, see below).
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `enable_and_disable_append_one_entry_each_and_never_rewrite_the_log` | PENDING | `cli.TestEnableAndDisableAppendOneEntryEachAndNeverRewriteTheLog` is skipped: `enable` and `disable` are not registered (Switching area, M2). What the test pins about the entries (fields and names, omitted when empty, time to the second in UTC, version, commit, earlier lines kept, no user name, email or absolute path) is ported against the audit package: `audit.TestSwitchEntriesHaveTheReferencesFieldsAndNoPersonalData`. |
+| `enable_and_disable_append_one_entry_each_and_never_rewrite_the_log` | ported | `cli.TestEnableAndDisableAppendOneEntryEachAndNeverRewriteTheLog`: on a real built and recorded port of each language, `enable --force --json`, `disable --json`, `disable` and `enable --force --only` write four entries, earlier lines are kept as written, a disable with nothing on changes no file, no absolute path. The entry fields are also in `audit.*` tests. (Was PENDING until `enable`/`disable` were merged.) |
 | `log_reads_an_empty_repository_without_writing_anything` | ported | `cli.TestLogReadsAnEmptyRepositoryWithoutWritingAnything` (through the cobra root: `--json` has `entries: []` and `unreadable: 0`, the text, nothing written, a missing folder is an error) and `audit.TestReadOfARepositoryWithoutALogWritesNothing` |
-| `log_shows_forced_switches_and_map_shows_the_last_switch_per_port` | ported (the `log` half) | `cli.TestLogShowsForcedSwitchesAndSkipsATornLine` (FORCED, module dir, functions, a module folder reads its repository's log with the same text, a torn last line is skipped and counted and the next entry stays whole). The `map` half: `cli.TestMapShowsTheLastSwitchPerPort` is skipped, PENDING: `map` and `internal/portmap` do not exist (Fuzz, report, map area, M2); `audit.LastSwitch`, which it calls, is tested. |
+| `log_shows_forced_switches_and_map_shows_the_last_switch_per_port` | ported | `cli.TestLogShowsForcedSwitchesAndSkipsATornLine` (the `log` half, on hand-written entries) and `cli.TestMapShowsTheLastSwitchPerPort` (the `map` half on a real port: no last change before a switch, `FORCED` after `enable --force`, `off` after `disable`, a torn line counted). (Was PENDING until `map` was merged.) |
 | `the_log_tool_reads_the_same_entries` | n/a | MCP `log` tool: M3 (`mcp`) |
 
 ### src/rules.rs (5 tests)
@@ -616,11 +611,30 @@ apply a reference promise to the commands that exist: `TestParityCLIEveryCommand
 
 | Difference | Owner | Reference |
 | --- | --- | --- |
-| A folder with no manifest: "is not a port module made by `go-anything bridge`: open ..." instead of "run `go-anything bridge` first" (`diff`, `build`, `record`, `gate`) | core (`ReadManifest`) | `src/enable.rs:144`, `src/bridge.rs:757`, `src/card.rs:111`, `src/shadow.rs:25` |
-| A module with no `cases.jsonl`: "no recording in <dir>" instead of "no cases.jsonl in <dir>" | core (`ReadCases`) | `tests/missing_crate.rs` `enable_partial_without_cases_says_to_record_first` |
 | `diff` verdict: no `comparison.unchecked_messages`, no "error messages not compared: N recorded errors checked by class only" line, no `schema` in `--json` | bridge/harness (`cmd_bridge.go`, `recording`) | `src/recording.rs:753-831`, `src/state.rs:23` |
 | `diff` of a recording without error classes: no `untyped_errors`, no "carry no error class" note | bridge/harness | `src/harness.rs:125-128`, `:1918-1923` |
 | `diff` does not refuse a library older than the port's sources | bridge/harness (`checkBuilt`) | `src/harness.rs:1136-1975` |
 | `--version --json` not supported; `--version` prints "go-anything version X" | cli (`root.go`) | `src/main.rs:1244-1267` |
 | A failure under `--json`: exit 1, nothing on stdout, "go-anything: ..." on stderr; the reference exits 2, prints `rust-anything/error@1` JSON with a `code` and keeps "error: ..." on stderr | cli (`root.go`, `Execute`) | `src/main.rs:1188-1281` |
 | `bridge --help` does not say the unit may be a source file inside a unit | bridge/harness (`cmd_bridge.go`) | `src/main.rs:77` |
+
+### The two core messages
+
+`core.ReadManifest` and `core.ReadCases` now say what the reference says ("reading <path> (run
+`go-anything bridge` first)", "no cases.jsonl in <dir> (run `go-anything record` first)"), so the
+first two rows of this list are closed; the parity tests for them pass.
+
+## 6. What is still open, by owner
+
+Skipped with `PENDING:` (the Go test is written; it runs again when the difference is fixed):
+
+| Test | Difference | Owner |
+| --- | --- | --- |
+| `TestParityAToleranceAlsoForgivesFloatsWrittenAsMarkers` | `mismatch.Same` compares a `{"$float": ...}` marker as an object, so `--float-tolerance` cannot forgive an integral float or one from 2^53 up (tolerance.rs:53-64) | bridge/harness (`internal/mismatch`) |
+| `TestParitySecurityWireRefusesAFloatOutsideInt64InsteadOfWrappingIt/the_smallest_int64_spelled_as_a_float` | `goany.Int64` refuses `-9223372036854775808.0` | bridge/harness (`internal/codegen/goany`) |
+| `TestParitySilentSkips...` (2) | `bridge` writes the port module of a unit with a syntax error without a word | bridge/harness |
+| the `parity_messages`, `untyped_errors`, older-library and `bridge --help` tests of 5.4 | `diff`'s verdict and `bridge`'s help | bridge/harness |
+| `--version --json`, exit status 2 and `error@1` JSON (5.4; 3 selftest subtests) | `cli.Execute` and `root.go` | integrator (`root.go` is not edited by an area) |
+
+Everything in the gate area itself that a ported test found has been fixed.
+

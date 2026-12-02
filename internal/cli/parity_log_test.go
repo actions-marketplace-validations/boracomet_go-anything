@@ -10,11 +10,14 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/enable/enabletest"
+	"github.com/boracomet/go-anything/internal/portmap"
 )
 
 // parityLogRepo makes a repository with a port module `go/util-go` whose manifest points back at it.
@@ -172,21 +175,144 @@ func TestLogJSONDoesNotEscapeMarkup(t *testing.T) {
 	}
 }
 
-// What the reference's `enable_and_disable_append_one_entry_each_and_never_rewrite_the_log` pins
-// about an entry (its fields, no user name, email or absolute path) is checked against the
-// audit package in internal/audit; what it drives (`enable`, `disable`, `--only`, `--force`) is
-// not registered yet.
+// The reference's `enable_and_disable_append_one_entry_each_and_never_rewrite_the_log`, on a real
+// built, recorded port of each language: `enable --force` and `disable` write one line each, the
+// log is only ever appended to, and an entry holds no user name or absolute path.
 func TestEnableAndDisableAppendOneEntryEachAndNeverRewriteTheLog(t *testing.T) {
-	t.Skip("PENDING: `enable` and `disable` are not registered (Switching area, M2); " +
-		"reference tests/audit.rs enable_and_disable_append_one_entry_each_and_never_rewrite_the_log " +
-		"runs them with --force, --only and checks the log after each")
+	defer enabletest.Cleanup()
+	for _, lang := range []core.Lang{core.LangPython, core.LangTS} {
+		t.Run(string(lang), func(t *testing.T) {
+			u := enabletest.New(t, lang)
+			logFile := filepath.Join(u.Repo, filepath.FromSlash(audit.File))
+			if _, err := os.Stat(logFile); err == nil {
+				t.Fatal("the log exists before anything was switched")
+			}
+			read := func() []audit.Entry {
+				t.Helper()
+				l, err := audit.Read(u.Repo)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return l.Entries
+			}
+			run := func(args ...string) {
+				t.Helper()
+				if out, err := switchRun(args...); err != nil {
+					t.Fatalf("%v: %v\n%s", args, err, out)
+				}
+			}
+
+			run("enable", u.Module, "--force", "--json")
+			first, err := os.ReadFile(logFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			entries := read()
+			if len(entries) != 1 {
+				t.Fatalf("one enable, %d entries", len(entries))
+			}
+			on := entries[0]
+			if on.Command != "enable" || on.Change != "on" || !on.Forced || on.Module != "util-go" || len(on.Functions) == 0 || len(on.Files) == 0 || on.Version != Version {
+				t.Errorf("the entry of an enable: %+v", on)
+			}
+			if !regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$`).MatchString(on.Time) {
+				t.Errorf("time %q is not ISO 8601 to the second", on.Time)
+			}
+			if filepath.IsAbs(on.ModuleDir) || filepath.IsAbs(on.Unit) {
+				t.Errorf("an absolute path: %+v", on)
+			}
+
+			run("disable", u.Module, "--json")
+			run("disable", u.Module)
+			run("enable", u.Module, "--force", "--only", u.Match)
+
+			text, err := os.ReadFile(logFile)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.HasPrefix(string(text), string(first)) {
+				t.Error("earlier lines are kept as written")
+			}
+			entries = read()
+			if len(entries) != 4 {
+				t.Fatalf("four switches, %d entries", len(entries))
+			}
+			if entries[1].Command != "disable" || entries[1].Change != "off" || entries[1].Forced || len(entries[1].Files) == 0 {
+				t.Errorf("the entry of a disable: %+v", entries[1])
+			}
+			if len(entries[2].Files) != 0 {
+				t.Errorf("a disable with nothing on changes no file: %+v", entries[2])
+			}
+			if entries[3].Selection != "only" || !entries[3].Forced || !reflect.DeepEqual(entries[3].Functions, []string{u.Match}) {
+				t.Errorf("the entry of `enable --only`: %+v", entries[3])
+			}
+			if strings.Contains(string(text), u.Repo) || strings.Contains(string(text), os.Getenv("USER")+"@") {
+				t.Errorf("an absolute path or a user in the log:\n%s", text)
+			}
+		})
+	}
 }
 
-// The reference's `log_shows_forced_switches_and_map_shows_the_last_switch_per_port`, the `map`
-// half.
+// The reference's `log_shows_forced_switches_and_map_shows_the_last_switch_per_port`.
 func TestMapShowsTheLastSwitchPerPort(t *testing.T) {
-	t.Skip("PENDING: `map` and internal/portmap do not exist (Fuzz, report, map area, M2); " +
-		"reference tests/audit.rs log_shows_forced_switches_and_map_shows_the_last_switch_per_port " +
-		"reads port_map::map(...).ports[0].last_change and the `| Last change |` column; " +
-		"audit.LastSwitch, which it calls, is tested in internal/audit")
+	defer enabletest.Cleanup()
+	u := enabletest.New(t, core.LangTS)
+	run := func(args ...string) string {
+		t.Helper()
+		out, err := switchRun(args...)
+		if err != nil {
+			t.Fatalf("%v: %v\n%s", args, err, out)
+		}
+		return out
+	}
+	pm, err := portmap.Map(u.Repo, nil)
+	if err != nil || len(pm.Ports) == 0 {
+		t.Fatalf("map: %v %+v", err, pm)
+	}
+	if pm.Ports[0].LastChange != nil {
+		t.Error("a last change before anything was switched")
+	}
+	if !strings.Contains(pm.Markdown(u.Repo, false), "| Last change |") {
+		t.Error("the map has no Last change column")
+	}
+
+	run("enable", u.Module, "--force")
+	text := run("log", u.Repo)
+	if !strings.Contains(text, "FORCED") || !strings.Contains(text, "go/util-go") {
+		t.Errorf("log:\n%s", text)
+	}
+	if run("log", u.Module) != text {
+		t.Error("a port module folder reads its repository's log")
+	}
+	pm, _ = portmap.Map(u.Repo, nil)
+	if last := pm.Ports[0].LastChange; last == nil || last.Change != "on" || !last.Forced {
+		t.Errorf("last change after enable --force: %+v", last)
+	}
+	if !strings.Contains(pm.Markdown(u.Repo, false), "FORCED") {
+		t.Error("the map does not show FORCED")
+	}
+	run("disable", u.Module)
+	pm, _ = portmap.Map(u.Repo, nil)
+	if last := pm.Ports[0].LastChange; last == nil || last.Change != "off" {
+		t.Errorf("last change after disable: %+v", last)
+	}
+
+	// A torn last line is skipped and counted, and the next entry starts on a line of its own.
+	f, err := os.OpenFile(filepath.Join(u.Repo, filepath.FromSlash(audit.File)), os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.WriteString(`{"time": "2026-`)
+	f.Close()
+	run("enable", u.Module, "--force")
+	var log struct {
+		Entries    []json.RawMessage `json:"entries"`
+		Unreadable int               `json:"unreadable"`
+	}
+	if err := json.Unmarshal([]byte(run("log", u.Repo, "--json")), &log); err != nil {
+		t.Fatal(err)
+	}
+	if len(log.Entries) != 3 || log.Unreadable != 1 {
+		t.Errorf("%d entries, %d unreadable", len(log.Entries), log.Unreadable)
+	}
 }
