@@ -204,6 +204,55 @@ tags only, and its tag check, `Build`, `Check the binary` and `Archive` steps we
 (`internal/pack/release_test.go`). The other four platforms, the Windows `7z` step and the `github`
 job were not run.
 
+## The npm package of go-anything itself
+
+[`npm/go-anything/`](../npm/go-anything/package.json) is the package `npx go-anything` would run.
+It holds no binary: `npm install` runs `lib/postinstall.js`, which downloads the archive of the
+binary **of the package's own version** for this platform from that version's GitHub release,
+checks it against the release's `SHA256SUMS` and keeps it in `binaries/<key>/`. The `go-anything`
+command (`bin/go-anything.js`) runs that binary with the same arguments, standard input and output
+and exit status, so `npx go-anything mcp` serves MCP. With install scripts off (`--ignore-scripts`,
+pnpm's default) or an install that was offline, the command downloads on its first run.
+
+| Variable | Effect |
+| --- | --- |
+| `GO_ANYTHING_SKIP_DOWNLOAD=1` | the install script downloads nothing |
+| `GO_ANYTHING_DOWNLOAD_BASE` | the folder that holds the archives and `SHA256SUMS`, instead of the release (a mirror) |
+| `GO_ANYTHING_BINARY` | run this binary instead |
+
+It refuses to install an archive that `SHA256SUMS` does not list or does not match, keeps nothing
+then, and refuses its own development version (`0.0.0-dev`: no release has that version).
+`SHA256SUMS` comes from the same release as the archive, so this catches a damaged or cut-short
+download, not a release someone replaced. The platforms are the release's (`linux-x64`,
+`linux-arm64`, `darwin-arm64`, `darwin-x64`, `win32-x64`); musl Linux and the rest get a message
+that names `go install`.
+
+**It is not published, and cannot be by accident:** `package.json` says `"private": true`, which
+makes `npm publish` refuse it. `npm pack --dry-run` lists its nine files and talks to no registry.
+What was checked here: the launcher and the install script against a real HTTP server on this
+machine that serves an archive and `SHA256SUMS` made from a binary built here (first run downloads,
+the second does not, a wrong or missing checksum and a cut-short archive install nothing, `mcp` and
+the exit status pass through; `internal/pack/npmpkg_test.go`). Not checked: the download from GitHub
+itself (it redirects to another host, which the script follows), the Windows `.zip` path (it relies
+on the `tar` that Windows ships), and any musl system.
+
+### What the owner must do to publish it
+
+None of this has been done, and none of it is for a tool to do:
+
+1. **Own the name.** `go-anything` has to be free on npm and yours (an account you log into
+   yourself), or take a scope you own and change `name` to `@<scope>/go-anything`.
+2. **Tag a release.** `git tag v0.1.0 && git push origin v0.1.0` runs
+   [`release.yml`](../.github/workflows/release.yml), which builds the five archives and
+   `SHA256SUMS` and attaches them to a release. Wait until the release holds all of them.
+3. **Match the version.** In `npm/go-anything/package.json` set `version` to the tag without the
+   `v` (`0.1.0`): the package downloads the release of exactly that version.
+4. **Remove `"private": true`.**
+5. **Publish** from `npm/go-anything/`: `npm pack --dry-run` once more, then `npm publish --access
+   public` with your own credentials. Then, on a clean machine, `npx go-anything@0.1.0 --version`.
+
+The GitHub Action installs with `go install` and needs none of this.
+
 ## Not covered
 
 - **A whole app's front door.** rust-anything's `package` also packs a CLI front door (`rust/app`)

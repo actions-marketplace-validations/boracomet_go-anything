@@ -1,0 +1,13 @@
+go-anything
+Copyright (c) 2026 the go-anything contributors
+
+This work is a port to Go of rust-anything (https://github.com/erkamyaman/rust-anything),
+Copyright (c) 2026 Erkam Yaman, licensed under MIT OR Apache-2.0. Its design, command set, file
+formats, checks and much of its documentation's substance come from that project.
+
+go-anything is a separate project. It is not affiliated with, sponsored by or endorsed by
+rust-anything or its author.
+
+The mascot, Gondalf the Gopher (docs/assets/gondalf.png), is based on the Go gopher, designed by
+Renee French and licensed under the Creative Commons Attribution 4.0 license
+(https://go.dev/blog/gopher).
