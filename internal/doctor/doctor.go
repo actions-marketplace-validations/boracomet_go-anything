@@ -10,6 +10,8 @@
 package doctor
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -25,6 +27,10 @@ const (
 	OK       Status = "ok"
 	Missing  Status = "missing"
 	Outdated Status = "outdated"
+	// Foreign is for something named go-anything that is there but is not ours: an agent's MCP
+	// entry or skill (M3). No M1 check reports it; it is here because the report's status set is
+	// part of `doctor --json`.
+	Foreign Status = "foreign"
 )
 
 // Check is one line of the report.
@@ -33,7 +39,30 @@ type Check struct {
 	Status   Status `json:"status"`
 	Required bool   `json:"required"`
 	Detail   string `json:"detail"`
-	Fix      string `json:"fix,omitempty"` // the command or commands that fix it, one per line
+	Fix      string `json:"fix"` // the command or commands that fix it, one per line; "" when ok
+}
+
+// MarshalJSON writes `"fix": null` when there is no fix, as rust-anything does: every check has
+// the key, and it is a string exactly when the check is not ok.
+func (c Check) MarshalJSON() ([]byte, error) {
+	out := struct {
+		Name     string  `json:"name"`
+		Status   Status  `json:"status"`
+		Required bool    `json:"required"`
+		Detail   string  `json:"detail"`
+		Fix      *string `json:"fix"`
+	}{c.Name, c.Status, c.Required, c.Detail, nil}
+	if c.Fix != "" {
+		out.Fix = &c.Fix
+	}
+	// `&&` in a fix stays as written, as in the reference (and as `doctor` prints it as text).
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(out); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), nil
 }
 
 // Report is what `doctor` prints.
@@ -68,8 +97,13 @@ func (v Version) Less(w Version) bool {
 }
 
 // ParseVersion reads the first `N[.N[.N]]` in a version banner: `go version go1.25.0 darwin/arm64`,
-// `v24.1.0`, `Python 3.13.1`. It reports false when the text holds no number.
+// `v24.1.0`, `Python 3.13.1`, `ruby 2.6.10p210`, `openjdk version "21.0.2"`. A Swift banner reads
+// from `Swift version`, after the driver's own version. It reports false when the text holds no
+// number.
 func ParseVersion(text string) (Version, bool) {
+	if i := strings.Index(text, "Swift version "); i >= 0 {
+		text = text[i:]
+	}
 	start := strings.IndexFunc(text, isDigit)
 	if start < 0 {
 		return Version{}, false
@@ -80,7 +114,9 @@ func ParseVersion(text string) (Version, bool) {
 		end++
 	}
 	parts := strings.Split(rest[:end], ".")
-	major, err := strconv.Atoi(parts[0])
+	// A part that does not fit 32 bits does not read as a number, as with the reference's u32.
+	major64, err := strconv.ParseUint(parts[0], 10, 32)
+	major := int(major64)
 	if err != nil {
 		return Version{}, false
 	}
@@ -89,13 +125,22 @@ func ParseVersion(text string) (Version, bool) {
 		if i >= len(parts) {
 			return 0
 		}
-		n, err := strconv.Atoi(parts[i])
+		n, err := strconv.ParseUint(parts[i], 10, 32)
 		if err != nil {
 			return 0
 		}
-		return n
+		return int(n)
 	}
 	return Version{Major: major, Minor: number(1), Patch: number(2)}, true
+}
+
+// ParseJavaVersion is ParseVersion for Java, reading the old `1.8.0` scheme as 8.
+func ParseJavaVersion(text string) (Version, bool) {
+	v, ok := ParseVersion(text)
+	if ok && v.Major == 1 {
+		v = Version{Major: v.Minor, Minor: v.Patch}
+	}
+	return v, ok
 }
 
 func isDigit(r rune) bool { return r >= '0' && r <= '9' }
@@ -205,6 +250,76 @@ var nodeRuntime = runtimeSpec{
 	},
 }
 
+// ccRuntime is the C compiler cgo needs. It is not graded by version: cgoCheck proves it by
+// building a program, and takes its fix from here. Windows has no command given: the fix says
+// what to install (no Windows machine was available to check an install command against).
+var ccRuntime = runtimeSpec{
+	name:    "cc",
+	program: fixed("cc"),
+	args:    []string{"--version"},
+	fix: [3]string{
+		"xcode-select --install",
+		"a C compiler on PATH: MinGW-w64 gcc, or the Visual Studio Build Tools with the C++ workload",
+		"sudo apt install build-essential",
+	},
+}
+
+// runtimes are the programs doctor knows how to install, by name.
+var runtimes = []*runtimeSpec{&goRuntime, &pythonRuntime, &nodeRuntime, &ccRuntime}
+
+func findRuntime(match func(*runtimeSpec) bool) *runtimeSpec {
+	for _, r := range runtimes {
+		if match(r) {
+			return r
+		}
+	}
+	return nil
+}
+
+// InstallCommand is the command `doctor` gives on this platform to install or update a runtime,
+// by its name (`go`, `python3`, `node`, `cc`), the commands one per line. It is "" for a name
+// doctor does not know. Other areas quote it when a program they run is old or missing.
+func InstallCommand(name string) string {
+	return installCommand(name, runtime.GOOS)
+}
+
+func installCommand(name, goos string) string {
+	r := findRuntime(func(r *runtimeSpec) bool { return r.name == name })
+	if r == nil {
+		return ""
+	}
+	return fixFor(*r, Outdated, goos)
+}
+
+// MissingCommand is the command `doctor` gives on this platform when a program is missing,
+// matched by the runtime's name or by its executable (`python` on Windows, `python3` elsewhere,
+// an `.exe` suffix ignored). It is "" for a program doctor does not know.
+func MissingCommand(program string) string {
+	return missingCommand(program, runtime.GOOS)
+}
+
+func missingCommand(program, goos string) string {
+	lookup := strings.TrimSuffix(program, ".exe")
+	r := findRuntime(func(r *runtimeSpec) bool {
+		exe := r.program(goos)
+		return exe == program || exe == lookup || r.name == lookup || (lookup == "python" && r.name == "python3")
+	})
+	if r == nil {
+		return ""
+	}
+	return fixFor(*r, Missing, goos)
+}
+
+// Minimum is the oldest version of a runtime `doctor` accepts, by its name; false for one it does
+// not know or does not grade.
+func Minimum(name string) (Version, bool) {
+	r := findRuntime(func(r *runtimeSpec) bool { return r.name == name })
+	if r == nil || r.minimum == (Version{}) {
+		return Version{}, false
+	}
+	return r.minimum, true
+}
+
 // runtimeCheck runs a program's version banner and grades it against its minimum.
 func runtimeCheck(r Runner, goos string, spec runtimeSpec) Check {
 	program := spec.program(goos)
@@ -275,10 +390,7 @@ func main() {
 // must build and run. Every port module is built with cgo, so this is required.
 func cgoCheck(r Runner, goos string) Check {
 	check := Check{Name: "cgo", Required: true}
-	compiler := "a C compiler on PATH: Xcode Command Line Tools (`xcode-select --install`) on macOS, gcc or clang on Linux"
-	if goos == "windows" {
-		compiler = "a C compiler on PATH: MinGW-w64 gcc, or the Visual Studio Build Tools with the C++ workload"
-	}
+	compiler := fixFor(ccRuntime, Missing, goos)
 	enabled, err := r.Run("", nil, "go", "env", "CGO_ENABLED")
 	if err != nil {
 		check.Status = Missing
@@ -363,7 +475,7 @@ func Text(r Report) string {
 		fmt.Fprintf(&out, "%-9s %-*s  %s%s\n", c.Status, width, c.Name, c.Detail, optional)
 		if c.Fix != "" {
 			// Further lines of a fix line up under the first.
-			for i, line := range strings.Split(c.Fix, "\n") {
+			for i, line := range strings.Split(strings.TrimSuffix(c.Fix, "\n"), "\n") {
 				label := ""
 				if i == 0 {
 					label = "fix:"

@@ -115,13 +115,22 @@ func TestRegenerateFixtureRecording(t *testing.T) {
 
 // fakeHarness answers for the two sides: a replay of the recorded cases and of held-out inputs.
 type fakeHarness struct {
-	mu        sync.Mutex
-	buildErr  error
-	diff      func(moduleDir string) (*core.DiffReport, error)
-	replay    func(inputs []core.Case) (*core.DiffReport, error)
+	mu       sync.Mutex
+	buildErr error
+	diff     func(moduleDir string) (*core.DiffReport, error)
+	replay   func(inputs []core.Case) (*core.DiffReport, error)
+	// replayCtx, when set, answers Replay instead of replay and sees the context.
+	replayCtx func(ctx context.Context, inputs []core.Case) (*core.DiffReport, error)
 	builds    int
 	replayed  []core.Case
 	diffCalls int
+	// coverage answers Coverage; nil measures nothing.
+	coverage      func() (*core.Coverage, error)
+	coverageCalls int
+	// replayOpts, when set, receives the options of the last Replay; seenNodeArgs the node
+	// arguments the context carried to Diff or Replay.
+	replayOpts   *core.DiffOptions
+	seenNodeArgs []string
 }
 
 func (h *fakeHarness) Build(ctx context.Context, moduleDir string) error {
@@ -145,10 +154,27 @@ func (h *fakeHarness) Diff(ctx context.Context, moduleDir string, opts core.Diff
 	return &core.DiffReport{Total: len(cases), Matched: len(cases)}, nil
 }
 
+func (h *fakeHarness) Coverage(ctx context.Context, moduleDir string, files []string, opts core.DiffOptions) (*core.Coverage, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.coverageCalls++
+	if h.coverage != nil {
+		return h.coverage()
+	}
+	return nil, nil
+}
+
 func (h *fakeHarness) Replay(ctx context.Context, moduleDir string, inputs []core.Case, opts core.DiffOptions) (*core.DiffReport, error) {
 	h.mu.Lock()
 	h.replayed = append([]core.Case(nil), inputs...)
+	h.seenNodeArgs = opts.NodeArgs
+	if h.replayOpts != nil {
+		*h.replayOpts = opts
+	}
 	h.mu.Unlock()
+	if h.replayCtx != nil {
+		return h.replayCtx(ctx, inputs)
+	}
 	if h.replay != nil {
 		return h.replay(inputs)
 	}

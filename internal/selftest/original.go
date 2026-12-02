@@ -2,6 +2,7 @@ package selftest
 
 import (
 	"fmt"
+	"math"
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/core"
@@ -124,7 +125,7 @@ func (s spec) Model(fn string, args []jsonv.Value) (ok *jsonv.Value, errText str
 		}
 		return val(jsonv.StringValue(args[0].Str() + "!"))
 	case "grade":
-		n, isNum := args[0].Float()
+		n, isNum := numberArg(args[0])
 		if !isNum {
 			return nil, s.errPrefix + "score must be a number"
 		}
@@ -138,7 +139,7 @@ func (s spec) Model(fn string, args []jsonv.Value) (ok *jsonv.Value, errText str
 		}
 		return val(jsonv.StringValue("failing result"))
 	case "half":
-		n, isNum := args[0].Float()
+		n, isNum := numberArg(args[0])
 		if !isNum {
 			return nil, s.errPrefix + "x must be a number"
 		}
@@ -147,8 +148,39 @@ func (s spec) Model(fn string, args []jsonv.Value) (ok *jsonv.Value, errText str
 	return nil, s.errPrefix + "no function " + fn
 }
 
+// numberArg is a number argument, including the ones JSON cannot write and the wire spells as the
+// marker {"$num": "NaN" | "Infinity" | "-Infinity" | "-0"}.
+func numberArg(v jsonv.Value) (float64, bool) {
+	if v.Kind() == jsonv.Object {
+		if m := v.Members(); len(m) == 1 && m[0].Key == "$num" {
+			switch m[0].Value.Str() {
+			case "NaN":
+				return math.NaN(), true
+			case "Infinity":
+				return math.Inf(1), true
+			case "-Infinity":
+				return math.Inf(-1), true
+			case "-0":
+				return math.Copysign(0, -1), true
+			}
+		}
+		return 0, false
+	}
+	return v.Float()
+}
+
 // number is a float as the original writes it.
 func (s spec) number(f float64) jsonv.Value {
+	switch {
+	case math.IsNaN(f):
+		return jsonv.ObjectValue(jsonv.Member{Key: "$num", Value: jsonv.StringValue("NaN")})
+	case math.IsInf(f, 1):
+		return jsonv.ObjectValue(jsonv.Member{Key: "$num", Value: jsonv.StringValue("Infinity")})
+	case math.IsInf(f, -1):
+		return jsonv.ObjectValue(jsonv.Member{Key: "$num", Value: jsonv.StringValue("-Infinity")})
+	case f == 0 && math.Signbit(f):
+		return jsonv.ObjectValue(jsonv.Member{Key: "$num", Value: jsonv.StringValue("-0")})
+	}
 	if f == float64(int64(f)) && !s.wholeFloats {
 		return jsonv.IntValue(int64(f))
 	}

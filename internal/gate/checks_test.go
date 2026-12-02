@@ -795,7 +795,7 @@ func TestParseTypeModelsTheTypesTheGeneratorCanDraw(t *testing.T) {
 	}
 }
 
-func TestHeldOutLeavesParametersOfUnmodelledTypesAsRecordedAndDrawsNoFreshCallsForThem(t *testing.T) {
+func TestHeldOutLeavesParametersOfUnmodelledTypesAsRecordedAndNeverDrawsACallOutsideTheSignature(t *testing.T) {
 	_, mod := newPort(t)
 	m, _ := core.ReadManifest(mod)
 	m.Exports = m.Exports[:1]
@@ -804,16 +804,19 @@ func TestHeldOutLeavesParametersOfUnmodelledTypesAsRecordedAndDrawsNoFreshCallsF
 	for i := range cases {
 		cases[i].Args = append(cases[i].Args, mustString("fast"))
 	}
-	inputs, fresh := heldOutInputs(m, cases, 10, 3)
-	if fresh != 0 {
-		t.Errorf("fresh inputs for a function with an unmodelled parameter: %d", fresh)
+	inputs, fresh, illTyped := heldOutInputs(m, cases, 10, 3)
+	if illTyped == 0 {
+		t.Error("the generator draws arbitrary strings for the union: some must be left out as outside the signature")
 	}
 	if len(inputs) == 0 {
 		t.Fatal("no perturbed inputs")
 	}
-	for _, in := range inputs {
-		if got := in.Args[1].Str(); got != "fast" {
-			t.Errorf("the literal union was changed: %s", showCall(in))
+	for i, in := range inputs {
+		if got := in.Args[1].Str(); got != "fast" && got != "safe" {
+			t.Errorf("the draw %d is outside the literal union: %s", i, showCall(in))
+		}
+		if i >= fresh && in.Args[1].Str() != "fast" {
+			t.Errorf("a perturbed input changed the literal union: %s", showCall(in))
 		}
 	}
 }

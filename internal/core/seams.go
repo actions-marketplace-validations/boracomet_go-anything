@@ -83,6 +83,11 @@ type Harness interface {
 	// Replay runs the given cases (not the recording) through the original and the port and
 	// compares the two: held-out inputs for `gate`, fresh ones for `fuzz`.
 	Replay(ctx context.Context, moduleDir string, inputs []Case, opts DiffOptions) (*DiffReport, error)
+	// Coverage runs the recorded cases on the original under a line coverage tool and reports how
+	// much of files (the original's source files the port stands in for, absolute paths) they
+	// ran. A nil Coverage with a nil error means the language has no coverage tool here or
+	// nothing could be measured. Only opts.NodeArgs is read.
+	Coverage(ctx context.Context, moduleDir string, files []string, opts DiffOptions) (*Coverage, error)
 }
 
 // DiffOptions override what `record` saved in the manifest for one run. A nil field keeps the
@@ -91,6 +96,10 @@ type DiffOptions struct {
 	FloatTolerance *float64
 	IgnoreKeyOrder *bool
 	Messages       *bool
+	// KnownDiffs: a difference that an entry of known-diffs.jsonl explains counts as accepted
+	// (Replay only; Diff always reads the file). The report's StaleKnown then lists the entries
+	// that explained none of the inputs.
+	KnownDiffs bool
 	// NodeArgs are extra arguments for node when the original is TS/JS (`--node-arg`, e.g.
 	// `--import=tsx`); Python ignores them.
 	NodeArgs []string

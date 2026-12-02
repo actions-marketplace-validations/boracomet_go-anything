@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/audit"
+	"github.com/boracomet/go-anything/internal/core"
 )
 
 // Status is what one check found.
@@ -70,6 +71,9 @@ type Outcome struct {
 	// Behavior is the recorded cases the behavior check matched.
 	Behavior *audit.Count `json:"behavior,omitempty"`
 	Checks   []Check      `json:"checks"`
+	// Coverage is how much of the original the recorded cases ran, file by file, when the
+	// harness could measure it.
+	Coverage *core.Coverage `json:"coverage,omitempty"`
 	// Comparison is what the recorded cases were compared under, printed first so a green gate
 	// never hides a loosened comparison.
 	Comparison Comparison `json:"comparison"`

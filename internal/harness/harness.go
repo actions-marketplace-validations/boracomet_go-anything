@@ -450,7 +450,13 @@ func Replay(ctx context.Context, moduleDir string, cases []core.Case, o core.Dif
 	if err != nil {
 		return nil, err
 	}
-	out := compare(m, recorded, actual, opts, nil)
+	var known []jsonv.Value
+	if o.KnownDiffs {
+		if known, err = recording.KnownDiffs(moduleDir); err != nil {
+			return nil, err
+		}
+	}
+	out := compare(m, recorded, actual, opts, known)
 	// A mismatch names its input by its position among the inputs Replay was given.
 	for k := range out.Mismatches {
 		out.Mismatches[k].Index = positions[out.Mismatches[k].Index]
