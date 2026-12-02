@@ -157,6 +157,20 @@ func RegisterDetector(d Detector) {
 	sort.Slice(detectors[d.Lang()], func(i, j int) bool { return detectors[d.Lang()][i].Name() < detectors[d.Lang()][j].Name() })
 }
 
+// UnregisterDetector removes a detector: for tests that register a stand-in and must leave the
+// registry as they found it.
+func UnregisterDetector(l core.Lang, name string) {
+	detectorsMu.Lock()
+	defer detectorsMu.Unlock()
+	var kept []Detector
+	for _, d := range detectors[l] {
+		if d.Name() != name {
+			kept = append(kept, d)
+		}
+	}
+	detectors[l] = kept
+}
+
 // DetectorsFor lists the registered detectors of a language, by name.
 func DetectorsFor(l core.Lang) []Detector {
 	detectorsMu.RLock()
