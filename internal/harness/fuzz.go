@@ -43,7 +43,7 @@ func ReplayRecorded(ctx context.Context, moduleDir string, cases []core.Case, o 
 	for i, c := range cases {
 		inputs[i] = recording.Input{Fn: c.Fn, Args: c.Args, Kwargs: c.Kwargs}
 	}
-	expected, err := runSide(ctx, moduleDir, m, original, inputs)
+	expected, err := runSide(ctx, moduleDir, m, original, inputs, o.NodeArgs)
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +66,7 @@ func ReplayRecorded(ctx context.Context, moduleDir string, cases []core.Case, o 
 		out.Outcome = &Outcome{Options: opts}
 		return out, nil
 	}
-	actual, err := runSide(ctx, moduleDir, m, port, kept)
+	actual, err := runSide(ctx, moduleDir, m, port, kept, o.NodeArgs)
 	if err != nil {
 		return nil, err
 	}
