@@ -60,6 +60,10 @@ func TestGetrandbitsAndRandbelowFollowCPython(t *testing.T) {
 	if got := Getrandbits(40); got != uint64(w[0])|uint64(w[1]>>24)<<32 {
 		t.Errorf("40 bits: %d", got)
 	}
+	t.Setenv(EnvCase, "c")
+	if got := Getrandbits(100); got != uint64(w[0])|uint64(w[1])<<32 || NextU32() != w[4] {
+		t.Errorf("100 bits: %d, and the draws after it moved", got)
+	}
 	if Getrandbits(0) != 0 || Randbelow(0) != 0 {
 		t.Error("zero")
 	}

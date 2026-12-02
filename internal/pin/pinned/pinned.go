@@ -21,7 +21,7 @@
 // JS Math.random() and Python random.random() are next / 2^32. Python's getrandbits(k) is
 // next >> (32 - k) up to 32 bits and fills wider values 32 bits at a time from the low end;
 // randint, choice, shuffle and the other `random` functions are CPython's own on top of those
-// two, drawing indexes with Randbelow. random.seed() does nothing while pinned. Date.now(),
+// two, drawing indexes with Randbelow (for n up to 2^64). random.seed() does nothing while pinned. Date.now(),
 // new Date() and Date() read NowMs; time.time(), datetime.now(), datetime.utcnow() and
 // date.today() read NowSecs.
 package pinned
@@ -119,18 +119,24 @@ func NextU32() uint32 {
 // Random is a float in [0, 1), like JS Math.random() and Python random.random().
 func Random() float64 { return float64(NextU32()) / 4294967296 }
 
-// Getrandbits is Python's random.getrandbits(k), for k up to 64.
+// Getrandbits is Python's random.getrandbits(k). Above 64 bits it is the low 64 bits of
+// Python's value, drawing as many numbers as Python does, so the draws after it stay the same.
 func Getrandbits(k uint) uint64 {
-	switch {
-	case k == 0:
-		return 0
-	case k <= 32:
-		return uint64(NextU32() >> (32 - k))
-	case k <= 64:
-		low := uint64(NextU32())
-		return low | uint64(NextU32()>>(64-k))<<32
+	var out uint64
+	for shift := uint(0); k > 0; shift += 32 {
+		r := NextU32()
+		if k < 32 {
+			r >>= 32 - k
+		}
+		if shift < 64 {
+			out |= uint64(r) << shift
+		}
+		if k < 32 {
+			break
+		}
+		k -= 32
 	}
-	panic("pinned.Getrandbits takes at most 64 bits")
+	return out
 }
 
 // Randbelow is CPython's Random._randbelow(n): an integer in [0, n), as randint, randrange,

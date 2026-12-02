@@ -84,7 +84,7 @@ func TestThePythonGeneratorAndThePortsHelperAgree(t *testing.T) {
 pin_clock()
 import random, time, datetime
 PIN_CASE(0)
-a = [random.random(), random.getrandbits(40), random.randint(1, 6), random.randrange(1000), random.choice("abcdefg")]
+a = [random.random(), random.getrandbits(40), random.randint(1, 6), random.randrange(1000), random.choice("abcdefg"), random.getrandbits(100) & 0xFFFFFFFFFFFFFFFF, random.random()]
 PIN_CASE(1)
 b = random.random()
 random.seed(99)
@@ -123,6 +123,8 @@ print(json.dumps({"a": a, "b": b, "c": c, "t": time.time(), "ns": time.time_ns()
 		jsonOf(1 + pinned.Randbelow(6)),
 		jsonOf(pinned.Randbelow(1000)),
 		jsonOf(string("abcdefg"[pinned.Randbelow(7)])),
+		jsonOf(pinned.Getrandbits(100)),
+		jsonOf(pinned.Random()),
 	}
 	for i, raw := range v.A {
 		if string(raw) != want[i] {
