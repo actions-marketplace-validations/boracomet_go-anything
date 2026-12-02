@@ -14,6 +14,7 @@ Read-only.
 | --- | --- | --- | --- |
 | `root` | string | yes | Repository root. |
 | `lang` | string |  | Source language; detected from the repository when omitted. |
+| `whole_app` | boolean |  | Plan a whole-app port: entry points and shape (cli, server, library), every dependency (imported or declared) with its Go fit, pieces in port order (units that import each other move together), and numbered decisions for the user, each with a recommended answer. |
 
 ## Scaffold port module
 
