@@ -2,7 +2,9 @@ package harness_test
 
 import (
 	"context"
+	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -10,7 +12,17 @@ import (
 	"github.com/boracomet/go-anything/internal/bridge"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/harness"
+	"github.com/boracomet/go-anything/internal/jsonv"
 )
+
+func pyArgs(t *testing.T, text string) []jsonv.Value {
+	t.Helper()
+	v, err := jsonv.Parse([]byte(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v.Items()
+}
 
 func pyParam(name, ts string) core.Param { return core.Param{Name: name, TSType: ts} }
 
@@ -162,7 +174,7 @@ func TestPythonPortedMatchesAndWrongPortsFail(t *testing.T) {
 	if err := os.WriteFile(inputs, []byte(pyInputs), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := harness.Record(context.Background(), dir, harness.RecordOptions{Cases: 60, Inputs: inputs}); err != nil {
+	if _, err := harness.Record(context.Background(), dir, harness.RecordOptions{Cases: 200, Inputs: inputs}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, core.KnownDiffsFile), []byte(pyKnownDiffs), 0o644); err != nil {
@@ -176,6 +188,20 @@ func TestPythonPortedMatchesAndWrongPortsFail(t *testing.T) {
 		t.Fatalf("no case needed the known differences; the recording holds no int past int64")
 	}
 	callerView(t, repo, "python3", "-c", pyCaller)
+
+	// Replay (what gate and fuzz call through core.Harness) runs fresh inputs through both sides.
+	h, err := core.TheHarness()
+	if err != nil {
+		t.Fatal(err)
+	}
+	report, err := h.Replay(context.Background(), dir, []core.Case{
+		{Fn: "chunk", Args: pyArgs(t, `[[1, 2, 3, 4, 5], 2]`)},
+		{Fn: "word_counts", Args: pyArgs(t, `["Straße straße ΣΑΣ"]`)},
+		{Fn: "first", Args: pyArgs(t, `[[]]`)},
+	}, core.DiffOptions{})
+	if err != nil || !report.OK() || report.Total != 3 {
+		t.Fatalf("replay: %v %+v", err, report)
+	}
 
 	t.Run("off by one", func(t *testing.T) {
 		plant(t, dir, pyPortWith(map[string]string{"OFFSET": " + 1"}), "page_count", "return", "value")
@@ -193,6 +219,22 @@ func TestPythonPortedMatchesAndWrongPortsFail(t *testing.T) {
 		sorted := goSortKeys
 		plant(t, dir, pyPortWith(map[string]string{"KEYORDER": sorted}), "tally", "return", "key order")
 	})
+	t.Run("messages", func(t *testing.T) {
+		// Recorded with --messages, an error must say what the original said. The port says
+		// "integer division or modulo by zero", which Python said before 3.14.
+		yes := true
+		if _, err := harness.Record(context.Background(), dir, harness.RecordOptions{Cases: 200, Inputs: inputs, Messages: &yes}); err != nil {
+			t.Fatal(err)
+		}
+		said, err := exec.Command("python3", "-c", "try: 1 // 0\nexcept ZeroDivisionError as e: print(e, end='')").Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		writePort(t, dir, strings.Replace(pyPortWith(nil), "integer division or modulo by zero", string(said), 1))
+		mustBuild(t, dir)
+		expectAllMatch(t, diff(t, dir))
+		plant(t, dir, strings.Replace(pyPortWith(nil), "integer division or modulo by zero", "cannot divide by zero", 1), "page_count", "throw", "value")
+	})
 }
 
 // goSortKeys rebuilds the map with its keys sorted: a port that lost the insertion order.
@@ -204,3 +246,26 @@ const goSortKeys = `keys := counts.Keys()
 		ordered.Set(k, n)
 	}
 	counts = ordered`
+
+// The exports files `bridge --exports` reads next to the fixtures say what the Go literals say.
+func TestExportsFilesMatchTheTests(t *testing.T) {
+	for name, want := range map[string]*core.UnitExports{"python.exports.json": pyExports(), "ts.exports.json": tsExports()} {
+		got, err := bridge.ReadExports(filepath.Join("..", "..", "testdata", "fixtures", "port", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		normal := func(ux *core.UnitExports) []byte {
+			for i := range ux.Exports {
+				if ux.Exports[i].TypeParams == nil {
+					ux.Exports[i].TypeParams = []string{}
+				}
+			}
+			data, _ := json.Marshal(bridge.ExportsFile{Files: ux.Files, Exports: ux.Exports, Kept: ux.Kept})
+			return data
+		}
+		a, b := normal(got), normal(want)
+		if string(a) != string(b) || len(got.Classes) != len(want.Classes) {
+			t.Errorf("%s differs from the test's exports:\n%s\n%s", name, a, b)
+		}
+	}
+}

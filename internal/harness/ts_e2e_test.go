@@ -118,7 +118,7 @@ func TestTSEndToEnd(t *testing.T) {
 	if err := os.WriteFile(inputs, []byte(tsInputs), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	rec, err := harness.Record(context.Background(), dir, harness.RecordOptions{Cases: 60, Inputs: inputs})
+	rec, err := harness.Record(context.Background(), dir, harness.RecordOptions{Cases: 200, Inputs: inputs})
 	if err != nil {
 		t.Fatal(err)
 	}

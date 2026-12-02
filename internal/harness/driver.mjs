@@ -121,8 +121,9 @@ const load = async (path) => {
 }
 
 for (const [index, c] of cases.entries()) {
-  emit({ start: index })
   const mod = await load(side === 'port' ? wrapper : c.module)
+  // The per-case time limit runs from here: importing the module is not the call.
+  emit({ start: index })
   const fn = mod[c.fn]
   if (typeof fn !== 'function') {
     emit({ i: index, missing: true })

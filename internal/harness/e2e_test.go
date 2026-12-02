@@ -9,9 +9,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/boracomet/go-anything/internal/bridge"
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/harness"
+	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/recording"
 )
 
 // The end-to-end tests run the real loop on the fixtures in testdata/fixtures/port: bridge from
@@ -149,5 +152,73 @@ func callerView(t *testing.T, repo, name string, args ...string) {
 	want := readFixture(strings.TrimSuffix(name, "3") + ".caller.txt")
 	if string(out) != want {
 		t.Fatalf("a caller of the port saw\n%s\nwant\n%s", out, want)
+	}
+}
+
+// A case the original runs too long on, or ends the process on, is left out with the reason,
+// and the cases after it are recorded.
+func TestACaseThatHangsOrExitsIsLeftOut(t *testing.T) {
+	need(t, "python3")
+	t.Setenv(harness.EnvCaseTimeout, "2")
+	repo := t.TempDir()
+	src := "import os, time\n\n\ndef f(n: int) -> int:\n    if n == 7:\n        time.sleep(30)\n    if n == 42:\n        os._exit(3)\n    return n * 2\n"
+	if err := os.WriteFile(filepath.Join(repo, "m.py"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ux := &core.UnitExports{Files: []string{"m.py"}, Exports: []core.Export{{Name: "f", File: "m.py", Line: 4, Returns: "int", Params: []core.Param{{Name: "n", TSType: "int"}}}}}
+	out, err := bridge.Scaffold(bridge.Options{Root: repo, Unit: "m.py"}, ux)
+	if err != nil {
+		t.Fatal(err)
+	}
+	inputs := filepath.Join(repo, "in.jsonl")
+	os.WriteFile(inputs, []byte("{\"fn\":\"f\",\"args\":[1]}\n{\"fn\":\"f\",\"args\":[7]}\n{\"fn\":\"f\",\"args\":[2]}\n{\"fn\":\"f\",\"args\":[42]}\n{\"fn\":\"f\",\"args\":[3]}\n"), 0o644)
+	rec, err := harness.Record(context.Background(), out.ModuleDir, harness.RecordOptions{Inputs: inputs})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.Cases != 3 || len(rec.TimedOut) != 1 || len(rec.Dropped) != 1 || rec.TimedOut[0].Args.String() != "[7]" || rec.Dropped[0].Args.String() != "[42]" {
+		t.Fatalf("%+v", rec)
+	}
+	cases, _ := core.ReadCases(out.ModuleDir)
+	var got []string
+	for _, c := range cases {
+		got = append(got, c.OK.String())
+	}
+	if strings.Join(got, ",") != "2,4,6" {
+		t.Fatalf("recorded %v", got)
+	}
+	// Nothing is built yet: diff says so instead of failing every case.
+	if _, err := harness.Diff(context.Background(), out.ModuleDir, core.DiffOptions{}); err == nil || !strings.Contains(err.Error(), "build") {
+		t.Fatalf("diff before build: %v", err)
+	}
+	// A port that hangs on a case is stopped there, and the case is a mismatch.
+	writePort(t, out.ModuleDir, "package port\n\nimport \"time\"\n\nfunc F(n int64) (int64, error) {\n\tif n == 2 {\n\t\ttime.Sleep(time.Minute)\n\t}\n\treturn n * 2, nil\n}\n")
+	mustBuild(t, out.ModuleDir)
+	d := diff(t, out.ModuleDir)
+	if d.Passed != 2 || d.Failed != 1 || d.Mismatches[0].At.Kind != "no response" {
+		t.Fatalf("%d passed:%s", d.Passed, describe(d))
+	}
+	// Replay names a mismatch by its position among the inputs it was given, past the inputs
+	// the original itself could not answer.
+	var ins []core.Case
+	for _, n := range []string{"7", "42", "2", "3"} {
+		v, _ := jsonv.Parse([]byte(n))
+		ins = append(ins, core.Case{Fn: "f", Args: []jsonv.Value{v}})
+	}
+	h, _ := core.TheHarness()
+	r, err := h.Replay(context.Background(), out.ModuleDir, ins, core.DiffOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Total != 2 || r.Matched != 1 || len(r.Mismatches) != 1 || r.Mismatches[0].Index != 2 || r.Mismatches[0].Kind != "no response" {
+		t.Fatalf("%+v", r)
+	}
+	left, err := os.ReadFile(filepath.Join(out.ModuleDir, recording.LeftOutFile))
+	if err != nil || !strings.Contains(string(left), `"timed_out"`) {
+		t.Fatalf("%v %s", err, left)
+	}
+	saved, err := recording.ReadRecordedFrom(out.ModuleDir)
+	if err != nil || saved.Generated != 5 || saved.Dropped != 1 || saved.Cases != 3 {
+		t.Fatalf("%v %+v", err, saved)
 	}
 }

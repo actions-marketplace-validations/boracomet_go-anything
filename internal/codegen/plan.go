@@ -112,25 +112,25 @@ func words(name string) []string {
 	return out
 }
 
+// title capitalizes a word and keeps the rest of it as written, so an initialism stays one.
 func title(w string) string {
-	rs := []rune(strings.ToLower(w))
+	rs := []rune(w)
 	rs[0] = unicode.ToUpper(rs[0])
 	return string(rs)
 }
 
-// GoExported is an export's Go name: `word_counts` and `wordCounts` are WordCounts.
+// GoExported is an export's Go name: `word_counts` and `wordCounts` are WordCounts, the rest of
+// each word kept as written (`parseHTTP` is ParseHTTP); a name that would not start with a
+// letter gets an X. It is the rule gate's `api` check looks the stubs up by (gate.GoName).
 func GoExported(name string) string {
 	ws := words(name)
-	if len(ws) == 0 {
-		return "Fn"
-	}
 	var b strings.Builder
 	for _, w := range ws {
 		b.WriteString(title(w))
 	}
 	out := b.String()
-	if unicode.IsDigit([]rune(out)[0]) {
-		out = "Fn" + out
+	if out == "" || !unicode.IsLetter([]rune(out)[0]) {
+		out = "X" + out
 	}
 	return out
 }

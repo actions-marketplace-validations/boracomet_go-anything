@@ -40,6 +40,9 @@ func caseTimeout() time.Duration {
 	return 10 * time.Second
 }
 
+// startupGrace is how long a driver may take to start and import the code before its first case.
+const startupGrace = 60 * time.Second
+
 // side is which side of the port module a run calls.
 type side string
 
@@ -171,7 +174,8 @@ func runDriver(ctx context.Context, name string, args []string, dir string, tota
 		r.Close()
 	}()
 	limit := caseTimeout()
-	timer := time.NewTimer(limit)
+	// Starting the runtime and importing the code is not a case: it gets its own, longer limit.
+	timer := time.NewTimer(limit + startupGrace)
 	defer timer.Stop()
 	current, settled := -1, 0
 	for {
@@ -218,7 +222,7 @@ func runDriver(ctx context.Context, name string, args []string, dir string, tota
 			cancel()
 			cmd.Wait()
 			if current < 0 {
-				return 0, fmt.Errorf("%s did not start within %s", name, limit)
+				return 0, fmt.Errorf("%s did not start within %s", name, limit+startupGrace)
 			}
 			put(current, outcome{Left: fmt.Sprintf("timed out: ran past the per-case limit of %s (%s)", limit, EnvCaseTimeout)})
 			return current + 1, nil

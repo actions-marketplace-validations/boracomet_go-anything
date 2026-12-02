@@ -8,6 +8,7 @@ package harness
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -29,6 +30,13 @@ type Harness struct{}
 // Build builds the port module's shared library (and koffi for a TS/JS wrapper).
 func (Harness) Build(ctx context.Context, moduleDir string) error {
 	_, err := build.Build(ctx, moduleDir)
+	return err
+}
+
+// Record records the port module's original with count generated cases per function: what
+// selftest calls (its Recorder interface) to record its built-in original by running it.
+func (Harness) Record(moduleDir string, count int) error {
+	_, err := Record(context.Background(), moduleDir, RecordOptions{Cases: count})
 	return err
 }
 
@@ -160,9 +168,16 @@ func Record(ctx context.Context, moduleDir string, opts RecordOptions) (*RecordO
 		return nil, err
 	}
 	err = recording.SaveRecordedFrom(moduleDir, m, fingerprint, files, recording.RecordedFrom{
-		Generated: len(plan.Inputs), TimedOut: out.TimedOut, Dropped: out.Dropped,
+		Generated: len(plan.Inputs), Dropped: len(out.Dropped),
 	})
 	if err != nil {
+		return nil, err
+	}
+	left, err := json.MarshalIndent(map[string][]recording.Left{"timed_out": out.TimedOut, "dropped": out.Dropped}, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	if err := writeAtomic(filepath.Join(moduleDir, recording.LeftOutFile), append(left, '\n')); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -225,7 +240,8 @@ type Outcome struct {
 	Missing               []string
 	Mismatches            []Shown
 	Groups                []mismatch.Group
-	Accepted              int
+	Accepted              int // cases a known-diffs entry accepted
+	KnownEntries          int // entries in known-diffs.jsonl
 	StaleKnown            []jsonv.Value
 	Legacy                int
 	Options               mismatch.Options
@@ -301,6 +317,7 @@ func Diff(ctx context.Context, moduleDir string, o core.DiffOptions) (*Outcome, 
 		return nil, err
 	}
 	out := compare(m, cases, results, opts, known)
+	out.KnownEntries = len(known)
 	if why := recording.CasesTampered(moduleDir); why != "" {
 		out.Problems = append(out.Problems, why)
 	}
@@ -341,6 +358,7 @@ func Replay(ctx context.Context, moduleDir string, cases []core.Case, o core.Dif
 	}
 	var recorded []core.Case
 	var kept []recording.Input
+	var positions []int // the position in inputs of each kept case
 	for i, in := range inputs {
 		if expected[i].Left != "" {
 			continue
@@ -350,12 +368,17 @@ func Replay(ctx context.Context, moduleDir string, cases []core.Case, o core.Dif
 		}
 		recorded = append(recorded, recordedCase(m, in, expected[i].Result))
 		kept = append(kept, in)
+		positions = append(positions, i)
 	}
 	actual, err := runSide(ctx, moduleDir, m, port, kept)
 	if err != nil {
 		return nil, err
 	}
 	out := compare(m, recorded, actual, opts, nil)
+	// A mismatch names its input by its position among the inputs Replay was given.
+	for k := range out.Mismatches {
+		out.Mismatches[k].Index = positions[out.Mismatches[k].Index]
+	}
 	if left := len(inputs) - len(kept); left > 0 {
 		out.Notes = append(out.Notes, fmt.Sprintf("%d of %d inputs left out: the original timed out, ended or lacks the function on them", left, len(inputs)))
 	}

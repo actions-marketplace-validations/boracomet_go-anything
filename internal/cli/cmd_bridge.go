@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -100,7 +101,7 @@ func buildCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Built %s\n", lib)
+			fmt.Fprintf(cmd.OutOrStdout(), "Built %s\n", filepath.Join(dir, build.Dir, filepath.Base(lib)))
 			return nil
 		},
 	}
@@ -155,7 +156,7 @@ recorded-from.json, and saves the comparison settings in go-anything.json for di
 				return err
 			}
 			w := cmd.OutOrStdout()
-			fmt.Fprintf(w, "Recorded %s (%d threw) in %s\n", plural(out.Cases, "case"), out.Errors, out.Path)
+			fmt.Fprintf(w, "Recorded %s (%d threw) in %s\n", plural(out.Cases, "case"), out.Errors, filepath.Join(dir, core.CasesFile))
 			m, err := core.ReadManifest(dir)
 			if err == nil {
 				for _, e := range m.Exports {
@@ -287,7 +288,7 @@ func problemSuffix(d *harness.Outcome) string {
 }
 
 func printDiff(w io.Writer, d *harness.Outcome, redact bool) {
-	fmt.Fprintln(w, comparisonLine(d.Options, d.Accepted))
+	fmt.Fprintln(w, comparisonLine(d.Options, d.KnownEntries))
 	for _, n := range d.Notes {
 		fmt.Fprintf(w, "Note: %s\n", n)
 	}

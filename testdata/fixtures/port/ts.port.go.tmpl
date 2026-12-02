@@ -13,8 +13,23 @@ func jsUpper(s string) string { return strings.ToUpper(strings.ReplaceAll(s, "ß
 
 func Shout(text string) (string, error) { return jsUpper(text) + "!", nil }
 
+// jsMin and jsMax are Math.min and Math.max: NaN wins. Go's math.Min(NaN, -Inf) is -Inf.
+func jsMin(a, b float64) float64 {
+	if math.IsNaN(a) || math.IsNaN(b) {
+		return math.NaN()
+	}
+	return math.Min(a, b)
+}
+
+func jsMax(a, b float64) float64 {
+	if math.IsNaN(a) || math.IsNaN(b) {
+		return math.NaN()
+	}
+	return math.Max(a, b)
+}
+
 func Clamp(n float64, low float64, high float64) (float64, error) {
-	return math.Min(math.Max(n, low), high), nil
+	return jsMin(jsMax(n, low), high), nil
 }
 
 // SortInPlace is V8's binary insertion sort, which short arrays get, with (a, b) => a - b.

@@ -123,6 +123,9 @@ type Loosened struct {
 	Messages       bool     `json:"messages"`
 }
 
+// LeftOutFile lists the inputs `record` left out, and why, inside the port module's work folder.
+const LeftOutFile = ".go-anything/left-out.json"
+
 // Left is an input that is not in the recording, and why.
 type Left struct {
 	Fn   string      `json:"fn"`
@@ -139,9 +142,11 @@ type RecordedFrom struct {
 	Loosened    Loosened `json:"loosened"`
 	Cases       int      `json:"cases"`
 	CasesHash   string   `json:"cases_hash"`
-	Generated   int      `json:"generated,omitempty"`
-	TimedOut    []Left   `json:"timed_out,omitempty"`
-	Dropped     []Left   `json:"dropped,omitempty"`
+	// Generated counts the inputs `record` ran (recorded, timed out or dropped); Dropped the
+	// ones it lost because the original ended the run on them. Inputs the original ran too long
+	// on are neither recorded nor dropped: the original does this itself.
+	Generated int `json:"generated"`
+	Dropped   int `json:"dropped"`
 }
 
 // SaveRecordedFrom writes recorded-from.json in one step from the fingerprint taken before the

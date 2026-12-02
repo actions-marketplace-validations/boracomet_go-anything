@@ -258,13 +258,14 @@ def main():
         port = importlib.import_module(name)
     modules = {}
     for index, c in enumerate(inputs["cases"]):
-        emit({"start": index})
         if port is not None:
             mod = port
         else:
             if c["module"] not in modules:
                 modules[c["module"]] = load(c["module"])
             mod = modules[c["module"]]
+        # The per-case time limit runs from here: importing the module is not the call.
+        emit({"start": index})
         result = run_case(mod, c)
         result["i"] = index
         emit(result)
