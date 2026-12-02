@@ -100,11 +100,14 @@ decisions, staticcheck without ST1005):
   including 200 fresh and 200 perturbed held-out inputs, and `cli.ts`, unchanged, printed the same
   bytes for 1,236 calls.
 
-On GitHub, the `ci` workflow's Linux job passed on commit `f38972f` (gofmt, `go vet`, `go test`).
-Its macOS job was cancelled by GitHub before it started, for lack of a runner.
+On GitHub, on commit `420a71d`, the `ci` workflow's two Linux jobs passed: `test` (gofmt,
+`go vet`, `go test`) and `demos` (both `check.sh` scripts, with go-anything and the ports built by
+Go 1.25). The first two runs of `demos` failed and each found something real: a recorded case
+that depended on the toolchain's Unicode tables, then a port module whose `go.mod` asked for a
+newer Go than the tool was built with. Both are fixed and listed under "Not yet" as limits.
 
-Not checked yet: the macOS job of the CI workflow has not run on GitHub. On Linux only what CI
-runs has been checked (`go test`); the two demo checks have been run on macOS only.
+Not checked yet: the macOS job of the CI workflow has never started on GitHub, which has had no
+macOS runner free for it; on macOS everything above was run on one machine by hand.
 
 ## Not yet
 
