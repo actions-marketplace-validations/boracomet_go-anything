@@ -174,7 +174,7 @@ func TestOneUnitWithTwoModulesCountsAsOneUnit(t *testing.T) {
 	if len(m.Ports) != 2 || m.PortedUnits() != 1 {
 		t.Fatalf("%d ports, %d units", len(m.Ports), m.PortedUnits())
 	}
-	if md := m.Markdown(".", false); !strings.Contains(md, "1 of 5 units have a Go port") {
+	if md := m.Markdown(".", false); !strings.Contains(md, "1 of 3 units have a Go port") {
 		t.Errorf("%s", md)
 	}
 }
@@ -207,7 +207,7 @@ func TestMapNamesAModuleFolderWhoseManifestDoesNotParse(t *testing.T) {
 		t.Errorf("%s", md)
 	}
 	// The unit is still counted, so the summary does not claim the repository has none.
-	if !strings.Contains(md, "0 of 5 units") {
+	if !strings.Contains(md, "0 of 3 units") {
 		t.Errorf("%s", md)
 	}
 	for _, u := range m.NotPorted {
