@@ -17,6 +17,7 @@ import (
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/enable/block"
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/recording"
 )
@@ -132,7 +133,7 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 				args = append(args, filepath.Join(moduleDir, "index.cjs"))
 			}
 		}
-		next, err := runDriver(ctx, name, args, root, len(cases), func(i int, o outcome) { out[start+i] = o })
+		next, err := runDriver(ctx, name, args, root, sideEnv(m, s), len(cases), func(i int, o outcome) { out[start+i] = o })
 		os.Remove(inputsFile)
 		if err != nil {
 			return nil, err
@@ -156,9 +157,20 @@ func driverCase(in recording.Input, modules, classModules map[string]string) map
 	return c
 }
 
+// sideEnv is what the original's side runs with: while the unit is enabled (`go-anything enable`)
+// its files rebind the ported functions to the Go port, and a measurement of the original must
+// reach the original, so the unit's switch is set to `original`. Only here: `record`, `diff`,
+// `gate`'s held-out inputs and everything else that runs the original go through runSide.
+func sideEnv(m *core.Manifest, s side) []string {
+	if s != original {
+		return nil
+	}
+	return []string{block.KillSwitch(m.ModuleName) + "=original"}
+}
+
 // runDriver runs one driver process and hands each outcome to put. It returns how many cases
 // it settled (recorded, timed out, or lost to the process ending), at least one.
-func runDriver(ctx context.Context, name string, args []string, dir string, total int, put func(int, outcome)) (int, error) {
+func runDriver(ctx context.Context, name string, args []string, dir string, env []string, total int, put func(int, outcome)) (int, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	r, w, err := os.Pipe()
@@ -168,7 +180,7 @@ func runDriver(ctx context.Context, name string, args []string, dir string, tota
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
 	cmd.ExtraFiles = []*os.File{w}
-	cmd.Env = append(os.Environ(), "PYTHONHASHSEED=0", "PYTHONDONTWRITEBYTECODE=1", "PYTHONUTF8=1", "NODE_NO_WARNINGS=1")
+	cmd.Env = append(append(os.Environ(), "PYTHONHASHSEED=0", "PYTHONDONTWRITEBYTECODE=1", "PYTHONUTF8=1", "NODE_NO_WARNINGS=1"), env...)
 	var stderr bytes.Buffer
 	cmd.Stdout = nil // the null device: what the code prints outside a call is not part of any case
 	cmd.Stderr = &stderr

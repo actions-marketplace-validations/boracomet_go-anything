@@ -160,6 +160,10 @@ func timeCases(ctx context.Context, moduleDir string, m *core.Manifest, cases []
 	cmd.Dir = root
 	cmd.ExtraFiles = []*os.File{w}
 	cmd.Env = append(os.Environ(), "PYTHONHASHSEED=0", "PYTHONDONTWRITEBYTECODE=1", "PYTHONUTF8=1", "NODE_NO_WARNINGS=1")
+	// One process loads both sides. The original's files may hold an `enable` block that rebinds
+	// their functions to the port: the unit's switch keeps the original's side the original. The
+	// port's side is loaded through its wrapper, which the switch does not touch.
+	cmd.Env = append(cmd.Env, sideEnv(m, original)...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Start(); err != nil {
