@@ -280,8 +280,9 @@ func encode(p spec.Param, v any) ([]string, error) {
 		return nil, nil
 	case spec.Integer:
 		n, ok := v.(json.Number)
-		i, err := strconv.ParseInt(n.String(), 10, 64)
-		if !ok || err != nil || i < int64(p.Min) {
+		// Seeds are unsigned 64-bit: parse as written, not through a float or a signed integer.
+		u, err := strconv.ParseUint(n.String(), 10, 64)
+		if !ok || err != nil || u < uint64(p.Min) {
 			return nil, fmt.Errorf("`%s` must be %s, not %s", p.Name, integerKind(p.Min), abbreviate(show(v)))
 		}
 		return []string{flag + "=" + n.String()}, nil
