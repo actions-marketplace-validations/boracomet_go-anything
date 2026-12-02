@@ -2,6 +2,8 @@ package recording
 
 import (
 	"fmt"
+	"path/filepath"
+	"strings"
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/jsonv"
@@ -22,6 +24,9 @@ type Source interface {
 	// (Python): every fourth generated input of a function passes its integral `number`
 	// arguments as ints (Intify).
 	IntsForFloats() bool
+	// Extensions are the file name extensions of the language's source files (".py"), lower
+	// case: how a unit's files and a file's language are told apart.
+	Extensions() []string
 	// KeywordArguments is true when the language's callers pass arguments by name (Python
 	// `kwargs`); `--inputs` lines may then hold "kwargs", and keyword-only parameters are sent
 	// by name.
@@ -54,6 +59,28 @@ func keywordLanguages() string {
 		}
 	}
 	return core.LangList(langs)
+}
+
+// LangOfFile is the language whose Source claims the file's extension, or "".
+func LangOfFile(file string) core.Lang {
+	ext := strings.ToLower(filepath.Ext(file))
+	for _, l := range Sources.Languages() {
+		src, _ := Sources.Lookup(l)
+		for _, e := range src.Extensions() {
+			if e == ext {
+				return l
+			}
+		}
+	}
+	return ""
+}
+
+// Extensions are a language's source file extensions, nil for a language without a Source.
+func Extensions(lang core.Lang) []string {
+	if src, ok := Sources.Lookup(lang); ok {
+		return src.Extensions()
+	}
+	return nil
 }
 
 // needSource is the language's Source, or the error that names the language and the step.

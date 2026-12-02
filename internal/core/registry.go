@@ -198,6 +198,23 @@ func LangList(langs []Lang) string {
 	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 }
 
+// ShortList is languages by their short names: "Python and TS/JS".
+func ShortList(langs []Lang) string {
+	names := make([]Lang, len(langs))
+	copy(names, langs)
+	out := make([]string, len(names))
+	for i, l := range names {
+		out[i] = l.ShortName()
+	}
+	switch len(out) {
+	case 0:
+		return "no language"
+	case 1:
+		return out[0]
+	}
+	return strings.Join(out[:len(out)-1], ", ") + " and " + out[len(out)-1]
+}
+
 // Provides lists the steps a language has a part for among the registries the program links
 // in, ordered by name: what `doctor` and the docs can say a language covers.
 func Provides(l Lang) []Step {

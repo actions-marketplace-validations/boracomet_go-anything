@@ -22,6 +22,9 @@ func (tsSource) UsesRegex(source string) bool {
 	return strings.Contains(source, "RegExp(") || jsRegexLiteral(source)
 }
 
+func (tsSource) Extensions() []string {
+	return []string{".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"}
+}
 func (tsSource) IntsForFloats() bool    { return false }
 func (tsSource) KeywordArguments() bool { return false }
 

@@ -25,6 +25,7 @@ func (pythonSource) UsesRegex(source string) bool {
 	return false
 }
 
+func (pythonSource) Extensions() []string   { return []string{".py"} }
 func (pythonSource) IntsForFloats() bool    { return true }
 func (pythonSource) KeywordArguments() bool { return true }
 
