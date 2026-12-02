@@ -1,0 +1,90 @@
+package cli
+
+import (
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+
+	"github.com/spf13/cobra"
+
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/profile"
+
+	// The source languages `profile` reads exports through. Each registers its plugin from init.
+	_ "github.com/boracomet/go-anything/internal/lang/python"
+	_ "github.com/boracomet/go-anything/internal/lang/ts"
+)
+
+func init() {
+	Register(func(root *cobra.Command) { root.AddCommand(newProfileCmd()) })
+}
+
+func newProfileCmd() *cobra.Command {
+	var (
+		asJSON   bool
+		language string
+	)
+	cmd := &cobra.Command{
+		Use:   "profile <root> -- <workload>",
+		Short: "0. Run a real workload under the language's profiler and say what to port: hot functions, their callers, loops to batch",
+		Long: `Runs the workload under the language's own profiler (node's CPU profiler for TS/JS, cProfile
+for Python) and says what to port: hot functions by inclusive time with the callers that spend
+it, loops to batch, functions already compiled (numba, Cython, JAX) where a port gains little,
+and time spent waiting (child processes; in Python sleeps, sockets, locks, queues, thread joins),
+which porting does not shorten. It says how long the run was and warns when it is short; a
+function under 5% of the run, or any function of a run under 100 ms, is not advised as "port it".
+
+  go-anything profile <repo> -- node bench.mjs
+  go-anything profile <repo> -- python3 bench.py
+
+Any other language stops with the profiler to use instead. The workload's own output goes to
+stderr, so --json stays clean on stdout.`,
+		Args: func(cmd *cobra.Command, args []string) error {
+			at := cmd.ArgsLenAtDash()
+			if at < 0 {
+				at = len(args)
+			}
+			if at != 1 {
+				return fmt.Errorf("`profile` takes the repository folder, then the workload after `--`, " +
+					"e.g. `go-anything profile . -- node bench.mjs`")
+			}
+			return nil
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if language != "" && !validLang(language) {
+				return fmt.Errorf("invalid value %q for '--lang <LANG>' (supported: ts, python)", language)
+			}
+			var command []string
+			if at := cmd.ArgsLenAtDash(); at >= 0 {
+				command = args[at:]
+			}
+			if len(command) == 0 {
+				return fmt.Errorf("give the workload to run after `--`, e.g. `%s profile . -- node bench.mjs`", core.Name)
+			}
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
+			defer stop()
+			report, err := profile.Profile(ctx, args[0], command, core.Lang(language))
+			if err != nil {
+				return err
+			}
+			return writeProfile(cmd.OutOrStdout(), report, asJSON)
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Print the machine-readable report (schema `"+profile.Schema+"`) instead of Markdown")
+	cmd.Flags().StringVar(&language, "lang", "", "Source language: ts or python; detected from the repository when omitted. Any other language stops with the profiler to use")
+	return cmd
+}
+
+func writeProfile(w io.Writer, r *profile.Report, asJSON bool) error {
+	if asJSON {
+		data, err := r.JSON()
+		if err != nil {
+			return err
+		}
+		_, err = w.Write(data)
+		return err
+	}
+	_, err := fmt.Fprintln(w, r.Markdown())
+	return err
+}
