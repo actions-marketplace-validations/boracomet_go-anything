@@ -1,0 +1,2 @@
+{"name": "build", "args": []}
+{"name": "no-config", "args": ["x"], "remove": ["config.txt"], "files": {"extra.txt": "x\n"}}
