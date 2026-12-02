@@ -1,0 +1,119 @@
+<p align="center">
+  <img src="docs/assets/gondalf.png" width="160" alt="Gondalf, the Go Anything gopher wizard">
+</p>
+
+<h1 align="center">Go Anything</h1>
+
+<p align="center">
+<a href="https://pkg.go.dev/github.com/boracomet/go-anything"><img src="https://img.shields.io/github/go-mod/go-version/boracomet/go-anything?style=flat&colorA=111111&colorB=00ADD8&label=go" alt="Go version"></a>
+<a href="https://github.com/boracomet/go-anything/stargazers"><img src="https://img.shields.io/github/stars/boracomet/go-anything?style=flat&colorA=111111&colorB=00ADD8&label=stars" alt="GitHub stars"></a>
+<a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-111111?style=flat&colorA=111111&colorB=00ADD8" alt="MIT or Apache-2.0 license"></a>
+</p>
+
+<p align="center">
+Migrate your app to Go, and check it still behaves the same.
+</p>
+
+<p align="center"><i>"You shall not pass... until <code>gate</code> does."</i><br>Gondalf the Gopher</p>
+
+<p align="center"><b>Documentation:</b> <a href="docs/how-it-works.md">docs/how-it-works.md</a></p>
+
+<p align="center">A Go port of <a href="https://github.com/erkamyaman/rust-anything">rust-anything</a> by Erkam Yaman.</p>
+
+> [!NOTE]
+> Go Anything is being built. This README describes the whole design; [docs/STATUS.md](docs/STATUS.md) says which commands run today.
+
+## Quick start
+
+Paste this into your coding agent:
+
+```text
+Install Go Anything with go install github.com/boracomet/go-anything/cmd/go-anything@latest, then run go-anything setup. Run go-anything go -- <slow command of this app> and finish the port until go-anything gate passes.
+```
+
+Or install it yourself:
+
+```sh
+go install github.com/boracomet/go-anything/cmd/go-anything@latest   # no version is published yet: see docs/install.md
+go-anything setup             # adds it to Claude Code, Codex, Cursor, Gemini CLI and OpenCode
+go-anything doctor            # checks the runtimes your original needs, with the fix for each
+```
+
+> [!WARNING]
+> Recording runs the original's real code. Work on a copy, and point a server at a test database.
+> `record --sandbox` and `app record --sandbox` are planned to run it with no network, the repository
+> read-only and a CPU limit (sandbox-exec on macOS, bubblewrap on Linux; `doctor` will check for it).
+> Until they exist, there is no sandbox (see [STATUS](docs/STATUS.md)).
+
+> [!TIP]
+> **Agents:** read [skills/go-anything/SKILL.md](skills/go-anything/SKILL.md) for the install steps, every command and the porting workflow.
+
+## How it works
+
+**What counts as done.** Behavior, not your tests. `record` runs the original on generated and given inputs and saves what each call returns, throws and prints. A port is done when `gate` passes: every recorded case matches (an error must have the original's type; its message text is not compared), and gofmt, `go vet`, `go test`, the `unsafe` and cgo check, the stub check and the check for recorded answers pasted into the port all pass. Your own tests run too.
+
+**Your tests become cases.** `record --from-tests -- npx jest` (or `pytest`) runs the original's own suite and records the calls it makes to the unit. `--pin-clock` fixes the clock and random numbers on both sides (TS/JS and Python, through the C shared library), so date-dependent code can match. Calls whose arguments include a function, a symbol, a cycle, a RegExp or an Error are left out of what `--from-tests` records.
+
+**Whole apps: CLIs and servers.** `app record` records a CLI (exit code, stdout, stderr, files written) or, with `--http`, a server's answers to every request. `app front-door` scaffolds `go/app`, a Go binary that owns the entry point and hands everything not ported yet to the original. `app wire` moves units over one at a time, `app replay` must stay at 100% while the fallback rate drops to zero, and `app lift` leaves a pure Go app.
+
+**Side effects count.** A port that forgets to send the webhook or the email must fail. `app record --effects http,smtp` (or `--effect-env WEBHOOK_URL=http-url`) points the app at local stand-ins that record every outgoing call and mail, and `--db-dump "sqlite3 app.db .dump"` records the database after each request; replay checks the port does the same.
+
+**What `app lift` waits for.** `go-anything obligations <repo>` lists what the original offers (exports, commands, flags, routes, environment variables, the places it fails on purpose), and `--evidence` links each item to the recorded cases that exercise it. `obligations --check` says what still blocks `app lift`: an item no case exercises, a family nobody attested, an expected file with a `...` line, a fallback the front door took that no case explains. Only exports can be listed in full; the rest is what the detectors recognise, and a person attests it (`obligations attest`) or waives an item with a reason (`obligations waive`); each decision writes an ADR. The MCP server offers `obligations`, `obligations_check` and `obligations_fallbacks`; the first two only read, the third writes only when given `write` or `inputs`, and none of them waives, attests or binds a case to an obligation: deciding is left to you. A port made with an earlier release stops at its next `app lift` until `obligations <repo> --check` lists nothing.
+
+**The original keeps changing?** `app drift` replays the original against its recording and lists what now answers differently, and the [GitHub Action](docs/install.md#planned) (planned) runs `gate` on every push.
+
+**You make the calls.** When you correct the port's behavior, `rules --add "<rule>"` keeps it, and every later agent prompt includes it. Everything go-anything generates lives in `<repo>/go/`; `enable` edits the original's files with one removable block, and `setup` writes your agents' config.
+
+**Report or migrate, you pick.** `analyze` and `profile` only report: a ranked plan of what to port, and what is hot under a real workload. They are plain commands, so the report costs no tokens. `go` migrates one unit: it bridges the hottest function, records it, hands the port to your agent, then builds, diffs and gates it, and switches it on only when everything matches. It needs `profile`, so it runs for TS/JS, Python, Rust, Ruby and Java; it switches on in place for TS/JS and Python (`disable` switches it back off), and for the others it stops after `gate` and `bench`. PowerShell units go through `bridge`, `record`, `diff`, `gate` and `enable` by hand: `profile` does not run PowerShell.
+
+**How long a run takes.** One `go` run ports one unit, with at most `--rounds` agent turns (3 by default): one for the port, then one per failing diff or gate. A whole app is one run per unit, so you can stop after any of them.
+
+**Cheap model for the plan, strong model for the port.** The plan needs no model. For the port, pass any agent command: `go-anything go --agent "claude --model <model>" -- <workload>`.
+
+**Agents.** `go-anything setup` adds it to Claude Code, Codex, Cursor, Gemini CLI and OpenCode. Any other MCP client can run `go-anything mcp`. The workflow skill lives in [skills/go-anything](skills/go-anything/SKILL.md).
+
+## Languages
+
+| Language | Status | Checked on |
+| --- | --- | --- |
+| TypeScript/JavaScript | In progress | nothing yet |
+| Python | In progress | nothing yet |
+| Rust | Planned | nothing yet |
+| Ruby | Planned | nothing yet |
+| Java | Planned | nothing yet |
+| C | Planned | nothing yet |
+| C# | Planned | nothing yet |
+| PHP | Planned | nothing yet |
+| Kotlin | Planned | nothing yet |
+| PowerShell | Planned | nothing yet |
+| Swift | Planned | nothing yet |
+
+**Verified** means ported end to end on real code someone else wrote; **Tested** means covered by this repository's tests on fixtures. No language has reached either yet. Every run, with dates and how it was checked: [docs/STATUS.md](docs/STATUS.md).
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `go-anything go -- <workload>` | Profile, bridge the hottest function, record it, hand the port to your agent, gate it, switch it on |
+| `go-anything analyze <repo>` | Ranked migration plan: units, readiness, risks, dependencies |
+| `go-anything profile <repo> -- <workload>` | What is hot under a real workload, and what to port or batch |
+| `go-anything bridge <repo> <unit>` | Go port module with bindings for one unit, stubs in `port/port.go` |
+| `go-anything record <module>` | Record what the original returns, throws and prints (`--inputs`, `--from-tests`, `--pin-clock`) |
+| `go-anything diff <module>` | Replay every recorded case against the Go port |
+| `go-anything bench <module>` | Time the original and Go on the recorded cases, bridge included |
+| `go-anything fuzz <module>` | Fresh inputs through both sides: what the recording did not cover |
+| `go-anything gate <module>` | The definition of done |
+| `go-anything selftest` | Plant wrong ports in a scratch folder and check that `diff` and `gate` refuse each |
+| `go-anything enable` / `disable <module>` | Switch callers to Go, or back |
+| `go-anything report <module>` | `REPORT.md` and a card for a pull request |
+| `go-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Port a whole CLI or server |
+| `go-anything rules <repo> --add "<rule>"` | Behavior you corrected, kept by every later port |
+| `go-anything map <repo>` | Every unit, its port module, cases and last diff |
+| `go-anything log <repo>` | Every switch on or off, wire, lift and gate result, from `go/audit.jsonl` |
+| `go-anything setup` / `doctor` / `mcp` | Install for agents, check runtimes, MCP server |
+
+## License
+
+Licensed under either of [MIT](./LICENSE-MIT) or [Apache-2.0](./LICENSE-APACHE), at your option. go-anything is a Go port of rust-anything, © [Erkam Yaman](https://github.com/erkamyaman); see [NOTICE](NOTICE). The mascot, Gondalf the Gopher, is based on the Go gopher, designed by Renee French, and licensed under [CC BY 4.0](https://go.dev/blog/gopher). Ports and generated code in your repository are yours.
+
+Unless you explicitly state otherwise, any contribution you intentionally submit for inclusion in go-anything, as defined in the Apache-2.0 license, is dual licensed as above, without any additional terms or conditions.
