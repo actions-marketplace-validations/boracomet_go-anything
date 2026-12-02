@@ -1,0 +1,69 @@
+// Package port is a correct Go port of testdata/fixtures/port/batch/python/src/match/fuzzy.py.
+package port
+
+import (
+	"{{LIB}}/goany"
+
+	"errors"
+	"math/big"
+	"strings"
+	"unicode/utf8"
+)
+
+func Score(text string, query string) (float64, error) {
+	q := []rune(query)
+	if len(q) == 0 {
+		return 1.0, nil
+	}
+	t := []rune(text)
+	total, at, last := 0.0, 0, -2
+	for _, c := range q {
+		i := -1
+		for j := at; j < len(t); j++ {
+			if t[j] == c {
+				i = j
+				break
+			}
+		}
+		if i < 0 {
+			return 0.0, nil
+		}
+		if i == last+1 {
+			total += 2
+		} else {
+			total++
+		}
+		last, at = i, i+1
+	}
+	return total / float64(2*len(q)), nil
+}
+
+func Slug(text string, sep string) (string, error) {
+	var b strings.Builder
+	for _, r := range text {
+		switch {
+		case r >= 'a' && r <= 'z' || r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case r >= 'A' && r <= 'Z':
+			b.WriteRune(r + 'a' - 'A')
+		default:
+			b.WriteByte(' ')
+		}
+	}
+	return strings.Join(strings.Fields(b.String()), sep), nil
+}
+
+func LongEnough(text string, n int64) (bool, error) {
+	return int64(utf8.RuneCountInString(text)) >= n, nil
+}
+
+func Pages(total int64, perPage int64) (int64, error) {
+	if perPage <= 0 {
+		return 0, errors.New("ValueError: per_page must be positive")
+	}
+	n := new(big.Int).Neg(big.NewInt(total))
+	q := new(big.Int).Div(n, big.NewInt(perPage)) // Euclidean: floor for a positive divisor
+	return new(big.Int).Neg(q).Int64(), nil
+}
+
+func Echo(value goany.Value) (goany.Value, error) { return value, nil }

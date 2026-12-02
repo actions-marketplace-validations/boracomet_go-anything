@@ -90,11 +90,14 @@ koffi), which keeps the original's names, parameters, defaults and exception cla
 	f.BoolVar(&opts.Force, "force", false, "write the generated files of an existing port module again (port/port.go is kept)")
 	f.StringVar(&exports, "exports", "", `read the unit's exports from this JSON file instead of the language plugin: {"files", "exports", "classes", "kept"}`)
 	f.StringArrayVar(&opts.Keep, "keep", nil, "keep an export in the original: `name` or `name: reason` (repeatable)")
+	f.StringArrayVar(&opts.Batch, "batch", nil, "add a batch class: `function:param` runs function over many param values kept in Go, on all cores (repeatable)")
+	f.StringArrayVar(&opts.AsJSON, "as-json", nil, "bridge a type parameter as JSON values (`T`) when the app only fills it with data, instead of keeping the generic export in the original (repeatable)")
 	return cmd
 }
 
 func refreshCmd() *cobra.Command {
-	return &cobra.Command{
+	var batches []string
+	cmd := &cobra.Command{
 		Use:   "refresh [module]",
 		Short: "Regenerate the cgo side and the wrapper from the signatures in port/port.go",
 		Long: `refresh reads the signatures in port/port.go and regenerates main.go, wire.go, goany/ and the
@@ -104,7 +107,7 @@ written back to the caller's object, a last parameter stdout *strings.Builder pr
 caller, and a changed type is read back into the manifest. port/port.go is never written.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			r, err := bridge.Refresh(moduleArg(args))
+			r, err := bridge.AddBatches(moduleArg(args), batches)
 			if err != nil {
 				return err
 			}
@@ -116,6 +119,8 @@ caller, and a changed type is read back into the manifest. port/port.go is never
 			return nil
 		},
 	}
+	cmd.Flags().StringArrayVar(&batches, "batch", nil, "add a batch class: `function:param` runs function over many param values kept in Go, on all cores (repeatable)")
+	return cmd
 }
 
 func buildCmd() *cobra.Command {

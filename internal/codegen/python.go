@@ -125,6 +125,19 @@ func PythonInit(m *core.Manifest, root string) ([]byte, error) {
 		fmt.Fprintf(&b, "%s: %s, ", pyStr(n), pyStr(kept[n]))
 	}
 	b.WriteString("}\n")
+	table, err := WireTableText(m)
+	if err != nil {
+		return nil, err
+	}
+	b.WriteString(pyWireRuntime(table))
+	wired, err := WiredFuncs(m)
+	if err != nil {
+		return nil, err
+	}
+	wiredIndex := map[string]int{}
+	for i, f := range wired {
+		wiredIndex[f.Export.Name] = i
+	}
 	var all []string
 	for _, f := range funcs {
 		e := f.Export
@@ -134,8 +147,17 @@ func PythonInit(m *core.Manifest, root string) ([]byte, error) {
 		if e.IsAsync {
 			def = "async def"
 		}
-		fmt.Fprintf(&b, "\n\n%s %s(%s):\n    \"\"\"Go port of `%s` (%s:%d).\"\"\"\n    return _call(%s, (%s), (%s))\n",
-			def, e.Name, strings.Join(sig, ", "), e.Name, e.File, e.Line, pyStr(e.Name), args, strings.Join(changed, ""))
+		body := pyFuncBody(&b, m, f, wiredIndex, args, strings.Join(changed, ""))
+		fmt.Fprintf(&b, "\n\n%s %s(%s):\n    \"\"\"Go port of `%s` (%s:%d).\"\"\"\n%s",
+			def, e.Name, strings.Join(sig, ", "), e.Name, e.File, e.Line, body)
+	}
+	plans, err := PlanBatches(m)
+	if err != nil {
+		return nil, err
+	}
+	pyBatches(&b, plans)
+	for _, p := range plans {
+		all = append(all, p.Class)
 	}
 	classes, err := PlanClasses(m)
 	if err != nil {

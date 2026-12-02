@@ -1,0 +1,46 @@
+
+// ScoreIndex prepares the items of ScoreBatch once: each as its characters.
+type ScoreIndex struct{ items [][]rune }
+
+func NewScoreIndex(items []string) *ScoreIndex {
+	x := &ScoreIndex{items: make([][]rune, len(items))}
+	for i, s := range items {
+		x.items[i] = []rune(s)
+	}
+	return x
+}
+
+func (x *ScoreIndex) Run(query string) ([]float64, error) {
+	q := []rune(query)
+	out := make([]float64, len(x.items))
+	for k, t := range x.items {
+		if len(q) == 0 {
+			out[k] = 1{{EMPTY}}
+			continue
+		}
+		total, at, last, missing := 0.0, 0, -2, false
+		for _, c := range q {
+			i := -1
+			for j := at; j < len(t); j++ {
+				if t[j] == c {
+					i = j
+					break
+				}
+			}
+			if i < 0 {
+				missing = true
+				break
+			}
+			if i == last+1 {
+				total += 2
+			} else {
+				total++
+			}
+			last, at = i, i+1
+		}
+		if !missing {
+			out[k] = total / float64(2*len(q))
+		}
+	}
+	return out, nil
+}

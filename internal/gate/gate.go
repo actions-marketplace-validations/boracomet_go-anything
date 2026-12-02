@@ -218,6 +218,7 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 		rep, derr = h.Diff(ctx, moduleDir, core.DiffOptions{NodeArgs: opts.NodeArgs})
 		b := behaviorCheck(moduleDir, rep, derr)
 		add(b)
+		addIf(batchCheck(ctx, moduleDir, m, cases, opts))
 		if derr == nil {
 			out.cases(rep)
 			if rep.Legacy > 0 {

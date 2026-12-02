@@ -151,7 +151,7 @@ func TestScaffoldRefusals(t *testing.T) {
 		ux   *core.UnitExports
 		want string
 	}{
-		{Options{Root: root, Unit: "m.py", Keep: []string{"nope"}}, exports(), "no function or class by that name"},
+		{Options{Root: root, Unit: "m.py", Keep: []string{"nope"}}, exports(), "--keep `nope` is not an export of `m.py` (exports: "},
 		{Options{Root: root, Unit: "m.py"}, &core.UnitExports{Exports: []core.Export{{Name: "g", IsGenerator: true}}}, "no function or class that can cross"},
 		{Options{Root: root, Unit: "m.py"}, &core.UnitExports{Exports: []core.Export{{Name: "Stack"}}, Classes: []core.Class{{Name: "Stack"}}}, "exported twice"},
 		{Options{Root: root, Unit: "m.py"}, &core.UnitExports{Exports: []core.Export{{Name: "new_stack"}}, Classes: []core.Class{{Name: "Stack"}}}, "Go name NewStack"},
