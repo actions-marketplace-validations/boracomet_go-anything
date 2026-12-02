@@ -32,7 +32,7 @@ func Task(root, moduleDir string, p *Pick, command []string) string {
 		batch = fmt.Sprintf("\n`profile` advises batching it (`%s`): many items kept in Go, one call. Batches are not built in %s yet, so the port module bridges the function alone; port it as it is.\n", *p.Batch, core.Name)
 	}
 	return fmt.Sprintf("# Port `%[1]s` to Go\n\n"+
-		"`%[1]s` (`%[2]s:%[3]d`) took %[4].0f%% of `%[5]s`. Port it, and only it, in `%[6]s` of this "+
+		"`%[1]s` (`%[2]s:%[3]d`) took %.0[4]f%% of `%[5]s`. Port it, and only it, in `%[6]s` of this "+
 		"port module (%[7]s). The cgo side (`main.go`, `wire.go`, `goany/`), the wrapper the original's "+
 		"callers load, the recorded cases and `%[8]s` are generated: leave them as they are.\n%[9]s\n"+
 		"## Rules\n\n"+

@@ -275,7 +275,8 @@ func TestWithoutAnAgentTheTaskIsWrittenAndASecondRunAfterAHandPortFinishes(t *te
 		t.Fatalf("%+v\n%s", out, progress)
 	}
 	task := read(t, out.Task)
-	if !strings.Contains(task, "# Port `count_primes` to Go") || !strings.Contains(task, "primes.py:4") {
+	if !strings.Contains(task, "# Port `count_primes` to Go") || !strings.Contains(task, "primes.py:4") ||
+		!strings.Contains(task, "% of `python3 app.py`") || strings.Contains(task, "%!") {
 		t.Errorf("%s", task)
 	}
 	cases := read(t, filepath.Join(out.ModuleDir, core.CasesFile))
