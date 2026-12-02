@@ -10,7 +10,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	toml "github.com/pelletier/go-toml/v2"
@@ -92,6 +91,8 @@ type ReplayOutcome struct {
 	Fallback *Fallback `json:"fallback"`
 	Report   string    `json:"report"`
 	Groups   []Group   `json:"groups,omitempty"`
+	// Notes are said on standard error: a legacy recording, read the way it always was.
+	Notes []string `json:"notes,omitempty"`
 }
 
 type expectKind int
@@ -434,8 +435,6 @@ func check(n *Normalizers, command []string, repo string, sp *spec, timeout time
 	return problems, run.fallback, nil
 }
 
-var legacyNoted sync.Once
-
 // Replay runs a build against the recorded cases, writes the report, and says what differs.
 func Replay(opts ReplayOptions) (*ReplayOutcome, error) {
 	out, err := replayCases(opts)
@@ -591,16 +590,13 @@ func replayCases(opts ReplayOptions) (*ReplayOutcome, error) {
 			legacy++
 		}
 	}
+	var notes []string
 	switch {
 	case len(config.Recorded) == 0:
 	case meta == nil:
-		legacyNoted.Do(func() {
-			fmt.Fprintf(os.Stderr, "note: legacy recording: it has no %s, so edited, skipped or removed cases cannot be told from the recording and `[..]` / `...` lines are read as wildcards. Record again to fix both.\n", MetaFile)
-		})
+		notes = append(notes, fmt.Sprintf("note: legacy recording: it has no %s, so edited, skipped or removed cases cannot be told from the recording and `[..]` / `...` lines are read as wildcards. Record again to fix both.", MetaFile))
 	case legacy > 0:
-		legacyNoted.Do(func() {
-			fmt.Fprintf(os.Stderr, "note: %d cases are not in %s (written by hand or by an older recording); their `[..]` and `...` lines are read as wildcards.\n", legacy, MetaFile)
-		})
+		notes = append(notes, fmt.Sprintf("note: %d cases are not in %s (written by hand or by an older recording); their `[..]` and `...` lines are read as wildcards.", legacy, MetaFile))
 	}
 	type result struct {
 		problems []Problem
@@ -621,7 +617,7 @@ func replayCases(opts ReplayOptions) (*ReplayOutcome, error) {
 		p, fb, err := check(norm, command, repo, s, timeout, base, entry, recordedCase)
 		return result{p, fb, err}
 	})
-	out := &ReplayOutcome{Build: command, Failures: []Failure{}, Report: filepath.Join(dir, ReportFile)}
+	out := &ReplayOutcome{Build: command, Failures: []Failure{}, Report: filepath.Join(dir, ReportFile), Notes: notes}
 	reported := false
 	var fellBack []string
 	for i, s := range specs {

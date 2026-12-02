@@ -237,6 +237,9 @@ func appReplayCmd() *cobra.Command {
 				}
 			}
 			w := cmd.OutOrStdout()
+			for _, note := range out.Notes {
+				fmt.Fprintln(cmd.ErrOrStderr(), note)
+			}
 			if asJSON {
 				if err := printJSON(w, out); err != nil {
 					return err
