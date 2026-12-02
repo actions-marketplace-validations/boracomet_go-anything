@@ -123,7 +123,7 @@ func structured(t *testing.T, m map[string]any) map[string]any {
 	return s
 }
 
-var wantTools = []string{"analyze", "bridge", "refresh", "record", "build", "diff", "enable", "disable", "report",
+var wantTools = []string{"analyze", "bridge", "refresh", "record", "build", "diff", "profile", "go", "enable", "disable", "report",
 	"bench", "fuzz", "shadow", "map", "log", "rules", "gate", "selftest"}
 
 func TestInitializeAndToolList(t *testing.T) {
@@ -279,6 +279,16 @@ func TestCommandLineEncoding(t *testing.T) {
 		if _, err := commandLine(tool, args); err == nil || !strings.Contains(err.Error(), "`test_command` must be an array") {
 			t.Errorf("%s: %v", bad, err)
 		}
+	}
+	// `go` and `profile` take their workload after `--` with no option before it.
+	goTool, _ := s.tool("go")
+	args, _ = parseArguments(json.RawMessage(`{"root":".","command":["python3","app.py"],"agent":"claude","rounds":2}`))
+	got, err = commandLine(goTool, args)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want = "go --agent=claude --rounds=2 --json . -- python3 app.py"; strings.Join(got, " ") != want {
+		t.Fatalf("\n got %s\nwant %s", strings.Join(got, " "), want)
 	}
 	gate, _ := s.tool("gate")
 	args, _ = parseArguments(json.RawMessage(`{"module":"m","held_out_seed":18446744073709551615}`))

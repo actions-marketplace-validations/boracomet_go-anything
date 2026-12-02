@@ -223,7 +223,11 @@ func commandLine(tool spec.Tool, args map[string]any) ([]string, error) {
 				return nil, err
 			}
 			if len(words) > 0 {
-				argv = append(argv, "--"+p.Flag)
+				// An option that takes the words switches on with them (`record --from-tests -- jest`);
+				// without one, the words are the command's own (`go . -- python3 app.py`).
+				if p.Flag != "" {
+					argv = append(argv, "--"+p.Flag)
+				}
 				rest = words
 			}
 			hasRest = true

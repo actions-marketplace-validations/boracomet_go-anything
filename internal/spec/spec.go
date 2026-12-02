@@ -45,6 +45,7 @@ type Param struct {
 	Min int
 	// Rest arguments are an array of words that go after `--` on the command line, with the
 	// option named by Flag switched on: the test command of `record --from-tests -- npx jest`.
+	// With no Flag the words are the command's own: the workload of `go [root] -- python3 app.py`.
 	Rest bool
 }
 
@@ -121,8 +122,6 @@ type Pending struct {
 // NotOffered lists every tool of rust-anything 5.1.1's server that go-anything does not offer
 // yet. [Tools] and NotOffered together name all 31 of them.
 var NotOffered = []Pending{
-	{"profile", "profile", "M3", "src/profile.rs"},
-	{"go", "go", "M3", "src/go.rs"},
 	{"package", "package", "M6", "src/package.rs"},
 	{"app_record", "app record", "M4", "src/app.rs"},
 	{"app_replay", "app replay", "M4", "src/app.rs"},
@@ -260,6 +259,52 @@ func Tools() []Tool {
 				Param{Name: "redact", Kind: Boolean, Flag: "redact",
 					Description: "Mismatches as shapes only: where they differ, types, lengths and hashes, never values or arguments; safe to paste into an issue or hand to another agent."},
 			)...),
+		},
+		{
+			Name: "profile", Title: "Profile a workload", Command: []string{"profile"}, JSON: true,
+			Hints: Hints{ReadOnly: true, OpenWorld: true},
+			Description: "Run a real workload (a command: a node or python3 script) under the language's profiler and rank " +
+				"the repository's hot functions by inclusive time, with their callers, call counts and advice: what to port " +
+				"together, which loops to batch, what is already compiled, and the time spent waiting on child processes, " +
+				"which porting does not shorten. Profile before porting: leaf functions called one at a time are slower in " +
+				"Go once each call crosses the bridge.",
+			Params: []Param{
+				{Name: "root", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
+				{Name: "command", Kind: Strings, Required: true, Rest: true,
+					Description: `The workload, run in root: ["node", "bench.mjs"] or ["python3", "bench.py"].`},
+				{Name: "lang", Kind: String, Flag: "lang", Enum: []string{"python", "ts"},
+					Description: "Source language; detected from the repository when omitted."},
+			},
+		},
+		{
+			Name: "go", Title: "Run the hot-path loop", Command: []string{"go"}, JSON: true,
+			Hints:   Hints{OpenWorld: true},
+			CLIOnly: []string{"root"},
+			Description: "The hot-path loop in one call: profile the workload, pick the top portable function (the outermost " +
+				"loop), bridge it into `<root>/go/<function>-go`, record generated cases plus the calls the workload makes, " +
+				"write TASK.md, hand the port to `agent` (claude, codex, or a command reading the prompt on stdin), then build, " +
+				"diff and gate, and switch the unit on with `enable` only when every case matches, gate passes and `bench` " +
+				"shows it is not slower as its callers call it. Without `agent` it stops at `waiting_for_port`: port " +
+				"port/port.go as TASK.md says and call go again; finished steps are kept. Returns the stage " +
+				"(waiting_for_port, thin, mismatch, gate_failed, slower, on, passed), where `thin` means too few recorded " +
+				"cases to trust a port against and cases accepted through known-diffs.jsonl stop it at mismatch, the speedup, " +
+				"the pick, the steps and what to do next. TASK.md includes the repository's port rules (`rules`).",
+			Params: []Param{
+				{Name: "root", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
+				{Name: "command", Kind: Strings, Required: true, Rest: true,
+					Description: `The workload, run in root: ["python3", "app.py"].`},
+				{Name: "agent", Kind: String, Flag: "agent",
+					Description: "claude, codex, or a command that reads a prompt on stdin. Omit to port it yourself."},
+				{Name: "function", Kind: String, Flag: "function", Description: "Port this hot function instead of the profile's pick."},
+				{Name: "lang", Kind: String, Flag: "lang", Enum: []string{"python", "ts"},
+					Description: "Source language; detected from the repository when omitted."},
+				{Name: "count", Kind: Integer, Flag: "count",
+					Description: "Generated cases per function (default 200); fewer come out for untyped parameters, and the outcome says how many were generated and how many captured."},
+				{Name: "rounds", Kind: Integer, Flag: "rounds", Min: 1,
+					Description: "Agent turns: the port, then one per failing diff or gate (default 3). Needs agent."},
+				{Name: "min_cases", Kind: Integer, Flag: "min-cases",
+					Description: "Recorded cases that did not throw in the original, at least, before the port goes to the agent or is switched on (default 20); the stage is `thin` below it."},
+			},
 		},
 		{
 			Name: "enable", Title: "Switch a unit on", Command: []string{"enable"}, JSON: true,

@@ -9,8 +9,8 @@ go-anything gives you ground truth; you write the Go. Port one unit at a time, a
 port done only when `gate` passes. A recording of the original's behavior is the proof, not your
 tests.
 
-Whole apps (the `app` commands and `obligations`), `profile`, `go`, `package` and the other source
-languages arrive in later milestones. This skill covers the unit loop for Python and
+Whole apps (the `app` commands and `obligations`), `package` and the other source languages arrive
+in later milestones. This skill covers the unit loop for Python and
 TypeScript/JavaScript functions and classes, and the commands that surround it.
 
 **Check the status first.** Read `docs/STATUS.md` in the go-anything repository before you rely on a
@@ -37,11 +37,12 @@ needed only for the language you port. When a step fails because a tool is missi
 ## MCP
 
 `go-anything mcp` serves the steps below as MCP tools of the same names: `analyze`, `bridge`,
-`refresh`, `record`, `build`, `diff`, `enable`, `disable`, `report`, `bench`, `fuzz`, `shadow`,
-`gate`, `selftest`, `map`, `log` and `rules`. A tool's arguments are the CLI's flags with
-underscores (`float_tolerance` for `--float-tolerance`). The path argument of a per-module tool is
-called `module`; it is `root` for `analyze`, `bridge` and `rules` (`bridge` also takes `unit`), and
-`repo` for `map` and `log`. The verdict tools, `gate` and `diff`, answer with an error result when
+`refresh`, `record`, `build`, `diff`, `profile`, `go`, `enable`, `disable`, `report`, `bench`,
+`fuzz`, `shadow`, `gate`, `selftest`, `map`, `log` and `rules`. A tool's arguments are the CLI's
+flags with underscores (`float_tolerance` for `--float-tolerance`). The path argument of a
+per-module tool is called `module`; it is `root` for `analyze`, `bridge`, `rules`, `profile` and
+`go` (`bridge` also takes `unit`; `profile` and `go` take the workload as `command`, the words after
+`--`), and `repo` for `map` and `log`. The verdict tools, `gate` and `diff`, answer with an error result when
 the verdict says no. `go-anything setup` registers the server and this skill with Claude Code,
 Codex, Cursor, Gemini CLI and OpenCode; restart the agent afterwards. If the MCP tools are not
 available, use the CLI.
@@ -52,6 +53,24 @@ Before you write any code, run `go-anything rules <repo>` and follow every rule 
 the user already corrected in an earlier unit. Each time the user corrects how the port behaves,
 add it right away with `go-anything rules <repo> --add "<the rule, in one sentence>"`, so the next
 unit and the next agent keep it. The rules are kept in `go/RULES.md`.
+
+## The hot path in one command
+
+When the user wants a program faster rather than a whole migration, start from a real workload:
+
+```sh
+go-anything profile <repo> -- python3 app.py          # hot functions, their callers, loops to batch
+go-anything go <repo> --agent claude -- python3 app.py
+```
+
+`go` profiles the workload, bridges the outermost portable hot function into
+`<repo>/go/<function>-go`, records it with the calls the workload makes, writes `TASK.md`, hands the
+port to `--agent` for up to `--rounds` turns, then builds, diffs, gates and benches it, and switches
+it on only when every case matches, gate passes and the port is not slower as its callers call it.
+Without `--agent` it stops at `waiting_for_port`: port `port/port.go` as `TASK.md` says and run the
+same command again; finished steps are kept. When it stops at `slower`, read its sentence about
+where the speed is before porting anything else. `go` asks no approval of a plan: use it when the
+user asked for this one function, and the plan below for anything larger.
 
 ## 1. Plan, then stop
 

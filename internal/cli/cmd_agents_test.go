@@ -126,7 +126,11 @@ func TestEveryToolArgumentHasACommandLineOptionAndBack(t *testing.T) {
 			if p.Rest {
 				// The words after `--`, with the option that takes them: `[-- test command]` in
 				// the usage line and --from-tests among the options.
+				// Without an option, the words are the command's own: `go [root] -- <workload>`.
 				positional++
+				if p.Flag == "" {
+					continue
+				}
 				if cmd.Flags().Lookup(p.Flag) == nil {
 					t.Errorf("%s: argument `%s` has no option --%s in `%s`", tool.Name, p.Name, p.Flag, strings.Join(tool.Command, " "))
 				}
