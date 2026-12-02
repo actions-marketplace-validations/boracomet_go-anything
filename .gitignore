@@ -1,0 +1,8 @@
+.ref/
+/go-anything
+/dist/
+*.dylib
+*.so
+*.dll
+*.test
+.DS_Store

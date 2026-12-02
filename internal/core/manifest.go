@@ -1,0 +1,171 @@
+package core
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+)
+
+// Lang is a source language: the one the original is written in. The target is always Go.
+type Lang string
+
+const (
+	LangTS         Lang = "ts" // TypeScript and JavaScript
+	LangPython     Lang = "python"
+	LangRuby       Lang = "ruby"
+	LangJava       Lang = "java"
+	LangC          Lang = "c"
+	LangPHP        Lang = "php"
+	LangCSharp     Lang = "csharp"
+	LangKotlin     Lang = "kotlin"
+	LangPowerShell Lang = "powershell"
+	LangSwift      Lang = "swift"
+	LangRust       Lang = "rust" // where rust-anything has Go as a source, go-anything has Rust
+)
+
+// DisplayName is the language as documentation writes it.
+func (l Lang) DisplayName() string {
+	switch l {
+	case LangTS:
+		return "TypeScript/JavaScript"
+	case LangPython:
+		return "Python"
+	case LangRuby:
+		return "Ruby"
+	case LangJava:
+		return "Java"
+	case LangC:
+		return "C"
+	case LangPHP:
+		return "PHP"
+	case LangCSharp:
+		return "C#"
+	case LangKotlin:
+		return "Kotlin"
+	case LangPowerShell:
+		return "PowerShell"
+	case LangSwift:
+		return "Swift"
+	case LangRust:
+		return "Rust"
+	}
+	return string(l)
+}
+
+// BridgeKind is how the original's runtime loads the Go port.
+type BridgeKind string
+
+const (
+	// BridgeCShared is a C shared library (`-buildmode=c-shared`) loaded through the source
+	// language's FFI: ctypes in Python, koffi in Node, Fiddle in Ruby. The default everywhere.
+	BridgeCShared BridgeKind = "cshared"
+	// BridgeWasm is a WASI module (`GOOS=wasip1 GOARCH=wasm`) for portable TS/JS units, where
+	// rust-anything uses wasm-bindgen. Planned, not in the first milestone.
+	BridgeWasm BridgeKind = "wasm"
+)
+
+// Param is one parameter of an export. Types are written in the TS-like dialect every language
+// plugin maps into (`string`, `number`, `int`, `boolean`, `T[]`, `Record<string, T>`,
+// `T | undefined`, object literals), as in rust-anything: the planner, the generators and the
+// stubs all read one dialect whatever the source language is.
+type Param struct {
+	Name        string `json:"name"`
+	TSType      string `json:"ts_type"`
+	Optional    bool   `json:"optional"`
+	Rest        bool   `json:"rest"`
+	Default     string `json:"default,omitempty"`      // the default as the source spells it
+	KeywordOnly bool   `json:"keyword_only,omitempty"` // Python and Ruby
+}
+
+// Export is a function of the unit that crosses the bridge.
+type Export struct {
+	Name           string   `json:"name"`
+	File           string   `json:"file"` // relative to Manifest.Root
+	Line           int      `json:"line"`
+	Params         []Param  `json:"params"`
+	Returns        string   `json:"returns"`
+	IsAsync        bool     `json:"is_async"`
+	IsGenerator    bool     `json:"is_generator"`
+	TypeParams     []string `json:"type_params"`
+	UsesInstanceof bool     `json:"uses_instanceof"`
+}
+
+// Class is a class of the unit whose objects live in Go once ported.
+type Class struct {
+	Name        string   `json:"name"`
+	File        string   `json:"file"`
+	Line        int      `json:"line"`
+	Constructor []Param  `json:"constructor"`
+	Methods     []Export `json:"methods"`
+	Blocker     *string  `json:"blocker"` // why the class stays in the original, when it does
+}
+
+// Kept is an export that stays in the original, with the reason `bridge` gives for it
+// (rust-anything's `js_only`).
+type Kept struct {
+	Name   string `json:"name"`
+	File   string `json:"file"`
+	Line   int    `json:"line"`
+	Reason string `json:"reason"`
+}
+
+// Batch is a `--batch function:param` class: many `param` values kept in Go, one call.
+type Batch struct {
+	Function string `json:"function"`
+	Param    string `json:"param"`
+}
+
+// Manifest is go-anything.json, written by `bridge` and read by every later step.
+type Manifest struct {
+	Schema     string     `json:"schema"`
+	Root       string     `json:"root"` // the original's repository, relative to the port module
+	Unit       string     `json:"unit"` // unit id from `analyze`, or a source file
+	Language   Lang       `json:"language"`
+	Kind       BridgeKind `json:"kind"`
+	ModuleName string     `json:"module_name"` // e.g. `textkit-go`
+	Exports    []Export   `json:"exports"`
+	Classes    []Class    `json:"classes"`
+	Kept       []Kept     `json:"kept"`
+	Batches    []Batch    `json:"batches"`
+
+	// Saved comparison settings, set by `record` and read by `diff` and `gate`.
+	FloatTolerance float64 `json:"float_tolerance,omitempty"`
+	IgnoreKeyOrder bool    `json:"ignore_key_order,omitempty"`
+	Messages       bool    `json:"messages,omitempty"` // compare error messages, not only classes
+	PinClock       bool    `json:"pin_clock,omitempty"`
+}
+
+// ReadManifest loads go-anything.json from a port module.
+func ReadManifest(moduleDir string) (*Manifest, error) {
+	path := filepath.Join(moduleDir, ManifestFile)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("%s is not a port module made by `%s bridge`: %w", moduleDir, Name, err)
+	}
+	var m Manifest
+	if err := json.Unmarshal(data, &m); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	if m.Schema != ManifestSchema {
+		return nil, fmt.Errorf("%s: schema %q, this %s reads %q", path, m.Schema, Name, ManifestSchema)
+	}
+	return &m, nil
+}
+
+// Write saves the manifest into a port module, indented, with a trailing newline.
+func (m *Manifest) Write(moduleDir string) error {
+	if m.Schema == "" {
+		m.Schema = ManifestSchema
+	}
+	data, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(moduleDir, ManifestFile), append(data, '\n'), 0o644)
+}
+
+// OriginalRoot is the original's repository as an absolute path.
+func (m *Manifest) OriginalRoot(moduleDir string) (string, error) {
+	return filepath.Abs(filepath.Join(moduleDir, m.Root))
+}

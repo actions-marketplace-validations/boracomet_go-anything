@@ -1,0 +1,9 @@
+go-anything
+Copyright (c) 2026 the go-anything contributors
+
+This work is a port to Go of rust-anything (https://github.com/erkamyaman/rust-anything),
+Copyright (c) 2026 Erkam Yaman, licensed under MIT OR Apache-2.0. Its design, command set, file
+formats, checks and much of its documentation's substance come from that project.
+
+go-anything is a separate project. It is not affiliated with, sponsored by or endorsed by
+rust-anything or its author.
