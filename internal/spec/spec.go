@@ -1,0 +1,421 @@
+// Package spec is the one description of the commands an agent can run: the MCP server builds its
+// tools from it, `setup` and the skill are checked against it, and the tests that keep the three
+// doors (the command line, the tools and the skill) in agreement read it.
+//
+// rust-anything keeps this knowledge in two places, a hand-written JSON schema per tool inside
+// `mcp.rs` and a test that compares it with `--help` (`tests/tools.rs`). Here the table is data,
+// so the server cannot offer a tool the table does not describe, and the agreement tests can say
+// which side is missing.
+//
+// rust-anything's own `spec.rs` is the "new app, spec first" workflow (`new`, `spec approve`,
+// `spec check`). It needs whole-app replay, which is milestone M4, and is not ported here:
+// its `new` and `spec_check` tools are in [NotOffered].
+package spec
+
+// Kind is the JSON type of one tool argument.
+type Kind string
+
+const (
+	String  Kind = "string"
+	Integer Kind = "integer"
+	Number  Kind = "number"
+	Boolean Kind = "boolean"
+	Strings Kind = "strings" // an array of strings
+)
+
+// Param is one argument of a tool, and the command line option or argument it stands for.
+type Param struct {
+	// Name is the argument's name in the tool, in snake_case.
+	Name string
+	Kind Kind
+	// Description is what an agent reads about the argument.
+	Description string
+	// Enum lists the only values a string argument takes.
+	Enum []string
+	// Required arguments must be given; the command line may default them.
+	Required bool
+	// Pos is the 1-based place of a positional argument of the command, 0 for an option.
+	Pos int
+	// Flag is the option's long name without dashes ("node-arg" for the argument node_args).
+	Flag string
+	// Negatable options have a `--no-<flag>` twin: false is sent as that, so a tool can save the
+	// opposite of an earlier true.
+	Negatable bool
+	// Min is the smallest value of an integer argument; 0 when not set.
+	Min int
+}
+
+// Hints say how a tool behaves, as the MCP tool annotations do.
+type Hints struct {
+	ReadOnly    bool
+	Destructive bool
+	Idempotent  bool
+	// OpenWorld tools run the original's code or other programs.
+	OpenWorld bool
+}
+
+// Tool is one step as an MCP tool, and the command it runs.
+type Tool struct {
+	Name        string
+	Title       string
+	Description string
+	// Command is the command line path, without the program name: {"gate"}.
+	Command []string
+	Hints   Hints
+	Params  []Param
+	// JSON tools run with `--json` and answer with what the command printed.
+	JSON bool
+	// CLIOnly lists the options of the command no argument stands for: the terminal needs them
+	// (where output goes, how it is printed) and a tool does not.
+	CLIOnly []string
+}
+
+// Required lists the names of the arguments a call must give.
+func (t Tool) Required() []string {
+	var names []string
+	for _, p := range t.Params {
+		if p.Required {
+			names = append(names, p.Name)
+		}
+	}
+	return names
+}
+
+// Param finds an argument by name.
+func (t Tool) Param(name string) (Param, bool) {
+	for _, p := range t.Params {
+		if p.Name == name {
+			return p, true
+		}
+	}
+	return Param{}, false
+}
+
+// Offered says whether a tool of this name is in the table.
+func Offered(name string) bool {
+	for _, t := range Tools() {
+		if t.Name == name {
+			return true
+		}
+	}
+	return false
+}
+
+// Pending is a tool of rust-anything's server that this build does not offer yet, because the
+// command behind it is a later milestone. Adding one later is: write its entry in [Tools] and
+// delete its row here; the agreement tests fail until both are done.
+type Pending struct {
+	// Tool is the name of the tool in rust-anything's `tools/list`.
+	Tool string
+	// Command is the go-anything command it will run.
+	Command string
+	// Milestone is the PLAN.md milestone that builds the command.
+	Milestone string
+	// Reference is the rust-anything source the tool comes from.
+	Reference string
+}
+
+// NotOffered lists every tool of rust-anything 5.1.1's server that go-anything does not offer
+// yet. [Tools] and NotOffered together name all 31 of them.
+var NotOffered = []Pending{
+	{"profile", "profile", "M3", "src/profile.rs"},
+	{"go", "go", "M3", "src/go.rs"},
+	{"package", "package", "M6", "src/package.rs"},
+	{"app_record", "app record", "M4", "src/app.rs"},
+	{"app_replay", "app replay", "M4", "src/app.rs"},
+	{"app_front_door", "app front-door", "M4", "src/front_door.rs"},
+	{"app_wire", "app wire", "M4", "src/wire.rs"},
+	{"obligations", "obligations", "M4", "src/obligations/"},
+	{"obligations_check", "obligations --check", "M4", "src/obligations/"},
+	{"obligations_fallbacks", "obligations fallbacks", "M4", "src/obligations/"},
+	{"app_lift", "app lift", "M4", "src/lift.rs"},
+	{"app_drift", "app drift", "M4", "src/drift.rs"},
+	{"new", "new", "M4", "src/spec.rs"},
+	{"spec_check", "spec check", "M4", "src/spec.rs"},
+}
+
+// NoTool lists the commands that have no tool on purpose, as in rust-anything: a tool that sets
+// up the agent's own configuration, or reports on the machine, or clears build output is the
+// person's decision, not the agent's.
+var NoTool = []string{"setup", "mcp", "doctor", "clean", "help", "completion"}
+
+// moduleParam is the first argument of every tool that works on one port module.
+func moduleParam() Param {
+	return Param{Name: "module", Kind: String, Required: true, Pos: 1,
+		Description: "Folder of the port module (holds go-anything.json)."}
+}
+
+func nodeArgs() Param {
+	return Param{Name: "node_args", Kind: Strings, Flag: "node-arg",
+		Description: `Extra arguments for node, e.g. ["--import=tsx"].`}
+}
+
+func toleranceParams() []Param {
+	return []Param{
+		{Name: "float_tolerance", Kind: Number, Flag: "float-tolerance"},
+		{Name: "allow_large_tolerance", Kind: Boolean, Flag: "allow-large-tolerance",
+			Description: "Allow a float_tolerance above 1e-6."},
+	}
+}
+
+// Tools is every tool this build can offer, in the order `tools/list` gives them (rust-anything's
+// order, without the tools of [NotOffered]).
+func Tools() []Tool {
+	return []Tool{
+		{
+			Name: "analyze", Title: "Analyze repository", Command: []string{"analyze"}, JSON: true,
+			Hints:   Hints{ReadOnly: true, Idempotent: true},
+			CLIOnly: []string{"out"},
+			Description: "Map a repository (Python or TypeScript/JavaScript): units, port order (waves), readiness, " +
+				"risks with file:line, the bridge each unit needs, and where to start: the best first ports.",
+			Params: []Param{
+				{Name: "root", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
+				{Name: "lang", Kind: String, Flag: "lang", Enum: []string{"python", "ts"},
+					Description: "Source language; detected from the repository when omitted."},
+			},
+		},
+		{
+			Name: "bridge", Title: "Scaffold port module", Command: []string{"bridge"},
+			Description: "Write the port module of one unit, `<root>/go/<unit>-go/`: go.mod, go-anything.json, stubs to port in " +
+				"port/port.go, the generated cgo side (main.go, wire.go) and the wrapper the original's callers load " +
+				"(ctypes for Python, koffi for TypeScript/JavaScript). Never overwrites port/port.go. Read the " +
+				"repository's port rules (`rules`) before writing the port.",
+			Params: []Param{
+				{Name: "root", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
+				{Name: "unit", Kind: String, Required: true, Pos: 2,
+					Description: "Unit id from analyze, or a source file inside a unit to bridge on its own."},
+				{Name: "lang", Kind: String, Flag: "lang", Enum: []string{"python", "ts"},
+					Description: "Source language of the unit; detected when omitted."},
+				{Name: "out", Kind: String, Flag: "out", Description: "The port module's folder; defaults to `<root>/go/<unit>-go`."},
+				{Name: "name", Kind: String, Flag: "name", Description: "The module name; defaults to `<unit>-go`."},
+				{Name: "force", Kind: Boolean, Flag: "force",
+					Description: "Write the generated files of an existing port module again (port/port.go is kept)."},
+				{Name: "exports", Kind: String, Flag: "exports",
+					Description: `Read the unit's exports from this JSON file instead of the language plugin: {"files", "exports", "classes", "kept"}.`},
+				{Name: "keep", Kind: Strings, Flag: "keep",
+					Description: "Exports to keep in the original: `name` or `name: reason`."},
+			},
+		},
+		{
+			Name: "refresh", Title: "Regenerate bindings", Command: []string{"refresh"},
+			Hints: Hints{Idempotent: true},
+			Description: "Regenerate the port module's cgo side and its wrapper (the Python package or index.cjs) from the " +
+				"signatures in port/port.go, after changing them. A parameter the port now takes by pointer is changed in " +
+				"place and written back to the caller's object. Never touches port/port.go.",
+			Params: []Param{moduleParam()},
+		},
+		{
+			Name: "record", Title: "Record original behavior", Command: []string{"record"},
+			Hints: Hints{OpenWorld: true},
+			Description: "Run the original functions on generated edge-case inputs (non-ASCII, emoji, -0, NaN, ...) plus " +
+				"optional extra inputs, and save the results as cases.jsonl: the behavior the port must match.",
+			Params: append([]Param{
+				moduleParam(),
+				{Name: "cases", Kind: Integer, Flag: "cases", Description: "Generated cases per function (default 200)."},
+				{Name: "inputs", Kind: String, Flag: "inputs",
+					Description: `JSONL file of extra cases: {"fn": name, "args": [...]}, plus "kwargs": {...} for Python arguments passed by keyword.`},
+			}, append(withTolerance(
+				"Numeric code: floats match when they differ by at most this times the larger magnitude (absolute below 1), e.g. 1e-9. Saved with the port module for diff and gate; 0 removes it. Above 1e-6 needs allow_large_tolerance: it forgives differences that are not rounding.",
+			),
+				Param{Name: "ignore_key_order", Kind: Boolean, Flag: "ignore-key-order", Negatable: true,
+					Description: "Compare objects regardless of key order, now and in every later diff and gate; false saves the opposite."},
+				Param{Name: "messages", Kind: Boolean, Flag: "messages", Negatable: true,
+					Description: "Compare error messages as well as error classes, now and in every later diff and gate. Off by default: a thrown error matches on its class only. false saves the opposite."},
+				nodeArgs(),
+				Param{Name: "allow_dropped", Kind: Integer, Flag: "allow-dropped",
+					Description: "Let record leave out up to this many generated inputs it could not record (the original ended the run). Default 0: record fails and keeps the old recording. gate refuses a recording that dropped any."},
+			)...),
+		},
+		{
+			Name: "build", Title: "Build port module", Command: []string{"build"},
+			Hints: Hints{Idempotent: true, OpenWorld: true},
+			Description: "Build the port module's C shared library into build/ (go build -buildmode=c-shared), the one binary " +
+				"every source language loads.",
+			Params: []Param{moduleParam()},
+		},
+		{
+			Name: "diff", Title: "Diff port against recording", Command: []string{"diff"}, JSON: true,
+			Hints: Hints{Idempotent: true, OpenWorld: true},
+			Description: "Replay cases.jsonl against the built port, called as the original's callers call it, and list " +
+				"mismatches. `comparison` says what was loosened (float tolerance, key order, error messages) and `recording` " +
+				"whether the recording can be trusted (changed original, edited cases, no fingerprint, dropped cases); a " +
+				"failed verdict sets isError and `verdict: \"fail\"`.",
+			Params: append([]Param{
+				moduleParam(),
+				{Name: "ignore_key_order", Kind: Boolean, Flag: "ignore-key-order", Negatable: true,
+					Description: "Compare objects regardless of key order for this run; false compares key order whatever record saved."},
+			}, append(withTolerance(
+				"Floats match within this tolerance for this run (the one saved by record otherwise). Above 1e-6 needs allow_large_tolerance.",
+			),
+				nodeArgs(),
+				Param{Name: "redact", Kind: Boolean, Flag: "redact",
+					Description: "Mismatches as shapes only: where they differ, types, lengths and hashes, never values or arguments; safe to paste into an issue or hand to another agent."},
+			)...),
+		},
+		{
+			Name: "enable", Title: "Switch a unit on", Command: []string{"enable"}, JSON: true,
+			Hints: Hints{Destructive: true, Idempotent: true},
+			Description: "Switch a ported unit on (Python or TypeScript/JavaScript): one marked block in each original source " +
+				"file rebinds the unit's functions to the built Go module, for every caller, with no import changed. " +
+				"`GO_ANYTHING_MODE=old` or `GO_ANYTHING_UNIT_<NAME>=original` runs the original for one run. Refuses while " +
+				"recorded cases differ unless `force`, `partial`, or `only` names functions that match, and, as `gate` does, " +
+				"while the recording is stale, edited, empty or missing cases for an export; `force` goes past those too and " +
+				"says so in the result `notes` and the audit log.",
+			Params: []Param{
+				moduleParam(),
+				{Name: "only", Kind: Strings, Flag: "only", Description: "Switch on only these exported functions."},
+				{Name: "partial", Kind: Boolean, Flag: "partial",
+					Description: "Switch on only the functions whose recorded cases all match; leave the rest in the original."},
+				{Name: "force", Kind: Boolean, Flag: "force", Description: "Switch it on even when a check fails."},
+			},
+		},
+		{
+			Name: "disable", Title: "Switch a unit off", Command: []string{"disable"}, JSON: true,
+			Hints:       Hints{Destructive: true, Idempotent: true},
+			Description: "Switch a unit off: removes exactly the lines enable added, leaving the source files byte for byte as they were.",
+			Params:      []Param{moduleParam()},
+		},
+		{
+			Name: "report", Title: "Write a report card", Command: []string{"report"}, JSON: true,
+			Hints: Hints{Idempotent: true, OpenWorld: true},
+			Description: "Write `<module>/report/REPORT.md`, `card.svg` and `report.json` for a pull request or README: the unit, " +
+				"recorded cases matched (diff), speedup call included (bench), whether it is on or off, and the machine. " +
+				"Builds first; a number comes from a bench run and is marked not measured when there is none.",
+			Params: []Param{
+				moduleParam(),
+				{Name: "out", Kind: String, Flag: "out", Description: "Output folder; defaults to `<module>/report`."},
+			},
+		},
+		{
+			Name: "bench", Title: "Benchmark port", Command: []string{"bench"}, JSON: true,
+			Hints: Hints{Idempotent: true, OpenWorld: true},
+			Description: "Time the recorded cases on the original and on the built Go module, crossing the bridge included; " +
+				"speedup below 1 means the port is slower as its callers call it. Returns one row per function in `rows`.",
+			Params: []Param{
+				moduleParam(),
+				{Name: "min_ms", Kind: Integer, Flag: "min-ms",
+					Description: "Minimum measured time per function and side, in milliseconds (default 200)."},
+				nodeArgs(),
+			},
+		},
+		{
+			Name: "fuzz", Title: "Fuzz port against original", Command: []string{"fuzz"}, JSON: true,
+			Hints: Hints{OpenWorld: true},
+			Description: "Live differential test: generate fresh inputs from a new seed (the record generator, without the cases " +
+				"already recorded), run them through the original and the built port, and report mismatches the recording " +
+				"missed. Returns the seed to replay, counts and the first mismatches; `keep` appends mismatching (or all) " +
+				"fresh cases to cases.jsonl so the next diff and gate check them. Works for Python and TypeScript/JavaScript " +
+				"ports.",
+			Params: []Param{
+				moduleParam(),
+				{Name: "cases", Kind: Integer, Flag: "cases", Description: "Fresh cases per function in each round (default 200)."},
+				{Name: "seed", Kind: Integer, Flag: "seed",
+					Description: "Seed of the first round; random when omitted (returned as `seed`). Later rounds count up from it."},
+				{Name: "time", Kind: Number, Flag: "time",
+					Description: "Keep running new rounds until this many seconds have passed; one round when omitted."},
+				{Name: "keep", Kind: String, Flag: "keep", Enum: []string{"mismatches", "all"},
+					Description: "Append the mismatching fresh cases, or all of them, to cases.jsonl."},
+				{Name: "generator", Kind: String, Flag: "generator",
+					Description: `Command that prints each round's inputs in record's --inputs format ({"fn": .., "args": [..]}), in place of the built-in generator; it runs with GO_ANYTHING_SEED and GO_ANYTHING_CASES set, so a seed replays it. A non-zero exit or a bad line fails the run.`},
+			},
+		},
+		{
+			Name: "shadow", Title: "Generate shadow module", Command: []string{"shadow"}, JSON: true,
+			Hints: Hints{OpenWorld: true},
+			Description: "Generate a drop-in shadow module that runs the original and the Go port side by side and reports " +
+				"mismatches; GO_ANYTHING_MODE=old|shadow|new switches at runtime.",
+			Params: []Param{
+				moduleParam(),
+				{Name: "out", Kind: String, Flag: "out", Description: "Where to write the module; defaults to `<module>/shadow/`."},
+			},
+		},
+		{
+			Name: "map", Title: "Map the port", Command: []string{"map"}, JSON: true,
+			Hints:   Hints{ReadOnly: true, Idempotent: true},
+			CLIOnly: []string{"write", "check"},
+			Description: "Port map of a repository: each unit of the original with the port module that ports it, its functions " +
+				"in Go and kept in the original, its cases and last diff, the units not ported yet in the order analyze " +
+				"suggests, every port whose original changed since it was recorded (`changed_upstream`: re-record it and " +
+				"diff), and each port's last switch from the audit log. Read-only; the CLI's `map --write` saves it as " +
+				"go/PORT_MAP.md.",
+			Params: []Param{
+				{Name: "repo", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
+				{Name: "modules", Kind: Strings, Flag: "modules",
+					Description: "Folders with port modules kept outside the repository."},
+			},
+		},
+		{
+			Name: "log", Title: "Read the audit log", Command: []string{"log"}, JSON: true,
+			Hints: Hints{ReadOnly: true, Idempotent: true},
+			Description: "The audit log of a repository (go/audit.jsonl, append-only, committed with the port): every enable and " +
+				"disable and each gate result, oldest first, with the UTC time, the command, the unit, what changed, gate " +
+				"pass or fail with check counts, the go-anything version and the repository's git commit. Read it to see " +
+				"what changed what runs in production, and when; it holds no user names or emails.",
+			Params: []Param{
+				{Name: "repo", Kind: String, Required: true, Pos: 1,
+					Description: "Repository root, or a port module folder made by `bridge`."},
+			},
+		},
+		{
+			Name: "rules", Title: "Port rules", Command: []string{"rules"}, JSON: true,
+			Hints: Hints{Idempotent: true},
+			Description: "Show the port rules every agent prompt includes (go/RULES.md, committed with the port), or add one: " +
+				"behavior the port must keep exactly, learned from a correction. Read them before porting; when the user " +
+				"corrects how the port behaves, add the correction as a rule so every later unit and agent keeps it. An " +
+				"exact duplicate is skipped.",
+			Params: []Param{
+				{Name: "root", Kind: String, Required: true, Pos: 1,
+					Description: "Repository root, or a port module folder made by `bridge`."},
+				{Name: "add", Kind: Strings, Flag: "add", Description: "Rules to append."},
+			},
+		},
+		{
+			Name: "gate", Title: "Check definition of done", Command: []string{"gate"}, JSON: true,
+			Hints:   Hints{Idempotent: true, OpenWorld: true},
+			CLIOnly: []string{"json_events"},
+			Description: "Definition of done: gofmt, go vet (and staticcheck when installed), go test, no unsafe/cgo/linkname/" +
+				"plugin in the port, no unported function left, a recorded failing case for every error path, no panic or " +
+				"dropped error where the original returns one, build, API present, recorded behavior matches, held-out " +
+				"inputs (fresh ones from a new seed and recorded ones with one change) match the original, no recorded " +
+				"values hard-coded in the port, the port neither runs the original nor starts any other program nor reads " +
+				"the recording, no tests removed since the last passing gate, the size limit, and a recording that is the " +
+				"one `record` wrote (fingerprint present, original unchanged, no case edited, removed or dropped). " +
+				"`comparison` and `notes` say what the verdict leaned on. A failed gate sets isError and `verdict: \"fail\"`.",
+			Params: []Param{
+				moduleParam(),
+				{Name: "accept_known_diffs", Kind: Integer, Flag: "accept-known-diffs",
+					Description: "You have read the entries of known-diffs.jsonl (this many): cases they accept count as matches. Without it, entries added since the last passing gate, or more than a tenth of the cases, fail the gate."},
+				{Name: "accept_smaller_recording", Kind: Boolean, Flag: "accept-smaller-recording",
+					Description: "The recording has fewer cases than at the last passing gate, and that is meant."},
+				{Name: "held_out_cases", Kind: Integer, Flag: "held-out-cases",
+					Description: "Fresh inputs per function (and as many perturbed recorded ones) the held-out check runs after behavior passes (default 50); 0 turns it off."},
+				{Name: "held_out_seed", Kind: Integer, Flag: "held-out-seed",
+					Description: "Draw the held-out inputs from this seed to replay a failing run (the failure prints it); the clock otherwise, on every run."},
+			},
+		},
+		{
+			Name: "selftest", Title: "Check that diff and gate catch planted bugs", Command: []string{"selftest"}, JSON: true,
+			Hints: Hints{Idempotent: true, OpenWorld: true},
+			Description: "Check the checking: bridge and record a tiny built-in original in a scratch folder (Python and " +
+				"TypeScript/JavaScript, each when python3 or node is on PATH), then plant deliberately wrong ports and " +
+				"tamper with the recording, and require `diff` or `gate` to refuse each one; one correct port must pass. " +
+				"Returns one row per planted bug and `passed`; a documented known gap is reported but only fails the run " +
+				"with `strict`. Takes minutes: it builds real ports.",
+			Params: []Param{
+				{Name: "lang", Kind: Strings, Flag: "lang",
+					Description: "Languages to test (`python`, `ts`); every one with a built-in original when omitted."},
+				{Name: "keep", Kind: Boolean, Flag: "keep", Description: "Leave the scratch folder in place and return where it is."},
+				{Name: "strict", Kind: Boolean, Flag: "strict",
+					Description: "Fail on a documented known gap too, not only on a bug that should have been caught."},
+				{Name: "only", Kind: Strings, Flag: "only",
+					Description: "Run only the planted bugs with these ids (`hard-coded-table`, `delete-cases`, ...); all of them when omitted."},
+			},
+		},
+	}
+}
+
+func withTolerance(description string) []Param {
+	p := toleranceParams()
+	p[0].Description = description
+	return p
+}
