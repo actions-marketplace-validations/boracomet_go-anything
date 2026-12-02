@@ -14,9 +14,7 @@ func Fresh(m *core.Manifest, count int, salt uint64) []Input {
 	var out []Input
 	for _, f := range m.Exports {
 		for i, args := range Generate(f.Params, f.Name, count, salt) {
-			if m.Language == core.LangPython && i%4 == 3 {
-				Intify(f.Params, args)
-			}
+			ShapeArgs(m.Language, i, f.Params, args)
 			out = append(out, splitKeywordOnly(f, args))
 		}
 	}

@@ -552,47 +552,9 @@ func Intify(params []core.Param, args []jsonv.Value) {
 }
 
 // UsesRegex reports source text that uses regular expressions, so its string inputs get the
-// regex traps (rust-anything's `risks::uses_regex`, Python and TS/JS).
+// regex traps (rust-anything's `risks::uses_regex`): the language's Source.UsesRegex, false for
+// a language without one.
 func UsesRegex(lang core.Lang, source string) bool {
-	has := func(needles ...string) bool {
-		for _, n := range needles {
-			if strings.Contains(source, n) {
-				return true
-			}
-		}
-		return false
-	}
-	switch lang {
-	case core.LangPython:
-		return has("import re\n", "import re ", "from re import", "import regex", "re.compile(")
-	case core.LangTS:
-		return has("RegExp(") || jsRegexLiteral(source)
-	}
-	return false
-}
-
-// jsRegexLiteral finds `/.../flags` after `=`, `(`, `,`, `:`, `!`, `&`, `|`, `?`, `{`, `;`,
-// `return` or a line start.
-func jsRegexLiteral(source string) bool {
-	for i := 0; i < len(source); i++ {
-		if source[i] != '/' {
-			continue
-		}
-		j := i - 1
-		for j >= 0 && (source[j] == ' ' || source[j] == '\t' || source[j] == '\r' || source[j] == '\n') {
-			j--
-		}
-		after := j < 0 || strings.ContainsRune("=(,:!&|?{;", rune(source[j])) || strings.HasSuffix(source[:j+1], "return") || source[j] == '\n'
-		if !after || i+1 >= len(source) {
-			continue
-		}
-		c := source[i+1]
-		if c == '/' || c == '*' || c == ' ' || c == '\n' || c == '\t' {
-			continue
-		}
-		if end := strings.IndexAny(source[i+2:], "/\n"); end >= 0 && source[i+2+end] == '/' {
-			return true
-		}
-	}
-	return false
+	src, ok := Sources.Lookup(lang)
+	return ok && src.UsesRegex(source)
 }

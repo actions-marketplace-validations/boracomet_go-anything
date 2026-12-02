@@ -66,6 +66,9 @@ func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generat
 	if count == 0 && inputsFile == "" {
 		return nil, fmt.Errorf("`--cases 0` records nothing: pass --cases 1 or more, or give cases with --inputs")
 	}
+	if err := needSource(m); err != nil {
+		return nil, err
+	}
 	g := &Generated{}
 	regexFiles := map[string]bool{}
 	for _, f := range m.Exports {
@@ -100,9 +103,7 @@ func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generat
 			}
 		}
 		for i, args := range all {
-			if m.Language == core.LangPython && i%4 == 3 {
-				Intify(f.Params, args)
-			}
+			ShapeArgs(m.Language, i, f.Params, args)
 			g.Inputs = append(g.Inputs, splitKeywordOnly(f, args))
 		}
 	}
@@ -202,10 +203,10 @@ func ParseInputs(m *core.Manifest, text []byte, at func(int) string) ([]Input, e
 			if kw.Kind() != jsonv.Object {
 				return nil, fmt.Errorf(`%s: "kwargs" must be an object of argument names to values`, at(i+1))
 			}
-			if len(kw.Members()) > 0 && m.Language != core.LangPython {
-				return nil, fmt.Errorf(`%s: "kwargs" is only for Python, and this unit is %s: pass these arguments in "args"`, at(i+1), m.Language.DisplayName())
+			if len(kw.Members()) > 0 && !keywordArguments(m.Language) {
+				return nil, fmt.Errorf(`%s: "kwargs" is only for %s, and this unit is %s: pass these arguments in "args"`, at(i+1), keywordLanguages(), m.Language.DisplayName())
 			}
-			if m.Language == core.LangPython {
+			if keywordArguments(m.Language) {
 				in.Kwargs = &kw
 			}
 		}
