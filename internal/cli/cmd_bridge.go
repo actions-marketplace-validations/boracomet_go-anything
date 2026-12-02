@@ -69,6 +69,9 @@ koffi), which keeps the original's names, parameters, defaults and exception cla
 			for _, e := range m.Exports {
 				names = append(names, e.Name)
 			}
+			for _, c := range m.Classes {
+				names = append(names, "class "+c.Name)
+			}
 			fmt.Fprintf(w, "Port these in %s: %s\n", core.PortFile, strings.Join(names, ", "))
 			for _, k := range m.Kept {
 				fmt.Fprintf(w, "Stays in the original: %s (%s)\n", k.Name, k.Reason)
@@ -162,6 +165,9 @@ recorded-from.json, and saves the comparison settings in go-anything.json for di
 				for _, e := range m.Exports {
 					fmt.Fprintf(w, "  %s: %d\n", e.Name, out.PerFunction[e.Name])
 				}
+				for _, c := range m.Classes {
+					fmt.Fprintf(w, "  class %s: %s\n", c.Name, plural(out.PerFunction[c.Name], "scenario"))
+				}
 			}
 			fmt.Fprintf(w, "%s from the semantic traps, %s from --inputs\n", plural(out.Traps, "case"), plural(out.FromFile, "case"))
 			if warning := out.MostlyThrew(); warning != "" {
@@ -177,7 +183,7 @@ recorded-from.json, and saves the comparison settings in go-anything.json for di
 				}
 			}
 			if len(out.Dropped) > 0 {
-				fmt.Fprintf(w, "Left out %d of %d generated inputs the original could not be recorded on:\n", len(out.Dropped), out.Generated)
+				fmt.Fprintf(w, "Left out %d of %d generated inputs the original could not be recorded on (allowed with --allow-dropped; gate refuses a recording that dropped any):\n", len(out.Dropped), out.Generated)
 				for _, l := range out.Dropped {
 					fmt.Fprintf(w, "  %s(%s): %s\n", l.Fn, l.Args, firstLine(l.Why))
 				}
@@ -199,6 +205,8 @@ recorded-from.json, and saves the comparison settings in go-anything.json for di
 	f.Bool("no-ignore-key-order", false, `save "keep the original's key order", undoing an earlier --ignore-key-order`)
 	f.Bool("messages", false, "compare error messages as well as error classes, now and in every later diff and gate")
 	f.Bool("no-messages", false, `save "compare errors by class only", undoing an earlier --messages`)
+	f.IntVar(&opts.AllowDropped, "allow-dropped", 0, "leave out up to N generated inputs the original could not be recorded on (it ended the run); without it record fails and keeps the old recording")
+	f.StringArrayVar(&opts.NodeArgs, "node-arg", nil, "an extra argument for node, e.g. --node-arg=--experimental-transform-types (repeatable)")
 	return cmd
 }
 
@@ -232,6 +240,7 @@ func comparisonLine(o mismatch.Options, known int) string {
 }
 
 func diffCmd() *cobra.Command {
+	var nodeArgs []string
 	var asJSON, redact bool
 	var tolerance float64
 	var allowLarge bool
@@ -252,6 +261,7 @@ func diffCmd() *cobra.Command {
 				o.FloatTolerance = &tolerance
 			}
 			o.IgnoreKeyOrder = boolPair(cmd, "ignore-key-order")
+			o.NodeArgs = nodeArgs
 			d, err := harness.Diff(cmd.Context(), dir, o)
 			if err != nil {
 				return err
@@ -277,6 +287,7 @@ func diffCmd() *cobra.Command {
 	f.Bool("no-ignore-key-order", false, "compare key order for this run, whatever record saved")
 	f.Float64Var(&tolerance, "float-tolerance", 0, "floats match within this share of the larger magnitude for this run")
 	f.BoolVar(&allowLarge, "allow-large-tolerance", false, "allow a --float-tolerance above 1e-6")
+	f.StringArrayVar(&nodeArgs, "node-arg", nil, "an extra argument for node, e.g. --node-arg=--experimental-transform-types (repeatable)")
 	return cmd
 }
 

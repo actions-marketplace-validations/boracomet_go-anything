@@ -1,0 +1,168 @@
+// Package port is the Go port of `src/stats.ts`: TextStats and LruCache.
+package port
+
+import (
+	"errors"
+	"unicode/utf16"
+
+	"{{lib}}/goany"
+)
+
+// isJSSpace is JS `WhiteSpace` and `LineTerminator`, what `\s` matches.
+func isJSSpace(u uint16) bool {
+	switch {
+	case u >= 0x09 && u <= 0x0D, u == 0x20, u == 0xA0, u == 0x1680, u >= 0x2000 && u <= 0x200A,
+		u == 0x2028, u == 0x2029, u == 0x202F, u == 0x205F, u == 0x3000, u == 0xFEFF:
+		return true
+	}
+	return false
+}
+
+// split is JS `text.split(separator)` on UTF-16 units; an empty separator splits every unit.
+func split(text, sep []uint16) [][]uint16 {
+	if len(sep) == 0 {
+		parts := make([][]uint16, 0, len(text))
+		for _, u := range text {
+			parts = append(parts, []uint16{u})
+		}
+		return parts
+	}
+	var parts [][]uint16
+	start := 0
+	for i := 0; i+len(sep) <= len(text); {
+		if equal(text[i:i+len(sep)], sep) {
+			parts = append(parts, text[start:i])
+			i += len(sep)
+			start = i
+		} else {
+			i++
+		}
+	}
+	return append(parts, text[start:])
+}
+
+func equal(a, b []uint16) bool {
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return len(a) == len(b)
+}
+
+func units(s string) []uint16 { return utf16.Encode([]rune(s)) }
+
+// TextStats is the port of class `TextStats`.
+type TextStats struct {
+	words, lines float64
+	longest      []uint16
+	separator    []uint16
+}
+
+// NewTextStats is the port of the constructor of `TextStats`.
+func NewTextStats(separator *string) (*TextStats, error) {
+	sep := "\n"
+	if separator != nil {
+		sep = *separator
+	}
+	return &TextStats{separator: units(sep)}, nil
+}
+
+// Add is the port of `TextStats.add`.
+func (t *TextStats) Add(text string) (float64, error) {
+	parts := split(units(text), t.separator)
+	t.lines += float64(len(parts))
+	for _, part := range parts {
+		start := -1
+		for i := 0; i <= len(part); i++ {
+			if i < len(part) && !isJSSpace(part[i]) {
+				if start < 0 {
+					start = i
+				}
+				continue
+			}
+			if start >= 0 {
+				word := part[start:i]
+				t.words++
+				if len(word) > len(t.longest) {
+					t.longest = append([]uint16(nil), word...)
+				}
+				start = -1
+			}
+		}
+	}
+	return t.words, nil
+}
+
+// Stats is the port of `TextStats.stats`.
+func (t *TextStats) Stats() (goany.Value, error) {
+	return goany.Object(goany.Member{Key: "words", Value: goany.Float(t.words)}, goany.Member{Key: "lines", Value: goany.Float(t.lines)}), nil
+}
+
+// LongestWord is the port of `TextStats.longestWord`.
+func (t *TextStats) LongestWord() (string, error) {
+	return string(utf16.Decode(t.longest)), nil
+}
+
+// Reset is the port of `TextStats.reset`.
+func (t *TextStats) Reset() error {
+	t.words, t.lines, t.longest = 0, 0, nil
+	return nil
+}
+
+// LruCache is the port of class `LruCache`: insertion order is recency, as in the JS Map.
+type LruCache struct {
+	keys     []string
+	values   map[string]string
+	capacity float64
+}
+
+// NewLruCache is the port of the constructor of `LruCache`.
+func NewLruCache(capacity float64) (*LruCache, error) {
+	if !(capacity >= 1) { // also refuses NaN
+		return nil, errors.New("RangeError: capacity must be at least 1")
+	}
+	return &LruCache{values: map[string]string{}, capacity: capacity}, nil
+}
+
+func (l *LruCache) remove(key string) {
+	for i, k := range l.keys {
+		if k == key {
+			l.keys = append(l.keys[:i], l.keys[i+1:]...)
+			return
+		}
+	}
+}
+
+// Get is the port of `LruCache.get`.
+func (l *LruCache) Get(key string) (*string, error) {
+	value, ok := l.values[key]
+	if !ok {
+		return nil, nil
+	}
+	l.remove(key)
+	l.keys = append(l.keys, key)
+	return &value, nil
+}
+
+// Set is the port of `LruCache.set`.
+func (l *LruCache) Set(key string, value string) ([]string, error) {
+	if _, ok := l.values[key]; ok {
+		l.remove(key)
+	}
+	l.keys = append(l.keys, key)
+	l.values[key] = value
+	evicted := []string{}
+	for float64(len(l.keys)) > l.capacity {
+		oldest := l.keys[0]
+		l.keys = l.keys[1:]
+		delete(l.values, oldest)
+		evicted = append(evicted, oldest)
+	}
+	return evicted, nil
+}
+
+// Keys is the port of `LruCache.keys`.
+func (l *LruCache) Keys() ([]string, error) {
+	return append([]string{}, l.keys...), nil
+}

@@ -4,9 +4,10 @@ package) and writes what each did, one JSON line per call, to file descriptor 3.
     python3 driver.py <inputs.json> original
     python3 driver.py <inputs.json> port <package_dir> <package_name>
 
-inputs.json is {"sources": [unit files], "cases": [{"fn", "module", "args", "kwargs"}]}. Before a
-call it writes {"start": i}; after it {"i": i, "ok" | "error", "args_after", "kwargs_after",
-"stdout", "now"}. Values use the record codec (go-anything's docs/wire.md). Written by
+inputs.json is {"sources": [unit files], "cases": [{"fn", "module", "args", "kwargs"} or {"class",
+"module", "ctor", "calls"}]}. Before a call it writes {"start": i}; after it {"i": i, "ok" |
+"error", "args_after", "kwargs_after", "stdout", "now"}, or for a class scenario {"i": i,
+"results": [one {"ok"} or {"error"} per step, the constructor first]}. Values use the record codec (go-anything's docs/wire.md). Written by
 go-anything; it is rust-anything's DRIVER_PY with the comparison moved to Go.
 """
 import asyncio
@@ -202,7 +203,38 @@ def call_args(args, fn=None):
     return [dec(a) for a in args]
 
 
+def run_scenario(mod, c):
+    """A class scenario: construct, then call each method in turn; every step's result is kept.
+    A constructor that throws ends the scenario."""
+    cls = getattr(mod, c["class"], None)
+    if not isinstance(cls, type):
+        return {"missing": True}
+    results = []
+    try:
+        instance = cls(*call_args(c["ctor"], cls))
+        results.append({"ok": True})
+    except (KeyboardInterrupt, SystemExit):
+        raise
+    except BaseException as e:  # noqa: BLE001
+        results.append({"error": error_text(e)})
+        return {"results": results}
+    with contextlib.redirect_stdout(io.StringIO()):
+        for call in c["calls"]:
+            try:
+                method = getattr(instance, call["method"])
+                out = method(*call_args(call["args"], method))
+                results.append({"ok": enc(out)})
+            except (KeyboardInterrupt, SystemExit):
+                raise
+            except BaseException as e:  # noqa: BLE001
+                results.append({"error": error_text(e)})
+    del instance
+    return {"results": results}
+
+
 def run_case(mod, c):
+    if c.get("class"):
+        return run_scenario(mod, c)
     kwargs = {k: dec(v) for k, v in (c.get("kwargs") or {}).items()}
     fn = getattr(mod, c["fn"], None)
     if fn is None:

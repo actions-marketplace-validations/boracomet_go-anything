@@ -45,39 +45,52 @@ func Plan(m *core.Manifest) ([]Func, error) {
 	var funcs []Func
 	byGo := map[string]string{}
 	for _, e := range m.Exports {
-		f := Func{Export: e, GoName: GoExported(e.Name), Ret: ParseType(e.Returns), Prints: e.Prints}
+		f, err := planFunc(e, GoExported(e.Name), nil)
+		if err != nil {
+			return nil, err
+		}
 		if other, dup := byGo[f.GoName]; dup {
 			return nil, fmt.Errorf("`%s` and `%s` both become the Go function %s: keep one of them in the original (bridge --keep)", other, e.Name, f.GoName)
 		}
 		byGo[f.GoName] = e.Name
-		mutates := map[string]bool{}
-		for _, n := range e.Mutates {
-			mutates[n] = true
-		}
-		used := map[string]bool{}
-		if f.Prints {
-			used["stdout"] = true
-		}
-		for _, p := range e.Params {
-			name := GoLocal(p.Name)
-			for used[name] {
-				name += "_"
-			}
-			used[name] = true
-			f.Params = append(f.Params, Param{Param: p, GoName: name, Type: ParamType(p), Mutated: mutates[p.Name]})
-		}
-		for n := range mutates {
-			found := false
-			for _, p := range e.Params {
-				found = found || p.Name == n
-			}
-			if !found {
-				return nil, fmt.Errorf("`%s` changes `%s` in place, which is not one of its parameters", e.Name, n)
-			}
-		}
 		funcs = append(funcs, f)
 	}
 	return funcs, nil
+}
+
+// planFunc maps one function, method or constructor to Go. reserved names are taken already
+// (a method's receiver), so a parameter of that name gets a `_`.
+func planFunc(e core.Export, goName string, reserved []string) (Func, error) {
+	f := Func{Export: e, GoName: goName, Ret: ParseType(e.Returns), Prints: e.Prints}
+	mutates := map[string]bool{}
+	for _, n := range e.Mutates {
+		mutates[n] = true
+	}
+	used := map[string]bool{}
+	for _, r := range reserved {
+		used[r] = true
+	}
+	if f.Prints {
+		used["stdout"] = true
+	}
+	for _, p := range e.Params {
+		name := GoLocal(p.Name)
+		for used[name] {
+			name += "_"
+		}
+		used[name] = true
+		f.Params = append(f.Params, Param{Param: p, GoName: name, Type: ParamType(p), Mutated: mutates[p.Name]})
+	}
+	for n := range mutates {
+		found := false
+		for _, p := range e.Params {
+			found = found || p.Name == n
+		}
+		if !found {
+			return Func{}, fmt.Errorf("`%s` changes `%s` in place, which is not one of its parameters", e.Name, n)
+		}
+	}
+	return f, nil
 }
 
 // words splits a name at underscores, non-alphanumerics and camelCase boundaries.

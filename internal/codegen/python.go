@@ -40,6 +40,45 @@ func PythonModule(root, file string) string {
 
 func pyStr(s string) string { return strconv.Quote(s) }
 
+// pySignature is a Python parameter list with the original's names, kinds and literal
+// defaults; the tuple of the values to send, in order; and the `(position, name)` pairs of the
+// parameters the port changes in place.
+func pySignature(params []Param) (sig []string, args string, changed []string) {
+	var pass []string
+	star := false
+	for i, p := range params {
+		switch {
+		case p.Rest:
+			sig = append(sig, "*"+p.Name)
+			pass = append(pass, "list("+p.Name+")")
+			star = true
+			continue
+		case p.KeywordOnly && !star:
+			sig = append(sig, "*")
+			star = true
+		}
+		switch {
+		case HasLiteralDefault(p.Param):
+			sig = append(sig, p.Name+"="+strings.TrimSpace(p.Default))
+		case p.Default == "None" && p.Type.Kind == Opt:
+			sig = append(sig, p.Name+"=None")
+		case p.Optional:
+			sig = append(sig, p.Name+"=_MISSING")
+		default:
+			sig = append(sig, p.Name)
+		}
+		pass = append(pass, p.Name)
+		if p.Mutated {
+			changed = append(changed, fmt.Sprintf("(%d, %s), ", i, pyStr(p.Name)))
+		}
+	}
+	args = strings.Join(pass, ", ")
+	if len(pass) == 1 {
+		args += ","
+	}
+	return sig, args, changed
+}
+
 // PythonInit is python/<name>/__init__.py: the original's functions with the original's
 // signatures (positional and keyword parameters, literal defaults), each calling the Go port
 // through ctypes, writing changed arguments back into the caller's objects, printing what the
@@ -52,6 +91,9 @@ func PythonInit(m *core.Manifest, root string) ([]byte, error) {
 	modules := map[string]bool{}
 	for _, e := range m.Exports {
 		modules[PythonModule(root, e.File)] = true
+	}
+	for _, c := range m.Classes {
+		modules[PythonModule(root, c.File)] = true
 	}
 	kept := map[string]string{}
 	for _, k := range m.Kept {
@@ -87,45 +129,36 @@ func PythonInit(m *core.Manifest, root string) ([]byte, error) {
 	for _, f := range funcs {
 		e := f.Export
 		all = append(all, e.Name)
-		var sig, pass []string
-		var changed []string
-		star := false
-		for i, p := range f.Params {
-			switch {
-			case p.Rest:
-				sig = append(sig, "*"+p.Name)
-				pass = append(pass, "list("+p.Name+")")
-				star = true
-				continue
-			case p.KeywordOnly && !star:
-				sig = append(sig, "*")
-				star = true
-			}
-			switch {
-			case HasLiteralDefault(p.Param):
-				sig = append(sig, p.Name+"="+strings.TrimSpace(p.Default))
-			case p.Default == "None" && p.Type.Kind == Opt:
-				sig = append(sig, p.Name+"=None")
-			case p.Optional:
-				sig = append(sig, p.Name+"=_MISSING")
-			default:
-				sig = append(sig, p.Name)
-			}
-			pass = append(pass, p.Name)
-			if p.Mutated {
-				changed = append(changed, fmt.Sprintf("(%d, %s), ", i, pyStr(p.Name)))
-			}
-		}
+		sig, args, changed := pySignature(f.Params)
 		def := "def"
 		if e.IsAsync {
 			def = "async def"
 		}
-		args := strings.Join(pass, ", ")
-		if len(pass) == 1 {
-			args += ","
-		}
 		fmt.Fprintf(&b, "\n\n%s %s(%s):\n    \"\"\"Go port of `%s` (%s:%d).\"\"\"\n    return _call(%s, (%s), (%s))\n",
 			def, e.Name, strings.Join(sig, ", "), e.Name, e.File, e.Line, pyStr(e.Name), args, strings.Join(changed, ""))
+	}
+	classes, err := PlanClasses(m)
+	if err != nil {
+		return nil, err
+	}
+	if len(classes) > 0 {
+		b.WriteString(pyObjectsRuntime)
+	}
+	for _, c := range classes {
+		k := c.Class
+		all = append(all, k.Name)
+		sig, args, _ := pySignature(c.Ctor.Params)
+		fmt.Fprintf(&b, "\n\nclass %s:\n    \"\"\"Go port of class `%s` (%s:%d): the object lives in Go, held here by its handle.\"\"\"\n",
+			k.Name, k.Name, k.File, k.Line)
+		fmt.Fprintf(&b, "\n    def __init__(%s):\n        self._go_handle = None\n        self._go_handle = _new(%s, (%s))\n",
+			strings.Join(append([]string{"self"}, sig...), ", "), pyStr(k.Name), args)
+		b.WriteString("\n    def __del__(self):\n        _drop(self)\n")
+		for _, f := range c.Methods {
+			e := f.Export
+			sig, args, _ := pySignature(f.Params)
+			fmt.Fprintf(&b, "\n    def %s(%s):\n        \"\"\"Go port of `%s.%s` (%s:%d).\"\"\"\n        return _method(%s, self, %s, (%s))\n",
+				e.Name, strings.Join(append([]string{"self"}, sig...), ", "), k.Name, e.Name, e.File, e.Line, pyStr(k.Name), pyStr(e.Name), args)
+		}
 	}
 	b.WriteString("\n\n__all__ = [")
 	for _, n := range all {
@@ -134,6 +167,61 @@ func PythonInit(m *core.Manifest, root string) ([]byte, error) {
 	b.WriteString("]\n")
 	return []byte(b.String()), nil
 }
+
+// pyObjectsRuntime is what the wrapper of a module with classes adds: making an object in Go,
+// calling its methods by handle, and releasing it when the caller's object is collected.
+const pyObjectsRuntime = `
+
+
+def _ask(request):
+    data = _json.dumps(request, ensure_ascii=False).encode("utf-8")
+    lib = _library()
+    size = _ctypes.c_size_t()
+    answer = lib.GoAnythingCall(data, len(data), _ctypes.byref(size))
+    try:
+        text = _ctypes.string_at(answer, size.value).decode("utf-8")
+    finally:
+        lib.GoAnythingFree(answer)
+    return _json.loads(text)
+
+
+def _answer(answer):
+    if "panic" in answer:
+        raise GoPanic(answer["panic"])
+    if "error" in answer:
+        raise _error(answer["error"])
+    return answer
+
+
+def _new(cls, args):
+    """Makes an object of class ` + "`cls`" + ` in Go and returns its handle."""
+    return _answer(_ask({"new": cls, "args": [_enc(a) for a in args]}))["handle"]
+
+
+def _method(cls, obj, name, args):
+    handle = obj.__dict__.get("_go_handle")
+    if handle is None:
+        raise GoPanic("go-anything: this %s has no object in Go (its constructor failed)" % cls)
+    request = {"class": cls, "method": name, "handle": handle, "args": [_enc(a) for a in args]}
+    return _dec(_answer(_ask(request))["ok"])
+
+
+def _drop(obj):
+    """Releases the Go object of a collected wrapper. At interpreter exit the library may be gone
+    already, and then there is nothing left to release."""
+    handle = obj.__dict__.get("_go_handle")
+    obj.__dict__["_go_handle"] = None
+    if handle is not None:
+        try:
+            _ask({"release": handle})
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def _live():
+    """How many objects the Go side holds: made and not released yet."""
+    return _ask({"live": True})["ok"]
+`
 
 const pyRuntime = `
 import builtins as _builtins

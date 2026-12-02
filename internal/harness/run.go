@@ -68,7 +68,7 @@ func python() string {
 // A case that runs past the time limit, or on which the process dies (an exit in the original,
 // a fatal error in the port), is left out with the reason, and a new driver goes on with the
 // next case.
-func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, inputs []recording.Input) ([]outcome, error) {
+func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, inputs []recording.Input, nodeArgs []string) ([]outcome, error) {
 	root, err := m.OriginalRoot(moduleDir)
 	if err != nil {
 		return nil, err
@@ -93,19 +93,20 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 	}
 	modules := map[string]string{}
 	var sources []string
+	classModules := map[string]string{}
 	for _, e := range m.Exports {
 		modules[e.Name] = filepath.Join(root, e.File)
 		sources = append(sources, filepath.Join(root, e.File))
+	}
+	for _, c := range m.Classes {
+		classModules[c.Name] = filepath.Join(root, c.File)
+		sources = append(sources, filepath.Join(root, c.File))
 	}
 	out := make([]outcome, len(inputs))
 	for start := 0; start < len(inputs); {
 		cases := make([]map[string]any, 0, len(inputs)-start)
 		for _, in := range inputs[start:] {
-			c := map[string]any{"fn": in.Fn, "module": modules[in.Fn], "args": json.RawMessage(jsonv.ArrayValue(in.Args...).String())}
-			if in.Kwargs != nil {
-				c["kwargs"] = json.RawMessage(in.Kwargs.String())
-			}
-			cases = append(cases, c)
+			cases = append(cases, driverCase(in, modules, classModules))
 		}
 		payload, err := json.Marshal(map[string]any{"sources": sources, "cases": cases})
 		if err != nil {
@@ -126,7 +127,7 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 			}
 		case core.LangTS:
 			name = "node"
-			args = []string{driver, inputsFile, string(s)}
+			args = append(append([]string(nil), nodeArgs...), driver, inputsFile, string(s))
 			if s == port {
 				args = append(args, filepath.Join(moduleDir, "index.cjs"))
 			}
@@ -139,6 +140,20 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 		start += next
 	}
 	return out, nil
+}
+
+// driverCase is one input as the drivers read it: {"fn", "module", "args", "kwargs"}, or a
+// class scenario {"class", "module", "ctor", "calls"}.
+func driverCase(in recording.Input, modules, classModules map[string]string) map[string]any {
+	if in.Class != "" {
+		return map[string]any{"class": in.Class, "module": classModules[in.Class],
+			"ctor": json.RawMessage(jsonv.ArrayValue(in.Ctor...).String()), "calls": json.RawMessage(jsonv.ArrayValue(in.Calls...).String())}
+	}
+	c := map[string]any{"fn": in.Fn, "module": modules[in.Fn], "args": json.RawMessage(jsonv.ArrayValue(in.Args...).String())}
+	if in.Kwargs != nil {
+		c["kwargs"] = json.RawMessage(in.Kwargs.String())
+	}
+	return c
 }
 
 // runDriver runs one driver process and hands each outcome to put. It returns how many cases
@@ -155,7 +170,7 @@ func runDriver(ctx context.Context, name string, args []string, dir string, tota
 	cmd.ExtraFiles = []*os.File{w}
 	cmd.Env = append(os.Environ(), "PYTHONHASHSEED=0", "PYTHONDONTWRITEBYTECODE=1", "PYTHONUTF8=1", "NODE_NO_WARNINGS=1")
 	var stderr bytes.Buffer
-	cmd.Stdout = &bytes.Buffer{} // what the code prints outside a call is not part of any case
+	cmd.Stdout = nil // the null device: what the code prints outside a call is not part of any case
 	cmd.Stderr = &stderr
 	if err := cmd.Start(); err != nil {
 		r.Close()
@@ -195,7 +210,7 @@ func runDriver(ctx context.Context, name string, args []string, dir string, tota
 				}
 				switch {
 				case current < 0:
-					return 0, fmt.Errorf("%s %s failed before the first case:\n%s", name, strings.Join(args[:1], " "), strings.TrimSpace(stderr.String()))
+					return 0, fmt.Errorf("%s %s failed before the first case:\n%s", name, driverName(args), strings.TrimSpace(stderr.String()))
 				case current < settled:
 					// It ended between two cases: go on from the next one.
 					return settled, nil
@@ -228,6 +243,16 @@ func runDriver(ctx context.Context, name string, args []string, dir string, tota
 			return current + 1, nil
 		}
 	}
+}
+
+// driverName is the driver script among a command's arguments.
+func driverName(args []string) string {
+	for _, a := range args {
+		if strings.HasSuffix(a, "driver.py") || strings.HasSuffix(a, "driver.mjs") {
+			return a
+		}
+	}
+	return strings.Join(args, " ")
 }
 
 func lastLines(s string, n int) string {

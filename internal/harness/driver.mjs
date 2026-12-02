@@ -4,8 +4,10 @@
 //   node driver.mjs <inputs.json> original
 //   node driver.mjs <inputs.json> port <index.cjs>
 //
-// inputs.json is {"cases": [{"fn", "module", "args"}]}. Before a call it writes {"start": i};
-// after it {"i": i, "ok" | "error" + "error_type", "args_after", "stdout", "now"}. Values use the
+// inputs.json is {"cases": [{"fn", "module", "args"} or {"class", "module", "ctor", "calls"}]}.
+// Before a call it writes {"start": i}; after it {"i": i, "ok" | "error" + "error_type",
+// "args_after", "stdout", "now"}, or for a class scenario {"i": i, "results": [one {"ok"} or
+// {"error", "error_type"} per step, the constructor first]}. Values use the
 // record codec (go-anything's docs/wire.md). Written by go-anything; it is rust-anything's
 // RECORD_JS and DIFF_JS with the comparison moved to Go.
 import { readFileSync, writeSync } from 'node:fs'
@@ -120,10 +122,48 @@ const load = async (path) => {
   return modules.get(path)
 }
 
+const thrown = error => ({ error: String(error?.message ?? error), error_type: errorType(error) })
+
+// A class scenario: construct, then call each method in turn; every step's result is kept. A
+// constructor that throws ends the scenario.
+const runScenario = async (Class, c) => {
+  const results = []
+  let instance
+  try {
+    instance = new Class(...c.ctor.map(dec))
+    results.push({ ok: true })
+  } catch (error) {
+    results.push(thrown(error))
+    return results
+  }
+  const stop = captureStdout()
+  try {
+    for (const call of c.calls) {
+      try {
+        results.push({ ok: enc(await instance[call.method](...call.args.map(dec))) })
+      } catch (error) {
+        results.push(thrown(error))
+      }
+    }
+  } finally {
+    stop()
+  }
+  return results
+}
+
 for (const [index, c] of cases.entries()) {
   const mod = await load(side === 'port' ? wrapper : c.module)
   // The per-case time limit runs from here: importing the module is not the call.
   emit({ start: index })
+  if (c.class) {
+    const Class = mod[c.class]
+    if (typeof Class !== 'function') {
+      emit({ i: index, missing: true })
+      continue
+    }
+    emit({ i: index, results: await runScenario(Class, c) })
+    continue
+  }
   const fn = mod[c.fn]
   if (typeof fn !== 'function') {
     emit({ i: index, missing: true })
@@ -136,7 +176,7 @@ for (const [index, c] of cases.entries()) {
   try {
     result = { ok: enc(await fn(...args)) }
   } catch (error) {
-    result = { error: String(error?.message ?? error), error_type: errorType(error) }
+    result = thrown(error)
   }
   const printed = stop()
   const after = encodeArgs(args)

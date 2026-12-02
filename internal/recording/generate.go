@@ -397,6 +397,49 @@ func Generate(params []core.Param, name string, count int, salt uint64) [][]json
 	return out
 }
 
+// Scenarios are `count` class scenarios: construct with arguments that fit the constructor,
+// then call 1 to 12 methods picked at random (rust-anything's `scenarios_salted`). Stateful
+// classes need calls that meet again (`set(k)` then `get(k)`), so a string argument often
+// reuses a string seen earlier in the scenario.
+func Scenarios(c core.Class, count int, salt uint64) []Input {
+	rng := NewRng(seed(c.Name, 0x2545F4914F6CDD1D) ^ salt)
+	out := make([]Input, 0, count)
+	for range count {
+		ctor := argsFor(c.Constructor, rng)
+		if ctor == nil {
+			ctor = []jsonv.Value{}
+		}
+		steps := 0
+		if len(c.Methods) > 0 {
+			steps = 1 + rng.Below(12)
+		}
+		var seen []jsonv.Value
+		for _, v := range ctor {
+			if v.Kind() == jsonv.String {
+				seen = append(seen, v)
+			}
+		}
+		calls := make([]jsonv.Value, 0, steps)
+		for range steps {
+			m := c.Methods[rng.Below(len(c.Methods))]
+			args := argsFor(m.Params, rng)
+			for i, a := range args {
+				if a.Kind() != jsonv.String {
+					continue
+				}
+				if len(seen) > 0 && rng.Below(2) == 0 {
+					args[i] = seen[rng.Below(len(seen))]
+				} else {
+					seen = append(seen, a)
+				}
+			}
+			calls = append(calls, callValue(m.Name, args))
+		}
+		out = append(out, Input{Class: c.Name, Ctor: ctor, Calls: calls})
+	}
+	return out
+}
+
 // TrapValues are the semantic traps for a value of type t: what most often behaves differently
 // once ported (string length and case, signed division and overflow, float printing, key order).
 func TrapValues(t codegen.Type) []jsonv.Value {
