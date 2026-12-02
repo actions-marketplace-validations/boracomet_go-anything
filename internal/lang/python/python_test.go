@@ -767,3 +767,34 @@ func TestSkipsDir(t *testing.T) {
 		t.Error("SkipsDir")
 	}
 }
+
+// The reference types `value` as `number` because the body compares it with a number; it also
+// tells an int from a float with `isinstance(value, int)`, which a Go float64 cannot. The type
+// stays the reference's, and the scan says the port must take the value as JSON.
+func TestAParameterTypedNumberThatTheBodyTestsWithIsinstanceIntGetsANote(t *testing.T) {
+	src := "def format_number(value, places=2):\n" +
+		"    if isinstance(value, int) and places == 0:\n" +
+		"        return str(value)\n" +
+		"    return str(value) if value < 0 else \"+\"\n" +
+		"\n" +
+		"def plain(x):\n    return x - 1\n"
+	facts := scanFile(src)
+	if len(facts.Notes) != 1 || facts.Notes[0].Line != 2 ||
+		!strings.Contains(facts.Notes[0].Text, "format_number: `value` is typed `number`") ||
+		!strings.Contains(facts.Notes[0].Text, "must take it as JSON") {
+		t.Errorf("notes %+v", facts.Notes)
+	}
+	fns, _ := FileExports("m.py", []byte(src))
+	if fns[0].Params[0].TSType != "number" {
+		t.Errorf("the reference's inference is kept: %s", fns[0].Params[0].TSType)
+	}
+	// A guard that accepts both (`(int, float)`) tells nothing apart.
+	if n := scanFile("def g(v):\n    if not isinstance(v, (int, float)):\n        raise TypeError(v)\n    return v < 0\n").Notes; len(n) != 0 {
+		t.Errorf("an (int, float) guard: %+v", n)
+	}
+	// Only a parameter typed from the body is reported: an annotation says what the author meant.
+	annotated := "def f(value: float):\n    return isinstance(value, int) or value < 0\n"
+	if n := scanFile(annotated).Notes; len(n) != 0 {
+		t.Errorf("an annotated parameter: %+v", n)
+	}
+}

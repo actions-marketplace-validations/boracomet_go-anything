@@ -82,6 +82,13 @@ type Decoded struct {
 const DecodedInputAdvice = "generated strings may miss cases that depend on the decoded content. " +
 	"Record real payloads with `--inputs`."
 
+// Note is a remark about one place in a file that `analyze` adds to its unit's notes, written
+// without the location: analyze appends ` (path:line)`.
+type Note struct {
+	Line int
+	Text string
+}
+
 // FileFacts is what a scan reads from one file.
 type FileFacts struct {
 	LOC     int // lines of code: not blank, not comment
@@ -94,6 +101,9 @@ type FileFacts struct {
 	// ParseErrors is 1 when the file has a syntax error, else 0.
 	ParseErrors int
 	Decoded     []Decoded
+	// Notes are remarks about places that are not risks, such as a parameter typed `number`
+	// that the body also tells ints from floats with.
+	Notes []Note
 }
 
 // AddRisk records a risk on a line.

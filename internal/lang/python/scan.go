@@ -261,5 +261,6 @@ func scanFile(source string) *lang.FileFacts {
 		}
 		return true
 	})
+	facts.Notes = append(facts.Notes, intFloatNotes(root, s)...)
 	return facts
 }

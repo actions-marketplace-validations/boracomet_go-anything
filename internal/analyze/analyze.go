@@ -447,6 +447,9 @@ func build(root string, an lang.Analyzer, ws *lang.Workspace, facts []*lang.File
 			unit.decoded = append(unit.decoded, fmt.Sprintf("%s: `%s` is decoded inside (%s, %s:%d): %s",
 				d.Function, d.Param, d.Call, file.Path, d.Line, lang.DecodedInputAdvice))
 		}
+		for _, n := range f.Notes {
+			unit.decoded = append(unit.decoded, fmt.Sprintf("%s (%s:%d)", n.Text, file.Path, n.Line))
+		}
 		for _, imp := range f.Imports {
 			r := an.Resolve(file.Path, imp.Specifier, ix)
 			switch r.Kind {
