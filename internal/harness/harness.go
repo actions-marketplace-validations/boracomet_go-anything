@@ -306,7 +306,7 @@ func recordedCase(m *core.Manifest, in recording.Input, result jsonv.Value) core
 		return core.Case{Class: in.Class, Ctor: in.Ctor, Calls: in.Calls, Results: steps.Items()}
 	}
 	c := core.Case{Fn: in.Fn, Args: in.Args, Post: true}
-	if m.Language == core.LangPython && in.Kwargs != nil && len(in.Kwargs.Members()) > 0 {
+	if recording.KeywordArguments(m.Language) && in.Kwargs != nil && len(in.Kwargs.Members()) > 0 {
 		c.Kwargs = in.Kwargs
 	}
 	if v, ok := result.Get("ok"); ok {
@@ -580,34 +580,11 @@ func actualOf(c core.Case, r outcome) jsonv.Value {
 	return jsonv.ObjectValue(members...)
 }
 
-// errorsAgree is whether the port threw what the original threw. Python: the same class (and
-// message with --messages), or the bindings refusing an argument of the wrong type, which
-// agrees with any error of the original handed the same value. TS/JS: a built-in class must be
-// the same; a class of the original's own may come back as a plain Error. A Go panic never
-// agrees.
+// errorsAgree is whether the port threw what the original threw: never for a Go panic, else
+// as the language's Driver says (Python: the same class; TS/JS: the same built-in class, or a
+// plain Error for a class of the original's own).
 func errorsAgree(lang core.Lang, expected, actual jsonv.Value, o mismatch.Options) bool {
-	eText, _ := expected.Get("error")
-	aText, _ := actual.Get("error")
-	eClass, aClass := mismatch.ErrorClass(expected), mismatch.ErrorClass(actual)
-	if aClass == "GoPanic" {
-		return false
-	}
-	if lang == core.LangPython {
-		if strings.HasPrefix(aText.Str(), "TypeError: argument '") {
-			return true
-		}
-		if o.Messages {
-			return eText.Str() == aText.Str()
-		}
-		return eClass == aClass
-	}
-	if _, typed := expected.Get("error_type"); typed {
-		builtIn := map[string]bool{"Error": true, "TypeError": true, "RangeError": true, "SyntaxError": true, "ReferenceError": true, "URIError": true, "EvalError": true, "AggregateError": true}
-		if builtIn[eClass] && aClass != eClass || !builtIn[eClass] && aClass != eClass && aClass != "Error" {
-			return false
-		}
-	}
-	return !o.Messages || eText.Str() == aText.Str()
+	return errorsAgreeFor(lang, expected, actual, o)
 }
 
 // stepAgrees is whether one step of a scenario answered as the original's did: the same value,

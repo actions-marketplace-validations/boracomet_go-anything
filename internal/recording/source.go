@@ -36,6 +36,9 @@ type Source interface {
 // Sources are the registered languages' Source parts.
 var Sources = core.NewRegistry[Source](core.StepSource, nil)
 
+// KeywordArguments is whether lang's callers pass arguments by name (Source.KeywordArguments).
+func KeywordArguments(lang core.Lang) bool { return keywordArguments(lang) }
+
 func keywordArguments(lang core.Lang) bool {
 	src, ok := Sources.Lookup(lang)
 	return ok && src.KeywordArguments()

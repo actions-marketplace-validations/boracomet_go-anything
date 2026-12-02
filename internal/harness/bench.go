@@ -14,7 +14,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/pin"
 )
@@ -133,26 +132,12 @@ func timeCases(ctx context.Context, moduleDir string, m *core.Manifest, cases []
 	}
 	defer os.Remove(inputsFile)
 	minMs := strconv.Itoa(opts.MinMs)
-	var name string
-	var args []string
-	switch m.Language {
-	case core.LangPython:
-		driver := filepath.Join(work, "driver.py")
-		if err := writeAtomic(driver, pythonDriver()); err != nil {
-			return nil, err
-		}
-		name = python()
-		args = []string{driver, inputsFile, "bench", filepath.Join(moduleDir, "python"), codegen.LibName(m), minMs}
-	case core.LangTS:
-		driver := filepath.Join(work, "driver.mjs")
-		if err := writeAtomic(driver, nodeDriver()); err != nil {
-			return nil, err
-		}
-		name = "node"
-		args = append(append([]string(nil), opts.NodeArgs...), driver, inputsFile, "bench", filepath.Join(moduleDir, "index.cjs"), minMs)
-	default:
-		return nil, fmt.Errorf("source language %s: this milestone benches Python and TS/JS", m.Language.DisplayName())
+	drv, driver, err := writeDriver(m, moduleDir)
+	if err != nil {
+		return nil, err
 	}
+	name, args := drv.Command(Run{Mode: "bench", Script: driver, Inputs: inputsFile, ModuleDir: moduleDir, Manifest: m,
+		RuntimeArgs: opts.NodeArgs, MinMs: minMs})
 	r, w, err := os.Pipe()
 	if err != nil {
 		return nil, err
@@ -164,7 +149,7 @@ func timeCases(ctx context.Context, moduleDir string, m *core.Manifest, cases []
 	if err != nil {
 		return nil, err
 	}
-	cmd.Env = append(pin.Environ(os.Environ(), pinned), "PYTHONHASHSEED=0", "PYTHONDONTWRITEBYTECODE=1", "PYTHONUTF8=1", "NODE_NO_WARNINGS=1")
+	cmd.Env = append(pin.Environ(os.Environ(), pinned), runtimeEnv()...)
 	// One process loads both sides. The original's files may hold an `enable` block that rebinds
 	// their functions to the port: the unit's switch keeps the original's side the original. The
 	// port's side is loaded through its wrapper, which the switch does not touch.
