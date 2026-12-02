@@ -10,8 +10,8 @@ been run on the code it is in.
 | --- | --- | --- |
 | M0 | Skeleton, shared contracts, `jsonv`, `syntax`, the porting plan | done |
 | M1 | The unit loop by hand for Python and TypeScript/JavaScript functions: `analyze`, `bridge`, `build`, `record`, `diff`, `gate`, `selftest`, `doctor`, `rules`, `log` | works end to end: two ports pass `gate`; parity with every reference test has not been audited |
-| M2 | The rest of the unit loop: `refresh`, `fuzz`, `bench`, `shadow`, `enable`/`disable`, `report`, `map`, `clean`; classes and methods; batches | in progress: round 1 and the gate area's second pass are merged; `--from-tests`, `--pin-clock`, `--sandbox` and batches are round 2 |
-| M3 | One-command loop and coding agents: `profile`, `go`, `setup`, `mcp` | planned |
+| M2 | The rest of the unit loop: `refresh`, `fuzz`, `bench`, `shadow`, `enable`/`disable`, `report`, `map`, `clean`; classes and methods; batches | in progress: everything is merged except batches and the binary wire, which are being written |
+| M3 | One-command loop and coding agents: `profile`, `go`, `setup`, `mcp` | in progress: `profile`, `setup` and `mcp` are merged; `go` is being written |
 | M4 | Whole apps: `app record`, `front-door`, `wire`, `replay`, `lift`, `drift`, `obligations` | planned |
 | M5 | More source languages, one at a time: Ruby, Java, C, PHP, C#, Kotlin, PowerShell, Swift, Rust | planned |
 | M6 | Distribution: npm package, GitHub Action, release builds, `package`, evals | planned |
@@ -38,6 +38,12 @@ The full plan, with the reference modules each milestone ports, is in [PLAN.md](
 | `report <module>` | Works. Writes `report/REPORT.md`, `report/card.svg` and `report/report.json`. The card has no mascot. |
 | `map <repo>` | Works. Every unit, its port module, cases, last diff and last switch. |
 | `clean` | Removes port modules' build output; see `DECISIONS.md` for why it is not the reference's shared-cache command. Run by its tests only. |
+| `record --from-tests -- <test command>` | Works for Python (`pytest`) and TS/JS (any runner): records every call the original's own test suite makes to the unit. Run by its tests only; the two demos have no test suite. |
+| `record --pin-clock` | Works: `TZ=UTC` and a pinned clock and random numbers on the original's side, and a generated Go file that gives the port the same values. Run by its tests only. |
+| `record --sandbox` | macOS (`sandbox-exec`): works, run by its tests. Linux (`bubblewrap`): written from the reference and never run. `doctor` does not check for either tool yet. |
+| `profile <repo> -- <workload>` | Works for Python (cProfile) and TS/JS (node's CPU profiler): hot functions with their callers and units, what only waits, what to batch, and a warning for a short run. On the Python fixture workload it named the hot function first, did not advise porting the function that sleeps, and advised a batch for the leaf called 120,000 times. |
+| `setup` | Registers the MCP server and the skill with Claude Code, Codex, Cursor, Gemini CLI and OpenCode, with `--dry-run`, `--agent`, `--remove`. Run against temporary home folders only, never against a real one. |
+| `mcp` | Works: an MCP server over stdio. It answers `initialize` and lists 17 tools, one per step that exists; [docs/tools.md](tools.md) is generated from the same table, and a test fails when a command gains an option its tool lacks. `go` and `profile` are not offered as tools yet. |
 | `gate <module>` | Works against the real bridge and harness for Python and TS/JS. Runs gofmt, go vet, staticcheck (when installed), go test, the unsafe audit, nothing unported, size, the cheat guard (`literals`), `runtime`, `spawns`, the tests baseline, a recorded failing case per error path, no panic or dropped error where the original returns an error, build, API, behavior, held-out inputs, the recording checks (stale, altered, missing `recorded-from.json`, shrunk, dropped) and accepted diffs. What `bridge` generates (`main.go`, `wire.go`, `goany/goany.go`) is left out of the checks about the port's own code, and a changed copy of it fails `generated`. `panics` type-checks the port (go/packages) and reports a dropped value only when it has type `error`: a comma-ok form or `b, _ := v.AsBool()` is not one; if the port does not type-check the check fails. `size` allows one unit a larger port by decision: an ADR in `go/DECISIONS.md` that names the unit, and a `[[size]]` entry in `go/obligations-decisions.toml` (same format as rust-anything's, read strictly); gate prints the ADR and its reason in the check and in a note. staticcheck runs with its default checks except ST1005, because a port's error text is "Class: message" and a plain JavaScript `Error` has the class `Error`. A missing go.sum and govulncheck findings only warn. |
 | `selftest` | Works. Bridges a built-in original (Python, TS/JS) with the language plugin and `bridge.Scaffold`, records it with the real `record`, plants the reference's 17 bugs and runs each through the real build, `diff` and `gate`. A language whose toolchain is missing is listed as not run. |
 | `log <repo>` | Works. Reads `go/audit.jsonl`, with `--json`; every `gate` appends a line. |
@@ -142,10 +148,20 @@ On 2026-12-03, with the gate area's second pass merged:
   `demo/*/check.sh` exited 0.
 - On GitHub, on commit `8ea894d` (M2 round 1), both Linux jobs passed.
 
+On 2026-12-03, with `record`'s options, `profile`, `setup` and `mcp` merged:
+
+- `go test -count=1 ./...` passed in all 38 packages, `selftest` exited 0 (30 caught, 2 known
+  gaps, the correct port passed) and both `demo/*/check.sh` exited 0.
+- One integration fix: `record` now reads the words after `--` as the test command, and the
+  `record` MCP tool put the module there. A test that compares every command's options with its
+  tool's arguments caught it.
+- By hand: `mcp` answered `initialize` and `tools/list`; `setup --dry-run` with a temporary home
+  listed what it would write and wrote nothing; `profile . -- python3 bench.py` on the fixture
+  printed the report the table above describes.
+- On GitHub, on commit `a5bfc66`, all three CI jobs passed, the macOS one for the first time.
+
 Known and not fixed yet, found by the parity tests and by running the demos:
 
-- `gate`'s `coverage` counts the lines of an `enable` block as lines of the original, so an
-  enabled unit reads as less covered than it is (83% for `textkit.py` while enabled).
 - `bridge` writes a port module for a unit with a syntax error without saying so, where the
   reference refuses.
 - The generated `Int64` decoder rejects the lowest int64 written as a float.
