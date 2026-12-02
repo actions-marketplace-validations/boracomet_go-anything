@@ -152,11 +152,7 @@ func wireGoFuncs(b *strings.Builder, m *core.Manifest, batches []BatchPlan) erro
 			fmt.Fprintf(b, "\targ%d := %s\n", i, goRead(m.Language, p.Type))
 			args = append(args, fmt.Sprintf("arg%d", i))
 		}
-		reader := "r"
-		if len(f.Params) == 0 {
-			reader = "r"
-		}
-		fmt.Fprintf(b, "\tif %s.Finish() != nil {\n\t\treturn goany.ErrFallback\n\t}\n", reader)
+		b.WriteString("\tif r.Finish() != nil {\n\t\treturn goany.ErrFallback\n\t}\n")
 		call := fmt.Sprintf("port.%s(%s)", f.GoName, strings.Join(args, ", "))
 		if GoType(f.Ret) == "" {
 			fmt.Fprintf(b, "\treturn %s\n}\n", call)
