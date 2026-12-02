@@ -1,0 +1,292 @@
+package apphttp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	toml "github.com/pelletier/go-toml/v2"
+
+	"github.com/boracomet/go-anything/internal/app"
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/mismatch"
+)
+
+// spec is one recorded request and what it expects.
+type spec struct {
+	name    string
+	req     *Req
+	status  int
+	headers map[string]string
+	// optional are the headers some runs of the original sent and others did not; nil for a
+	// case recorded before the list was kept.
+	optional []string
+	body     []byte
+	hasBody  bool
+	binary   bool
+}
+
+func stringsOf(v any) map[string]string {
+	t, _ := v.(map[string]any)
+	if len(t) == 0 {
+		return nil
+	}
+	out := map[string]string{}
+	for k, x := range t {
+		s, _ := x.(string)
+		out[k] = s
+	}
+	return out
+}
+
+func loadSpec(dir, path string) (*spec, error) {
+	name := strings.TrimSuffix(filepath.Base(path), ".toml")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("reading %s: %w", path, err)
+	}
+	var doc map[string]any
+	if err := toml.Unmarshal(data, &doc); err != nil {
+		return nil, fmt.Errorf("parsing %s: %w", path, err)
+	}
+	request, ok := doc["request"].(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("%s: no [request]", path)
+	}
+	response, ok := doc["response"].(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("%s: no [response]", path)
+	}
+	req := &Req{Method: "GET", Headers: stringsOf(request["headers"])}
+	if m, ok := request["method"].(string); ok {
+		req.Method = m
+	}
+	if req.Path, ok = request["path"].(string); !ok {
+		return nil, fmt.Errorf("%s: no request.path", path)
+	}
+	forms := 0
+	for _, k := range []string{"body", "body_base64", "body_file"} {
+		if _, has := request[k]; has {
+			forms++
+			if _, isString := request[k].(string); !isString {
+				return nil, fmt.Errorf("%s: request.%s must be a string", path, k)
+			}
+		}
+	}
+	if forms > 1 {
+		return nil, fmt.Errorf("%s: [request] may specify at most one of body, body_base64, or body_file", path)
+	}
+	switch {
+	case request["body"] != nil:
+		req.Body = str(request["body"].(string))
+	case request["body_base64"] != nil:
+		b64 := request["body_base64"].(string)
+		if _, err := decodeBase64(b64); err != nil {
+			return nil, fmt.Errorf("%s: invalid request.body_base64: %w", path, err)
+		}
+		req.BodyBase64 = &b64
+	case request["body_file"] != nil:
+		rel := request["body_file"].(string)
+		if filepath.IsAbs(rel) || slices.Contains(strings.Split(filepath.ToSlash(rel), "/"), "..") {
+			return nil, fmt.Errorf("%s: request.body_file `%s` must be a relative path under http/", path, rel)
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, rel))
+		if err != nil {
+			return nil, fmt.Errorf("%s: reading request.body_file `%s`: %w", path, rel, err)
+		}
+		req.Body, req.BodyBase64 = fromBodyBytes(raw)
+	}
+	status, ok := response["status"].(int64)
+	if !ok {
+		return nil, fmt.Errorf("%s: no response.status", path)
+	}
+	s := &spec{name: name, req: req, status: int(status), headers: stringsOf(response["headers"])}
+	if list, ok := response["optional_headers"].([]any); ok {
+		s.optional = []string{}
+		for _, v := range list {
+			if h, ok := v.(string); ok {
+				s.optional = append(s.optional, strings.ToLower(h))
+			}
+		}
+	}
+	s.binary, _ = response["binary"].(bool)
+	if body, err := os.ReadFile(filepath.Join(dir, name+".body")); err == nil {
+		s.body, s.hasBody = body, true
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	return s, nil
+}
+
+// loadSpecs are the cases in name order, the order recording sent them in: `add` before
+// `add-again`, which file names would swap, and a server's state with them.
+func loadSpecs(dir string) ([]*spec, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, fmt.Errorf("no HTTP cases in %s: run `%s app record` first", dir, core.Name)
+	}
+	var names []string
+	for _, e := range entries {
+		if e.Type().IsRegular() && strings.HasSuffix(e.Name(), ".toml") {
+			names = append(names, strings.TrimSuffix(e.Name(), ".toml"))
+		}
+	}
+	sort.Strings(names)
+	var specs []*spec
+	for _, n := range names {
+		s, err := loadSpec(dir, filepath.Join(dir, n+".toml"))
+		if err != nil {
+			return nil, err
+		}
+		specs = append(specs, s)
+	}
+	if len(specs) == 0 {
+		return nil, fmt.Errorf("no HTTP cases in %s", dir)
+	}
+	return specs, nil
+}
+
+// Replay starts the build once and sends every recorded request in order.
+func (server) Replay(ctx context.Context, r app.ServerReplay) (*app.ReplayOutcome, error) {
+	cases := app.Dir(r.Repo)
+	specs, err := loadSpecs(filepath.Join(cases, Dir))
+	if err != nil {
+		return nil, err
+	}
+	if r.Case != "" {
+		var names []string
+		var kept []*spec
+		for _, s := range specs {
+			names = append(names, s.name)
+			if s.name == r.Case {
+				kept = append(kept, s)
+			}
+		}
+		if len(kept) == 0 {
+			return nil, fmt.Errorf("no case named %s; the cases are: %s", r.Case, strings.Join(names, ", "))
+		}
+		specs = kept
+	}
+	hc, err := loadConfig(r.Config.HTTP)
+	if err != nil {
+		return nil, err
+	}
+	port := hc.Port
+	if r.Port != 0 {
+		p := r.Port
+		port = &p
+	}
+	files := ""
+	if len(hc.Fresh) > 0 {
+		files = filepath.Join(cases, Dir, app.FreshDir)
+		if st, err := os.Stat(files); err != nil || !st.IsDir() {
+			return nil, fmt.Errorf("no %s: record again to snapshot the fresh files", files)
+		}
+	}
+	l := launch{args: hc.Args, files: files, ready: hc.ready()}
+	if hc.PaceMS != nil {
+		l.pace = time.Duration(*hc.PaceMS) * time.Millisecond
+	}
+	if hc.ReadyRequest != nil {
+		l.readyRequest = *hc.ReadyRequest
+	}
+	reqs := make([]*Req, len(specs))
+	for i, s := range specs {
+		reqs[i] = s.req
+	}
+	answers, err := runAll(r.Command, l, r.Repo, port, reqs, r.Timeout)
+	if err != nil {
+		return nil, err
+	}
+	out := &app.ReplayOutcome{Build: r.Command, Failures: []app.Failure{}, Report: filepath.Join(cases, app.ReportFile)}
+	reported := false
+	var fellBack []string
+	n := r.Normalizers
+	for i, s := range specs {
+		a := answers[i]
+		out.Total++
+		if a.fellBack != nil {
+			reported = true
+			if *a.fellBack {
+				fellBack = append(fellBack, s.name)
+			}
+		}
+		var problems []app.Problem
+		if a.err != nil {
+			problems = append(problems, app.NewProblem("response", fmt.Sprintf("no response: %v\n", a.err), mismatch.At{Kind: "no response"}))
+		} else {
+			problems = compareResponse(n, r.Config, s, a.resp)
+		}
+		if len(problems) == 0 {
+			out.Passed++
+		} else {
+			out.Failures = append(out.Failures, app.Failure{Case: s.name, Args: []string{s.req.Method, s.req.Path}, Problems: problems})
+		}
+	}
+	if reported {
+		if fellBack == nil {
+			fellBack = []string{}
+		}
+		out.Fallback = &app.Fallback{Cases: len(fellBack), Total: out.Total, Rate: float64(len(fellBack)) / float64(max(out.Total, 1)), Names: fellBack}
+	}
+	return out, nil
+}
+
+// compareResponse lists how a response differs from the recorded one: the status, each header
+// the original sent (with its normalizers and wildcards), each header it did not send (for a
+// case `app record` wrote), and the body.
+func compareResponse(n *app.Normalizers, config *app.Config, s *spec, got *resp) []app.Problem {
+	var problems []app.Problem
+	if got.status != s.status {
+		problems = append(problems, app.NewProblem("status", fmt.Sprintf("expected %d, got %d\n", s.status, got.status),
+			mismatch.At{Kind: fmt.Sprintf("%d→%d", s.status, got.status)}))
+	}
+	for _, k := range sortedKeys(s.headers) {
+		expected := s.headers[k]
+		field := "header " + k
+		actual, ok := got.headers[strings.ToLower(k)]
+		if !ok {
+			problems = append(problems, app.NewProblem(field, fmt.Sprintf("- %s\n(missing)\n", expected), mismatch.At{Kind: "missing key"}))
+			continue
+		}
+		e, a := n.Apply(expected), n.Apply(actual)
+		if !app.LineMatches(e, a) {
+			literal, _, _ := strings.Cut(e, "[..]")
+			problems = append(problems, app.NewProblem(field, fmt.Sprintf("- %s\n+ %s\n", e, a), mismatch.TextAt("text", literal, a)))
+		}
+	}
+	// A header the original did not send: only for cases `app record` wrote (a case written by
+	// hand lists the headers it cares about), and, for one recorded before the optional list was
+	// kept, not the ones the old recording skipped.
+	if slices.Contains(config.Recorded, s.name) {
+		listed := func(k string) bool {
+			for r := range s.headers {
+				if strings.EqualFold(r, k) {
+					return true
+				}
+			}
+			return s.optional != nil && slices.Contains(s.optional, k)
+		}
+		for _, k := range sortedKeys(got.headers) {
+			legacySkipped := s.optional == nil && contains(skipHeaders, k)
+			if neverCompared(k) || legacySkipped || listed(k) {
+				continue
+			}
+			problems = append(problems, app.NewProblem("header "+k,
+				fmt.Sprintf("the original did not send it, the build sent `%s`\n", got.headers[k]), mismatch.At{Kind: "extra key"}))
+		}
+	}
+	unordered := n.IsUnordered(s.name, "body")
+	if s.hasBody {
+		if detail := app.Compare(n, s.body, got.body, s.binary, unordered); detail != "" {
+			problems = append(problems, app.NewProblem("body", detail, app.Locate(n, s.body, got.body, s.binary, unordered)))
+		}
+	}
+	return problems
+}

@@ -178,7 +178,7 @@ func TestAppRecordAndReplayRefuseBadSettingsWithoutTouchingTheCases(t *testing.T
 	if _, errOut, status := appRun(t, repo, "app", "record", ".", "--float-tolerance", "0.5", "--", "true"); status != 2 || !strings.Contains(errOut, "--allow-large-tolerance") {
 		t.Errorf("%d %s", status, errOut)
 	}
-	if _, errOut, status := appRun(t, repo, "app", "record", ".", "--http", "--", "python3", "server.py"); status != 2 || !strings.Contains(errOut, "servers are not built yet") {
+	if _, errOut, status := appRun(t, repo, "app", "record", ".", "--http", "--", "python3", "no-such-server.py"); status != 2 || !strings.Contains(errOut, "before listening") {
 		t.Errorf("%d %s", status, errOut)
 	}
 	if after, _ := os.ReadFile(config); !bytes.Equal(before, after) {

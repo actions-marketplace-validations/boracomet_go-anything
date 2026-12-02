@@ -94,6 +94,8 @@ type RecordOutcome struct {
 	// TimedOut are cases not written: the original timed out on them.
 	TimedOut []string `json:"timed_out"`
 	Recorded []string `json:"recorded"`
+	// SkippedExamples are `curl` lines in the docs the recorder could not read (servers).
+	SkippedExamples []string `json:"skipped_examples,omitempty"`
 	// Stale are cases the last recording wrote and this one did not: removed.
 	Stale []string `json:"stale"`
 	// Kept are cases in the folder no recording wrote (by hand): left in place.
@@ -566,6 +568,9 @@ func Record(opts RecordOptions) (*RecordOutcome, error) {
 	case existing != nil:
 		config.Fresh = existing.Fresh
 	}
+	if opts.HTTP != nil && !*opts.HTTP && opts.ServerOnly {
+		return nil, errors.New("--no-http cannot be combined with --http, --port, --arg, --pace, --ready-timeout or --ready")
+	}
 	server := (opts.HTTP != nil && *opts.HTTP) || opts.ServerOnly ||
 		(opts.HTTP == nil && existing != nil && existing.IsServer())
 	if server {
@@ -584,24 +589,13 @@ func Record(opts RecordOptions) (*RecordOutcome, error) {
 		if err != nil {
 			return nil, err
 		}
-		dir := Dir(repo)
-		snapshot, err := takeSnapshot(repo, config.Fresh, filepath.Join(dir, "http", FreshDir))
-		if err != nil {
-			return nil, err
-		}
-		defer snapshot.discard()
+		// A server's `--fresh` paths are its own setting (`http.fresh`).
+		config.Fresh = nil
 		ctx := opts.Context
 		if ctx == nil {
 			ctx = context.Background()
 		}
-		out, err := s.Record(ctx, ServerRecord{Repo: repo, Config: config, Normalizers: norm, Options: opts, Snapshot: snapshot.path()})
-		if err != nil {
-			return nil, err
-		}
-		if err := snapshot.commit(); err != nil {
-			return nil, err
-		}
-		return out, nil
+		return s.Record(ctx, ServerRecord{Repo: repo, Config: config, Existing: existing, Normalizers: norm, Options: opts})
 	}
 	return recordCLI(repo, config, existing, norm, names, opts)
 }

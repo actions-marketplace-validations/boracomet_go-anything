@@ -122,12 +122,24 @@ func interleave[T any](groups [][]T) []T {
 	}
 }
 
-// spreadTraps takes traps round-robin across bases, deduplicating against existing and earlier
-// traps before capping at limit; dropped counts the unique traps left out by the cap.
-func spreadTraps(perBase [][]*Case, existing map[string]bool, limit int) (kept []*Case, dropped int) {
+// spreadTraps takes traps round-robin across bases, the reserved ones first, deduplicating
+// against existing and earlier traps before capping at limit; dropped counts the unique traps
+// left out by the cap.
+func spreadTraps[T any](perBase [][]T, reserved []T, existing map[string]bool, key func(T) string, limit int) (kept []T, dropped int) {
 	seen := map[string]bool{}
 	for k := range existing {
 		seen[k] = true
+	}
+	for _, item := range reserved {
+		if seen[key(item)] {
+			continue
+		}
+		seen[key(item)] = true
+		if len(kept) < limit {
+			kept = append(kept, item)
+		} else {
+			dropped++
+		}
 	}
 	next := make([]int, len(perBase))
 	for {
@@ -136,10 +148,10 @@ func spreadTraps(perBase [][]*Case, existing map[string]bool, limit int) (kept [
 			for next[b] < len(q) {
 				item := q[next[b]]
 				next[b]++
-				if seen[item.key()] {
+				if seen[key(item)] {
 					continue
 				}
-				seen[item.key()] = true
+				seen[key(item)] = true
 				if len(kept) < limit {
 					kept = append(kept, item)
 				} else {
@@ -217,7 +229,7 @@ func trapCases(bases []*Case) ([]*Case, int) {
 	for _, b := range bases {
 		existing[b.key()] = true
 	}
-	return spreadTraps(perBase, existing, MaxTraps)
+	return spreadTraps(perBase, nil, existing, (*Case).key, MaxTraps)
 }
 
 // slug is a generated case name's part from text: 24 characters of ASCII letters and digits.
