@@ -50,17 +50,16 @@ func repoAndRun(cmd *cobra.Command, args []string) (string, []string, error) {
 
 func appRecordCmd() *cobra.Command {
 	var (
-		inputs, name, ready, readyTimeoutFlag, dbReset, dbDump string
-		normalize, serverArgs, fresh, floatFiles               []string
-		effects, effectEnv, effectResponse                     []string
-		noTraps, httpFlag, noHTTP, noArgs, noFresh             bool
-		allowLarge, sandbox, asJSON                            bool
-		timeout                                                uint64
-		port                                                   int
-		pace, readyTimeout                                     uint64
-		tolerance                                              float64
+		inputs, name, ready, dbReset, dbDump       string
+		normalize, serverArgs, fresh, floatFiles   []string
+		effects, effectEnv, effectResponse         []string
+		noTraps, httpFlag, noHTTP, noArgs, noFresh bool
+		allowLarge, sandbox, asJSON                bool
+		timeout                                    uint64
+		port                                       int
+		pace, readyTimeout                         uint64
+		tolerance                                  float64
 	)
-	_ = readyTimeoutFlag
 	cmd := &cobra.Command{
 		Use:   "record [repo] -- <command that runs the original>",
 		Short: "Run the original CLI on cases (its own examples, --inputs, semantic traps), twice each, and store them in <repo>/go/app-cases/",
