@@ -9,6 +9,33 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 )
 
+func init() { Wrappers.Register(core.LangTS, tsWrapper{}) }
+
+// tsWrapper is TS/JS's Wrapper: index.cjs, loading the library with koffi, which package.json
+// pins.
+type tsWrapper struct{}
+
+func (tsWrapper) Files(m *core.Manifest, _ string, initial bool) (map[string][]byte, error) {
+	data, err := IndexCJS(m)
+	if err != nil {
+		return nil, err
+	}
+	files := map[string][]byte{"index.cjs": data}
+	if initial {
+		files["package.json"] = PackageJSON(m)
+	}
+	return files, nil
+}
+
+func (tsWrapper) NoneIsNull() bool   { return false }
+func (tsWrapper) WireBytes() bool    { return false }
+func (tsWrapper) FloatNumbers() bool { return true }
+func (tsWrapper) BatchCheckEncoders() string {
+	return "\nfunc encFloat(f float64) goany.Value { return goany.Float(f) }\n\n// encInt is a JS number: the int64 as the nearest float64.\nfunc encInt(n int64) goany.Value { return goany.Float(float64(n)) }\n"
+}
+func (tsWrapper) NothingType() string { return "void" }
+func (tsWrapper) BytesType() string   { return "" }
+
 // KoffiVersion is the koffi the TS/JS wrapper loads the shared library with.
 const KoffiVersion = "3.4.0"
 
