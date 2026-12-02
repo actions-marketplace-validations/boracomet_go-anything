@@ -169,9 +169,14 @@ func compare(tol float64, wantOK *jsonv.Value, wantErr *string, got map[string]j
 		return "returned, the original threw " + *wantErr
 	}
 	ok := got["ok"]
-	if wantOK.Kind() == jsonv.Number && ok.Kind() == jsonv.Number {
-		a, _ := wantOK.Float()
-		b, _ := ok.Float()
+	// This double reads a marker (NaN, an infinity, -0) as the number it stands for, and does
+	// not tell -0 from 0: the real harness does, and the real selftest runs through it.
+	a, aNum := numberArg(*wantOK)
+	b, bNum := numberArg(ok)
+	if aNum && bNum {
+		if math.IsNaN(a) && math.IsNaN(b) {
+			return ""
+		}
 		if a != b && !(tol > 0 && math.Abs(a-b) <= tol*math.Max(math.Max(math.Abs(a), math.Abs(b)), 1)) {
 			return fmt.Sprintf("returned %s, want %s", ok, wantOK)
 		}
@@ -228,6 +233,36 @@ func (h directHarness) Coverage(ctx context.Context, moduleDir string, files []s
 }
 
 func (h directHarness) Replay(ctx context.Context, moduleDir string, inputs []core.Case, opts core.DiffOptions) (*core.DiffReport, error) {
+	// This double's driver passes plain JSON to the port: a value only the wire's markers can
+	// spell (NaN, an infinity, -0) is left out, as the real harness leaves out what the original
+	// cannot answer. The real selftest runs those through the real harness.
+	var plain []core.Case
+	var positions []int
+	for i, c := range inputs {
+		if !holdsMarker(c.Args) {
+			plain = append(plain, c)
+			positions = append(positions, i)
+		}
+	}
+	rep, err := h.replay(ctx, moduleDir, plain, opts)
+	if rep != nil {
+		for k := range rep.Mismatches {
+			rep.Mismatches[k].Index = positions[rep.Mismatches[k].Index]
+		}
+	}
+	return rep, err
+}
+
+func holdsMarker(args []jsonv.Value) bool {
+	for _, a := range args {
+		if a.Kind() == jsonv.Object {
+			return true
+		}
+	}
+	return false
+}
+
+func (h directHarness) replay(ctx context.Context, moduleDir string, inputs []core.Case, opts core.DiffOptions) (*core.DiffReport, error) {
 	s, err := h.specOf(moduleDir)
 	if err != nil {
 		return nil, err

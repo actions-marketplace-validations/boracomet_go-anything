@@ -73,7 +73,7 @@ Two tests skip as PENDING: one is the ported `coverage_..._link_out`, the other 
 | `coverage_passes_for_an_export_the_decisions_waive` | not applicable | `obligations waive` and the `[[waive]]` table: M4 (`obligations/*`) |
 | `coverage_fails_when_the_decisions_cannot_be_read` | not applicable | the waived obligations: M4. The unreadable decisions file for `size` is `TestAnOversizedPortFailsWhenTheDecisionsCannotBeRead` |
 | `coverage_without_any_case_file_fails_every_export` | ported (already) | `TestNothingRecordedFailsBehaviorAndSaysToRecord`, `TestDeletedCasesWithRecordedFromLeftBehindFail`: the gate fails and says to record; it does not list the exports one by one (a difference of wording, not of refusal) |
-| `coverage_fails_with_the_reason_when_the_cases_are_a_link_out` | PENDING | `TestParityACasesFileThatIsALinkOutOfTheModuleIsRefused`: a `cases.jsonl` that is a link to a file outside the module is read through the link and the gate passes (reference gate.rs:4919 refuses it, "cases.jsonl is not opened") |
+| `coverage_fails_with_the_reason_when_the_cases_are_a_link_out` | ported | `TestParityACasesFileThatIsALinkOutOfTheModuleIsRefused`. (Was PENDING; `coverage` opens `cases.jsonl` under a guard: a link out of the module or a file that is not ordinary fails with "cases.jsonl is not opened: why".) |
 | `coverage_fails_with_the_reason_when_the_cases_are_not_an_ordinary_file` | ported | `TestParityACasesFileThatIsNotAnOrdinaryFileIsRefused` (fails with `is a directory`, not as a missing case; the reference's wording is "cases.jsonl is not opened: <why>") |
 | `coverage_ids_match_the_registry_and_waive_for_a_python_unit` | not applicable | the obligations registry: M4 |
 | `coverage_ids_match_the_registry_and_waive_for_a_c_unit` | not applicable | the obligations registry; C as a source language: M4 and M5 |
@@ -120,5 +120,4 @@ in `internal/gate/parity_tolerance_test.go` and drive its exported API, the real
 
 | Go test | Difference | Reference |
 | --- | --- | --- |
-| `TestParityACasesFileThatIsALinkOutOfTheModuleIsRefused` | `cases.jsonl` as a symbolic link to a file outside the module is read through the link; `gate` passes (checked: every check passes) | gate.rs:4919 |
 | `TestParityAToleranceAlsoForgivesFloatsWrittenAsMarkers` | `mismatch.Same` compares `{"$float": "<repr>"}` (the Python driver's spelling of an integral float, and of every float from 2^53 up) as an object, so a tolerance cannot forgive `{"$float":"3.0"}` against `3.0000000000000004`, nor 2^53 against `2702159776422297.5`, nor two marked values 1 ulp apart. Seen with the real harness on `def scale(x: float)`: 2 of 25 cases fail under 1e-9 | tolerance.rs:53-64 |
