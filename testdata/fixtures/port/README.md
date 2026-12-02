@@ -7,5 +7,13 @@
 - `ts/src/text.ts` and `ts/src/nums.ts` are rust-anything's `tests/fixtures/lib/ts/src/`,
   unchanged. `effects.ts` holds the TS source of `tests/post_call_state.rs` (its `shout` named
   `loud`) and `tally`, `divide`, `first` with its `EmptyError`.
+- `python/src/textkit/stack.py` is rust-anything's `tests/fixtures/python/src/textkit/stack.py`,
+  unchanged: the class `Stack`. `python.classes.port.go.tmpl` is a correct Go port of it.
+- `ts/src/stats.ts` is rust-anything's `tests/fixtures/classes/src/stats.ts` (`TextStats`,
+  `LruCache`, and `Blocked`, which extends another class and stays in the original), with one
+  change: its two constructor parameter properties (`private readonly separator`,
+  `private readonly capacity`) are written as fields assigned in the constructor. Node 26
+  strips types but no longer transforms TS (`--experimental-transform-types` is gone), and a
+  parameter property needs the transform. `ts.classes.port.go.tmpl` is a correct Go port of it.
 
 rust-anything is MIT OR Apache-2.0; see NOTICE at the repository root.

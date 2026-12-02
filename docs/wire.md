@@ -17,9 +17,10 @@ void  GoAnythingFree(char* answer);
 
 `request` is `len` bytes of JSON, not NUL-terminated. The answer is allocated with `malloc`,
 its length written to `*out_len`; the caller copies it and hands the pointer back to
-`GoAnythingFree`. The library keeps no state between calls. Both symbols are generated
+`GoAnythingFree`. A function call keeps no state between calls; the objects of a ported class
+are the only state the library holds ([Classes](#classes)). Both symbols are generated
 (`main.go`); the dispatch table is `wire.go`; the decoding and encoding is the `goany` package
-copied into every port module.
+copied into every port module (`goany/objects.go` too when the unit has classes).
 
 The source language loads the library with its FFI: `ctypes` in Python
 (`python/<name>/__init__.py`), `koffi` in Node (`index.cjs`, with `koffi` pinned in the port
@@ -77,6 +78,42 @@ module's `package.json`; `build` installs it).
   (or `TypeError: missing argument 'x'`). For Python this agrees with any recorded error,
   since the original was handed the same wrong value (rust-anything's rule for PyO3).
 
+## Classes
+
+A class of the unit crosses the bridge unless the language plugin found a reason it cannot,
+and then it stays in the original with that reason, as `class: <reason>` in `kept`: it inherits
+from another class, has public attributes or fields, special methods, accessors, static or
+async methods, a constructor or method with a parameter or result that cannot cross, or a method
+that changes an argument or prints (a scenario's recording keeps what each step returned, not
+what it did besides, so such a method could not be checked). `bridge --keep Name` keeps one by
+hand.
+
+In `port.go` a class is a Go type with a constructor and one method per method of the original:
+
+```go
+type Stack struct{ items []string }                       // the state the instances keep
+func NewStack(capacity int64) (*Stack, error)              // the constructor: an error is the original's raise
+func (s *Stack) Push(item string) (int64, error)           // a method, typed as a function is
+```
+
+The object lives in Go. The wrapper's class (`class Stack` in `__init__.py` and in `index.cjs`,
+with the original's constructor and method signatures) holds only its handle, and these requests
+go through the same `GoAnythingCall`:
+
+| Request | Answer |
+| --- | --- |
+| `{"new": "Stack", "args": [..], "kwargs": {..}}` | `{"handle": 7}`, or `{"error"}` / `{"panic"}` as for a function |
+| `{"class": "Stack", "method": "push", "handle": 7, "args": [..], "kwargs": {..}}` | `{"ok": ..}`, `{"error"}` or `{"panic"}` |
+| `{"release": 7}` | `{"ok": null}`: the object is dropped (an unknown handle too) |
+| `{"live": true}` | `{"ok": n}`: how many objects are held (`_live()` in Python, `__goAnythingLive()` in JS) |
+
+A handle is an integer from 1, never reused while the library is loaded. A method call on a
+released or unknown handle, or on an object of another class, answers `{"panic"}`. The wrappers
+release a handle when the caller's object is collected: Python in `__del__` (at once when the
+last reference goes, under CPython), JS through a `FinalizationRegistry` (when the garbage
+collector gets to it). An object whose constructor failed holds no handle. Methods take no
+`stdout` and no pointer parameters, and their answers carry no `args_after` or `stdout`.
+
 ## Types
 
 `bridge` reads parameter and return types in the TS-like dialect the language plugins write
@@ -107,7 +144,28 @@ what the original answers to them. A parameter the original changes in place is 
 prints takes `stdout *strings.Builder` last.
 
 Every stub returns `(T, error)` or `error`, and panics with
-`go-anything: not ported: <name>` until it is ported.
+`go-anything: not ported: <name>` until it is ported (`<Class>` for a constructor,
+`<Class>.<method>` for a method).
+
+## refresh
+
+`refresh <module>` reads the signatures in `port/port.go` (with `go/parser`), updates the
+manifest to them and regenerates `main.go`, `wire.go`, `goany/` and the wrapper; `port.go` is
+never written. It reads three things a port may change:
+
+- A parameter taken by pointer to its stub's type, when that type can change in place (a slice,
+  `[]byte`, a `goany.Value`): the parameter goes into `mutates`, and the wrapper writes its value
+  after the call back into the caller's object. A pointer to a string, number or boolean is an
+  optional value instead (`T | undefined`): those cannot change in place in Python or JS.
+- A last parameter `stdout *strings.Builder`: the function prints (`prints`).
+- Another type: read back into the dialect by the table above (`int64` is `int`, `[]T` is
+  `T[]`, `*T` is `T | undefined`, `*goany.Map[T]` is `Record<string, T>`, `goany.Value` is
+  `unknown`). A Go type the wire does not carry (`int`, `float32`, a struct) is refused, and so
+  is a parameter added or removed: that changes the original's API, which `bridge --force` reads.
+
+Constructors and methods are read the same way, except that they cannot print or change their
+caller's arguments.
+
 
 ## Markers
 
@@ -165,9 +223,25 @@ recordings):
   captured; standard error is not.
 - Members this version does not know are kept, in order, after these.
 
+A class scenario is a line of its own: construct, then call methods in turn, with what each
+step answered, the constructor first (`{"ok": true}` when it did not throw). A constructor that
+throws ends the scenario: `results` then holds that one step.
+
+```json
+{"class":"Stack","ctor":[1],"calls":[{"args":["a"],"method":"push"},{"args":["b"],"method":"push"}],"results":[{"ok":true},{"ok":1},{"error":"OverflowError: stack is full"}]}
+{"class":"LruCache","ctor":[0],"calls":[{"args":[],"method":"keys"}],"results":[{"error":"capacity must be at least 1","error_type":"RangeError"}]}
+```
+
+`record` generates at least 20 scenarios per class (as many as `--cases`): constructor
+arguments that fit, then 1 to 12 calls of methods picked at random, a string argument often
+reusing a string seen earlier in the scenario so that `set(k)` meets `get(k)`
+(rust-anything's `scenarios`, with its seeds: on its classes fixture, the 200 `TextStats`
+scenarios `record` writes by default are the same lines, byte for byte, as in rust-anything's
+`demo/fixtures/classes-rs/cases.jsonl`).
+
 `record --inputs <file.jsonl>` reads lines of the same codec: `{"fn": name, "args": [..]}`,
-with `"kwargs": {..}` for Python only. Class lines (`class`, `ctor`, `calls`) are refused
-until classes cross the bridge.
+with `"kwargs": {..}` for Python only, and `{"class": name, "ctor": [..], "calls":
+[{"method": name, "args": [..]}, ..]}` for a scenario.
 
 ## recorded-from.json
 
@@ -184,13 +258,20 @@ until classes cross the bridge.
 }
 ```
 
-`fingerprint` is FNV-1a 64 over the unit's files in path order (each file's path relative to
-the repository, a 0 byte, its bytes, a 0 byte), taken before the recording ran: a later change
-makes the recording stale. `cases_hash` is FNV-1a 64 over the first `cases` lines of
+`fingerprint` is FNV-1a 64 over the unit's files and the repository files they import,
+directly or not, in path order (each file's path relative to the repository, a 0 byte, its
+bytes, a 0 byte), taken before the recording ran: a later change to the unit or to a helper it
+imports makes the recording stale. TS/JS follows relative imports, re-exports, `require` and
+dynamic `import` (a type-only import is erased and not followed); Python follows `import a.b`,
+`from a import b` and the relative forms, from the importing file's folder and from the
+repository root. Nothing outside the repository, or under `node_modules`, `.git`,
+`site-packages` or `__pycache__`, is followed. `files` counts all of them. `cases_hash` is FNV-1a 64 over the first `cases` lines of
 cases.jsonl, each with `\n`: an edited or removed line makes it altered; appended lines do
 not. `loosened` is what the comparison allowed when it was recorded. `generated` counts the inputs
-`record` ran; `dropped` the ones the original ended the run on (`gate` refuses a recording that
-dropped any). Inputs the original ran too long on are neither recorded nor dropped. Which
+`record` ran; `dropped` the ones the original ended the run on. `record` fails when it dropped
+any and keeps the previous `cases.jsonl`, unless `--allow-dropped N` (or
+`GO_ANYTHING_ALLOW_DROPPED=N`) allows up to N; `gate` then refuses a recording that dropped any.
+Inputs the original ran too long on are neither recorded nor dropped. Which
 inputs were left out, and why, is in `.go-anything/left-out.json` (`{"timed_out": [..],
 "dropped": [..]}`, each `{"fn", "args", "why"}`).
 
@@ -211,12 +292,22 @@ listed as stale (`gate` fails on it). Lines starting with `//` are comments.
 ## The drivers
 
 `record` and `diff` run a small driver in the original's runtime: `python3
-.go-anything/driver.py <inputs.json> original|port ...` or `node .go-anything/driver.mjs ...`,
-in the original's repository. The inputs file is `{"sources": [..], "cases": [{"fn",
-"module", "args", "kwargs"}]}`. The driver writes to file descriptor 3, one JSON line each:
-`{"start": i}` when case `i` starts (after its module is imported), then `{"i": i, "ok" |
-"error" (+ "error_type"), "args_after", "kwargs_after", "stdout", "now": {..}}` (`now` is the
-arguments after the call, changed or not, for showing a mismatch). A case that runs longer
+.go-anything/driver.py <inputs.json> original|port ...` or `node [--node-arg ...]
+.go-anything/driver.mjs ...`, in the original's repository. The inputs file is `{"sources":
+[..], "cases": [{"fn", "module", "args", "kwargs"} or {"class", "module", "ctor", "calls"}]}`.
+The driver writes to file descriptor 3, one JSON line each: `{"start": i}` when case `i` starts
+(after its module is imported), then `{"i": i, "ok" | "error" (+ "error_type"), "args_after",
+"kwargs_after", "stdout", "now": {..}}` (`now` is the arguments after the call, changed or not,
+for showing a mismatch), or for a scenario `{"i": i, "results": [..]}`. The whole scenario is
+one case for the time limit.
+
+`bench` runs the same driver as `... bench <port> <min_ms>`: one process with the original and
+the port loaded, which writes one line, `{"rows": [{"fn", "cases", "original_ns", "go_ns",
+"speedup"}]}`. A function's arguments are decoded once, then whole passes over them are timed
+until `min_ms` has passed on each side (async functions awaited, errors counted as calls); a
+class's whole scenarios are timed the same way, its row named `class <Name>`. `bench` then runs
+`diff` and adds `"failing": true` to each row whose recorded cases do not all match; `bench
+--json` prints the rows. These are rust-anything's fields, with `go_ns` for its `rust_ns`. A case that runs longer
 than `GO_ANYTHING_CASE_TIMEOUT` seconds (10 by default) is stopped and left out of a recording,
 or is a `no response` mismatch in `diff`; so is a case on which the process ends. A new driver
 goes on with the next case.
@@ -233,9 +324,15 @@ goes on with the next case.
   agrees.
 - Effects (lines with `post`): `args_after`, `kwargs_after` and `stdout` must be what the
   original left, whether the call returned or threw.
+- Class scenarios: as many steps as recorded, each agreeing as a result does (a value, or an
+  error that agrees). Methods are compared on what they return; what an object holds shows
+  through the calls after it.
 
 A mismatch is located at its channel (`return`, `throw`, `return vs throw`, `arguments after
-the call`, `keyword arguments after the call`, `stdout`), the JSON path of the first
+the call`, `keyword arguments after the call`, `stdout`, or `call N` for step N of a scenario:
+`call 0` is the constructor, `call 3` the third method call; a step whose value differs is
+preferred over two errors of other text, and agreeing steps that stop early are `length`), the
+JSON path of the first
 difference (`$.items[2].name`), and the kind (`value`, `type`, `missing key`, `extra key`,
 `key order`, `length`, `error class`, `no response`), with the differing character for text.
 Mismatches with the same function, channel, path (indices dropped) and kind share an id: the
