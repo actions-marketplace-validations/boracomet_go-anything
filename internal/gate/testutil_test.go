@@ -115,10 +115,12 @@ func TestRegenerateFixtureRecording(t *testing.T) {
 
 // fakeHarness answers for the two sides: a replay of the recorded cases and of held-out inputs.
 type fakeHarness struct {
-	mu        sync.Mutex
-	buildErr  error
-	diff      func(moduleDir string) (*core.DiffReport, error)
-	replay    func(inputs []core.Case) (*core.DiffReport, error)
+	mu       sync.Mutex
+	buildErr error
+	diff     func(moduleDir string) (*core.DiffReport, error)
+	replay   func(inputs []core.Case) (*core.DiffReport, error)
+	// replayCtx, when set, answers Replay instead of replay and sees the context.
+	replayCtx func(ctx context.Context, inputs []core.Case) (*core.DiffReport, error)
 	builds    int
 	replayed  []core.Case
 	diffCalls int
@@ -170,6 +172,9 @@ func (h *fakeHarness) Replay(ctx context.Context, moduleDir string, inputs []cor
 		*h.replayOpts = opts
 	}
 	h.mu.Unlock()
+	if h.replayCtx != nil {
+		return h.replayCtx(ctx, inputs)
+	}
 	if h.replay != nil {
 		return h.replay(inputs)
 	}

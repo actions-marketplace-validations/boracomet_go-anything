@@ -147,7 +147,7 @@ func ReadManifest(moduleDir string) (*Manifest, error) {
 	path := filepath.Join(moduleDir, ManifestFile)
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("%s is not a port module made by `%s bridge`: %w", moduleDir, Name, err)
+		return nil, fmt.Errorf("reading %s (run `%s bridge` first): %w", path, Name, err)
 	}
 	var m Manifest
 	if err := json.Unmarshal(data, &m); err != nil {

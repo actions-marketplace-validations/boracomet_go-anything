@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"math/rand/v2"
+	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -336,7 +338,17 @@ func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleD
 	if len(inputs) == 0 {
 		return pass(name, fmt.Sprintf("nothing new to try (%.1fs): every input it generated is already in the recording, so only the recorded cases were checked", secs())), nil
 	}
-	rep, err := h.Replay(ctx, moduleDir, inputs, core.DiffOptions{KnownDiffs: true})
+	// The run on these inputs is stopped after twelve case timeouts' worth of time, so a port that
+	// loops on an input fails the check instead of hanging gate.
+	limit := heldOutLimit()
+	rctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	rep, err := h.Replay(rctx, moduleDir, inputs, core.DiffOptions{KnownDiffs: true})
+	if err != nil && ctx.Err() == nil && rctx.Err() != nil {
+		return Check{Name: name, Status: Fail,
+			Detail: fmt.Sprintf("the run on %s the recording does not hold was stopped after %s (twelve case timeouts): a port or an original that loops on an input fails the check instead of hanging gate (seed %d)", count(len(inputs), "input"), limit.Round(time.Millisecond), seed),
+			Fix:    fmt.Sprintf("find the input that never returns, with `%s gate %s --held-out-seed %d --held-out-cases %d`; %s (seconds) sets the time one case may take", core.Name, moduleDir, seed, opts.HeldOutCases, "GO_ANYTHING_CASE_TIMEOUT")}, nil
+	}
 	if err != nil {
 		if errors.Is(err, core.ErrNotImplemented) {
 			return Check{Name: name, Status: Fail, Detail: harnessMissing("no input outside the recording was tried", err), Fix: harnessFix}, nil
@@ -397,6 +409,16 @@ func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleD
 	return Check{Name: name, Status: Fail, Detail: detail,
 		Fix: fmt.Sprintf("make the port compute what the original computes: it matches the recorded cases and not these inputs, which are drawn again on every gate. Replay this draw with `%s gate %s --held-out-seed %d --held-out-cases %d%s`",
 			core.Name, moduleDir, seed, opts.HeldOutCases, node)}, used
+}
+
+// heldOutLimit is how long the replay of the held-out inputs may take: twelve case timeouts, which
+// are 10 seconds each unless GO_ANYTHING_CASE_TIMEOUT says another number of seconds.
+func heldOutLimit() time.Duration {
+	per := 10 * time.Second
+	if s, err := strconv.ParseFloat(os.Getenv("GO_ANYTHING_CASE_TIMEOUT"), 64); err == nil && s > 0 {
+		per = time.Duration(s * float64(time.Second))
+	}
+	return 12 * per
 }
 
 // usedKnown are the labels of the known-diffs.jsonl entries that explained a held-out input: the

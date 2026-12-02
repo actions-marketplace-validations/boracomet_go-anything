@@ -319,3 +319,14 @@ func TestKnownDiffsProblemSaysWhyASwitchOnIsRefused(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestAPortThatNeverReturnsOnAHeldOutInputFailsInsteadOfHangingTheGate(t *testing.T) {
+	_, mod := newPort(t)
+	t.Setenv("GO_ANYTHING_CASE_TIMEOUT", "0.01") // twelve of them: 120ms
+	h := &fakeHarness{replayCtx: func(ctx context.Context, inputs []core.Case) (*core.DiffReport, error) {
+		<-ctx.Done() // the port loops
+		return nil, ctx.Err()
+	}}
+	out := runGate(t, mod, gateOpts(), withHarness(h))
+	wantRefused(t, out, "held-out", "was stopped after 120ms (twelve case timeouts)", "loops on an input")
+}
