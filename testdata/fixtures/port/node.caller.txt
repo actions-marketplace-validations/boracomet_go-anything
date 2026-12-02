@@ -1,0 +1,7 @@
+sorted [ 1, 2, 3 ]
+bump 2 { n: 2 }
+straße
+loud STRASSE
+threw RangeError division by zero
+threw EmptyError no items
+kept AL

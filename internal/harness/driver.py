@@ -1,0 +1,274 @@
+"""go-anything's Python driver: runs calls on the original or on the Go port (through its wrapper
+package) and writes what each did, one JSON line per call, to file descriptor 3.
+
+    python3 driver.py <inputs.json> original
+    python3 driver.py <inputs.json> port <package_dir> <package_name>
+
+inputs.json is {"sources": [unit files], "cases": [{"fn", "module", "args", "kwargs"}]}. Before a
+call it writes {"start": i}; after it {"i": i, "ok" | "error", "args_after", "kwargs_after",
+"stdout", "now"}. Values use the record codec (go-anything's docs/wire.md). Written by
+go-anything; it is rust-anything's DRIVER_PY with the comparison moved to Go.
+"""
+import asyncio
+import contextlib
+import dataclasses
+import importlib
+import inspect
+import io
+import json
+import math
+import os
+import pathlib
+import sys
+
+BIG = 2 ** 53
+OUT = os.fdopen(3, "w", encoding="utf-8")
+
+
+def enc(v, stack=()):
+    if v is None or isinstance(v, bool):
+        return v
+    if isinstance(v, str):
+        return enc_str(v)
+    if isinstance(v, int):
+        return v if -BIG <= v <= BIG else {"$int": str(v)}
+    if isinstance(v, float):
+        if math.isnan(v):
+            return {"$num": "NaN"}
+        if math.isinf(v):
+            return {"$num": "Infinity" if v > 0 else "-Infinity"}
+        if v == 0 and math.copysign(1, v) < 0:
+            return {"$num": "-0"}
+        # 1.0 and 1 are different Python values: keep floats distinguishable.
+        return {"$float": float.__repr__(v)} if v.is_integer() else v
+    if isinstance(v, os.PathLike):
+        text = os.fsdecode(v)
+        try:
+            text.encode("utf-8")
+        except UnicodeEncodeError:
+            return {"$path": {"$bytes": list(os.fsencode(v))}}
+        return {"$path": text}
+    if any(v is s for s in stack):
+        return {"$cycle": True}
+    stack = stack + (v,)
+    if isinstance(v, list):
+        return [enc(x, stack) for x in v]
+    if isinstance(v, tuple):
+        return {"$tuple": [enc(x, stack) for x in v]}
+    if isinstance(v, (set, frozenset)):
+        return {"$set": sorted((enc(x, stack) for x in v), key=json.dumps)}
+    if isinstance(v, (bytes, bytearray, memoryview)):
+        return {"$bytes": list(bytes(v))}
+    if isinstance(v, dict):
+        keys = [enc(k, stack) for k in v]
+        if all(isinstance(k, str) for k in keys):
+            return {k: enc(x, stack) for k, x in zip(keys, v.values())}
+        return {"$dict": [[k, enc(x, stack)] for k, x in zip(keys, v.values())]}
+    by_value = standard_value(v, stack)
+    if by_value is not None:
+        return by_value
+    if hasattr(v, "__dict__"):
+        return {"$object": type(v).__name__, "attrs": enc(vars(v), stack)}
+    try:
+        text = repr(v)
+    except Exception:  # noqa: BLE001
+        return {"$repr": type(v).__name__}
+    return {"$repr": type(v).__name__} if " at 0x" in text else {"$repr": type(v).__name__, "text": text}
+
+
+def enc_str(v):
+    try:
+        v.encode("utf-8")
+    except UnicodeEncodeError:
+        raw = v.encode("utf-16-le", "surrogatepass")
+        return {"$utf16": [int.from_bytes(raw[i:i + 2], "little") for i in range(0, len(raw), 2)]}
+    return v
+
+
+def standard_value(v, stack):
+    import datetime
+    import decimal
+    import fractions
+    import uuid
+    if isinstance(v, datetime.datetime):
+        return {"$datetime": v.isoformat()}
+    if isinstance(v, datetime.date):
+        return {"$date": v.isoformat()}
+    if isinstance(v, datetime.time):
+        return {"$time": v.isoformat()}
+    if isinstance(v, datetime.timedelta):
+        return {"$timedelta": [v.days, v.seconds, v.microseconds]}
+    if isinstance(v, decimal.Decimal):
+        return {"$decimal": str(v)}
+    if isinstance(v, fractions.Fraction):
+        return {"$fraction": [str(v.numerator), str(v.denominator)]}
+    if isinstance(v, uuid.UUID):
+        return {"$uuid": str(v)}
+    if isinstance(v, complex):
+        return {"$complex": [enc(v.real, stack), enc(v.imag, stack)]}
+    if isinstance(v, range):
+        return {"$range": [str(v.start), str(v.stop), str(v.step)]}
+    return None
+
+
+def dec(v):
+    if isinstance(v, list):
+        return [dec(x) for x in v]
+    if not isinstance(v, dict):
+        return v
+    if len(v) == 1:
+        (key, inner), = v.items()
+        if key == "$undefined":
+            return None
+        if key == "$num":
+            return {"NaN": math.nan, "Infinity": math.inf, "-Infinity": -math.inf, "-0": -0.0}[inner]
+        if key == "$float":
+            return float(inner)
+        if key == "$int":
+            return int(inner)
+        if key == "$tuple":
+            return tuple(dec(x) for x in inner)
+        if key == "$set":
+            return {dec(x) for x in inner}
+        if key == "$bytes":
+            return bytes(inner)
+        if key == "$path":
+            if isinstance(inner, dict):
+                return pathlib.Path(os.fsdecode(bytes(inner["$bytes"])))
+            return pathlib.Path(inner)
+        if key == "$dict":
+            return {dec(k): dec(x) for k, x in inner}
+        if key == "$utf16" and isinstance(inner, list) and all(isinstance(u, int) and not isinstance(u, bool) and 0 <= u <= 0xFFFF for u in inner):
+            return b"".join(u.to_bytes(2, "little") for u in inner).decode("utf-16-le", "surrogatepass")
+    if set(v) == {"$object", "attrs"} and isinstance(v["attrs"], dict):
+        cls = dataclass_named(v["$object"])
+        if cls is not None:
+            return cls(**{k: dec(x) for k, x in v["attrs"].items()})
+    return {k: dec(x) for k, x in v.items()}
+
+
+def dataclass_named(name):
+    for module in list(sys.modules.values()):
+        cls = getattr(module, name, None)
+        if isinstance(cls, type) and dataclasses.is_dataclass(cls):
+            return cls
+    return None
+
+
+def import_root(path):
+    """The folder a source file is imported from, with its package context, and its module name."""
+    path = os.path.abspath(path)
+    directory, filename = os.path.split(path)
+    parts = [os.path.splitext(filename)[0]]
+    while os.path.exists(os.path.join(directory, "__init__.py")):
+        directory, package = os.path.split(directory)
+        parts.insert(0, package)
+    if parts[-1] == "__init__":
+        parts.pop()
+    return directory, ".".join(parts)
+
+
+def load(path):
+    directory, module = import_root(path)
+    if directory not in sys.path:
+        sys.path.insert(0, directory)
+    return importlib.import_module(module)
+
+
+def error_text(e):
+    return f"{type(e).__name__}: {e}"
+
+
+def required_count(fn):
+    try:
+        params = inspect.signature(fn).parameters.values()
+    except (TypeError, ValueError):
+        return 0
+    count = 0
+    for p in params:
+        if p.kind not in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD) or p.default is not p.empty:
+            break
+        count += 1
+    return count
+
+
+def call_args(args, fn=None):
+    """Trailing `undefined` arguments are omitted, so Python defaults apply; a parameter without
+    a default always gets its argument (`undefined` there is `None`)."""
+    args = list(args)
+    keep = required_count(fn) if fn is not None else 0
+    while len(args) > keep and args[-1] == {"$undefined": True}:
+        args.pop()
+    return [dec(a) for a in args]
+
+
+def run_case(mod, c):
+    kwargs = {k: dec(v) for k, v in (c.get("kwargs") or {}).items()}
+    fn = getattr(mod, c["fn"], None)
+    if fn is None:
+        return {"missing": True}
+    args = before = buffer = None
+    try:
+        args = call_args(c["args"], fn)
+        before = json.dumps([[enc(a) for a in args], {k: enc(v) for k, v in kwargs.items()}])
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            out = fn(*args, **kwargs)
+            if inspect.iscoroutine(out):
+                out = asyncio.run(out)
+            result = {"ok": enc(out)}
+    except (KeyboardInterrupt, SystemExit):
+        raise
+    except BaseException as e:  # noqa: BLE001
+        result = {"error": error_text(e)}
+    if args is not None:
+        after = [enc(a) for a in args]
+        kw = {k: enc(v) for k, v in kwargs.items()}
+        was_args, was_kwargs = json.loads(before)
+        if after != was_args:
+            result["args_after"] = after
+        if kw != was_kwargs:
+            result["kwargs_after"] = kw
+        printed = buffer.getvalue() if buffer is not None else ""
+        if printed:
+            result["stdout"] = printed
+        result["now"] = {"args_after": after, "kwargs_after": kw}
+    return result
+
+
+def emit(line):
+    OUT.write(json.dumps(line, ensure_ascii=False) + "\n")
+    OUT.flush()
+
+
+def main():
+    inputs_path, side, *rest = sys.argv[1:]
+    with open(inputs_path, encoding="utf-8") as f:
+        inputs = json.load(f)
+    # The original's packages stay importable, as they are in the app: the port's wrapper
+    # raises the original's own exception classes by importing them.
+    for source in inputs.get("sources", []):
+        directory = import_root(source)[0]
+        if directory not in sys.path:
+            sys.path.insert(0, directory)
+    port = None
+    if side == "port":
+        package_dir, name = rest
+        sys.path.insert(0, package_dir)
+        port = importlib.import_module(name)
+    modules = {}
+    for index, c in enumerate(inputs["cases"]):
+        emit({"start": index})
+        if port is not None:
+            mod = port
+        else:
+            if c["module"] not in modules:
+                modules[c["module"]] = load(c["module"])
+            mod = modules[c["module"]]
+        result = run_case(mod, c)
+        result["i"] = index
+        emit(result)
+
+
+if __name__ == "__main__":
+    main()

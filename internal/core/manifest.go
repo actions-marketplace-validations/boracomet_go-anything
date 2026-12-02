@@ -89,6 +89,11 @@ type Export struct {
 	IsGenerator    bool     `json:"is_generator"`
 	TypeParams     []string `json:"type_params"`
 	UsesInstanceof bool     `json:"uses_instanceof"`
+	// Mutates names the parameters the function changes in place, and Prints says it writes to
+	// standard output (rust-anything's `mutates` and `prints`). `bridge` gives the first a
+	// pointer type and the second a `stdout *strings.Builder` parameter in port.go.
+	Mutates []string `json:"mutates,omitempty"`
+	Prints  bool     `json:"prints,omitempty"`
 }
 
 // Class is a class of the unit whose objects live in Go once ported.

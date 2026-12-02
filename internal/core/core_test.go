@@ -9,7 +9,8 @@ func TestCaseRoundTrip(t *testing.T) {
 	for _, line := range []string{
 		`{"fn":"slugify","args":["a..b","é"],"kwargs":{"max_length":42},"ok":"aéb","post":true}`,
 		`{"fn":"chunk","args":[[42,9223372036854775807],-100],"error":"ValueError: size must be positive"}`,
-		`{"fn":"push","args":[[1],2],"ok":null,"args_after":[[1,2],2],"stdout":"pushed\n","post":true,"future":{"x":1}}`,
+		`{"fn":"push","args":[[1],2],"ok":null,"post":true,"args_after":[[1,2],2],"stdout":"pushed\n","future":{"x":1}}`,
+		`{"fn":"clamp","args":[1,{"$num":"NaN"}],"error":"bad range","error_type":"RangeError","post":true}`,
 	} {
 		c, err := ParseCase([]byte(line))
 		if err != nil {
@@ -42,6 +43,13 @@ func TestErrorClass(t *testing.T) {
 	}
 	if got := c.ErrorClass(); got != "ValueError" {
 		t.Errorf("ErrorClass = %q", got)
+	}
+	ts, err := ParseCase([]byte(`{"fn":"f","args":[],"error":"x: y","error_type":"RangeError"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ts.ErrorClass(); got != "RangeError" {
+		t.Errorf("ErrorClass of a TS/JS line = %q", got)
 	}
 }
 

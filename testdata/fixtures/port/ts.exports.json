@@ -1,0 +1,214 @@
+{
+  "files": [
+    "src/text.ts",
+    "src/nums.ts",
+    "src/effects.ts"
+  ],
+  "exports": [
+    {
+      "name": "shout",
+      "file": "src/text.ts",
+      "line": 1,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "clamp",
+      "file": "src/nums.ts",
+      "line": 1,
+      "params": [
+        {
+          "name": "n",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "low",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "high",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sortInPlace",
+      "file": "src/effects.ts",
+      "line": 4,
+      "params": [
+        {
+          "name": "xs",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "void",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "xs"
+      ]
+    },
+    {
+      "name": "bump",
+      "file": "src/effects.ts",
+      "line": 5,
+      "params": [
+        {
+          "name": "o",
+          "ts_type": "{ n: number }",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "o"
+      ]
+    },
+    {
+      "name": "loud",
+      "file": "src/effects.ts",
+      "line": 6,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "prints": true
+    },
+    {
+      "name": "total",
+      "file": "src/effects.ts",
+      "line": 7,
+      "params": [
+        {
+          "name": "xs",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "tally",
+      "file": "src/effects.ts",
+      "line": 9,
+      "params": [
+        {
+          "name": "words",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, number>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "divide",
+      "file": "src/effects.ts",
+      "line": 15,
+      "params": [
+        {
+          "name": "a",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "first",
+      "file": "src/effects.ts",
+      "line": 27,
+      "params": [
+        {
+          "name": "xs",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [
+    {
+      "name": "EmptyError",
+      "file": "src/effects.ts",
+      "line": 21,
+      "constructor": [],
+      "methods": [],
+      "blocker": null
+    }
+  ],
+  "kept": [
+    {
+      "name": "initials",
+      "file": "src/text.ts",
+      "line": 5,
+      "reason": "returns the first UTF-16 unit of each word, which may be half a surrogate pair"
+    }
+  ]
+}

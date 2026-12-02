@@ -1,0 +1,251 @@
+package harness
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	_ "embed"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/boracomet/go-anything/internal/build"
+	"github.com/boracomet/go-anything/internal/codegen"
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/recording"
+)
+
+//go:embed driver.py
+var driverPy []byte
+
+//go:embed driver.mjs
+var driverMjs []byte
+
+// WorkDir holds the drivers and their inputs, inside the port module.
+const WorkDir = ".go-anything"
+
+// EnvCaseTimeout is how many seconds one case may run before it is stopped: 10 by default.
+const EnvCaseTimeout = "GO_ANYTHING_CASE_TIMEOUT"
+
+func caseTimeout() time.Duration {
+	if s, err := strconv.ParseFloat(os.Getenv(EnvCaseTimeout), 64); err == nil && s > 0 {
+		return time.Duration(s * float64(time.Second))
+	}
+	return 10 * time.Second
+}
+
+// side is which side of the port module a run calls.
+type side string
+
+const (
+	original side = "original"
+	port     side = "port"
+)
+
+// outcome is what one input did on one side: its result line, or why there is none.
+type outcome struct {
+	Result jsonv.Value // {"ok"|"error"|"missing", "args_after", "kwargs_after", "stdout", "now"}
+	Left   string      // "timed out", or why the run ended before it; Result is unset
+}
+
+func python() string {
+	if _, err := exec.LookPath("python3"); err == nil {
+		return "python3"
+	}
+	return "python"
+}
+
+// runSide runs every input on one side through its driver and returns one outcome per input.
+// A case that runs past the time limit, or on which the process dies (an exit in the original,
+// a fatal error in the port), is left out with the reason, and a new driver goes on with the
+// next case.
+func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, inputs []recording.Input) ([]outcome, error) {
+	root, err := m.OriginalRoot(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	work := filepath.Join(moduleDir, WorkDir)
+	if err := os.MkdirAll(work, 0o755); err != nil {
+		return nil, err
+	}
+	var driver string
+	switch m.Language {
+	case core.LangPython:
+		driver = filepath.Join(work, "driver.py")
+		err = writeAtomic(driver, driverPy)
+	case core.LangTS:
+		driver = filepath.Join(work, "driver.mjs")
+		err = writeAtomic(driver, driverMjs)
+	default:
+		return nil, fmt.Errorf("source language %s: this milestone records Python and TS/JS", m.Language.DisplayName())
+	}
+	if err != nil {
+		return nil, err
+	}
+	modules := map[string]string{}
+	var sources []string
+	for _, e := range m.Exports {
+		modules[e.Name] = filepath.Join(root, e.File)
+		sources = append(sources, filepath.Join(root, e.File))
+	}
+	out := make([]outcome, len(inputs))
+	for start := 0; start < len(inputs); {
+		cases := make([]map[string]any, 0, len(inputs)-start)
+		for _, in := range inputs[start:] {
+			c := map[string]any{"fn": in.Fn, "module": modules[in.Fn], "args": json.RawMessage(jsonv.ArrayValue(in.Args...).String())}
+			if in.Kwargs != nil {
+				c["kwargs"] = json.RawMessage(in.Kwargs.String())
+			}
+			cases = append(cases, c)
+		}
+		payload, err := json.Marshal(map[string]any{"sources": sources, "cases": cases})
+		if err != nil {
+			return nil, err
+		}
+		inputsFile := filepath.Join(work, fmt.Sprintf("inputs-%s-%d.json", s, os.Getpid()))
+		if err := os.WriteFile(inputsFile, payload, 0o644); err != nil {
+			return nil, err
+		}
+		var args []string
+		var name string
+		switch m.Language {
+		case core.LangPython:
+			name = python()
+			args = []string{driver, inputsFile, string(s)}
+			if s == port {
+				args = append(args, filepath.Join(moduleDir, "python"), codegen.LibName(m))
+			}
+		case core.LangTS:
+			name = "node"
+			args = []string{driver, inputsFile, string(s)}
+			if s == port {
+				args = append(args, filepath.Join(moduleDir, "index.cjs"))
+			}
+		}
+		next, err := runDriver(ctx, name, args, root, len(cases), func(i int, o outcome) { out[start+i] = o })
+		os.Remove(inputsFile)
+		if err != nil {
+			return nil, err
+		}
+		start += next
+	}
+	return out, nil
+}
+
+// runDriver runs one driver process and hands each outcome to put. It returns how many cases
+// it settled (recorded, timed out, or lost to the process ending), at least one.
+func runDriver(ctx context.Context, name string, args []string, dir string, total int, put func(int, outcome)) (int, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	r, w, err := os.Pipe()
+	if err != nil {
+		return 0, err
+	}
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir = dir
+	cmd.ExtraFiles = []*os.File{w}
+	cmd.Env = append(os.Environ(), "PYTHONHASHSEED=0", "PYTHONDONTWRITEBYTECODE=1", "PYTHONUTF8=1", "NODE_NO_WARNINGS=1")
+	var stderr bytes.Buffer
+	cmd.Stdout = &bytes.Buffer{} // what the code prints outside a call is not part of any case
+	cmd.Stderr = &stderr
+	if err := cmd.Start(); err != nil {
+		r.Close()
+		w.Close()
+		return 0, fmt.Errorf("starting %s: %w", name, err)
+	}
+	w.Close()
+	lines := make(chan []byte)
+	go func() {
+		sc := bufio.NewScanner(r)
+		sc.Buffer(nil, 1<<30)
+		for sc.Scan() {
+			lines <- append([]byte(nil), sc.Bytes()...)
+		}
+		close(lines)
+		r.Close()
+	}()
+	limit := caseTimeout()
+	timer := time.NewTimer(limit)
+	defer timer.Stop()
+	current, settled := -1, 0
+	for {
+		select {
+		case line, ok := <-lines:
+			if !ok {
+				err := cmd.Wait()
+				if settled >= total {
+					return settled, nil
+				}
+				why := "the process ended before it answered (an exit or abort in the code it ran)"
+				if err != nil {
+					why += ": " + err.Error()
+				}
+				if tail := lastLines(stderr.String(), 12); tail != "" {
+					why += "\n" + tail
+				}
+				switch {
+				case current < 0:
+					return 0, fmt.Errorf("%s %s failed before the first case:\n%s", name, strings.Join(args[:1], " "), strings.TrimSpace(stderr.String()))
+				case current < settled:
+					// It ended between two cases: go on from the next one.
+					return settled, nil
+				}
+				put(current, outcome{Left: why})
+				return current + 1, nil
+			}
+			v, err := jsonv.Parse(line)
+			if err != nil {
+				cancel()
+				return 0, fmt.Errorf("the driver wrote a line that is not JSON: %s", line)
+			}
+			if st, ok := v.Get("start"); ok {
+				n, _ := st.Int()
+				current = int(n)
+				timer.Reset(limit)
+				continue
+			}
+			idx, _ := v.Get("i")
+			n, _ := idx.Int()
+			put(int(n), outcome{Result: v})
+			settled = int(n) + 1
+		case <-timer.C:
+			cancel()
+			cmd.Wait()
+			if current < 0 {
+				return 0, fmt.Errorf("%s did not start within %s", name, limit)
+			}
+			put(current, outcome{Left: fmt.Sprintf("timed out: ran past the per-case limit of %s (%s)", limit, EnvCaseTimeout)})
+			return current + 1, nil
+		}
+	}
+}
+
+func lastLines(s string, n int) string {
+	ls := strings.Split(strings.TrimRight(s, "\n"), "\n")
+	if len(ls) > n {
+		ls = ls[len(ls)-n:]
+	}
+	return strings.TrimSpace(strings.Join(ls, "\n"))
+}
+
+func writeAtomic(path string, data []byte) error {
+	tmp := fmt.Sprintf("%s.%d.tmp", path, os.Getpid())
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+// checkBuilt refuses to diff a port module whose library was never built.
+func checkBuilt(moduleDir string, m *core.Manifest) error {
+	if _, err := os.Stat(build.Library(moduleDir, m)); err != nil {
+		return fmt.Errorf("no built library in %s (run `%s build %s` first)", filepath.Join(moduleDir, build.Dir), core.Name, moduleDir)
+	}
+	return nil
+}
