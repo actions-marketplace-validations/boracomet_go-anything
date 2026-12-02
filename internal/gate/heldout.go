@@ -246,9 +246,7 @@ func heldOutInputs(m *core.Manifest, cases []core.Case, n int, seed uint64) (inp
 		if len(e.Params) > 0 {
 			made := 0
 			for i, args := range recording.Generate(e.Params, e.Name, n, splitmix(seed)|0x100) {
-				if m.Language == core.LangPython && i%4 == 3 {
-					recording.Intify(e.Params, args)
-				}
+				recording.ShapeArgs(m.Language, i, e.Params, args)
 				// A call outside the signature (a string for a literal union, a non-array for an
 				// array) is not an input the port owes an answer to.
 				if !fitsSignature(e.Params, args) {
