@@ -13,11 +13,17 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	sitter "github.com/tree-sitter/go-tree-sitter"
 
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/syntax"
 )
 
 // Options say what to bridge and where.
@@ -34,6 +40,12 @@ type Options struct {
 	Force bool
 	// Keep lists exports to leave in the original: `name` or `name: reason`.
 	Keep []string
+	// Batch lists batch classes to add: `function:param` runs function over many param values
+	// kept in Go, on all cores.
+	Batch []string
+	// AsJSON lists type parameters to bridge as JSON values (`unknown`), for a generic export the
+	// app only fills with data.
+	AsJSON []string
 }
 
 // Outcome is what Bridge wrote.
@@ -100,7 +112,21 @@ func Bridge(opts Options) (*Outcome, error) {
 	if err != nil {
 		return nil, fmt.Errorf("reading the exports of %s: %w", opts.Unit, err)
 	}
-	return Scaffold(opts, ux)
+	// A syntax error can hide the functions after it, or mangle one: the export list would be
+	// shorter than the file's, and nothing else says so.
+	broken := parseErrors(root, ux, strings.TrimPrefix(opts.Unit, "./"))
+	if broken > 0 && !opts.Force {
+		return nil, fmt.Errorf("unit `%s` has %s (a syntax error, or a file that is not UTF-8): its export list may miss functions that follow the error. Fix the syntax or save the file as UTF-8 (run `%s analyze` to see where), or pass --force to bridge only what was read",
+			opts.Unit, count(broken, "parse error"), core.Name)
+	}
+	out, err := Scaffold(opts, ux)
+	if err != nil {
+		return nil, err
+	}
+	if broken > 0 {
+		out.Notes = append(out.Notes, fmt.Sprintf("this unit has %s, so the exports above are only the ones that were read: functions after the error may be missing", count(broken, "parse error")))
+	}
+	return out, nil
 }
 
 // Detect picks the language of a unit: the plugin that scores the repository highest, else the
@@ -192,11 +218,33 @@ func validName(name string) error {
 	return nil
 }
 
+// keepEntry is the name and the reason of a `--keep name` or `--keep "name: reason"` entry,
+// trimmed. A `::` in a qualified name (`Str::length`) stays part of the name.
+func keepEntry(k string) (name, reason string) {
+	for i := 0; i < len(k); i++ {
+		if k[i] != ':' {
+			continue
+		}
+		if i+1 < len(k) && k[i+1] == ':' {
+			i++
+			continue
+		}
+		if i > 0 && k[i-1] == ':' {
+			continue
+		}
+		return strings.TrimSpace(k[:i]), strings.TrimSpace(k[i+1:])
+	}
+	return strings.TrimSpace(k), ""
+}
+
+// keptOnRequest is the reason of a `--keep` entry that gives none.
+const keptOnRequest = "kept on request"
+
 // keepReason is the reason an export stays in the original, or "" when it can cross.
 func keepReason(keep map[string]string, e core.Export) string {
 	if r, ok := keep[e.Name]; ok {
 		if r == "" {
-			r = "kept by --keep"
+			r = keptOnRequest
 		}
 		return r
 	}
@@ -227,7 +275,7 @@ func keepReason(keep map[string]string, e core.Export) string {
 func classReason(keep map[string]string, c core.Class) string {
 	if r, ok := keep[c.Name]; ok {
 		if r == "" {
-			r = "kept by --keep"
+			r = keptOnRequest
 		}
 		return r
 	}
@@ -302,8 +350,23 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 
 	keep := map[string]string{}
 	for _, k := range opts.Keep {
-		n, reason, _ := strings.Cut(k, ":")
-		keep[strings.TrimSpace(n)] = strings.TrimSpace(reason)
+		n, reason := keepEntry(k)
+		if _, dup := keep[n]; !dup {
+			keep[n] = reason
+		}
+	}
+	if err := checkAsJSON(opts.AsJSON, declaredTypeParams(root, ux), opts.Unit); err != nil {
+		return nil, err
+	}
+	var batches []core.Batch
+	for _, spec := range opts.Batch {
+		b, err := codegen.ParseBatch(spec)
+		if err != nil {
+			return nil, err
+		}
+		if !hasBatch(batches, b) {
+			batches = append(batches, b)
+		}
 	}
 	m := &core.Manifest{
 		Schema: core.ManifestSchema, Root: filepath.ToSlash(rel), Unit: opts.Unit, Language: lang,
@@ -317,6 +380,7 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 			return nil, fmt.Errorf("`%s` is exported twice: bridge one unit whose names are unique", e.Name)
 		}
 		seen[e.Name] = true
+		substituteJSON(&e, opts.AsJSON)
 		if reason := keepReason(keep, e); reason != "" {
 			m.Kept = append(m.Kept, core.Kept{Name: e.Name, File: e.File, Line: e.Line, Reason: reason})
 			continue
@@ -354,9 +418,14 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 		c.Methods = methods
 		m.Classes = append(m.Classes, c)
 	}
-	for n := range keep {
-		if !seen[n] {
-			return nil, fmt.Errorf("--keep %s: the unit exports no function or class by that name", n)
+	for _, k := range opts.Keep {
+		if n, _ := keepEntry(k); !seen[n] {
+			known := make([]string, 0, len(seen))
+			for name := range seen {
+				known = append(known, name)
+			}
+			sort.Strings(known)
+			return nil, fmt.Errorf("--keep `%s` is not an export of `%s` (exports: %s)", n, opts.Unit, strings.Join(known, ", "))
 		}
 	}
 	m.Kept = append(m.Kept, ux.Kept...)
@@ -370,6 +439,10 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 	portPath := filepath.Join(out, core.PortFile)
 	_, statErr := os.Stat(portPath)
 	portExists := statErr == nil
+	m.Batches = batches
+	if err := readIndexes(m, portPath); err != nil {
+		return nil, err
+	}
 	if _, err := os.Stat(filepath.Join(out, core.ManifestFile)); err == nil && !opts.Force {
 		return nil, fmt.Errorf("%s is bridged already: pass --force to write its generated files again (%s is kept)", out, core.PortFile)
 	}
@@ -421,4 +494,215 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 	written = append(written, core.ManifestFile)
 	sort.Strings(written)
 	return &Outcome{ModuleDir: out, Manifest: m, Files: written, Notes: notes}, nil
+}
+
+func hasBatch(batches []core.Batch, b core.Batch) bool {
+	for _, x := range batches {
+		if x.Function == b.Function && x.Param == b.Param {
+			return true
+		}
+	}
+	return false
+}
+
+// readIndexes checks the manifest's batches against the functions and records, for each, the
+// index port/port.go defines to prepare its items once (codegen.FindIndex), when it defines one.
+func readIndexes(m *core.Manifest, portPath string) error {
+	plans, err := codegen.PlanBatches(m)
+	if err != nil {
+		return err
+	}
+	if len(plans) == 0 {
+		return nil
+	}
+	src, err := os.ReadFile(portPath)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	for i, p := range plans {
+		m.Batches[i].Index, m.Batches[i].IndexRanks = "", false
+		if src == nil {
+			continue
+		}
+		index, ranks, err := codegen.FindIndex(src, p)
+		if err != nil {
+			return err
+		}
+		m.Batches[i].Index, m.Batches[i].IndexRanks = index, ranks
+	}
+	return nil
+}
+
+// typeParamName is the name a type parameter declares: `T extends string` is T.
+func typeParamName(tp string) string {
+	name, _, _ := strings.Cut(tp, " extends ")
+	return strings.TrimSpace(name)
+}
+
+// substituteJSON bridges the type parameters named by --as-json as `unknown`: JSON values, which
+// the wire carries whatever the app fills them with (rust-anything's `substitute_json`).
+func substituteJSON(e *core.Export, names []string) {
+	if len(names) == 0 {
+		return
+	}
+	remaining := []string{}
+	for _, tp := range e.TypeParams {
+		name := typeParamName(tp)
+		if !contains(names, name) {
+			remaining = append(remaining, tp)
+			continue
+		}
+		for i := range e.Params {
+			e.Params[i].TSType = replaceWord(e.Params[i].TSType, name, "unknown")
+		}
+		e.Returns = replaceWord(e.Returns, name, "unknown")
+	}
+	e.TypeParams = remaining
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// replaceWord replaces the identifier word in a type with with.
+func replaceWord(text, word, with string) string {
+	var out, current strings.Builder
+	flush := func() {
+		if current.String() == word {
+			out.WriteString(with)
+		} else {
+			out.WriteString(current.String())
+		}
+		current.Reset()
+	}
+	for _, r := range text {
+		if r == '_' || r == '$' || unicode.IsLetter(r) || unicode.IsDigit(r) {
+			current.WriteRune(r)
+			continue
+		}
+		flush()
+		out.WriteRune(r)
+	}
+	flush()
+	return out.String()
+}
+
+// checkAsJSON refuses an --as-json name that no export of the unit declares as a type
+// parameter, so a typo does not leave the generic export in the original without a word.
+func checkAsJSON(asJSON, typeParams []string, unit string) error {
+	for _, name := range asJSON {
+		if contains(typeParams, name) {
+			continue
+		}
+		known := append([]string(nil), typeParams...)
+		sort.Strings(known)
+		known = slices.Compact(known)
+		if len(known) == 0 {
+			return fmt.Errorf("--as-json `%s` is not a type parameter of `%s` (it has none)", name, unit)
+		}
+		return fmt.Errorf("--as-json `%s` is not a type parameter of `%s` (type parameters: %s)", name, unit, strings.Join(known, ", "))
+	}
+	return nil
+}
+
+// declaredTypeParams are the type parameters the unit's exports declare: those the plugin left
+// on the exports, and those of its TS files' declarations, read again with tree-sitter, because
+// the plugin resolves a data constraint (`T extends string`) away and skips bodyless overload
+// signatures, though the export still declares the name.
+func declaredTypeParams(root string, ux *core.UnitExports) []string {
+	var out []string
+	for _, e := range ux.Exports {
+		for _, tp := range e.TypeParams {
+			out = append(out, typeParamName(tp))
+		}
+	}
+	for _, f := range ux.Files {
+		g := tsGrammar(f)
+		if g == "" {
+			continue
+		}
+		src, err := os.ReadFile(filepath.Join(root, f))
+		if err != nil {
+			continue
+		}
+		tree, err := syntax.Parse(g, src)
+		if err != nil {
+			continue
+		}
+		syntax.Walk(tree.Root(), func(n *sitter.Node) bool {
+			if n.Kind() == "type_parameter" {
+				if name := n.ChildByFieldName("name"); name != nil {
+					out = append(out, tree.Text(name))
+				}
+			}
+			return true
+		})
+		tree.Close()
+	}
+	return out
+}
+
+// tsGrammar is the tree-sitter grammar of a TS/JS file, or "" for another file.
+func tsGrammar(file string) syntax.Grammar {
+	switch strings.ToLower(filepath.Ext(file)) {
+	case ".ts", ".mts", ".cts":
+		return syntax.TypeScript
+	case ".tsx":
+		return syntax.TSX
+	case ".js", ".jsx", ".mjs", ".cjs":
+		return syntax.JavaScript
+	}
+	return ""
+}
+
+// parseErrors counts the unit's files that have a syntax error or are not UTF-8: their export
+// list may miss the functions after the error (rust-anything's `parse_errors` check in `bridge`).
+func parseErrors(root string, ux *core.UnitExports, unit string) int {
+	files := ux.Files
+	if len(files) == 0 && LangOfFile(unit) != "" {
+		files = []string{unit}
+	}
+	n := 0
+	for _, f := range files {
+		src, err := os.ReadFile(filepath.Join(root, f))
+		if err != nil {
+			continue
+		}
+		g := tsGrammar(f)
+		if strings.EqualFold(filepath.Ext(f), ".py") {
+			g = syntax.Python
+		}
+		if g == "" {
+			continue
+		}
+		if bytes.HasPrefix(src, []byte{0xff, 0xfe}) || bytes.HasPrefix(src, []byte{0xfe, 0xff}) {
+			continue // UTF-16 with a byte-order mark: the plugin decodes it
+		}
+		if !utf8.Valid(src) {
+			n++
+			continue
+		}
+		tree, err := syntax.Parse(g, src)
+		if err != nil {
+			continue
+		}
+		if tree.HasError() {
+			n++
+		}
+		tree.Close()
+	}
+	return n
+}
+
+// count is "1 parse error" or "n parse errors".
+func count(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }

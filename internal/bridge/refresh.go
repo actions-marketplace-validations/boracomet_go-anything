@@ -40,7 +40,11 @@ type Refreshed struct {
 //
 // port/port.go itself is never written. Adding or removing parameters is refused: that is a
 // change of the original's API, which `bridge --force` reads from the original.
-func Refresh(moduleDir string) (*Refreshed, error) {
+func Refresh(moduleDir string) (*Refreshed, error) { return AddBatches(moduleDir, nil) }
+
+// AddBatches adds batch classes (`function:param`, rust-anything's `refresh --batch`) to a
+// bridged port module and refreshes it. A batch the port cannot serve leaves the module as it was.
+func AddBatches(moduleDir string, specs []string) (*Refreshed, error) {
 	moduleDir, err := filepath.Abs(moduleDir)
 	if err != nil {
 		return nil, err
@@ -49,6 +53,16 @@ func Refresh(moduleDir string) (*Refreshed, error) {
 	if err != nil {
 		return nil, err
 	}
+	for _, spec := range specs {
+		b, err := codegen.ParseBatch(spec)
+		if err != nil {
+			return nil, err
+		}
+		if !hasBatch(m.Batches, b) {
+			m.Batches = append(m.Batches, b)
+		}
+	}
+	before := append([]core.Batch(nil), m.Batches...)
 	portPath := filepath.Join(moduleDir, core.PortFile)
 	src, err := os.ReadFile(portPath)
 	if err != nil {
@@ -133,6 +147,28 @@ func Refresh(moduleDir string) (*Refreshed, error) {
 	}
 	if _, err := codegen.PlanClasses(m); err != nil {
 		return nil, err
+	}
+	if err := readIndexes(m, portPath); err != nil {
+		return nil, err
+	}
+	for i, b := range m.Batches {
+		was := core.Batch{}
+		if i < len(before) {
+			was = before[i]
+		}
+		switch {
+		case b.Index != "" && was.Index == "":
+			r.Changes = append(r.Changes, fmt.Sprintf("the batch of `%s` runs the port's %s", b.Function, b.Index))
+		case b.Index == "" && was.Index != "":
+			r.Changes = append(r.Changes, fmt.Sprintf("the batch of `%s` runs the default index (%s defines no %s)", b.Function, core.PortFile, was.Index))
+		}
+		if b.Index != "" && b.IndexRanks != was.IndexRanks {
+			if b.IndexRanks {
+				r.Changes = append(r.Changes, fmt.Sprintf("the batch of `%s` ranks with %s.Rank", b.Function, b.Index))
+			} else {
+				r.Changes = append(r.Changes, fmt.Sprintf("the batch of `%s` ranks its results itself (%s has no Rank)", b.Function, b.Index))
+			}
+		}
 	}
 	root, err := m.OriginalRoot(moduleDir)
 	if err != nil {

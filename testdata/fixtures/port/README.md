@@ -16,4 +16,11 @@
   strips types but no longer transforms TS (`--experimental-transform-types` is gone), and a
   parameter property needs the transform. `ts.classes.port.go.tmpl` is a correct Go port of it.
 
+- `batch/python/src/match/fuzzy.py` and `batch/ts/src/fuzzy.ts` are go-anything's own: leaves a
+  search box calls once per key (`score`, `slug`, `long_enough`/`longEnough`, `pages`), plus
+  `echo` (values of every shape) and `pair` (parameters named like the wrappers' own locals), for
+  the batch and binary wire tests. `batch.python.port.go.tmpl` and `batch.ts.port.go.tmpl` are
+  correct Go ports of them (`{{LIB}}` is the module name); `batch.index.go.tmpl` is a
+  `ScoreIndex` a port may add (`{{EMPTY}}` lets a test plant a wrong value).
+
 rust-anything is MIT OR Apache-2.0; see NOTICE at the repository root.

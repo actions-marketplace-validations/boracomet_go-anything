@@ -66,3 +66,70 @@ func callWrap(a *goany.Args) goany.Answer {
 	ans := goany.Return(goany.EncJSON(out), err)
 	return ans
 }
+
+// wireTitleCase is `title_case` over the binary wire.
+func wireTitleCase(r *goany.Reader, w *goany.Writer) error {
+	arg0 := r.Value()
+	if r.Finish() != nil {
+		return goany.ErrFallback
+	}
+	out, err := port.TitleCase(arg0)
+	if err != nil {
+		return err
+	}
+	w.Value(out)
+	return nil
+}
+
+// wireFormatNumber is `format_number` over the binary wire.
+func wireFormatNumber(r *goany.Reader, w *goany.Writer) error {
+	arg0 := r.Value()
+	arg1 := r.Value()
+	arg2 := r.Value()
+	if r.Finish() != nil {
+		return goany.ErrFallback
+	}
+	out, err := port.FormatNumber(arg0, arg1, arg2)
+	if err != nil {
+		return err
+	}
+	w.Value(out)
+	return nil
+}
+
+// wireParseKv is `parse_kv` over the binary wire.
+func wireParseKv(r *goany.Reader, w *goany.Writer) error {
+	arg0 := r.Value()
+	if r.Finish() != nil {
+		return goany.ErrFallback
+	}
+	out, err := port.ParseKv(arg0)
+	if err != nil {
+		return err
+	}
+	w.Value(out)
+	return nil
+}
+
+// wireWrap is `wrap` over the binary wire.
+func wireWrap(r *goany.Reader, w *goany.Writer) error {
+	arg0 := r.Value()
+	arg1 := r.Value()
+	if r.Finish() != nil {
+		return goany.ErrFallback
+	}
+	out, err := port.Wrap(arg0, arg1)
+	if err != nil {
+		return err
+	}
+	w.Value(out)
+	return nil
+}
+
+// wireTable is what GoAnythingWire answers: the functions that cross the binary wire, by
+// index, and the batch classes.
+var wireTable = &goany.WireTable{
+	Funcs:   []goany.WireFunc{wireTitleCase, wireFormatNumber, wireParseKv, wireWrap},
+	Names:   []string{"title_case", "format_number", "parse_kv", "wrap"},
+	Batches: []goany.BatchClass{},
+}

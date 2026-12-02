@@ -48,7 +48,6 @@ func pxUnit(t *testing.T, rep *analyze.Report, id string) analyze.UnitReport {
 }
 
 func TestParitySilentSkipsBridgeRefusesAUnitWithASyntaxErrorUnlessForced(t *testing.T) {
-	t.Skip("PENDING (bridge area): bridge writes the port module of a unit with a syntax error without a word, so the export list after the error is silently shorter; silent_skips.rs:45-55 refuses with `parse error` and names --force, and with --force says `parse error` in its notes")
 	root := pxFolder(t, map[string][]byte{
 		"m.py": []byte("def ident(x: int) -> int:\n    return x\n\ndef broken(x: int -> int:\n    return x\n\ndef after(s: str) -> str:\n    return s\n"),
 	})
@@ -166,7 +165,6 @@ func TestParitySilentSkipsOneFileOfAUnitIsJudgedByItsOwnSyntax(t *testing.T) {
 		t.Errorf("the good file bridges on its own: %v", err)
 	}
 	t.Run("the bad file is refused", func(t *testing.T) {
-		t.Skip("PENDING (bridge area): a file whose only function has a syntax error is refused as `has no function that can cross the bridge`, not for its parse error; silent_skips.rs:142-143 expects an error that says `parse error`")
 		_, err := pxBridgePython(root, "pkg/bad.py", false)
 		if err == nil || !strings.Contains(err.Error(), "parse error") {
 			t.Errorf("the bad file was not refused for its parse error: %v", err)

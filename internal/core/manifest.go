@@ -120,6 +120,11 @@ type Kept struct {
 type Batch struct {
 	Function string `json:"function"`
 	Param    string `json:"param"`
+	// Index is the port's own index type for this batch (`FuzzyScoreIndex`), which prepares the
+	// items once, when port/port.go defines one: `bridge` and `refresh` read it from there.
+	Index string `json:"index,omitempty"`
+	// IndexRanks says that index has its own Rank.
+	IndexRanks bool `json:"index_ranks,omitempty"`
 }
 
 // Manifest is go-anything.json, written by `bridge` and read by every later step.

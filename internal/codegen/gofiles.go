@@ -37,12 +37,24 @@ func GeneratedGoFiles(m *core.Manifest) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	files := map[string][]byte{"main.go": main, "wire.go": wire, "goany/goany.go": Runtime}
+	files := map[string][]byte{"main.go": main, "wire.go": wire, "goany/goany.go": Runtime, "goany/wire.go": WireRuntime}
 	if len(m.Classes) > 0 {
 		files["goany/objects.go"] = Objects
 	}
+	if len(m.Batches) > 0 {
+		batch, err := BatchGo(m)
+		if err != nil {
+			return nil, err
+		}
+		files["batch/batch.go"] = batch
+	}
 	return files, nil
 }
+
+// WireRuntime is goany/wire.go, the binary wire and the batches' runtime.
+//
+//go:embed goany/wire.go
+var WireRuntime []byte
 
 // Objects is goany/objects.go, the handle table a port module with classes carries.
 //
@@ -141,6 +153,10 @@ func WireGo(m *core.Manifest) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	batches, err := PlanBatches(m)
+	if err != nil {
+		return nil, err
+	}
 	lib := LibName(m)
 	var b strings.Builder
 	b.WriteString(generated)
@@ -151,6 +167,9 @@ func WireGo(m *core.Manifest) ([]byte, error) {
 	}
 	if needStrings {
 		b.WriteString("\t\"strings\"\n\n")
+	}
+	if len(batches) > 0 {
+		fmt.Fprintf(&b, "\t%q\n", lib+"/batch")
 	}
 	fmt.Fprintf(&b, "\t%q\n", lib+"/goany")
 	if len(funcs) > 0 || len(classes) > 0 {
@@ -204,6 +223,9 @@ func WireGo(m *core.Manifest) ([]byte, error) {
 	if len(classes) > 0 {
 		wireClasses(&b, m.Language, classes)
 	}
+	if err := wireGoFuncs(&b, m, batches); err != nil {
+		return nil, err
+	}
 	return gofmt("wire.go", b.String())
 }
 
@@ -214,15 +236,17 @@ func MainGo(m *core.Manifest) ([]byte, error) {
 		serve = "goany.ServeAll(in, funcs, classes)"
 	}
 	src := generated + `// Command ` + LibName(m) + ` is the C shared library of the Go port of ` + "`" + m.Unit + "`" + `. Build it with
-// ` + "`" + core.Name + ` build` + "`" + ` (go build -buildmode=c-shared). It exports two symbols:
+// ` + "`" + core.Name + ` build` + "`" + ` (go build -buildmode=c-shared). It exports three symbols:
 //
-//	char* ` + core.ABICall + `(const char* request, size_t len, size_t* out_len);
-//	void  ` + core.ABIFree + `(char* answer);
+//	char*   ` + core.ABICall + `(const char* request, size_t len, size_t* out_len);
+//	void    ` + core.ABIFree + `(char* answer);
+//	int64_t ` + ABIWire + `(int64_t op, int64_t handle, const uint8_t* in, size_t len, uint8_t* out, size_t cap);
 //
-// The request and the answer are the JSON wire of go-anything's docs/wire.md.
+// The first two are the JSON wire of go-anything's docs/wire.md, the third its binary wire.
 package main
 
 /*
+#include <stdint.h>
 #include <stdlib.h>
 */
 import "C"
@@ -249,6 +273,17 @@ func ` + core.ABICall + `(request *C.char, length C.size_t, outLen *C.size_t) *C
 //export ` + core.ABIFree + `
 func ` + core.ABIFree + `(answer *C.char) {
 	C.free(unsafe.Pointer(answer))
+}
+
+// ` + ABIWire + ` answers one call of the binary wire: a function by its index (op >= 0) or one
+// of the operations of goany.ServeWire. It writes the answer into out and returns its length, or
+// minus its length when it does not fit out: out then holds the token that fetches it.
+//
+//export ` + ABIWire + `
+func ` + ABIWire + `(op, handle C.int64_t, in *C.uint8_t, length C.size_t, out *C.uint8_t, capacity C.size_t) C.int64_t {
+	input := unsafe.Slice((*byte)(unsafe.Pointer(in)), int(length))
+	output := unsafe.Slice((*byte)(unsafe.Pointer(out)), int(capacity))
+	return C.int64_t(goany.ServeWire(int64(op), int64(handle), input, output, wireTable))
 }
 
 func main() {}

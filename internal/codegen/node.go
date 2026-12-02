@@ -59,6 +59,19 @@ func IndexCJS(m *core.Manifest) ([]byte, error) {
 		m.Unit, core.Name, core.Name)
 	fmt.Fprintf(&b, "const LIBRARY = %s\n", jsStr(LibName(m)))
 	b.WriteString(jsRuntime)
+	table, err := WireTableText(m)
+	if err != nil {
+		return nil, err
+	}
+	b.WriteString(jsWireRuntime(table))
+	wired, err := WiredFuncs(m)
+	if err != nil {
+		return nil, err
+	}
+	wiredIndex := map[string]int{}
+	for i, f := range wired {
+		wiredIndex[f.Export.Name] = i
+	}
 	for _, f := range funcs {
 		e := f.Export
 		var sig, pass, changed []string
@@ -80,9 +93,18 @@ func IndexCJS(m *core.Manifest) ([]byte, error) {
 		if e.IsAsync {
 			fn = "async function"
 		}
-		fmt.Fprintf(&b, "\n// Go port of `%s` (%s:%d).\n%s %s(%s) {\n  return call(%s, [%s], [%s])\n}\nexports.%s = %s\n",
-			e.Name, e.File, e.Line, fn, e.Name, strings.Join(sig, ", "), jsStr(e.Name), strings.Join(pass, ", "), strings.Join(changed, ", "), e.Name, e.Name)
+		head := ""
+		if i, ok := wiredIndex[e.Name]; ok {
+			head = jsWired(&b, f, i, pass)
+		}
+		fmt.Fprintf(&b, "\n// Go port of `%s` (%s:%d).\n%s %s(%s) {\n%s  return call(%s, [%s], [%s])\n}\nexports.%s = %s\n",
+			e.Name, e.File, e.Line, fn, e.Name, strings.Join(sig, ", "), head, jsStr(e.Name), strings.Join(pass, ", "), strings.Join(changed, ", "), e.Name, e.Name)
 	}
+	plans, err := PlanBatches(m)
+	if err != nil {
+		return nil, err
+	}
+	jsBatches(&b, plans)
 	classes, err := PlanClasses(m)
 	if err != nil {
 		return nil, err
@@ -175,6 +197,7 @@ const library = () => {
     const lib = koffi.load(file)
     native = {
       koffi,
+      lib,
       call: lib.func('void *GoAnythingCall(const uint8_t *request, size_t len, _Out_ size_t *outLen)'),
       free: lib.func('void GoAnythingFree(void *answer)'),
     }

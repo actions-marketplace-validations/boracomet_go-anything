@@ -47,11 +47,11 @@ func TestParitySecurityWireRefusesAFloatOutsideInt64InsteadOfWrappingIt(t *testi
 	t.Run("the smallest int64 spelled as a float", func(t *testing.T) {
 		// The reference accepts f >= i64::MIN and f < 2^63: the lowest value is in range.
 		if n, err := read("-9223372036854775808.0"); err != nil || n != -9223372036854775808 {
-			t.Skipf("PENDING (bridge area, internal/codegen/goany): Int64 rejects -9223372036854775808.0 (math.Abs(f) < 1<<63 leaves out the lowest int64), where security_regressions.rs:114 accepts f >= i64::MIN: got %d, %v", n, err)
+			t.Errorf("-9223372036854775808.0: got %d, %v; security_regressions.rs:114 accepts f >= i64::MIN", n, err)
 		}
 	})
 	// The reference's second assertion (255-field index cap of the binary wire) has no counterpart:
-	// the binary wire is an optimization that comes after correctness (PLAN.md).
+	// go-anything's binary wire writes an object's keys by name, never by a field index.
 }
 
 func TestParitySecurityPythonRequirementsRefuseParentTraversal(t *testing.T) {
