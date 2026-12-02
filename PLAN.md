@@ -136,7 +136,7 @@ generates for structured values is an optimization and comes after correctness.
 | | What works at the end | Reference modules |
 | --- | --- | --- |
 | **M0** (done) | Skeleton, contracts, `jsonv`, `syntax`, this plan | `lib.rs`, `lang/mod.rs`, `recording.rs` (formats only) |
-| **M1** | The unit loop by hand for Python and TS/JS functions: `analyze`, `bridge`, `build`, `record`, `diff`, `gate`, `selftest`, `doctor`, `rules`, `log` | `analyze`, `risks`, `walk`, `lang/python`, `ts/*`, `bridge`, `codegen`, `codegen_py`, `harness`, `harness_py`, `recording`, `mismatch`, `gate`, `selftest`, `doctor`, `rules`, `audit` |
+| **M1** (done) | The unit loop by hand for Python and TS/JS functions: `analyze`, `bridge`, `build`, `record`, `diff`, `gate`, `selftest`, `doctor`, `rules`, `log` | `analyze`, `risks`, `walk`, `lang/python`, `ts/*`, `bridge`, `codegen`, `codegen_py`, `harness`, `harness_py`, `recording`, `mismatch`, `gate`, `selftest`, `doctor`, `rules`, `audit` |
 | **M2** | The rest of the unit loop: `refresh`, `fuzz`, `bench`, `shadow`, `enable`/`disable`, `report`, `map`, `clean`; classes and methods; `--from-tests`, `--pin-clock`, `--sandbox`; batches | `fuzz`, `shadow`, `enable`, `report`, `card`, `port_map`, `cache`, `from_tests`, `pin`, `process`, `codegen_batch*`, `batch_check`, `tolerance`, `error_paths` |
 | **M3** | The one-command loop and agents: `profile`, `go`, `setup`, `mcp` | `profile`, `go`, `setup`, `mcp`, `mcp_prompts`, `spec` |
 | **M4** | Whole apps: `app record`, `front-door`, `wire`, `replay`, `lift`, `drift`, effects, `obligations` | `app`, `app_shadow`, `front_door*`, `wire`, `lift`, `drift`, `effects`, `http`, `mime`, `whole_app`, `obligations/*` |
@@ -163,6 +163,33 @@ listing it in their report. After the four branches are merged: wire `bridge` to
 plugins, run `selftest` end to end against the real harness, port `evals/py-textkit` and
 `evals/ts-textkit` by hand as the first two entries of `docs/STATUS.md`.
 
+## M2 workstreams
+
+M1 is merged: the unit loop works for Python and TS/JS functions, and two ports
+(`demo/py-textkit`, `demo/ts-textkit`) pass `gate`. `docs/STATUS.md` says what was run.
+
+M2 goes in two rounds, because the second changes files the first is still writing.
+
+Round 1, in parallel:
+
+| Area | Owns | Reference | Model |
+| --- | --- | --- | --- |
+| **Classes, refresh, bench** | `internal/bridge`, `internal/codegen`, `internal/build`, `internal/harness`, `internal/recording`, `internal/mismatch`, `docs/wire.md`, `testdata/fixtures/port/`, `cmd_bridge.go` | classes and methods in `bridge`, `codegen`, `codegen_py`, `harness`, `harness_py`, `recording`, `nested`; `refresh`; `bench` | Opus 5.5 |
+| **Switching** | `internal/enable`, `internal/shadow`, `cmd_switch.go`, `demo/` | `enable`, `shadow`, the switch table of `docs/how-it-works.md` | Sonnet 5.5 |
+| **Fuzz, report, map, clean** | `internal/fuzz`, `internal/report`, `internal/card`, `internal/portmap`, `internal/cache`, `cmd_measure.go` | `fuzz`, `report`, `card`, `port_map`, `cache` | Sonnet 5.5 |
+| **Gate, second pass** | `internal/gate`, `internal/selftest`, `internal/audit`, `internal/rules`, `internal/doctor`, `testdata/fixtures/gate/`, `cmd_gate.go`, `cmd_misc.go` | `error_paths`, `tolerance`, what `docs/STATUS.md` lists as missing from `gate`, and every reference test of these modules not ported yet | Sonnet 5.5 |
+
+Round 2, after round 1 is merged: `record --from-tests`, `--pin-clock` and `--sandbox`
+(`from_tests`, `pin`, `process`), and batches (`codegen_batch`, `codegen_batch_native`,
+`batch_check`). Then the documents and the skill for everything M2 added.
+
+Two things M1 taught, now rules:
+
+- The real bridge and harness exist. A test that is about behavior uses them; a fake stands in
+  only for a test about what happens when they are missing.
+- Nobody but the integrator edits `docs/STATUS.md`, `README.md` or `PLAN.md`. Each area ends its
+  report with the lines it wants in `docs/STATUS.md`, and they are merged once.
+
 ## Rules for every area
 
 - Read the reference module before writing its Go counterpart, and its tests before writing
@@ -172,5 +199,9 @@ plugins, run `selftest` end to end against the real harness, port `evals/py-text
   is not done.
 - Leave out nothing silently. What a milestone does not cover goes in `docs/STATUS.md` under
   "Not yet", with the reference module it comes from.
-- Before finishing: `gofmt -l .` prints nothing, `go vet ./...` and `go test ./...` pass.
+- Before finishing: `gofmt -l .` prints nothing, `go vet ./...` and `go test -count=1 ./...` pass,
+  `go run ./cmd/go-anything selftest` exits 0, and `demo/py-textkit/check.sh` and
+  `demo/ts-textkit/check.sh` exit 0.
+- Everything builds with Go 1.25, the oldest this repository supports: no dependency that asks
+  for a newer Go, and no reliance on the Unicode tables of a newer toolchain.
 - Keep `LICENSE-MIT`, `LICENSE-APACHE` and `NOTICE` as they are: this is a derived work.
