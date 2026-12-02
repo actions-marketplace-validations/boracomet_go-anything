@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -39,6 +40,9 @@ func init() {
 					}
 					return fmt.Errorf("reading %s: %w", dir, err)
 				}
+				if language != "" && !validLang(language) {
+					return fmt.Errorf("invalid value %q for '--lang <LANG>' (possible values: %s)", language, langNames())
+				}
 				report, err := analyze.Run(dir, analyze.Options{Lang: core.Lang(language)})
 				if err != nil {
 					return fmt.Errorf("analyzing %s: %w", dir, err)
@@ -71,4 +75,29 @@ func init() {
 		cmd.Flags().StringVar(&language, "lang", "", "Source language (python, ts); detected from the repository when omitted")
 		root.AddCommand(cmd)
 	})
+}
+
+// sourceLangs are the values `--lang` accepts: every language the tool will read, as the
+// reference does, whether or not its plugin exists yet (an absent plugin answers
+// core.ErrNotImplemented).
+var sourceLangs = []core.Lang{
+	core.LangTS, core.LangPython, core.LangC, core.LangRuby, core.LangJava, core.LangPHP,
+	core.LangCSharp, core.LangKotlin, core.LangPowerShell, core.LangSwift, core.LangRust,
+}
+
+func validLang(s string) bool {
+	for _, l := range sourceLangs {
+		if string(l) == s {
+			return true
+		}
+	}
+	return false
+}
+
+func langNames() string {
+	names := make([]string, len(sourceLangs))
+	for i, l := range sourceLangs {
+		names[i] = string(l)
+	}
+	return strings.Join(names, ", ")
 }

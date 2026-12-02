@@ -164,7 +164,7 @@ func generated(abs, rel string) bool {
 	}
 	if rel == "go" {
 		for _, d := range []string{"app-cases", "app"} {
-			if _, err := os.Stat(filepath.Join(abs, d, "go-anything.app.json")); err == nil {
+			if _, err := os.Stat(filepath.Join(abs, d, "go-anything.json")); err == nil {
 				return true
 			}
 		}

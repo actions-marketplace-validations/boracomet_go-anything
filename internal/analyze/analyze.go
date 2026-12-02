@@ -221,7 +221,15 @@ func checkBridgeable(root string, an lang.Analyzer, report *Report) {
 	for i := range report.Units {
 		unit := &report.Units[i]
 		exports, bridgeable := 0, 0
-		if ue, err := an.Exports(root, unit.ID); err == nil && ue != nil {
+		// A plugin that counts differently from its Exports (TS/JS reads the `<script>` of
+		// components, which `bridge` skips) says so through this optional interface.
+		if c, ok := an.(interface {
+			CountExports(root, unit string) (exports, bridgeable int, err error)
+		}); ok {
+			if e, b, err := c.CountExports(root, unit.ID); err == nil {
+				exports, bridgeable = e, b
+			}
+		} else if ue, err := an.Exports(root, unit.ID); err == nil && ue != nil {
 			exports = len(ue.Exports) + len(ue.Classes) + len(ue.Kept)
 			bridgeable = len(ue.Exports) + len(ue.Classes)
 		}
@@ -579,9 +587,14 @@ func emptyWarnings(root string, an lang.Analyzer, requested bool) []string {
 	}
 	if hidden == 0 && compiledFiles == 0 && len(others) == 0 && !requested {
 		if _, ok := Detect(root); !ok {
+			// As the reference's message writes it: TS/JS first, then the others.
 			var names []string
 			for _, a := range analyzers() {
-				names = append(names, a.Name())
+				if a.Lang() == core.LangTS {
+					names = append([]string{"TS/JS"}, names...)
+				} else {
+					names = append(names, a.Name())
+				}
 			}
 			warnings = append(warnings, fmt.Sprintf(
 				"no source files of a supported language (%s) under %s", strings.Join(names, ", "), root))
