@@ -68,3 +68,28 @@ rust-anything uses.
 **Why.** Go is wordier than Rust: error handling takes lines, and there are no iterator chains. The
 limit may therefore be too tight for Go. There is no measurement yet on real ports, so the limit is
 kept as it is, and it changes only by a new entry here, once measured.
+
+## 8. `clean` cleans port modules; Go's build cache stays Go's
+
+**Decision.** `clean [repo]` removes, in every port module under the repository (or in the one
+named), the built shared library (`build/`), the `node_modules` a TS/JS wrapper installed koffi
+into, and the scratch state in `.go-anything/` (`left-out.json`, `bench.json`, `last-diff.json`,
+leftovers of a killed run). It never removes `.go-anything/tests.json` and `last-gate.json`: the
+first is `gate`'s baseline, without which a port could pass by deleting tests or shrinking its
+recording; the second is the last verdict `map` shows. `--dry-run` prints what would go and its
+size, as the reference's does. The Go build cache (`GOCACHE`) is left alone unless `--go-cache` is
+given, and then only with `--force`, which runs `go clean -cache`. `owners.json`, its lock and
+the library-name guard are not ported.
+
+**Why.** rust-anything's `cache.rs` exists because cargo needs one shared target folder, or every
+port compiles napi-rs and PyO3 again, and because cargo names a library after its package name
+alone, so two crates with one name would overwrite each other's artifact there; `owners.json`
+decides who owns a name. Go has neither problem. Every module on the machine already shares one
+build cache (`GOCACHE`), keyed by the content of what it compiles, so a port module's dependencies
+compile once without anything of ours; and a port's shared library is written into that module's
+own `build/` folder, so two modules cannot overwrite each other's. There is no shared folder to own
+and no lock to take. What a person still needs from `clean` is to reclaim disk and to get a clean
+rebuild, and those live in the port modules. `GOCACHE` is the one place `clean` could do harm:
+every Go project on the machine uses it, which is exactly why the reference asks for `--force`
+before it empties a `CARGO_TARGET_DIR` that other projects may share, so the same flag guards it
+here.
