@@ -4,8 +4,9 @@ Back to the [README](README.md).
 
 ## Supported versions
 
-go-anything has no release yet. Fixes go to the default branch. Once releases exist, the latest
-release is the supported one, and older releases are not.
+go-anything has no release yet: there is no tagged version, and `go install ...@latest` resolves to the newest
+commit of the default branch. Fixes go to the default branch. Once releases exist, the latest release is the
+supported one, and older releases are not.
 
 ## Reporting a vulnerability
 
@@ -19,19 +20,24 @@ attacker could do with it.
 
 ## What counts
 
-go-anything runs your code on purpose. `record`, `diff` and the app commands execute the original
-and the Go port to compare them, so running them on an untrusted repository is like running that
-repository yourself. That alone is not a vulnerability.
+go-anything runs your code on purpose. `record`, `diff`, `bench`, `fuzz` and `selftest` execute the
+original and the Go port to compare them, and `profile` runs your workload, so running them on an
+untrusted repository is like running that repository yourself. That alone is not a vulnerability.
 
 These are in scope:
 
-- Code go-anything generates (bindings, the wrapper, the shared library's glue) with memory-unsafe
+- Code go-anything generates (the cgo side, the wrappers, the shared library's glue) with memory-unsafe
   behavior that the port did not ask for.
 - Reading or writing files outside the project, the port module and the system temporary folder.
-- A crafted recording (`cases.jsonl`) that makes go-anything run commands it was not told to run.
+- A crafted recording (`cases.jsonl`) or a crafted `go-anything.json` that makes go-anything run commands
+  it was not told to run.
+- `record --sandbox`, which is meant to run the original with no network, its repository read-only and a
+  CPU limit, if the original can get out of any of those.
+- The `setup` command writing settings for your coding agents: a change to a file it does not own, or a
+  backup it fails to make.
+- The `mcp` server doing more than the tool call asked for.
 - The release pipeline, once it exists: a published binary or package that does not match the tagged
   source.
-- The MCP server, once it exists (M3), doing more than the tool call asked for.
 
 ## Disclosure
 

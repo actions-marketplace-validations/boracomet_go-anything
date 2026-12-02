@@ -5,8 +5,11 @@ Thanks for helping. Back to the [README](README.md).
 ## Read first
 
 - [PLAN.md](PLAN.md): what "1:1" means, the Rust-to-Go term table, the layout, the milestones, and
-  which area owns which folder. Changes go to the folder's owner, or are discussed first.
+  which area owns which folder.
 - [CLAUDE.md](CLAUDE.md): the rules for everyone working in this repository, human or agent.
+- [DECISIONS.md](DECISIONS.md): the decisions already made, with their reasons. Change one there, with its
+  reason, rather than silently in the code.
+- [STATUS](docs/STATUS.md): what runs today, and what was run to check it.
 
 ## Before a change
 
@@ -15,15 +18,26 @@ Run these from the repository root. A change is not ready until all three pass.
 ```sh
 gofmt -l .        # must print nothing
 go vet ./...
-go test ./...
+go test ./...     # takes over ten minutes
 ```
 
-- Port the tests with the code. A check without a test that plants the thing it should refuse is
-  not finished.
-- When what works changes, update [docs/STATUS.md](docs/STATUS.md). Write "verified" only for what
-  you ran in the session you are in, and say what you ran.
-- Shared contracts (`internal/core`, `internal/jsonv`, `go.mod`, `internal/cli/root.go`) change only
-  when you must. List each change in the pull request, and say why.
+For a change to a command or a check, also run the two demos. Each one builds go-anything, checks its port
+and switches the unit on and off, and it restores the original file and the audit log when it finishes:
+
+```sh
+demo/py-textkit/check.sh  # needs python3
+demo/ts-textkit/check.sh  # needs node
+```
+
+- Port the tests with the code. A check without a test that plants the thing it should refuse is not
+  finished. `go-anything selftest` plants the wrong ports the checks are meant to refuse, and it should keep
+  catching them.
+- When what works changes, update [docs/STATUS.md](docs/STATUS.md). Write "verified" only for what you ran
+  in the session you are in, and say what you ran.
+- [docs/tools.md](docs/tools.md) is generated from the MCP tool list. Do not edit it by hand: the test
+  `UPDATE_TOOLS_DOC=1 go test ./internal/cli -run DocsToolsMd` rewrites it.
+- Shared contracts (`internal/core`, `internal/jsonv`, `go.mod`, `internal/cli/root.go`) change only when you
+  must. List each change in the pull request, and say why.
 - A command registers itself from its own `internal/cli/cmd_<area>.go` with `cli.Register`.
 
 ## Licensing
