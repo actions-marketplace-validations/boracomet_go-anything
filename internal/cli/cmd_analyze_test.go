@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -65,5 +66,49 @@ func TestAnalyzePrintsMarkdownAndJSONAndWritesOut(t *testing.T) {
 	}
 	if data, err := os.ReadFile(file); err != nil || !strings.HasPrefix(string(data), "# Go migration plan: mini") {
 		t.Errorf("--out wrote %v: %.100s", err, data)
+	}
+}
+
+func TestAnalyzeWholeAppPrintsThePlanAndItsJSONParses(t *testing.T) {
+	for _, app := range []string{"app-py", "app-ts"} {
+		out, err := runCLI(t, "analyze", "--whole-app", fixture(app))
+		if err != nil {
+			t.Fatalf("%s: %v", app, err)
+		}
+		for _, want := range []string{"## Whole app", "Shape: **cli**.", "### Every dependency", "### Pieces, in port order", "### Decisions for the user", "**D1** (shape)"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("%s: %q missing", app, want)
+			}
+		}
+		js, err := runCLI(t, "analyze", "--whole-app", "--json", fixture(app))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var doc struct {
+			WholeApp struct {
+				Shape        string                                  `json:"shape"`
+				EntryPoints  []struct{ Kind, Path, Evidence string } `json:"entry_points"`
+				Dependencies []struct {
+					Name   string  `json:"name"`
+					Go     *string `json:"go"`
+					Fit    string  `json:"fit"`
+					UsedBy int     `json:"used_by"`
+				} `json:"dependencies"`
+				Pieces    []struct{ Wave int }                                   `json:"pieces"`
+				Decisions []struct{ ID, Topic, Question, Recommendation string } `json:"decisions"`
+			} `json:"whole_app"`
+		}
+		if err := json.Unmarshal([]byte(js), &doc); err != nil {
+			t.Fatalf("%s: %v", app, err)
+		}
+		w := doc.WholeApp
+		if w.Shape != "cli" || len(w.EntryPoints) == 0 || len(w.Dependencies) == 0 || len(w.Pieces) == 0 || len(w.Decisions) == 0 || w.Decisions[0].ID != "D1" {
+			t.Errorf("%s: %+v", app, w)
+		}
+	}
+	// Without the flag the plan has no whole-app section.
+	out, err := runCLI(t, "analyze", fixture("app-py"))
+	if err != nil || strings.Contains(out, "## Whole app") {
+		t.Errorf("whole app without --whole-app: %v", err)
 	}
 }
