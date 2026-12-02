@@ -185,3 +185,41 @@ func TestAppRecordAndReplayRefuseBadSettingsWithoutTouchingTheCases(t *testing.T
 		t.Errorf("the configuration changed:\n%s", after)
 	}
 }
+
+// `app record --http` and `app replay --http -- <command>` on tserve: 0 when every case passes,
+// 1 when one differs, 2 for an error; curl lines the recorder cannot read are named on stderr.
+func TestAppReplayHTTPExitsOneOnAMismatchAndTwoOnAnError(t *testing.T) {
+	appNeed(t, "python3")
+	read := func(name string) string {
+		data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "fixtures", "app", "http", "python", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	server := read("server.py")
+	repo := appRepo(t, map[string]string{
+		"server.py":     server,
+		"server_bug.py": strings.ReplaceAll(server, "division by zero", "divide by zero"),
+		"README.md":     read("README.md") + "\n```sh\ncurl --frobnicate http://localhost:8080/hello\n```\n",
+	})
+	out, errOut, status := appRun(t, repo, "app", "record", "--http", "--no-traps", ".", "--", "python3", "server.py")
+	if status != 0 || !strings.Contains(out, "Recorded 6 cases") || !strings.Contains(errOut, "skipped 1 curl example") || !strings.Contains(errOut, "--frobnicate") {
+		t.Fatalf("%d %s %s", status, out, errOut)
+	}
+	if out, errOut, status := appRun(t, repo, "app", "replay", "--http", ".", "--", "python3", "server.py"); status != 0 || !strings.Contains(out, "6/6 cases passed") {
+		t.Errorf("%d %s %s", status, out, errOut)
+	}
+	if out, errOut, status := appRun(t, repo, "app", "replay", "--http", ".", "--", "python3", "server_bug.py"); status != 1 || !strings.Contains(out, "5/6 cases passed") || !strings.Contains(out, "example-004-get-div: body (text)") {
+		t.Errorf("%d %s %s", status, out, errOut)
+	}
+	if _, errOut, status := appRun(t, repo, "app", "replay", "--http", "--build", "python3 server.py", ".", "--", "python3", "server.py"); status != 2 || !strings.Contains(errOut, "not both") {
+		t.Errorf("%d %s", status, errOut)
+	}
+	if _, errOut, status := appRun(t, repo, "app", "replay", "--http", ".", "--", "python3", "missing.py"); status != 2 || !strings.Contains(errOut, "before listening") {
+		t.Errorf("%d %s", status, errOut)
+	}
+	if _, errOut, status := appRun(t, t.TempDir(), "app", "replay", "--http", ".", "--", "python3", "server.py"); status != 2 || !strings.Contains(errOut, "app record --http") {
+		t.Errorf("%d %s", status, errOut)
+	}
+}
