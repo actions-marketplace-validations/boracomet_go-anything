@@ -1,0 +1,148 @@
+// go-anything's Node driver: runs calls on the original (TS/JS source) or on the Go port
+// (through its index.cjs) and writes what each did, one JSON line per call, to file descriptor 3.
+//
+//   node driver.mjs <inputs.json> original
+//   node driver.mjs <inputs.json> port <index.cjs>
+//
+// inputs.json is {"cases": [{"fn", "module", "args"}]}. Before a call it writes {"start": i};
+// after it {"i": i, "ok" | "error" + "error_type", "args_after", "stdout", "now"}. Values use the
+// record codec (go-anything's docs/wire.md). Written by go-anything; it is rust-anything's
+// RECORD_JS and DIFF_JS with the comparison moved to Go.
+import { readFileSync, writeSync } from 'node:fs'
+import * as nodeModule from 'node:module'
+import { pathToFileURL } from 'node:url'
+
+// Bundler-style relative imports (`./errors` for `./errors.ts`) resolve as the app's build does.
+if (typeof nodeModule.registerHooks === 'function') {
+  const suffixes = ['.ts', '.tsx', '.mts', '.js', '.mjs', '/index.ts', '/index.mts', '/index.js']
+  nodeModule.registerHooks({
+    resolve (specifier, context, next) {
+      try {
+        return next(specifier, context)
+      } catch (error) {
+        if (!specifier.startsWith('.')) throw error
+        for (const suffix of suffixes) {
+          try {
+            return next(specifier + suffix, context)
+          } catch {}
+        }
+        throw error
+      }
+    },
+  })
+}
+
+const MARKERS = ['$undefined', '$num', '$bigint', '$utf16', '$map', '$set', '$date', '$bytes', '$buffer', '$typed', '$object']
+const looksLikeMarker = (v) => {
+  const keys = Object.keys(v)
+  return keys.length === 1 && MARKERS.includes(keys[0])
+}
+const enc = (v, stack = []) => {
+  if (v === undefined) return { $undefined: true }
+  if (typeof v === 'number') {
+    if (Number.isNaN(v)) return { $num: 'NaN' }
+    if (!Number.isFinite(v)) return { $num: v > 0 ? 'Infinity' : '-Infinity' }
+    if (Object.is(v, -0)) return { $num: '-0' }
+    return v
+  }
+  if (typeof v === 'string' && !v.isWellFormed()) return { $utf16: Array.from({ length: v.length }, (_, i) => v.charCodeAt(i)) }
+  if (typeof v === 'bigint') return { $bigint: String(v) }
+  if (typeof v === 'function') return { $function: v.name }
+  if (typeof v === 'symbol') return { $symbol: String(v.description) }
+  if (v === null || typeof v !== 'object') return v
+  if (stack.includes(v)) return { $cycle: true }
+  const next = [...stack, v]
+  if (Array.isArray(v)) return v.map(x => enc(x, next))
+  if (typeof Buffer !== 'undefined' && Buffer.isBuffer(v)) return { $buffer: [...v] }
+  if (v instanceof Uint8Array) return { $bytes: [...v] }
+  if (ArrayBuffer.isView(v) && !(v instanceof DataView)) return { $typed: { kind: v.constructor.name, values: [...v].map(x => enc(x, next)) } }
+  if (v instanceof Map) return { $map: [...v].map(([k, x]) => [enc(k, next), enc(x, next)]) }
+  if (v instanceof Set) return { $set: [...v].map(x => enc(x, next)) }
+  if (v instanceof Date) return { $date: Number.isNaN(v.getTime()) ? 'Invalid' : v.toISOString() }
+  if (v instanceof RegExp) return { $regexp: String(v) }
+  if (v instanceof Error) return { $error: v.message }
+  const plain = Object.fromEntries(Object.keys(v).map(k => [k, enc(v[k], next)]))
+  return looksLikeMarker(plain) ? { $object: plain } : plain
+}
+const dec = (v) => {
+  if (Array.isArray(v)) return v.map(dec)
+  if (v === null || typeof v !== 'object') return v
+  if (!looksLikeMarker(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dec(x)]))
+  if ('$object' in v) return Object.fromEntries(Object.entries(v.$object).map(([k, x]) => [k, dec(x)]))
+  if ('$undefined' in v) return undefined
+  if ('$num' in v) return Number(v.$num)
+  if ('$bigint' in v) return BigInt(v.$bigint)
+  if ('$utf16' in v) {
+    let text = ''
+    for (let i = 0; i < v.$utf16.length; i += 8192) text += String.fromCharCode(...v.$utf16.slice(i, i + 8192))
+    return text
+  }
+  if ('$map' in v) return new Map(v.$map.map(([k, x]) => [dec(k), dec(x)]))
+  if ('$set' in v) return new Set(v.$set.map(dec))
+  if ('$date' in v) return new Date(v.$date)
+  if ('$bytes' in v) return Uint8Array.from(v.$bytes)
+  if ('$typed' in v) return globalThis[v.$typed.kind].from(v.$typed.values.map(dec))
+  return Buffer.from(v.$buffer)
+}
+
+// The class of a thrown error: its constructor's name, else its `name`; a throw of anything
+// but an Error counts as Error.
+const errorType = (e) => {
+  if (!(e instanceof Error)) return 'Error'
+  const name = e.constructor?.name
+  return name && name !== 'Error' ? name : (typeof e.name === 'string' && e.name ? e.name : 'Error')
+}
+
+const captureStdout = () => {
+  const stream = process.stdout
+  const original = stream.write
+  let text = ''
+  stream.write = function (chunk, encoding, callback) {
+    text += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString(typeof encoding === 'string' ? encoding : 'utf8')
+    const done = typeof encoding === 'function' ? encoding : callback
+    if (typeof done === 'function') done()
+    return true
+  }
+  return () => { stream.write = original; return text }
+}
+const encodeArgs = (args) => args.map(a => enc(a))
+
+const emit = line => writeSync(3, JSON.stringify(line) + '\n')
+
+const [inputsPath, side, wrapper] = process.argv.slice(2)
+const { cases } = JSON.parse(readFileSync(inputsPath, 'utf8'))
+const modules = new Map()
+const load = async (path) => {
+  if (!modules.has(path)) {
+    const loaded = await import(pathToFileURL(path).href)
+    modules.set(path, { ...(loaded.default && typeof loaded.default === 'object' ? loaded.default : {}), ...loaded })
+  }
+  return modules.get(path)
+}
+
+for (const [index, c] of cases.entries()) {
+  const mod = await load(side === 'port' ? wrapper : c.module)
+  // The per-case time limit runs from here: importing the module is not the call.
+  emit({ start: index })
+  const fn = mod[c.fn]
+  if (typeof fn !== 'function') {
+    emit({ i: index, missing: true })
+    continue
+  }
+  const args = c.args.map(dec)
+  const before = JSON.stringify(encodeArgs(args))
+  const stop = captureStdout()
+  let result
+  try {
+    result = { ok: enc(await fn(...args)) }
+  } catch (error) {
+    result = { error: String(error?.message ?? error), error_type: errorType(error) }
+  }
+  const printed = stop()
+  const after = encodeArgs(args)
+  if (JSON.stringify(after) !== before) result.args_after = after
+  if (printed) result.stdout = printed
+  result.now = { args_after: after }
+  result.i = index
+  emit(result)
+}

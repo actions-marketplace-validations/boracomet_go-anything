@@ -1,0 +1,439 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"path/filepath"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/boracomet/go-anything/internal/bridge"
+	"github.com/boracomet/go-anything/internal/build"
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/harness"
+	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/mismatch"
+	"github.com/boracomet/go-anything/internal/recording"
+)
+
+func init() {
+	Register(func(root *cobra.Command) {
+		root.AddCommand(bridgeCmd(), buildCmd(), recordCmd(), diffCmd())
+	})
+}
+
+// shownMismatches is how many mismatches `diff` prints in full.
+const shownMismatches = 20
+
+func plural(n int, noun string) string {
+	if n == 1 {
+		return fmt.Sprintf("1 %s", noun)
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+func bridgeCmd() *cobra.Command {
+	var opts bridge.Options
+	var lang, exports string
+	cmd := &cobra.Command{
+		Use:   "bridge <repo> <unit>",
+		Short: "Write the port module of a unit: stubs to port, the cgo side and the wrapper callers load",
+		Long: `bridge writes <repo>/go/<unit>-go/: go.mod, go-anything.json, port/port.go with one typed
+stub per export (the only file you write), the generated cgo side (main.go, wire.go) and the
+wrapper the original's runtime loads (python/<name>/__init__.py with ctypes, or index.cjs with
+koffi), which keeps the original's names, parameters, defaults and exception classes.`,
+		Args: cobra.ExactArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			opts.Root, opts.Unit, opts.Lang = args[0], args[1], core.Lang(lang)
+			var out *bridge.Outcome
+			var err error
+			if exports != "" {
+				ux, rerr := bridge.ReadExports(exports)
+				if rerr != nil {
+					return rerr
+				}
+				out, err = bridge.Scaffold(opts, ux)
+			} else {
+				out, err = bridge.Bridge(opts)
+			}
+			if err != nil {
+				return err
+			}
+			w := cmd.OutOrStdout()
+			m := out.Manifest
+			fmt.Fprintf(w, "Bridged %s (%s) into %s\n", m.Unit, m.Language.DisplayName(), out.ModuleDir)
+			var names []string
+			for _, e := range m.Exports {
+				names = append(names, e.Name)
+			}
+			fmt.Fprintf(w, "Port these in %s: %s\n", core.PortFile, strings.Join(names, ", "))
+			for _, k := range m.Kept {
+				fmt.Fprintf(w, "Stays in the original: %s (%s)\n", k.Name, k.Reason)
+			}
+			for _, n := range out.Notes {
+				fmt.Fprintf(w, "Note: %s\n", n)
+			}
+			fmt.Fprintf(w, "Next: %s record %s\n", core.Name, out.ModuleDir)
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&lang, "lang", "", "source language (python or ts); detected when left out")
+	f.StringVar(&opts.Out, "out", "", "the port module's folder (default <repo>/go/<unit>-go)")
+	f.StringVar(&opts.Name, "name", "", "the module name (default <unit>-go)")
+	f.BoolVar(&opts.Force, "force", false, "write the generated files of an existing port module again (port/port.go is kept)")
+	f.StringVar(&exports, "exports", "", `read the unit's exports from this JSON file instead of the language plugin: {"files", "exports", "classes", "kept"}`)
+	f.StringArrayVar(&opts.Keep, "keep", nil, "keep an export in the original: `name` or `name: reason` (repeatable)")
+	return cmd
+}
+
+func buildCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "build [module]",
+		Short: "Build the port module's C shared library (go build -buildmode=c-shared)",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			dir := moduleArg(args)
+			lib, err := build.Build(cmd.Context(), dir)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Built %s\n", filepath.Join(dir, build.Dir, filepath.Base(lib)))
+			return nil
+		},
+	}
+}
+
+func moduleArg(args []string) string {
+	if len(args) > 0 {
+		return args[0]
+	}
+	return "."
+}
+
+// boolPair reads a `--x`/`--no-x` pair: nil when neither was given, the last one given wins.
+func boolPair(cmd *cobra.Command, name string) *bool {
+	on, off := cmd.Flags().Changed(name), cmd.Flags().Changed("no-"+name)
+	if !on && !off {
+		return nil
+	}
+	v, _ := cmd.Flags().GetBool(name)
+	if off {
+		no, _ := cmd.Flags().GetBool("no-" + name)
+		if no && !(on && v) {
+			v = false
+		}
+	}
+	return &v
+}
+
+func recordCmd() *cobra.Command {
+	var opts harness.RecordOptions
+	var tolerance float64
+	cmd := &cobra.Command{
+		Use:   "record [module]",
+		Short: "Run the original on generated and given inputs and save what each call did",
+		Long: `record runs the original in its own runtime on generated inputs (edge cases per type and
+the semantic traps) and on --inputs, and writes cases.jsonl: what each call returned or threw,
+its arguments after the call when they changed, and what it printed. It also writes
+recorded-from.json, and saves the comparison settings in go-anything.json for diff and gate.`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			dir := moduleArg(args)
+			if cmd.Flags().Changed("float-tolerance") {
+				opts.FloatTolerance = &tolerance
+			}
+			if cmd.Flags().Changed("count") && !cmd.Flags().Changed("cases") {
+				opts.Cases, _ = cmd.Flags().GetInt("count")
+			}
+			opts.IgnoreKeyOrder = boolPair(cmd, "ignore-key-order")
+			opts.Messages = boolPair(cmd, "messages")
+			out, err := harness.Record(cmd.Context(), dir, opts)
+			if err != nil {
+				return err
+			}
+			w := cmd.OutOrStdout()
+			fmt.Fprintf(w, "Recorded %s (%d threw) in %s\n", plural(out.Cases, "case"), out.Errors, filepath.Join(dir, core.CasesFile))
+			m, err := core.ReadManifest(dir)
+			if err == nil {
+				for _, e := range m.Exports {
+					fmt.Fprintf(w, "  %s: %d\n", e.Name, out.PerFunction[e.Name])
+				}
+			}
+			fmt.Fprintf(w, "%s from the semantic traps, %s from --inputs\n", plural(out.Traps, "case"), plural(out.FromFile, "case"))
+			if warning := out.MostlyThrew(); warning != "" {
+				fmt.Fprintf(w, "Warning: %s.\n", warning)
+			}
+			if len(out.RegexFunctions) > 0 {
+				fmt.Fprintf(w, "Regex traps (non-ASCII \\w, \\b and case folding) added for: %s\n", strings.Join(out.RegexFunctions, ", "))
+			}
+			if len(out.TimedOut) > 0 {
+				fmt.Fprintf(w, "Left out %s the original ran too long on (over %s seconds, 10 by default). The original does this itself, so the port need not match it there:\n", plural(len(out.TimedOut), "input"), harness.EnvCaseTimeout)
+				for _, l := range out.TimedOut {
+					fmt.Fprintf(w, "  %s(%s)\n", l.Fn, l.Args)
+				}
+			}
+			if len(out.Dropped) > 0 {
+				fmt.Fprintf(w, "Left out %d of %d generated inputs the original could not be recorded on:\n", len(out.Dropped), out.Generated)
+				for _, l := range out.Dropped {
+					fmt.Fprintf(w, "  %s(%s): %s\n", l.Fn, l.Args, firstLine(l.Why))
+				}
+			}
+			if err == nil {
+				fmt.Fprintln(w, comparisonLine(mismatch.Options{FloatTolerance: m.FloatTolerance, IgnoreKeyOrder: m.IgnoreKeyOrder, Messages: m.Messages}, 0))
+			}
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.IntVar(&opts.Cases, "cases", 200, "generated cases per function")
+	f.Int("count", 200, "the same as --cases (rust-anything's name)")
+	_ = f.MarkHidden("count")
+	f.StringVar(&opts.Inputs, "inputs", "", `extra cases: JSONL of {"fn": name, "args": [...]}, plus "kwargs": {...} for Python`)
+	f.Float64Var(&tolerance, "float-tolerance", 0, "floats match within this share of the larger magnitude, e.g. 1e-9 for numeric code; saved for diff and gate, 0 removes it")
+	f.BoolVar(&opts.AllowLargeTolerance, "allow-large-tolerance", false, "allow a --float-tolerance above 1e-6, which forgives differences that are not rounding")
+	f.Bool("ignore-key-order", false, "compare objects regardless of key order, now and in every later diff and gate")
+	f.Bool("no-ignore-key-order", false, `save "keep the original's key order", undoing an earlier --ignore-key-order`)
+	f.Bool("messages", false, "compare error messages as well as error classes, now and in every later diff and gate")
+	f.Bool("no-messages", false, `save "compare errors by class only", undoing an earlier --messages`)
+	return cmd
+}
+
+func firstLine(s string) string {
+	line, _, _ := strings.Cut(s, "\n")
+	return line
+}
+
+// comparisonLine is `comparison: exact`, or what was loosened.
+func comparisonLine(o mismatch.Options, known int) string {
+	var parts []string
+	if o.FloatTolerance != 0 {
+		parts = append(parts, fmt.Sprintf("float tolerance %v", o.FloatTolerance))
+	}
+	if o.IgnoreKeyOrder {
+		parts = append(parts, "key order ignored")
+	}
+	if known > 0 {
+		parts = append(parts, fmt.Sprintf("%s in %s", plural(known, "known difference"), core.KnownDiffsFile))
+	}
+	line := "comparison: exact"
+	if len(parts) > 0 {
+		line = "comparison loosened: " + strings.Join(parts, ", ")
+	}
+	if o.Messages {
+		line += "; error messages compared"
+	} else {
+		line += "; errors compared by class (record --messages compares messages too)"
+	}
+	return line
+}
+
+func diffCmd() *cobra.Command {
+	var asJSON, redact bool
+	var tolerance float64
+	var allowLarge bool
+	cmd := &cobra.Command{
+		Use:   "diff [module]",
+		Short: "Replay every recorded case against the built port, called as the original's callers call it",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			dir := moduleArg(args)
+			var o core.DiffOptions
+			if cmd.Flags().Changed("float-tolerance") {
+				if err := mismatch.CheckTolerance(tolerance); err != nil {
+					return err
+				}
+				if tolerance > mismatch.LargeTolerance && !allowLarge {
+					return fmt.Errorf("--float-tolerance %v is above %v: pass --allow-large-tolerance if you mean it", tolerance, mismatch.LargeTolerance)
+				}
+				o.FloatTolerance = &tolerance
+			}
+			o.IgnoreKeyOrder = boolPair(cmd, "ignore-key-order")
+			d, err := harness.Diff(cmd.Context(), dir, o)
+			if err != nil {
+				return err
+			}
+			w := cmd.OutOrStdout()
+			if asJSON {
+				if err := printDiffJSON(w, d, redact); err != nil {
+					return err
+				}
+			} else {
+				printDiff(w, d, redact)
+			}
+			if d.Failed > 0 || len(d.Problems) > 0 {
+				return fmt.Errorf("%d of %d cases differ%s", d.Failed, d.Total, problemSuffix(d))
+			}
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.BoolVar(&asJSON, "json", false, "print the outcome as JSON")
+	f.BoolVar(&redact, "redact", false, "print mismatches as shapes only: types, lengths and unsalted FNV-64 hashes, no values (a hash of a short or guessable value can be found by trying candidates)")
+	f.Bool("ignore-key-order", false, "compare objects regardless of key order for this run")
+	f.Bool("no-ignore-key-order", false, "compare key order for this run, whatever record saved")
+	f.Float64Var(&tolerance, "float-tolerance", 0, "floats match within this share of the larger magnitude for this run")
+	f.BoolVar(&allowLarge, "allow-large-tolerance", false, "allow a --float-tolerance above 1e-6")
+	return cmd
+}
+
+func problemSuffix(d *harness.Outcome) string {
+	if len(d.Problems) == 0 {
+		return ""
+	}
+	return ", and the recording cannot be trusted"
+}
+
+func printDiff(w io.Writer, d *harness.Outcome, redact bool) {
+	fmt.Fprintln(w, comparisonLine(d.Options, d.KnownEntries))
+	for _, n := range d.Notes {
+		fmt.Fprintf(w, "Note: %s\n", n)
+	}
+	for _, p := range d.Problems {
+		fmt.Fprintf(w, "Recording problem: %s\n", p)
+	}
+	if d.Accepted > 0 {
+		fmt.Fprintf(w, "%d/%d cases match exactly, %d more accepted as known differences (%s)\n", d.Passed-d.Accepted, d.Total, d.Accepted, core.KnownDiffsFile)
+	} else {
+		fmt.Fprintf(w, "%d/%d cases match\n", d.Passed, d.Total)
+	}
+	for _, e := range d.StaleKnown {
+		fmt.Fprintf(w, "Known diff no longer happens, remove it from %s: %s\n", core.KnownDiffsFile, recording.EntryLabel(e))
+	}
+	if len(d.Missing) > 0 {
+		fmt.Fprintf(w, "Missing exports: %s\n", strings.Join(d.Missing, ", "))
+	}
+	if len(d.Groups) > 0 {
+		fmt.Fprintf(w, "%s in %s:\n", plural(len(d.Groups), "distinct difference"), plural(d.Failed, "case"))
+		for _, g := range d.Groups {
+			if redact && g.Path != nil {
+				p := mismatch.RedactPath(*g.Path)
+				g.Path = &p
+			}
+			fmt.Fprintf(w, "  %4d  %s  %s\n", g.Cases, g.ID, g.Label())
+		}
+	}
+	for i, m := range d.Mismatches {
+		if i == shownMismatches {
+			fmt.Fprintf(w, "- ... and %d more\n", len(d.Mismatches)-shownMismatches)
+			break
+		}
+		if redact {
+			fmt.Fprintf(w, "- %s (case %s)\n", m.Fn, mismatch.Hash(m.Args))
+			at := m.At
+			at.Context = nil
+			if at.Path != nil {
+				p := mismatch.RedactPath(*at.Path)
+				at.Path = &p
+			}
+			fmt.Fprintf(w, "  at %s\n", at.Shape())
+			continue
+		}
+		var args []string
+		for _, a := range m.Args.Items() {
+			args = append(args, a.String())
+		}
+		fmt.Fprintf(w, "- %s(%s): expected %s, got %s\n", m.Fn, strings.Join(args, ", "), m.Expected, m.Actual)
+		fmt.Fprintf(w, "  %s\n", m.At.Describe())
+	}
+}
+
+func printDiffJSON(w io.Writer, d *harness.Outcome, redact bool) error {
+	var mismatches, groups, stale []jsonv.Value
+	for i, m := range d.Mismatches {
+		if i == shownMismatches {
+			break
+		}
+		if redact {
+			mismatches = append(mismatches, mismatch.RedactMismatch(m.Fn, m.Args, m.Expected, m.Actual, m.At))
+		} else {
+			mismatches = append(mismatches, m.Value())
+		}
+	}
+	for _, g := range d.Groups {
+		data, err := json.Marshal(g)
+		if err != nil {
+			return err
+		}
+		v, err := jsonv.Parse(data)
+		if err != nil {
+			return err
+		}
+		if redact {
+			ex := d.Mismatches[g.First]
+			members := v.Members()
+			for k := range members {
+				switch members[k].Key {
+				case "example":
+					members[k].Value = mismatch.RedactMismatch(ex.Fn, ex.Args, ex.Expected, ex.Actual, ex.At)
+				case "path":
+					members[k].Value = jsonv.StringValue(mismatch.RedactPath(members[k].Value.Str()))
+				}
+			}
+		}
+		groups = append(groups, v)
+	}
+	for _, e := range d.StaleKnown {
+		fn, _ := e.Get("fn")
+		reason, _ := e.Get("reason")
+		members := []jsonv.Member{{Key: "fn", Value: fn}}
+		if when, ok := e.Get("when"); ok {
+			members = append(members, jsonv.Member{Key: "when", Value: when})
+		} else {
+			args, _ := e.Get("args")
+			if redact {
+				members = append(members, jsonv.Member{Key: "case", Value: jsonv.StringValue(mismatch.Hash(args))})
+			} else {
+				members = append(members, jsonv.Member{Key: "args", Value: args})
+			}
+		}
+		if !redact {
+			members = append(members, jsonv.Member{Key: "reason", Value: reason})
+		}
+		stale = append(stale, jsonv.ObjectValue(members...))
+	}
+	missing := make([]jsonv.Value, len(d.Missing))
+	for i, n := range d.Missing {
+		missing[i] = jsonv.StringValue(n)
+	}
+	problems := make([]jsonv.Value, len(d.Problems))
+	for i, p := range d.Problems {
+		problems[i] = jsonv.StringValue(p)
+	}
+	notes := make([]jsonv.Value, len(d.Notes))
+	for i, n := range d.Notes {
+		notes[i] = jsonv.StringValue(n)
+	}
+	tolerance := jsonv.NullValue()
+	if d.Options.FloatTolerance != 0 {
+		tolerance, _ = jsonv.FloatValue(d.Options.FloatTolerance)
+	}
+	out := jsonv.ObjectValue(
+		jsonv.Member{Key: "total", Value: jsonv.IntValue(int64(d.Total))},
+		jsonv.Member{Key: "passed", Value: jsonv.IntValue(int64(d.Passed))},
+		jsonv.Member{Key: "failed", Value: jsonv.IntValue(int64(d.Failed))},
+		jsonv.Member{Key: "missing", Value: jsonv.ArrayValue(missing...)},
+		jsonv.Member{Key: "mismatches", Value: jsonv.ArrayValue(mismatches...)},
+		jsonv.Member{Key: "accepted", Value: jsonv.IntValue(int64(d.Accepted))},
+		jsonv.Member{Key: "stale_known", Value: jsonv.ArrayValue(stale...)},
+		jsonv.Member{Key: "groups", Value: jsonv.ArrayValue(groups...)},
+		jsonv.Member{Key: "legacy_cases", Value: jsonv.IntValue(int64(d.Legacy))},
+		jsonv.Member{Key: "notes", Value: jsonv.ArrayValue(notes...)},
+		jsonv.Member{Key: "comparison", Value: jsonv.ObjectValue(
+			jsonv.Member{Key: "float_tolerance", Value: tolerance},
+			jsonv.Member{Key: "ignore_key_order", Value: jsonv.BoolValue(d.Options.IgnoreKeyOrder)},
+			jsonv.Member{Key: "messages", Value: jsonv.BoolValue(d.Options.Messages)},
+		)},
+		jsonv.Member{Key: "recording", Value: jsonv.ObjectValue(jsonv.Member{Key: "problems", Value: jsonv.ArrayValue(problems...)})},
+	)
+	var buf bytes.Buffer
+	if err := json.Indent(&buf, out.Append(nil), "", "  "); err != nil {
+		return err
+	}
+	buf.WriteByte('\n')
+	_, err := w.Write(buf.Bytes())
+	return err
+}

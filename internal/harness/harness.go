@@ -1,0 +1,571 @@
+// Package harness is the runtime half of the loop: `record` runs the original in its own runtime
+// and saves what each call returned, threw, changed and printed; `diff` replays every recorded
+// case against the built port, through the wrapper, the way the original's callers call it
+// (rust-anything's `harness.rs` and `harness_py.rs`). It installs itself as core.Harness, which
+// `gate` and `selftest` call.
+package harness
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/boracomet/go-anything/internal/build"
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/mismatch"
+	"github.com/boracomet/go-anything/internal/recording"
+)
+
+func init() { core.SetHarness(Harness{}) }
+
+// Harness implements core.Harness.
+type Harness struct{}
+
+// Build builds the port module's shared library (and koffi for a TS/JS wrapper).
+func (Harness) Build(ctx context.Context, moduleDir string) error {
+	_, err := build.Build(ctx, moduleDir)
+	return err
+}
+
+// Record records the port module's original with count generated cases per function: what
+// selftest calls (its Recorder interface) to record its built-in original by running it.
+func (Harness) Record(moduleDir string, count int) error {
+	_, err := Record(context.Background(), moduleDir, RecordOptions{Cases: count})
+	return err
+}
+
+// Diff replays the recording against the built port.
+func (Harness) Diff(ctx context.Context, moduleDir string, opts core.DiffOptions) (*core.DiffReport, error) {
+	full, err := Diff(ctx, moduleDir, opts)
+	if err != nil {
+		return nil, err
+	}
+	return full.Report(), nil
+}
+
+// Replay runs the given inputs through the original and the port and compares the two.
+func (Harness) Replay(ctx context.Context, moduleDir string, inputs []core.Case, opts core.DiffOptions) (*core.DiffReport, error) {
+	full, err := Replay(ctx, moduleDir, inputs, opts)
+	if err != nil {
+		return nil, err
+	}
+	return full.Report(), nil
+}
+
+// RecordOptions are `record`'s flags. A nil setting keeps what the manifest has.
+type RecordOptions struct {
+	Cases  int    // generated inputs per function
+	Inputs string // extra inputs, `--inputs` JSONL
+	// Saved in the manifest for every later diff and gate.
+	FloatTolerance      *float64
+	AllowLargeTolerance bool
+	IgnoreKeyOrder      *bool
+	Messages            *bool
+}
+
+// RecordOutcome is what `record` saved.
+type RecordOutcome struct {
+	Path           string
+	Cases          int
+	Errors         int // cases that threw
+	Traps          int
+	FromFile       int
+	Generated      int
+	PerFunction    map[string]int
+	RegexFunctions []string
+	TimedOut       []recording.Left
+	Dropped        []recording.Left
+}
+
+// MostlyThrew warns when most cases threw: the generated inputs miss the function's domain.
+func (o *RecordOutcome) MostlyThrew() string {
+	if o.Cases >= 10 && o.Errors*10 >= o.Cases*9 {
+		return fmt.Sprintf("%d of %d recorded cases threw: the generated inputs may miss what the function accepts; give real ones with --inputs", o.Errors, o.Cases)
+	}
+	return ""
+}
+
+// Record runs the original on generated inputs and `--inputs`, and writes cases.jsonl and
+// recorded-from.json. The comparison settings are saved in the manifest.
+func Record(ctx context.Context, moduleDir string, opts RecordOptions) (*RecordOutcome, error) {
+	moduleDir, err := filepath.Abs(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	m, err := core.ReadManifest(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	if t := opts.FloatTolerance; t != nil {
+		if err := mismatch.CheckTolerance(*t); err != nil {
+			return nil, err
+		}
+		if *t > mismatch.LargeTolerance && !opts.AllowLargeTolerance {
+			return nil, fmt.Errorf("--float-tolerance %v is above %v, which forgives differences that are not rounding (every verdict then counts them as matches); use a smaller one such as 1e-9, or pass --allow-large-tolerance if you mean it", *t, mismatch.LargeTolerance)
+		}
+		m.FloatTolerance = *t
+	}
+	if opts.IgnoreKeyOrder != nil {
+		m.IgnoreKeyOrder = *opts.IgnoreKeyOrder
+	}
+	if opts.Messages != nil {
+		m.Messages = *opts.Messages
+	}
+	root, err := m.OriginalRoot(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	fingerprint, files, ok := recording.Fingerprint(moduleDir, m)
+	if !ok {
+		return nil, fmt.Errorf("the original's unit %s is not in %s", m.Unit, root)
+	}
+	plan, err := recording.Plan(m, root, opts.Cases, opts.Inputs)
+	if err != nil {
+		return nil, err
+	}
+	results, err := runSide(ctx, moduleDir, m, original, plan.Inputs)
+	if err != nil {
+		return nil, err
+	}
+	out := &RecordOutcome{
+		Path: filepath.Join(moduleDir, core.CasesFile), Traps: plan.Traps, FromFile: plan.FromFile,
+		Generated: len(plan.Inputs), PerFunction: map[string]int{}, RegexFunctions: plan.RegexFunctions,
+	}
+	var buf bytes.Buffer
+	for i, in := range plan.Inputs {
+		r := results[i]
+		if r.Left != "" {
+			left := recording.Left{Fn: in.Fn, Args: jsonv.ArrayValue(in.Args...), Why: r.Left}
+			if strings.HasPrefix(r.Left, "timed out") {
+				out.TimedOut = append(out.TimedOut, left)
+			} else {
+				out.Dropped = append(out.Dropped, left)
+			}
+			continue
+		}
+		if _, missing := r.Result.Get("missing"); missing {
+			return nil, fmt.Errorf("`%s` is not a function the original exports from %s", in.Fn, m.Unit)
+		}
+		c := recordedCase(m, in, r.Result)
+		if c.Error != nil {
+			out.Errors++
+		}
+		out.Cases++
+		out.PerFunction[in.Fn]++
+		buf.Write(c.Line())
+		buf.WriteByte('\n')
+	}
+	if err := writeAtomic(out.Path, buf.Bytes()); err != nil {
+		return nil, err
+	}
+	if err := m.Write(moduleDir); err != nil {
+		return nil, err
+	}
+	err = recording.SaveRecordedFrom(moduleDir, m, fingerprint, files, recording.RecordedFrom{
+		Generated: len(plan.Inputs), Dropped: len(out.Dropped),
+	})
+	if err != nil {
+		return nil, err
+	}
+	left, err := json.MarshalIndent(map[string][]recording.Left{"timed_out": out.TimedOut, "dropped": out.Dropped}, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	if err := writeAtomic(filepath.Join(moduleDir, recording.LeftOutFile), append(left, '\n')); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// recordedCase is one line of cases.jsonl, from an input and what the original did.
+func recordedCase(m *core.Manifest, in recording.Input, result jsonv.Value) core.Case {
+	c := core.Case{Fn: in.Fn, Args: in.Args, Post: true}
+	if m.Language == core.LangPython && in.Kwargs != nil && len(in.Kwargs.Members()) > 0 {
+		c.Kwargs = in.Kwargs
+	}
+	if v, ok := result.Get("ok"); ok {
+		c.OK = &v
+	} else {
+		e, _ := result.Get("error")
+		s := e.Str()
+		c.Error = &s
+		if t, ok := result.Get("error_type"); ok {
+			ts := t.Str()
+			c.ErrorType = &ts
+		}
+	}
+	if v, ok := result.Get("args_after"); ok {
+		c.ArgsAfter = &v
+	}
+	if v, ok := result.Get("kwargs_after"); ok {
+		c.KwargsAfter = &v
+	}
+	if v, ok := result.Get("stdout"); ok {
+		s := v.Str()
+		c.Stdout = &s
+	}
+	return c
+}
+
+// Shown is one mismatch as `diff --json` prints it and known-diffs.jsonl names it.
+type Shown struct {
+	Index    int
+	Fn       string
+	Args     jsonv.Value
+	Expected jsonv.Value
+	Actual   jsonv.Value
+	At       mismatch.At
+}
+
+// Value is the mismatch as JSON: {fn, args, expected, actual, at}.
+func (s Shown) Value() jsonv.Value {
+	return jsonv.ObjectValue(
+		jsonv.Member{Key: "fn", Value: jsonv.StringValue(s.Fn)},
+		jsonv.Member{Key: "args", Value: s.Args},
+		jsonv.Member{Key: "expected", Value: s.Expected},
+		jsonv.Member{Key: "actual", Value: s.Actual},
+		jsonv.Member{Key: "at", Value: mismatch.AtValue(s.At)},
+	)
+}
+
+// Outcome is everything `diff` found.
+type Outcome struct {
+	Total, Passed, Failed int
+	Missing               []string
+	Mismatches            []Shown
+	Groups                []mismatch.Group
+	Accepted              int // cases a known-diffs entry accepted
+	KnownEntries          int // entries in known-diffs.jsonl
+	StaleKnown            []jsonv.Value
+	Legacy                int
+	Options               mismatch.Options
+	Problems              []string // the recording is stale or altered
+	Notes                 []string
+}
+
+// Report is the outcome as core.DiffReport.
+func (o *Outcome) Report() *core.DiffReport {
+	r := &core.DiffReport{Total: o.Total, Matched: o.Passed - o.Accepted, Legacy: o.Legacy, Known: o.Accepted}
+	for _, s := range o.Mismatches {
+		p := mismatch.WithoutIndices(s.At.PathText())
+		r.Mismatches = append(r.Mismatches, core.Mismatch{
+			Index: s.Index, Fn: s.Fn, Where: s.At.Channel, Path: s.At.PathText(), Kind: s.At.Kind,
+			ID: mismatch.GroupID(s.Fn, s.At, p), Detail: s.At.Describe(),
+		})
+	}
+	for _, e := range o.StaleKnown {
+		r.StaleKnown = append(r.StaleKnown, recording.EntryLabel(e))
+	}
+	return r
+}
+
+// options are the manifest's saved settings with one run's overrides.
+func options(m *core.Manifest, o core.DiffOptions) (mismatch.Options, error) {
+	opts := mismatch.Options{FloatTolerance: m.FloatTolerance, IgnoreKeyOrder: m.IgnoreKeyOrder, Messages: m.Messages}
+	if o.FloatTolerance != nil {
+		if err := mismatch.CheckTolerance(*o.FloatTolerance); err != nil {
+			return opts, err
+		}
+		opts.FloatTolerance = *o.FloatTolerance
+	}
+	if o.IgnoreKeyOrder != nil {
+		opts.IgnoreKeyOrder = *o.IgnoreKeyOrder
+	}
+	if o.Messages != nil {
+		opts.Messages = *o.Messages
+	}
+	return opts, nil
+}
+
+// Diff replays every recorded case against the built port and compares.
+func Diff(ctx context.Context, moduleDir string, o core.DiffOptions) (*Outcome, error) {
+	moduleDir, err := filepath.Abs(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	m, err := core.ReadManifest(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	cases, err := core.ReadCases(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkBuilt(moduleDir, m); err != nil {
+		return nil, err
+	}
+	opts, err := options(m, o)
+	if err != nil {
+		return nil, err
+	}
+	known, err := recording.KnownDiffs(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	inputs := make([]recording.Input, len(cases))
+	for i, c := range cases {
+		inputs[i] = recording.Input{Fn: c.Fn, Args: c.Args, Kwargs: c.Kwargs}
+	}
+	results, err := runSide(ctx, moduleDir, m, port, inputs)
+	if err != nil {
+		return nil, err
+	}
+	out := compare(m, cases, results, opts, known)
+	out.KnownEntries = len(known)
+	if why := recording.CasesTampered(moduleDir); why != "" {
+		out.Problems = append(out.Problems, why)
+	}
+	if why := recording.Stale(moduleDir, m); why != "" {
+		out.Problems = append(out.Problems, why)
+	}
+	if _, err := os.Stat(filepath.Join(moduleDir, core.RecordedFromFile)); err != nil {
+		out.Problems = append(out.Problems, fmt.Sprintf("%s is missing, so the recording cannot be verified: record again", core.RecordedFromFile))
+	}
+	return out, nil
+}
+
+// Replay runs inputs through the original and then the port, and compares them as diff does.
+// The cases' recorded results, if any, are ignored: the original answers again.
+func Replay(ctx context.Context, moduleDir string, cases []core.Case, o core.DiffOptions) (*Outcome, error) {
+	moduleDir, err := filepath.Abs(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	m, err := core.ReadManifest(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkBuilt(moduleDir, m); err != nil {
+		return nil, err
+	}
+	opts, err := options(m, o)
+	if err != nil {
+		return nil, err
+	}
+	inputs := make([]recording.Input, len(cases))
+	for i, c := range cases {
+		inputs[i] = recording.Input{Fn: c.Fn, Args: c.Args, Kwargs: c.Kwargs}
+	}
+	expected, err := runSide(ctx, moduleDir, m, original, inputs)
+	if err != nil {
+		return nil, err
+	}
+	var recorded []core.Case
+	var kept []recording.Input
+	var positions []int // the position in inputs of each kept case
+	for i, in := range inputs {
+		if expected[i].Left != "" {
+			continue
+		}
+		if _, missing := expected[i].Result.Get("missing"); missing {
+			continue
+		}
+		recorded = append(recorded, recordedCase(m, in, expected[i].Result))
+		kept = append(kept, in)
+		positions = append(positions, i)
+	}
+	actual, err := runSide(ctx, moduleDir, m, port, kept)
+	if err != nil {
+		return nil, err
+	}
+	out := compare(m, recorded, actual, opts, nil)
+	// A mismatch names its input by its position among the inputs Replay was given.
+	for k := range out.Mismatches {
+		out.Mismatches[k].Index = positions[out.Mismatches[k].Index]
+	}
+	if left := len(inputs) - len(kept); left > 0 {
+		out.Notes = append(out.Notes, fmt.Sprintf("%d of %d inputs left out: the original timed out, ended or lacks the function on them", left, len(inputs)))
+	}
+	return out, nil
+}
+
+// expectedOf is a recorded case's result with its effects.
+func expectedOf(c core.Case) jsonv.Value {
+	var members []jsonv.Member
+	if c.OK != nil {
+		members = append(members, jsonv.Member{Key: "ok", Value: *c.OK})
+	} else {
+		members = append(members, jsonv.Member{Key: "error", Value: jsonv.StringValue(*c.Error)})
+		if c.ErrorType != nil {
+			members = append(members, jsonv.Member{Key: "error_type", Value: jsonv.StringValue(*c.ErrorType)})
+		}
+	}
+	if c.Post {
+		if c.ArgsAfter != nil {
+			members = append(members, jsonv.Member{Key: "args_after", Value: *c.ArgsAfter})
+		}
+		if c.KwargsAfter != nil {
+			members = append(members, jsonv.Member{Key: "kwargs_after", Value: *c.KwargsAfter})
+		}
+		if c.Stdout != nil {
+			members = append(members, jsonv.Member{Key: "stdout", Value: jsonv.StringValue(*c.Stdout)})
+		}
+	}
+	return jsonv.ObjectValue(members...)
+}
+
+// actualOf is the port's result in the shape of expectedOf: the arguments after the call are
+// shown changed or not when the recording has them, and stdout as "" when the port printed
+// nothing the original printed.
+func actualOf(c core.Case, r outcome) jsonv.Value {
+	if r.Left != "" {
+		return jsonv.ObjectValue(jsonv.Member{Key: "missing", Value: jsonv.BoolValue(true)}, jsonv.Member{Key: "why", Value: jsonv.StringValue(r.Left)})
+	}
+	var members []jsonv.Member
+	for _, k := range []string{"ok", "error", "error_type", "missing"} {
+		if v, ok := r.Result.Get(k); ok {
+			members = append(members, jsonv.Member{Key: k, Value: v})
+		}
+	}
+	if !c.Post {
+		return jsonv.ObjectValue(members...)
+	}
+	now, _ := r.Result.Get("now")
+	for _, k := range []string{"args_after", "kwargs_after"} {
+		v, changed := r.Result.Get(k)
+		wanted := (k == "args_after" && c.ArgsAfter != nil) || (k == "kwargs_after" && c.KwargsAfter != nil)
+		if !changed && wanted {
+			v, changed = now.Get(k)
+		}
+		if changed {
+			members = append(members, jsonv.Member{Key: k, Value: v})
+		}
+	}
+	if v, ok := r.Result.Get("stdout"); ok {
+		members = append(members, jsonv.Member{Key: "stdout", Value: v})
+	} else if c.Stdout != nil {
+		members = append(members, jsonv.Member{Key: "stdout", Value: jsonv.StringValue("")})
+	}
+	return jsonv.ObjectValue(members...)
+}
+
+// errorsAgree is whether the port threw what the original threw. Python: the same class (and
+// message with --messages), or the bindings refusing an argument of the wrong type, which
+// agrees with any error of the original handed the same value. TS/JS: a built-in class must be
+// the same; a class of the original's own may come back as a plain Error. A Go panic never
+// agrees.
+func errorsAgree(lang core.Lang, expected, actual jsonv.Value, o mismatch.Options) bool {
+	eText, _ := expected.Get("error")
+	aText, _ := actual.Get("error")
+	eClass, aClass := mismatch.ErrorClass(expected), mismatch.ErrorClass(actual)
+	if aClass == "GoPanic" {
+		return false
+	}
+	if lang == core.LangPython {
+		if strings.HasPrefix(aText.Str(), "TypeError: argument '") {
+			return true
+		}
+		if o.Messages {
+			return eText.Str() == aText.Str()
+		}
+		return eClass == aClass
+	}
+	if _, typed := expected.Get("error_type"); typed {
+		builtIn := map[string]bool{"Error": true, "TypeError": true, "RangeError": true, "SyntaxError": true, "ReferenceError": true, "URIError": true, "EvalError": true, "AggregateError": true}
+		if builtIn[eClass] && aClass != eClass || !builtIn[eClass] && aClass != eClass && aClass != "Error" {
+			return false
+		}
+	}
+	return !o.Messages || eText.Str() == aText.Str()
+}
+
+func shownArgs(c core.Case) jsonv.Value {
+	args := append([]jsonv.Value(nil), c.Args...)
+	if c.Kwargs != nil && len(c.Kwargs.Members()) > 0 {
+		args = append(args, *c.Kwargs)
+	}
+	return jsonv.ArrayValue(args...)
+}
+
+func compare(m *core.Manifest, cases []core.Case, results []outcome, o mismatch.Options, known []jsonv.Value) *Outcome {
+	out := &Outcome{Total: len(cases), Options: o}
+	used := make([]bool, len(known))
+	var located []mismatch.Located
+	for i, c := range cases {
+		expected, actual := expectedOf(c), actualOf(c, results[i])
+		if _, missing := actual.Get("missing"); missing && results[i].Left == "" {
+			found := false
+			for _, n := range out.Missing {
+				found = found || n == c.Fn
+			}
+			if !found {
+				out.Missing = append(out.Missing, c.Fn)
+			}
+		}
+		if !c.Post {
+			out.Legacy++
+		}
+		eOK, hasEOK := expected.Get("ok")
+		aOK, hasAOK := actual.Get("ok")
+		_, hasEErr := expected.Get("error")
+		_, hasAErr := actual.Get("error")
+		pass := (hasEOK && hasAOK && mismatch.Same(eOK, aOK, o)) || (hasEErr && hasAErr && errorsAgree(m.Language, expected, actual, o))
+		if pass && c.Post {
+			for _, k := range []string{"args_after", "kwargs_after"} {
+				e, _ := expected.Get(k)
+				a, _ := actual.Get(k)
+				pass = pass && mismatch.Same(e, a, o)
+			}
+			e, _ := expected.Get("stdout")
+			a, _ := actual.Get("stdout")
+			pass = pass && e.Str() == a.Str()
+		}
+		if pass {
+			out.Passed++
+			continue
+		}
+		shown := Shown{Index: i, Fn: c.Fn, Args: shownArgs(c), Expected: expected, Actual: actual, At: mismatch.LocateValue(expected, actual, o)}
+		explained := false
+		for k, e := range known {
+			if explains(e, shown) {
+				used[k], explained = true, true
+			}
+		}
+		if explained {
+			out.Passed++
+			out.Accepted++
+			continue
+		}
+		out.Failed++
+		out.Mismatches = append(out.Mismatches, shown)
+		located = append(located, mismatch.Located{Fn: c.Fn, At: shown.At, Example: shown.Value()})
+	}
+	for k, e := range known {
+		if !used[k] {
+			out.StaleKnown = append(out.StaleKnown, e)
+		}
+	}
+	out.Groups = mismatch.Groups(located)
+	if out.Legacy > 0 {
+		out.Notes = append(out.Notes, fmt.Sprintf("legacy recording: %d of %d cases hold no post-call state, compared by return value only; record again to compare arguments after the call and stdout too", out.Legacy, out.Total))
+	}
+	sort.Strings(out.Missing)
+	return out
+}
+
+// explains is whether a known-diffs entry accepts a mismatch: the same function, and the same
+// arguments with exactly the entry's `actual`, or a `when` that the expected result meets.
+func explains(entry jsonv.Value, s Shown) bool {
+	fn, _ := entry.Get("fn")
+	if fn.Str() != s.Fn {
+		return false
+	}
+	if _, ok := entry.Get("when"); ok {
+		result := s.Expected
+		for _, k := range []string{"ok", "error"} {
+			if v, ok := s.Expected.Get(k); ok {
+				result = v
+			}
+		}
+		return recording.HoldsIntBeyondInt64(result)
+	}
+	args, _ := entry.Get("args")
+	actual, _ := entry.Get("actual")
+	return jsonv.Equal(args, s.Args) && jsonv.Equal(actual, s.Actual)
+}

@@ -1,0 +1,8 @@
+sorted [1, 2, 3]
+bump 1 {'a': 1, 'n': 1}
+straße
+shout STRASSE
+word_counts {'bb': 1, 'ccc': 1} {'σας': 2}
+raised textkit.effects.EmptyError no items
+TypeError word_counts() missing 1 required positional argument: 'text'
+kept hello-wo

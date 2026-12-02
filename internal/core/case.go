@@ -28,7 +28,10 @@ type Case struct {
 
 	// Exactly one of OK and Error is set.
 	OK    *jsonv.Value // what the call returned
-	Error *string      // "Class: message" of what it threw
+	Error *string      // "Class: message" of what it threw (TS/JS: the message alone)
+	// ErrorType is the class of what a TS/JS call threw (`error_type`); TS/JS recordings keep the
+	// message alone in Error, as rust-anything's do.
+	ErrorType *string
 
 	// What the call did besides returning. Only meaningful when Post is true.
 	ArgsAfter   *jsonv.Value // the arguments after the call, when they changed
@@ -41,10 +44,14 @@ type Case struct {
 	Extra []jsonv.Member
 }
 
-// ErrorClass is the class of a thrown error: the text before the first ": ".
+// ErrorClass is the class of a thrown error: ErrorType when the line has one, else the text
+// before the first ": ".
 func (c Case) ErrorClass() string {
 	if c.Error == nil {
 		return ""
+	}
+	if c.ErrorType != nil {
+		return *c.ErrorType
 	}
 	class, _, _ := strings.Cut(*c.Error, ": ")
 	return class
@@ -84,6 +91,12 @@ func ParseCase(line []byte) (Case, error) {
 			}
 			s := val.Str()
 			c.Error = &s
+		case "error_type":
+			if val.Kind() != jsonv.String {
+				return Case{}, fmt.Errorf(`"error_type" is a string, got %s`, val.Kind())
+			}
+			s := val.Str()
+			c.ErrorType = &s
 		case "args_after":
 			c.ArgsAfter = &val
 		case "kwargs_after":
@@ -106,7 +119,9 @@ func ParseCase(line []byte) (Case, error) {
 	return c, nil
 }
 
-// Value is the case as a JSON object, members in the order `record` writes them.
+// Value is the case as a JSON object, members in the order `record` writes them, which is
+// rust-anything's: fn, args, kwargs, ok, error, error_type, post, args_after, kwargs_after,
+// stdout, then members this version does not know.
 func (c Case) Value() jsonv.Value {
 	args := c.Args
 	if args == nil {
@@ -126,13 +141,16 @@ func (c Case) Value() jsonv.Value {
 	if c.Error != nil {
 		members = append(members, jsonv.Member{Key: "error", Value: jsonv.StringValue(*c.Error)})
 	}
+	if c.ErrorType != nil {
+		members = append(members, jsonv.Member{Key: "error_type", Value: jsonv.StringValue(*c.ErrorType)})
+	}
+	if c.Post {
+		members = append(members, jsonv.Member{Key: "post", Value: jsonv.BoolValue(true)})
+	}
 	add("args_after", c.ArgsAfter)
 	add("kwargs_after", c.KwargsAfter)
 	if c.Stdout != nil {
 		members = append(members, jsonv.Member{Key: "stdout", Value: jsonv.StringValue(*c.Stdout)})
-	}
-	if c.Post {
-		members = append(members, jsonv.Member{Key: "post", Value: jsonv.BoolValue(true)})
 	}
 	members = append(members, c.Extra...)
 	return jsonv.ObjectValue(members...)

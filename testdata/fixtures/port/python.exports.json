@@ -1,0 +1,211 @@
+{
+  "files": [
+    "src/textkit/words.py",
+    "src/textkit/effects.py"
+  ],
+  "exports": [
+    {
+      "name": "word_counts",
+      "file": "src/textkit/words.py",
+      "line": 21,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "min_length",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "1"
+        }
+      ],
+      "returns": "Record<string, int>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "chunk",
+      "file": "src/textkit/words.py",
+      "line": 31,
+      "params": [
+        {
+          "name": "items",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "size",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int[][]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "page_count",
+      "file": "src/textkit/words.py",
+      "line": 38,
+      "params": [
+        {
+          "name": "total",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "per_page",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "sort_in_place",
+      "file": "src/textkit/effects.py",
+      "line": 10,
+      "params": [
+        {
+          "name": "xs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "None",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "xs"
+      ]
+    },
+    {
+      "name": "bump",
+      "file": "src/textkit/effects.py",
+      "line": 14,
+      "params": [
+        {
+          "name": "d",
+          "ts_type": "Record<string, int>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "d"
+      ]
+    },
+    {
+      "name": "shout",
+      "file": "src/textkit/effects.py",
+      "line": 19,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "prints": true
+    },
+    {
+      "name": "total",
+      "file": "src/textkit/effects.py",
+      "line": 24,
+      "params": [
+        {
+          "name": "xs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "tally",
+      "file": "src/textkit/effects.py",
+      "line": 28,
+      "params": [
+        {
+          "name": "words",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, int>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "first",
+      "file": "src/textkit/effects.py",
+      "line": 36,
+      "params": [
+        {
+          "name": "xs",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [
+    {
+      "name": "slugify",
+      "file": "src/textkit/words.py",
+      "line": 10,
+      "reason": "needs Unicode normalization tables (NFKD)"
+    },
+    {
+      "name": "walk",
+      "file": "src/textkit/words.py",
+      "line": 68,
+      "reason": "a generator: values produced one at a time cross no bridge"
+    }
+  ]
+}
