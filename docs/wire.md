@@ -307,7 +307,9 @@ the port loaded, which writes one line, `{"rows": [{"fn", "cases", "original_ns"
 until `min_ms` has passed on each side (async functions awaited, errors counted as calls); a
 class's whole scenarios are timed the same way, its row named `class <Name>`. `bench` then runs
 `diff` and adds `"failing": true` to each row whose recorded cases do not all match; `bench
---json` prints the rows. These are rust-anything's fields, with `go_ns` for its `rust_ns`. A case that runs longer
+--json` prints the rows, and every run leaves them in `.go-anything/bench.json` for `report` (a
+run that fails removes the file first, so no earlier timings pass for its own). These are
+rust-anything's fields, with `go_ns` for its `rust_ns`. A case that runs longer
 than `GO_ANYTHING_CASE_TIMEOUT` seconds (10 by default) is stopped and left out of a recording,
 or is a `no response` mismatch in `diff`; so is a case on which the process ends. A new driver
 goes on with the next case.

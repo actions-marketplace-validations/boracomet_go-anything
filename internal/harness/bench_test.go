@@ -140,6 +140,22 @@ func TestBenchTimesBothSidesAndMarksFunctionsThatDoNotMatch(t *testing.T) {
 	if _, err := harness.Bench(context.Background(), dir, core.BenchOptions{MinMs: 0}); err == nil || !strings.Contains(err.Error(), "--min-ms") {
 		t.Fatalf("--min-ms 0: %v", err)
 	}
+	// A run that fails leaves no timings of an earlier run behind.
+	stale := filepath.Join(dir, harness.BenchFile)
+	os.WriteFile(stale, []byte(`[{"fn":"old"}]`), 0o644)
+	os.Rename(filepath.Join(dir, core.CasesFile), filepath.Join(dir, "cases.bak"))
+	os.WriteFile(filepath.Join(dir, core.CasesFile), []byte(`{"fn":"double","args":[1],"ok":2}`+"\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "index.cjs"), []byte("throw new Error('broken wrapper')\n"), 0o644)
+	if _, err := harness.Bench(context.Background(), dir, core.BenchOptions{MinMs: 1}); err == nil {
+		t.Fatal("bench with a broken wrapper passed")
+	}
+	if _, err := os.Stat(stale); !os.IsNotExist(err) {
+		t.Fatalf("a failed bench left %s: %v", harness.BenchFile, err)
+	}
+	os.Rename(filepath.Join(dir, "cases.bak"), filepath.Join(dir, core.CasesFile))
+	if _, err := bridge.Refresh(dir); err != nil {
+		t.Fatal(err)
+	}
 	b, err := core.TheBencher()
 	if err != nil {
 		t.Fatal(err)
@@ -165,8 +181,16 @@ func TestBenchTimesBothSidesAndMarksFunctionsThatDoNotMatch(t *testing.T) {
 	if strings.Join(v.LeftOut, ",") != "triple" {
 		t.Fatalf("%+v", v)
 	}
+	// The rows are left in .go-anything/bench.json for `report`, the same as returned.
+	data, err := os.ReadFile(filepath.Join(dir, harness.BenchFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var savedRows []core.BenchRow
+	if err := json.Unmarshal(data, &savedRows); err != nil || len(savedRows) != len(rows) || savedRows[1] != rows[1] {
+		t.Fatalf("%v %s", err, data)
+	}
 	// The JSON has rust-anything's fields, go_ns where it has rust_ns; failing only when set.
-	data, _ := json.Marshal(rows)
 	var raw []map[string]any
 	json.Unmarshal(data, &raw)
 	for _, r := range raw {

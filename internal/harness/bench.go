@@ -50,6 +50,11 @@ func Bench(ctx context.Context, moduleDir string, opts core.BenchOptions) ([]cor
 	if err := checkBuilt(moduleDir, m); err != nil {
 		return nil, err
 	}
+	// A run that ends early must not leave the previous timings to be read as its own.
+	saved := filepath.Join(moduleDir, BenchFile)
+	if err := os.Remove(saved); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
 	rows, err := timeCases(ctx, moduleDir, m, cases, opts)
 	if err != nil {
 		return nil, err
@@ -69,8 +74,24 @@ func Bench(ctx context.Context, moduleDir string, opts core.BenchOptions) ([]cor
 	for i := range rows {
 		rows[i].Failing = failing[strings.TrimPrefix(rows[i].Fn, "class ")]
 	}
+	if rows == nil {
+		rows = []core.BenchRow{}
+	}
+	data, err := json.MarshalIndent(rows, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	if err := writeAtomic(saved, append(data, '\n')); err != nil {
+		return nil, err
+	}
 	return rows, nil
 }
+
+// BenchFile is where `bench` leaves its rows, relative to the port module, for `report`: a JSON
+// array of core.BenchRow (`fn`, `cases`, `original_ns`, `go_ns`, `speedup`, `failing` when
+// set), the same rows `bench --json` prints. rust-anything keeps its timings in
+// `.rust-anything/bench.json`.
+const BenchFile = WorkDir + "/bench.json"
 
 // timeCases runs the driver in its bench mode: one process with the original and the port
 // loaded, one row per function and class.
