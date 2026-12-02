@@ -3,9 +3,12 @@
 //
 //   node driver.mjs <inputs.json> original
 //   node driver.mjs <inputs.json> port <index.cjs>
+//   node driver.mjs <inputs.json> bench <index.cjs> <min_ms>
 //
-// inputs.json is {"cases": [{"fn", "module", "args"}]}. Before a call it writes {"start": i};
-// after it {"i": i, "ok" | "error" + "error_type", "args_after", "stdout", "now"}. Values use the
+// inputs.json is {"cases": [{"fn", "module", "args"} or {"class", "module", "ctor", "calls"}]}.
+// Before a call it writes {"start": i}; after it {"i": i, "ok" | "error" + "error_type",
+// "args_after", "stdout", "now"}, or for a class scenario {"i": i, "results": [one {"ok"} or
+// {"error", "error_type"} per step, the constructor first]}. Values use the
 // record codec (go-anything's docs/wire.md). Written by go-anything; it is rust-anything's
 // RECORD_JS and DIFF_JS with the comparison moved to Go.
 import { readFileSync, writeSync } from 'node:fs'
@@ -109,8 +112,9 @@ const encodeArgs = (args) => args.map(a => enc(a))
 
 const emit = line => writeSync(3, JSON.stringify(line) + '\n')
 
-const [inputsPath, side, wrapper] = process.argv.slice(2)
-const { cases } = JSON.parse(readFileSync(inputsPath, 'utf8'))
+const [inputsPath, side, wrapper, minMs] = process.argv.slice(2)
+const { cases, async: asyncList } = JSON.parse(readFileSync(inputsPath, 'utf8'))
+const asyncNames = asyncList ?? []
 const modules = new Map()
 const load = async (path) => {
   if (!modules.has(path)) {
@@ -120,10 +124,113 @@ const load = async (path) => {
   return modules.get(path)
 }
 
+const thrown = error => ({ error: String(error?.message ?? error), error_type: errorType(error) })
+
+// A class scenario: construct, then call each method in turn; every step's result is kept. A
+// constructor that throws ends the scenario.
+const runScenario = async (Class, c) => {
+  const results = []
+  let instance
+  try {
+    instance = new Class(...c.ctor.map(dec))
+    results.push({ ok: true })
+  } catch (error) {
+    results.push(thrown(error))
+    return results
+  }
+  const stop = captureStdout()
+  try {
+    for (const call of c.calls) {
+      try {
+        results.push({ ok: enc(await instance[call.method](...call.args.map(dec))) })
+      } catch (error) {
+        results.push(thrown(error))
+      }
+    }
+  } finally {
+    stop()
+  }
+  return results
+}
+
+// Bench: time whole passes over each function's recorded arguments (decoded once) and each
+// class's scenarios, on the original and on the port, until minMs has passed on each side;
+// errors count as calls. One line: {"rows": [{"fn", "cases", "original_ns", "go_ns", "speedup"}]}.
+const bench = async () => {
+  const port = await load(wrapper)
+  const byFn = new Map()
+  const scenarios = new Map()
+  for (const c of cases) {
+    const groups = c.class ? scenarios : byFn
+    const key = c.class ?? c.fn
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(c)
+  }
+  const timeAll = async (once, n) => {
+    await once()
+    let passes = 0
+    const start = performance.now()
+    do { await once(); passes++ } while (performance.now() - start < Number(minMs))
+    return (performance.now() - start) * 1e6 / (passes * n)
+  }
+  const rows = []
+  const quiet = captureStdout()
+  try {
+    for (const [name, list] of byFn) {
+      const original = (await load(list[0].module))[name]
+      const go = port[name]
+      if (typeof original !== 'function' || typeof go !== 'function') continue
+      const argsList = list.map(c => c.args.map(dec))
+      const pass = asyncNames.includes(name)
+        ? fn => async () => { for (const args of argsList) { try { await fn(...args) } catch {} } }
+        : fn => () => { for (const args of argsList) { try { fn(...args) } catch {} } }
+      const originalNs = await timeAll(pass(original), argsList.length)
+      const goNs = await timeAll(pass(go), argsList.length)
+      rows.push({ fn: name, cases: argsList.length, original_ns: originalNs, go_ns: goNs, speedup: originalNs / goNs })
+    }
+    // Classes: whole scenarios, construct, then every call.
+    const play = (Class, list) => () => {
+      for (const c of list) {
+        try {
+          const instance = new Class(...c.ctor.map(dec))
+          for (const call of c.calls) {
+            try { instance[call.method](...call.args.map(dec)) } catch {}
+          }
+        } catch {}
+      }
+    }
+    for (const [name, list] of scenarios) {
+      const original = (await load(list[0].module))[name]
+      const go = port[name]
+      if (typeof original !== 'function' || typeof go !== 'function') continue
+      const originalNs = await timeAll(play(original, list), list.length)
+      const goNs = await timeAll(play(go, list), list.length)
+      rows.push({ fn: `class ${name}`, cases: list.length, original_ns: originalNs, go_ns: goNs, speedup: originalNs / goNs })
+    }
+  } finally {
+    quiet()
+  }
+  emit({ rows })
+}
+
+if (side === 'bench') {
+  await bench()
+  process.exit(0)
+}
+
 for (const [index, c] of cases.entries()) {
   const mod = await load(side === 'port' ? wrapper : c.module)
   // The per-case time limit runs from here: importing the module is not the call.
   emit({ start: index })
+  if (c.class) {
+    const Class = mod[c.class]
+    if (typeof Class !== 'function') {
+      emit({ i: index, missing: true })
+      continue
+    }
+    emit({ i: index, results: await runScenario(Class, c) })
+    continue
+  }
   const fn = mod[c.fn]
   if (typeof fn !== 'function') {
     emit({ i: index, missing: true })
@@ -136,7 +243,7 @@ for (const [index, c] of cases.entries()) {
   try {
     result = { ok: enc(await fn(...args)) }
   } catch (error) {
-    result = { error: String(error?.message ?? error), error_type: errorType(error) }
+    result = thrown(error)
   }
   const printed = stop()
   const after = encodeArgs(args)

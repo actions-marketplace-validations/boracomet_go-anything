@@ -12,15 +12,35 @@ import (
 	"github.com/boracomet/go-anything/internal/jsonv"
 )
 
-// Input is one call to make: a function and its arguments, with Python keyword arguments.
+// Input is one call to make: a function and its arguments, with Python keyword arguments; or a
+// class scenario: construct with Ctor, then make Calls in turn.
 type Input struct {
 	Fn     string
 	Args   []jsonv.Value
 	Kwargs *jsonv.Value
+
+	Class string
+	Ctor  []jsonv.Value
+	Calls []jsonv.Value // each {"args": [..], "method": name}
+}
+
+// Name is the function, or the class of a scenario.
+func (in Input) Name() string {
+	if in.Class != "" {
+		return in.Class
+	}
+	return in.Fn
 }
 
 // Value is the input as a line of the `--inputs` format.
 func (in Input) Value() jsonv.Value {
+	if in.Class != "" {
+		return jsonv.ObjectValue(
+			jsonv.Member{Key: "class", Value: jsonv.StringValue(in.Class)},
+			jsonv.Member{Key: "ctor", Value: jsonv.ArrayValue(in.Ctor...)},
+			jsonv.Member{Key: "calls", Value: jsonv.ArrayValue(in.Calls...)},
+		)
+	}
 	members := []jsonv.Member{{Key: "fn", Value: jsonv.StringValue(in.Fn)}, {Key: "args", Value: jsonv.ArrayValue(in.Args...)}}
 	if in.Kwargs != nil {
 		members = append(members, jsonv.Member{Key: "kwargs", Value: *in.Kwargs})
@@ -86,6 +106,11 @@ func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generat
 			g.Inputs = append(g.Inputs, splitKeywordOnly(f, args))
 		}
 	}
+	for _, c := range m.Classes {
+		for _, sc := range Scenarios(c, max(count, 20), 0) {
+			g.Inputs = append(g.Inputs, sc)
+		}
+	}
 	if inputsFile != "" {
 		text, err := os.ReadFile(inputsFile)
 		if err != nil {
@@ -148,8 +173,13 @@ func ParseInputs(m *core.Manifest, text []byte, at func(int) string) ([]Input, e
 		if v.Kind() != jsonv.Object {
 			return nil, fmt.Errorf("%s: a line is a JSON object", at(i+1))
 		}
-		if _, ok := v.Get("class"); ok {
-			return nil, fmt.Errorf("%s: class lines need classes, which cross the bridge in a later milestone", at(i+1))
+		if class, ok := v.Get("class"); ok {
+			in, err := scenarioLine(m, v, class.Str())
+			if err != nil {
+				return nil, fmt.Errorf("%s: %s", at(i+1), err)
+			}
+			out = append(out, in)
+			continue
 		}
 		fnV, _ := v.Get("fn")
 		name := fnV.Str()
@@ -184,16 +214,112 @@ func ParseInputs(m *core.Manifest, text []byte, at func(int) string) ([]Input, e
 	return out, nil
 }
 
+// scenarioLine reads a class line of `--inputs`: {"class", "ctor": [..], "calls": [{"method",
+// "args"}]}. The drivers read ctor and calls as arrays; a line without them would record the
+// driver's own error as if the original had thrown it.
+func scenarioLine(m *core.Manifest, v jsonv.Value, class string) (Input, error) {
+	var c *core.Class
+	for i := range m.Classes {
+		if m.Classes[i].Name == class {
+			c = &m.Classes[i]
+		}
+	}
+	if c == nil {
+		return Input{}, fmt.Errorf("%s", unknownClass(m, class))
+	}
+	ctor, ok := v.Get("ctor")
+	if !ok || ctor.Kind() != jsonv.Array {
+		return Input{}, fmt.Errorf(`"ctor" must be an array of constructor arguments`)
+	}
+	calls, ok := v.Get("calls")
+	if !ok || calls.Kind() != jsonv.Array {
+		return Input{}, fmt.Errorf(`"calls" must be an array of {"method": name, "args": [..]} calls`)
+	}
+	in := Input{Class: class, Ctor: ctor.Items(), Calls: []jsonv.Value{}}
+	if in.Ctor == nil {
+		in.Ctor = []jsonv.Value{}
+	}
+	for n, call := range calls.Items() {
+		name, _ := call.Get("method")
+		args, hasArgs := call.Get("args")
+		if call.Kind() != jsonv.Object || name.Kind() != jsonv.String || name.Str() == "" || !hasArgs || args.Kind() != jsonv.Array {
+			return Input{}, fmt.Errorf(`"calls"[%d] must be {"method": name, "args": [..]}`, n)
+		}
+		known := false
+		for _, e := range c.Methods {
+			known = known || e.Name == name.Str()
+		}
+		if !known {
+			var names []string
+			for _, e := range c.Methods {
+				names = append(names, e.Name)
+			}
+			return Input{}, fmt.Errorf("\"calls\"[%d]: `%s` is not a method of %s (methods: %s)", n, name.Str(), class, strings.Join(names, ", "))
+		}
+		in.Calls = append(in.Calls, callValue(name.Str(), args.Items()))
+	}
+	return in, nil
+}
+
+// callValue is one step of a scenario, {"args", "method"}, in the order rust-anything's
+// recordings write it.
+func callValue(method string, args []jsonv.Value) jsonv.Value {
+	return jsonv.ObjectValue(
+		jsonv.Member{Key: "args", Value: jsonv.ArrayValue(args...)},
+		jsonv.Member{Key: "method", Value: jsonv.StringValue(method)},
+	)
+}
+
+// unknownFunction says why an `--inputs` line names a function the unit cannot record: it stays
+// in the original, or it is not there, with what the unit does have (exports, classes), and
+// never an empty list (rust-anything's `unknown_function`).
 func unknownFunction(m *core.Manifest, name string) string {
 	for _, k := range m.Kept {
 		if k.Name == name {
 			return fmt.Sprintf("`%s` stays in the original (%s), so it is not recorded", name, k.Reason)
 		}
 	}
-	var names []string
+	var exports, classes []string
 	for _, e := range m.Exports {
-		names = append(names, e.Name)
+		exports = append(exports, e.Name)
 	}
-	sort.Strings(names)
-	return fmt.Sprintf("`%s` is not a function of this port module (it has: %s)", name, strings.Join(names, ", "))
+	for _, c := range m.Classes {
+		classes = append(classes, c.Name)
+	}
+	sort.Strings(exports)
+	sort.Strings(classes)
+	var has []string
+	if len(exports) > 0 {
+		has = append(has, "exports: "+strings.Join(exports, ", "))
+	}
+	if len(classes) > 0 {
+		has = append(has, "classes: "+strings.Join(classes, ", ")+`; a class goes in as {"class": name, "ctor": [..], "calls": [..]}`)
+	}
+	if len(has) == 0 {
+		return fmt.Sprintf("`%s` is not an export of this unit, which has no exports or ported classes", name)
+	}
+	return fmt.Sprintf("`%s` is not an export of this unit (%s)", name, strings.Join(has, "; "))
+}
+
+// unknownClass says why an `--inputs` line names a class the unit has not ported, with the
+// classes it has.
+func unknownClass(m *core.Manifest, class string) string {
+	for _, k := range m.Kept {
+		if k.Name == class {
+			return fmt.Sprintf("`%s` stays in the original (%s), so it is not recorded", class, k.Reason)
+		}
+	}
+	seen := map[string]bool{}
+	var known []string
+	for _, c := range m.Classes {
+		if !seen[c.Name] {
+			seen[c.Name] = true
+			known = append(known, c.Name)
+		}
+	}
+	sort.Strings(known)
+	if len(known) == 0 {
+		return fmt.Sprintf("`%s` is not a ported class of this unit, which has no ported classes", class)
+	}
+	return fmt.Sprintf("`%s` is not a ported class of this unit (classes: %s)", class, strings.Join(known, ", "))
 }

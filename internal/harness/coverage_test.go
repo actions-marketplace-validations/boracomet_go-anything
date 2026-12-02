@@ -17,7 +17,7 @@ func TestCoverageOfThePythonDemo(t *testing.T) {
 	}
 	mod := "../../demo/py-textkit/go/textkit-go"
 	orig, _ := filepath.Abs("../../demo/py-textkit/textkit.py")
-	cov, err := Coverage(context.Background(), mod, []string{orig})
+	cov, err := Coverage(context.Background(), mod, []string{orig}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestCoverageOfTheTypeScriptDemo(t *testing.T) {
 	}
 	mod := "../../demo/ts-textkit/go/textkit-go"
 	orig, _ := filepath.Abs("../../demo/ts-textkit/textkit.ts")
-	cov, err := Coverage(context.Background(), mod, []string{orig})
+	cov, err := Coverage(context.Background(), mod, []string{orig}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

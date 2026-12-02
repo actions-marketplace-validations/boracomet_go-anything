@@ -9,10 +9,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/build"
@@ -67,6 +69,39 @@ type RecordOptions struct {
 	AllowLargeTolerance bool
 	IgnoreKeyOrder      *bool
 	Messages            *bool
+	// AllowDropped lets record leave out up to this many generated inputs the original ended
+	// the run on (`--allow-dropped N`); GO_ANYTHING_ALLOW_DROPPED raises it. With 0, a recording
+	// that lost an input fails and the previous cases.jsonl is kept.
+	AllowDropped int
+	// NodeArgs are extra arguments for node (`--node-arg`), for a TS/JS original.
+	NodeArgs []string
+}
+
+// EnvAllowDropped raises `record --allow-dropped` for every run, as rust-anything's
+// RUST_ANYTHING_ALLOW_DROPPED does.
+const EnvAllowDropped = "GO_ANYTHING_ALLOW_DROPPED"
+
+func allowDropped(asked int) int {
+	if n, err := strconv.Atoi(strings.TrimSpace(os.Getenv(EnvAllowDropped))); err == nil && n > asked {
+		return n
+	}
+	return asked
+}
+
+// droppedMessage says which inputs the original could not be recorded on, and what to do.
+func droppedMessage(generated int, dropped []recording.Left) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%d of %d generated inputs are not in the recording, so no port is ever checked against them:", len(dropped), generated)
+	for i, d := range dropped {
+		if i == 20 {
+			fmt.Fprintf(&b, "\n  ... and %d more", len(dropped)-20)
+			break
+		}
+		why, _, _ := strings.Cut(d.Why, "\n")
+		fmt.Fprintf(&b, "\n  - %s (input %s): %s", d.Fn, d.Args, why)
+	}
+	b.WriteString("\nChange the original or the inputs so each one records. To accept the loss, run `record --allow-dropped N` (N = the number of inputs above). The previous cases.jsonl was kept.")
+	return b.String()
 }
 
 // RecordOutcome is what `record` saved.
@@ -129,7 +164,7 @@ func Record(ctx context.Context, moduleDir string, opts RecordOptions) (*RecordO
 	if err != nil {
 		return nil, err
 	}
-	results, err := runSide(ctx, moduleDir, m, original, plan.Inputs)
+	results, err := runSide(ctx, moduleDir, m, original, plan.Inputs, opts.NodeArgs)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +176,7 @@ func Record(ctx context.Context, moduleDir string, opts RecordOptions) (*RecordO
 	for i, in := range plan.Inputs {
 		r := results[i]
 		if r.Left != "" {
-			left := recording.Left{Fn: in.Fn, Args: jsonv.ArrayValue(in.Args...), Why: r.Left}
+			left := recording.Left{Fn: in.Name(), Args: shownInput(in), Why: r.Left}
 			if strings.HasPrefix(r.Left, "timed out") {
 				out.TimedOut = append(out.TimedOut, left)
 			} else {
@@ -150,16 +185,22 @@ func Record(ctx context.Context, moduleDir string, opts RecordOptions) (*RecordO
 			continue
 		}
 		if _, missing := r.Result.Get("missing"); missing {
+			if in.Class != "" {
+				return nil, fmt.Errorf("`%s` is not a class the original exports from %s", in.Class, m.Unit)
+			}
 			return nil, fmt.Errorf("`%s` is not a function the original exports from %s", in.Fn, m.Unit)
 		}
 		c := recordedCase(m, in, r.Result)
-		if c.Error != nil {
+		if threw(c) {
 			out.Errors++
 		}
 		out.Cases++
-		out.PerFunction[in.Fn]++
+		out.PerFunction[in.Name()]++
 		buf.Write(c.Line())
 		buf.WriteByte('\n')
+	}
+	if len(out.Dropped) > allowDropped(opts.AllowDropped) {
+		return nil, errors.New(droppedMessage(out.Generated, out.Dropped))
 	}
 	if err := writeAtomic(out.Path, buf.Bytes()); err != nil {
 		return nil, err
@@ -183,8 +224,43 @@ func Record(ctx context.Context, moduleDir string, opts RecordOptions) (*RecordO
 	return out, nil
 }
 
+// threw is whether a recorded case ended in an error: a scenario counts once when any step
+// threw.
+func threw(c core.Case) bool {
+	if c.IsScenario() {
+		for _, r := range c.Results {
+			if _, ok := r.Get("error"); ok {
+				return true
+			}
+		}
+		return false
+	}
+	return c.Error != nil
+}
+
+// shownInput is an input's arguments as a mismatch or a left-out input shows them: a scenario
+// as [ctor, calls], as rust-anything shows it.
+func shownInput(in recording.Input) jsonv.Value {
+	if in.Class != "" {
+		return jsonv.ArrayValue(jsonv.ArrayValue(in.Ctor...), jsonv.ArrayValue(in.Calls...))
+	}
+	return jsonv.ArrayValue(in.Args...)
+}
+
+// inputOf is the input that replays a case.
+func inputOf(c core.Case) recording.Input {
+	if c.IsScenario() {
+		return recording.Input{Class: c.Class, Ctor: c.Ctor, Calls: c.Calls}
+	}
+	return recording.Input{Fn: c.Fn, Args: c.Args, Kwargs: c.Kwargs}
+}
+
 // recordedCase is one line of cases.jsonl, from an input and what the original did.
 func recordedCase(m *core.Manifest, in recording.Input, result jsonv.Value) core.Case {
+	if in.Class != "" {
+		steps, _ := result.Get("results")
+		return core.Case{Class: in.Class, Ctor: in.Ctor, Calls: in.Calls, Results: steps.Items()}
+	}
 	c := core.Case{Fn: in.Fn, Args: in.Args, Post: true}
 	if m.Language == core.LangPython && in.Kwargs != nil && len(in.Kwargs.Members()) > 0 {
 		c.Kwargs = in.Kwargs
@@ -310,9 +386,9 @@ func Diff(ctx context.Context, moduleDir string, o core.DiffOptions) (*Outcome, 
 	}
 	inputs := make([]recording.Input, len(cases))
 	for i, c := range cases {
-		inputs[i] = recording.Input{Fn: c.Fn, Args: c.Args, Kwargs: c.Kwargs}
+		inputs[i] = inputOf(c)
 	}
-	results, err := runSide(ctx, moduleDir, m, port, inputs)
+	results, err := runSide(ctx, moduleDir, m, port, inputs, o.NodeArgs)
 	if err != nil {
 		return nil, err
 	}
@@ -350,9 +426,9 @@ func Replay(ctx context.Context, moduleDir string, cases []core.Case, o core.Dif
 	}
 	inputs := make([]recording.Input, len(cases))
 	for i, c := range cases {
-		inputs[i] = recording.Input{Fn: c.Fn, Args: c.Args, Kwargs: c.Kwargs}
+		inputs[i] = inputOf(c)
 	}
-	expected, err := runSide(ctx, moduleDir, m, original, inputs)
+	expected, err := runSide(ctx, moduleDir, m, original, inputs, o.NodeArgs)
 	if err != nil {
 		return nil, err
 	}
@@ -370,7 +446,7 @@ func Replay(ctx context.Context, moduleDir string, cases []core.Case, o core.Dif
 		kept = append(kept, in)
 		positions = append(positions, i)
 	}
-	actual, err := runSide(ctx, moduleDir, m, port, kept)
+	actual, err := runSide(ctx, moduleDir, m, port, kept, o.NodeArgs)
 	if err != nil {
 		return nil, err
 	}
@@ -391,8 +467,11 @@ func Replay(ctx context.Context, moduleDir string, cases []core.Case, o core.Dif
 	return out, nil
 }
 
-// expectedOf is a recorded case's result with its effects.
+// expectedOf is a recorded case's result with its effects; a scenario's steps.
 func expectedOf(c core.Case) jsonv.Value {
+	if c.IsScenario() {
+		return jsonv.ArrayValue(c.Results...)
+	}
 	var members []jsonv.Member
 	if c.OK != nil {
 		members = append(members, jsonv.Member{Key: "ok", Value: *c.OK})
@@ -422,6 +501,12 @@ func expectedOf(c core.Case) jsonv.Value {
 func actualOf(c core.Case, r outcome) jsonv.Value {
 	if r.Left != "" {
 		return jsonv.ObjectValue(jsonv.Member{Key: "missing", Value: jsonv.BoolValue(true)}, jsonv.Member{Key: "why", Value: jsonv.StringValue(r.Left)})
+	}
+	if c.IsScenario() {
+		if steps, ok := r.Result.Get("results"); ok {
+			return steps
+		}
+		return jsonv.ObjectValue(jsonv.Member{Key: "missing", Value: jsonv.BoolValue(true)})
 	}
 	var members []jsonv.Member
 	for _, k := range []string{"ok", "error", "error_type", "missing"} {
@@ -481,7 +566,33 @@ func errorsAgree(lang core.Lang, expected, actual jsonv.Value, o mismatch.Option
 	return !o.Messages || eText.Str() == aText.Str()
 }
 
+// stepAgrees is whether one step of a scenario answered as the original's did: the same value,
+// or an error that agrees (errorsAgree).
+func stepAgrees(lang core.Lang, expected, actual jsonv.Value, o mismatch.Options) bool {
+	eOK, hasEOK := expected.Get("ok")
+	aOK, hasAOK := actual.Get("ok")
+	_, hasEErr := expected.Get("error")
+	_, hasAErr := actual.Get("error")
+	return (hasEOK && hasAOK && mismatch.Same(eOK, aOK, o)) || (hasEErr && hasAErr && errorsAgree(lang, expected, actual, o))
+}
+
+// stepsAgree is whether a scenario ran as recorded: as many steps, each agreeing.
+func stepsAgree(lang core.Lang, expected, actual jsonv.Value, o mismatch.Options) bool {
+	if expected.Kind() != jsonv.Array || actual.Kind() != jsonv.Array || len(expected.Items()) != len(actual.Items()) {
+		return false
+	}
+	for i, e := range expected.Items() {
+		if !stepAgrees(lang, e, actual.Items()[i], o) {
+			return false
+		}
+	}
+	return true
+}
+
 func shownArgs(c core.Case) jsonv.Value {
+	if c.IsScenario() {
+		return shownInput(inputOf(c))
+	}
 	args := append([]jsonv.Value(nil), c.Args...)
 	if c.Kwargs != nil && len(c.Kwargs.Members()) > 0 {
 		args = append(args, *c.Kwargs)
@@ -498,35 +609,44 @@ func compare(m *core.Manifest, cases []core.Case, results []outcome, o mismatch.
 		if _, missing := actual.Get("missing"); missing && results[i].Left == "" {
 			found := false
 			for _, n := range out.Missing {
-				found = found || n == c.Fn
+				found = found || n == c.Name()
 			}
 			if !found {
-				out.Missing = append(out.Missing, c.Fn)
+				out.Missing = append(out.Missing, c.Name())
 			}
 		}
-		if !c.Post {
-			out.Legacy++
-		}
-		eOK, hasEOK := expected.Get("ok")
-		aOK, hasAOK := actual.Get("ok")
-		_, hasEErr := expected.Get("error")
-		_, hasAErr := actual.Get("error")
-		pass := (hasEOK && hasAOK && mismatch.Same(eOK, aOK, o)) || (hasEErr && hasAErr && errorsAgree(m.Language, expected, actual, o))
-		if pass && c.Post {
-			for _, k := range []string{"args_after", "kwargs_after"} {
-				e, _ := expected.Get(k)
-				a, _ := actual.Get(k)
-				pass = pass && mismatch.Same(e, a, o)
+		var pass bool
+		if c.IsScenario() {
+			pass = stepsAgree(m.Language, expected, actual, o)
+		} else {
+			if !c.Post {
+				out.Legacy++
 			}
-			e, _ := expected.Get("stdout")
-			a, _ := actual.Get("stdout")
-			pass = pass && e.Str() == a.Str()
+			eOK, hasEOK := expected.Get("ok")
+			aOK, hasAOK := actual.Get("ok")
+			_, hasEErr := expected.Get("error")
+			_, hasAErr := actual.Get("error")
+			pass = (hasEOK && hasAOK && mismatch.Same(eOK, aOK, o)) || (hasEErr && hasAErr && errorsAgree(m.Language, expected, actual, o))
+			if pass && c.Post {
+				for _, k := range []string{"args_after", "kwargs_after"} {
+					e, _ := expected.Get(k)
+					a, _ := actual.Get(k)
+					pass = pass && mismatch.Same(e, a, o)
+				}
+				e, _ := expected.Get("stdout")
+				a, _ := actual.Get("stdout")
+				pass = pass && e.Str() == a.Str()
+			}
 		}
 		if pass {
 			out.Passed++
 			continue
 		}
-		shown := Shown{Index: i, Fn: c.Fn, Args: shownArgs(c), Expected: expected, Actual: actual, At: mismatch.LocateValue(expected, actual, o)}
+		at := mismatch.LocateValue(expected, actual, o)
+		if c.IsScenario() {
+			at = mismatch.LocateSteps(expected, actual, o, func(e, a jsonv.Value) bool { return stepAgrees(m.Language, e, a, o) })
+		}
+		shown := Shown{Index: i, Fn: c.Name(), Args: shownArgs(c), Expected: expected, Actual: actual, At: at}
 		explained := false
 		for k, e := range known {
 			if explains(e, shown) {
@@ -540,7 +660,7 @@ func compare(m *core.Manifest, cases []core.Case, results []outcome, o mismatch.
 		}
 		out.Failed++
 		out.Mismatches = append(out.Mismatches, shown)
-		located = append(located, mismatch.Located{Fn: c.Fn, At: shown.At, Example: shown.Value()})
+		located = append(located, mismatch.Located{Fn: c.Name(), At: shown.At, Example: shown.Value()})
 	}
 	for k, e := range known {
 		if !used[k] {

@@ -154,7 +154,7 @@ func (h *fakeHarness) Diff(ctx context.Context, moduleDir string, opts core.Diff
 	return &core.DiffReport{Total: len(cases), Matched: len(cases)}, nil
 }
 
-func (h *fakeHarness) Coverage(ctx context.Context, moduleDir string, files []string) (*core.Coverage, error) {
+func (h *fakeHarness) Coverage(ctx context.Context, moduleDir string, files []string, opts core.DiffOptions) (*core.Coverage, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.coverageCalls++
@@ -167,7 +167,7 @@ func (h *fakeHarness) Coverage(ctx context.Context, moduleDir string, files []st
 func (h *fakeHarness) Replay(ctx context.Context, moduleDir string, inputs []core.Case, opts core.DiffOptions) (*core.DiffReport, error) {
 	h.mu.Lock()
 	h.replayed = append([]core.Case(nil), inputs...)
-	h.seenNodeArgs = core.NodeArgs(ctx)
+	h.seenNodeArgs = opts.NodeArgs
 	if h.replayOpts != nil {
 		*h.replayOpts = opts
 	}

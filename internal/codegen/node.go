@@ -24,6 +24,23 @@ func PackageJSON(m *core.Manifest) []byte {
 	return append(data, '\n')
 }
 
+// jsSignature is a JS parameter list with the original's names and literal defaults, and the
+// values to send.
+func jsSignature(params []Param) (sig, pass []string) {
+	for _, p := range params {
+		switch {
+		case p.Rest:
+			sig = append(sig, "..."+p.Name)
+		case HasLiteralDefault(p.Param):
+			sig = append(sig, p.Name+" = "+strings.TrimSpace(p.Default))
+		default:
+			sig = append(sig, p.Name)
+		}
+		pass = append(pass, p.Name)
+	}
+	return sig, pass
+}
+
 func jsStr(s string) string {
 	data, _ := json.Marshal(s)
 	return string(data)
@@ -66,6 +83,28 @@ func IndexCJS(m *core.Manifest) ([]byte, error) {
 		fmt.Fprintf(&b, "\n// Go port of `%s` (%s:%d).\n%s %s(%s) {\n  return call(%s, [%s], [%s])\n}\nexports.%s = %s\n",
 			e.Name, e.File, e.Line, fn, e.Name, strings.Join(sig, ", "), jsStr(e.Name), strings.Join(pass, ", "), strings.Join(changed, ", "), e.Name, e.Name)
 	}
+	classes, err := PlanClasses(m)
+	if err != nil {
+		return nil, err
+	}
+	if len(classes) > 0 {
+		b.WriteString(jsObjectsRuntime)
+	}
+	for _, c := range classes {
+		k := c.Class
+		fmt.Fprintf(&b, "\n// Go port of class `%s` (%s:%d): the object lives in Go, held here by its handle.\nclass %s {\n  #handle\n",
+			k.Name, k.File, k.Line, k.Name)
+		sig, pass := jsSignature(c.Ctor.Params)
+		fmt.Fprintf(&b, "  constructor (%s) {\n    this.#handle = construct(%s, [%s])\n    objects?.register(this, this.#handle)\n  }\n",
+			strings.Join(sig, ", "), jsStr(k.Name), strings.Join(pass, ", "))
+		for _, f := range c.Methods {
+			e := f.Export
+			sig, pass := jsSignature(f.Params)
+			fmt.Fprintf(&b, "\n  // Go port of `%s.%s` (%s:%d).\n  %s (%s) {\n    return method(%s, this.#handle, %s, [%s])\n  }\n",
+				k.Name, e.Name, e.File, e.Line, e.Name, strings.Join(sig, ", "), jsStr(k.Name), jsStr(e.Name), strings.Join(pass, ", "))
+		}
+		fmt.Fprintf(&b, "}\nexports.%s = %s\n", k.Name, k.Name)
+	}
 	// What stays in the original is served from it, loaded when first used. The getters have the
 	// form Node's CommonJS export scanner recognizes, so `import { name }` finds them too.
 	files := map[string]int{}
@@ -79,6 +118,49 @@ func IndexCJS(m *core.Manifest) ([]byte, error) {
 	}
 	return []byte(b.String()), nil
 }
+
+// jsObjectsRuntime is what the wrapper of a module with classes adds: making an object in Go,
+// calling its methods by handle, and releasing it when the caller's object is collected.
+const jsObjectsRuntime = `
+const ask = request => {
+  const { koffi, call: goCall, free } = library()
+  const data = Buffer.from(JSON.stringify(request), 'utf8')
+  const size = [0]
+  const pointer = goCall(data, data.length, size)
+  let text
+  try {
+    text = Buffer.from(koffi.decode(pointer, 'uint8_t', Number(size[0]))).toString('utf8')
+  } finally {
+    free(pointer)
+  }
+  const answer = JSON.parse(text)
+  if ('panic' in answer) {
+    const e = new Error(answer.panic)
+    e.name = 'GoPanic'
+    e.code = 'GO_PANIC'
+    throw e
+  }
+  if ('error' in answer) throw rebuild(answer.error)
+  return answer
+}
+const construct = (name, args) => ask({ new: name, args: args.map(a => enc(a)) }).handle
+const method = (name, handle, methodName, args) => {
+  if (handle === undefined) {
+    const e = new Error('go-anything: this ' + name + ' has no object in Go')
+    e.name = 'GoPanic'
+    e.code = 'GO_PANIC'
+    throw e
+  }
+  return dec(ask({ class: name, method: methodName, handle, args: args.map(a => enc(a)) }).ok)
+}
+// A caller's object that is collected releases its Go object.
+const release = handle => {
+  try { ask({ release: handle }) } catch {}
+}
+const objects = typeof FinalizationRegistry === 'function' ? new FinalizationRegistry(release) : undefined
+// How many objects the Go side holds: made and not released yet.
+Object.defineProperty(exports, '__goAnythingLive', { enumerable: false, value: () => ask({ live: true }).ok })
+`
 
 const jsRuntime = `const fs = require('node:fs')
 const path = require('node:path')

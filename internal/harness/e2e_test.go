@@ -172,6 +172,20 @@ func TestACaseThatHangsOrExitsIsLeftOut(t *testing.T) {
 	}
 	inputs := filepath.Join(repo, "in.jsonl")
 	os.WriteFile(inputs, []byte("{\"fn\":\"f\",\"args\":[1]}\n{\"fn\":\"f\",\"args\":[7]}\n{\"fn\":\"f\",\"args\":[2]}\n{\"fn\":\"f\",\"args\":[42]}\n{\"fn\":\"f\",\"args\":[3]}\n"), 0o644)
+	// rust-anything's `record_fails_and_keeps_the_old_recording_when_the_original_ends_the_run_early`:
+	// without --allow-dropped a recording that lost an input fails, and the previous one stays.
+	previous := []byte("{\"fn\":\"f\",\"args\":[5],\"ok\":10,\"post\":true}\n")
+	if err := os.WriteFile(filepath.Join(out.ModuleDir, core.CasesFile), previous, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err = harness.Record(context.Background(), out.ModuleDir, harness.RecordOptions{Inputs: inputs})
+	if err == nil || !strings.Contains(err.Error(), "1 of 5 generated inputs are not in the recording") || !strings.Contains(err.Error(), "f (input [42])") || !strings.Contains(err.Error(), "--allow-dropped N") {
+		t.Fatalf("record that dropped an input: %v", err)
+	}
+	if kept, _ := os.ReadFile(filepath.Join(out.ModuleDir, core.CasesFile)); string(kept) != string(previous) {
+		t.Fatalf("a failed record changed cases.jsonl:\n%s", kept)
+	}
+	t.Setenv(harness.EnvAllowDropped, "1")
 	rec, err := harness.Record(context.Background(), out.ModuleDir, harness.RecordOptions{Inputs: inputs})
 	if err != nil {
 		t.Fatal(err)

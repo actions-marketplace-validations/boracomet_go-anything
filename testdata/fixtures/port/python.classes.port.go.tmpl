@@ -1,0 +1,51 @@
+// Package port is the Go port of `src/textkit/stack.py`: a bounded stack of strings.
+package port
+
+import "errors"
+
+// Stack is the port of class `Stack`.
+type Stack struct {
+	items    []string
+	capacity int64
+}
+
+// NewStack is the port of the constructor of `Stack`.
+func NewStack(capacity int64) (*Stack, error) {
+	if capacity < 1 {
+		return nil, errors.New("ValueError: capacity must be at least 1")
+	}
+	return &Stack{capacity: capacity}, nil
+}
+
+// Push is the port of `Stack.push`.
+func (s *Stack) Push(item string) (int64, error) {
+	if int64(len(s.items)) >= s.capacity {
+		return 0, errors.New("OverflowError: stack is full")
+	}
+	s.items = append(s.items, item)
+	return int64(len(s.items)), nil
+}
+
+// Pop is the port of `Stack.pop`.
+func (s *Stack) Pop() (*string, error) {
+	if len(s.items) == 0 {
+		return nil, nil
+	}
+	top := s.items[len(s.items)-1]
+	s.items = s.items[:len(s.items)-1]
+	return &top, nil
+}
+
+// Peek is the port of `Stack.peek`.
+func (s *Stack) Peek() (*string, error) {
+	if len(s.items) == 0 {
+		return nil, nil
+	}
+	top := s.items[len(s.items)-1]
+	return &top, nil
+}
+
+// Size is the port of `Stack.size`.
+func (s *Stack) Size() (int64, error) {
+	return int64(len(s.items)), nil
+}

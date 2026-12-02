@@ -113,7 +113,7 @@ func exportsWithoutCase(m *core.Manifest, cases []core.Case) []string {
 // a coverage tool through the harness: rust-anything saves the figure when `record` runs). A
 // harness that cannot measure leaves the line out and says so in a note; it never fails the
 // check, which is about the exports.
-func coverageCheck(ctx context.Context, h core.Harness, harnessErr error, moduleDir string, m *core.Manifest, sources []string, cases []core.Case, casesErr error, notes *[]string) (Check, *core.Coverage) {
+func coverageCheck(ctx context.Context, h core.Harness, harnessErr error, moduleDir string, m *core.Manifest, sources []string, cases []core.Case, casesErr error, opts Options, notes *[]string) (Check, *core.Coverage) {
 	var line string
 	var measured *core.Coverage
 	// The recording is read under the same guard as every other file of the module: a link that
@@ -123,7 +123,7 @@ func coverageCheck(ctx context.Context, h core.Harness, harnessErr error, module
 		return fail("coverage", fmt.Sprintf("%s is not opened: %s", core.CasesFile, why)), nil
 	}
 	if casesErr == nil && len(cases) > 0 && harnessErr == nil && h != nil {
-		cov, err := h.Coverage(ctx, moduleDir, sources)
+		cov, err := h.Coverage(ctx, moduleDir, sources, core.DiffOptions{NodeArgs: opts.NodeArgs})
 		switch {
 		case err != nil && errors.Is(err, core.ErrNotImplemented):
 			*notes = append(*notes, "coverage not measured: "+harnessMissing("the recorded cases were not run under a coverage tool", err))

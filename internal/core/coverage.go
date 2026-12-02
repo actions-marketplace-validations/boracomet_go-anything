@@ -1,7 +1,6 @@
 package core
 
 import (
-	"context"
 	"fmt"
 	"sort"
 	"strings"
@@ -42,22 +41,4 @@ func Spans(lines []int) string {
 		i = j + 1
 	}
 	return strings.Join(out, ", ")
-}
-
-type nodeArgsKey struct{}
-
-// WithNodeArgs carries extra arguments for the `node` processes a harness starts (`gate
-// --node-arg=--import=tsx`): the context is the one channel from a command to the harness that
-// does not change the Harness interface for every caller.
-func WithNodeArgs(ctx context.Context, args []string) context.Context {
-	if len(args) == 0 {
-		return ctx
-	}
-	return context.WithValue(ctx, nodeArgsKey{}, append([]string(nil), args...))
-}
-
-// NodeArgs is what WithNodeArgs put in ctx.
-func NodeArgs(ctx context.Context) []string {
-	args, _ := ctx.Value(nodeArgsKey{}).([]string)
-	return args
 }

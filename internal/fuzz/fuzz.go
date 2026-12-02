@@ -1,0 +1,303 @@
+// Package fuzz is live differential testing: fresh inputs from a new seed, run through the
+// original and the Go port, mismatches reported and optionally kept in the recording. It is
+// rust-anything's `fuzz.rs` (the `fuzz` half; `gate` draws its own held-out inputs).
+//
+// One difference from the reference, on purpose: the harness runs given inputs through both
+// sides without touching `cases.jsonl` (`harness.ReplayRecorded`), so a round has nothing to put
+// back, and a run that is killed leaves the recording exactly as it was. `--keep` writes the
+// recording once, at the end, by replacing the file with the old lines followed by the kept ones.
+package fuzz
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/harness"
+	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/recording"
+)
+
+// Keep says which fresh cases `--keep` appends to the recording.
+type Keep string
+
+const (
+	KeepNone       Keep = ""
+	KeepMismatches Keep = "mismatches"
+	KeepAll        Keep = "all"
+)
+
+// Shown is how many mismatches an outcome lists; Failed counts them all.
+const Shown = 20
+
+// Options are `fuzz`'s flags.
+type Options struct {
+	ModuleDir string
+	// Cases is the fresh cases per function in each round.
+	Cases int
+	// Seed is the first round's seed; later rounds count up from it. Random when nil.
+	Seed *uint64
+	// Time keeps starting rounds until this much time has passed; one round when nil or zero.
+	Time *time.Duration
+	Keep Keep
+	// Generator is a command that prints each round's inputs in the `record --inputs` format, in
+	// place of the built-in generator. It runs with GO_ANYTHING_SEED (the round's seed) and
+	// GO_ANYTHING_CASES set.
+	Generator string
+	// Environ is the environment the kept cases are checked for secrets against; os.Environ()
+	// when nil.
+	Environ []string
+}
+
+// Outcome is what a run found.
+type Outcome struct {
+	// Seed replays this run with --seed.
+	Seed   uint64 `json:"seed"`
+	Rounds int    `json:"rounds"`
+	// Cases are the fresh cases run on both sides (inputs the original timed out on are left out).
+	Cases  int `json:"cases"`
+	Passed int `json:"passed"`
+	Failed int `json:"failed"`
+	// Missing are the exports the port does not provide.
+	Missing []string `json:"missing"`
+	// Mismatches are the first ones: {fn, args, expected, actual, at}.
+	Mismatches []jsonv.Value `json:"mismatches"`
+	// Kept counts the cases appended to cases.jsonl (--keep).
+	Kept      int    `json:"kept"`
+	Recording string `json:"recording"`
+	// Dropped counts fresh inputs the original could not be recorded on: they were not compared.
+	Dropped int `json:"dropped,omitempty"`
+}
+
+// RandomSeed is a seed from the clock, below a billion, so it is short to read and to type.
+func RandomSeed() uint64 {
+	return recording.SplitMix(uint64(time.Now().UnixNano())^uint64(os.Getpid())) % 1_000_000_000
+}
+
+// Run fuzzes the built port module.
+func Run(ctx context.Context, opts Options) (*Outcome, error) {
+	if opts.Cases <= 0 {
+		return nil, errors.New("`--cases` must be at least 1")
+	}
+	moduleDir, err := filepath.Abs(opts.ModuleDir)
+	if err != nil {
+		return nil, err
+	}
+	m, err := core.ReadManifest(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	seed := RandomSeed()
+	if opts.Seed != nil {
+		seed = *opts.Seed
+	}
+	recorded, err := readRecording(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	for _, c := range recorded {
+		seen[caseID(c)] = true
+	}
+	out := &Outcome{Seed: seed, Missing: []string{}, Mismatches: []jsonv.Value{}, Recording: filepath.Join(moduleDir, core.CasesFile)}
+	var keep strings.Builder
+	var budget time.Duration
+	if opts.Time != nil {
+		budget = *opts.Time
+	}
+	more := func(since time.Time) bool { return time.Since(since) < budget }
+	started := time.Now()
+	emptyRounds, unrecorded := 0, 0
+
+	roundErr := func() error {
+		for {
+			if err := ctx.Err(); err != nil {
+				return fmt.Errorf("fuzz was stopped: %w", err)
+			}
+			roundSeed := seed + uint64(out.Rounds)
+			out.Rounds++
+			var generated []core.Case
+			if opts.Generator != "" {
+				generated, err = fromGenerator(ctx, m, opts.Generator, roundSeed, opts.Cases)
+				if err != nil {
+					return err
+				}
+			} else {
+				salt := recording.SplitMix(roundSeed) | 0x100
+				for _, in := range recording.Fresh(m, opts.Cases, salt) {
+					generated = append(generated, core.Case{Fn: in.Fn, Args: in.Args, Kwargs: in.Kwargs})
+				}
+				generated = append(generated, variants(recorded, opts.Cases, salt)...)
+			}
+			var fresh []core.Case
+			for _, c := range generated {
+				if id := caseID(c); !seen[id] {
+					seen[id] = true
+					fresh = append(fresh, c)
+				}
+			}
+			if len(fresh) == 0 {
+				// This round's seed made nothing new. With a time budget the next round has
+				// another seed; a generator that stays exhausted is given up on.
+				emptyRounds++
+				if opts.Time != nil && more(started) && emptyRounds < 1000 {
+					continue
+				}
+				return nil
+			}
+			rep, err := harness.ReplayRecorded(ctx, moduleDir, fresh, core.DiffOptions{})
+			if err != nil {
+				return fmt.Errorf("round %d (seed %d): %w", out.Rounds, roundSeed, err)
+			}
+			if len(rep.Recorded) == 0 {
+				unrecorded += len(fresh)
+			}
+			out.Dropped += rep.Left
+			out.Cases += rep.Total
+			out.Passed += rep.Passed
+			out.Failed += rep.Failed
+			for _, name := range rep.Missing {
+				if !contains(out.Missing, name) {
+					out.Missing = append(out.Missing, name)
+				}
+			}
+			failing := map[int]bool{}
+			for _, mm := range rep.Mismatches {
+				failing[mm.Index] = true
+			}
+			for k, c := range rep.Recorded {
+				if opts.Keep == KeepAll || (opts.Keep == KeepMismatches && failing[rep.Positions[k]]) {
+					keep.Write(c.Line())
+					keep.WriteByte('\n')
+					out.Kept++
+				}
+			}
+			for _, mm := range rep.Mismatches {
+				if len(out.Mismatches) < Shown {
+					out.Mismatches = append(out.Mismatches, mm.Value())
+				}
+			}
+			if opts.Time == nil || !more(started) {
+				return nil
+			}
+		}
+	}()
+	sort.Strings(out.Missing)
+	if roundErr != nil {
+		if out.Kept == 0 {
+			return nil, roundErr
+		}
+		if err := appendKept(moduleDir, keep.String(), opts.Environ); err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("round %d failed; the %s kept from the rounds before it appended to %s: %w",
+			out.Rounds, countOf(out.Kept, "case"), core.CasesFile, roundErr)
+	}
+	// Inputs were generated but none could be recorded and compared: nothing was verified, and
+	// that is a failure of the run, not "nothing new to try".
+	if out.Cases == 0 && (out.Dropped > 0 || unrecorded > 0) {
+		n := max(out.Dropped, unrecorded)
+		return nil, fmt.Errorf("no fresh cases were compared: %s could not be recorded (the original timed out, its result could not be encoded, or it ended the run). Check the original on those inputs, raise GO_ANYTHING_CASE_TIMEOUT, or try another --seed",
+			countOf(n, "generated input"))
+	}
+	if err := appendKept(moduleDir, keep.String(), opts.Environ); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+func countOf(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+func readRecording(moduleDir string) ([]core.Case, error) {
+	data, err := os.ReadFile(filepath.Join(moduleDir, core.CasesFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []core.Case
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		c, err := core.ParseCase([]byte(line))
+		if err != nil {
+			continue // `diff` and `gate` name a bad line; a fuzz round only needs the good ones
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+// canon writes a value so that numbers are compared by value (`1` and `1.0` are one) and the
+// keys of an object are sorted: the same value from two runtimes is one key.
+func canon(v jsonv.Value, b *strings.Builder) {
+	switch v.Kind() {
+	case jsonv.Number:
+		if f, ok := v.Float(); ok {
+			fmt.Fprintf(b, "%v", f)
+		} else {
+			b.WriteString(v.Literal())
+		}
+	case jsonv.Array:
+		b.WriteByte('[')
+		for i, x := range v.Items() {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			canon(x, b)
+		}
+		b.WriteByte(']')
+	case jsonv.Object:
+		members := append([]jsonv.Member{}, v.Members()...)
+		sort.SliceStable(members, func(i, j int) bool { return members[i].Key < members[j].Key })
+		b.WriteByte('{')
+		for i, m := range members {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			b.WriteString(jsonv.StringValue(m.Key).String())
+			b.WriteByte(':')
+			canon(m.Value, b)
+		}
+		b.WriteByte('}')
+	default:
+		b.WriteString(v.String())
+	}
+}
+
+// caseID is the structural identity of a call, to leave out what the recording (or an earlier
+// round) holds. Positional arguments and keyword arguments stay apart, so calls with different
+// argument styles are different calls; empty keyword arguments are none.
+func caseID(c core.Case) string {
+	var b strings.Builder
+	b.WriteString(jsonv.StringValue(c.Fn).String())
+	b.WriteByte('|')
+	canon(jsonv.ArrayValue(c.Args...), &b)
+	if c.Kwargs != nil && len(c.Kwargs.Members()) > 0 {
+		b.WriteByte('|')
+		canon(*c.Kwargs, &b)
+	}
+	return b.String()
+}

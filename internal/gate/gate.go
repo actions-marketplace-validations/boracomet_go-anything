@@ -79,7 +79,6 @@ func (d Deps) filled() Deps {
 // not a port module.
 func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outcome, error) {
 	deps = deps.filled()
-	ctx = core.WithNodeArgs(ctx, opts.NodeArgs)
 	abs, err := filepath.Abs(moduleDir)
 	if err != nil {
 		return nil, err
@@ -193,7 +192,7 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 	} else {
 		addIf(recordingCheck(moduleDir, m, deps.Original, base, opts, &out.Notes))
 	}
-	cov, covered := coverageCheck(ctx, h, harnessErr, moduleDir, m, sources, cases, casesErr, &out.Notes)
+	cov, covered := coverageCheck(ctx, h, harnessErr, moduleDir, m, sources, cases, casesErr, opts, &out.Notes)
 	out.Coverage = covered
 	add(cov)
 	add(apiCheck(m, files))
@@ -216,7 +215,7 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 		add(fail("behavior", "not run: the port did not build"))
 	default:
 		var derr error
-		rep, derr = h.Diff(ctx, moduleDir, core.DiffOptions{})
+		rep, derr = h.Diff(ctx, moduleDir, core.DiffOptions{NodeArgs: opts.NodeArgs})
 		b := behaviorCheck(moduleDir, rep, derr)
 		add(b)
 		if derr == nil {

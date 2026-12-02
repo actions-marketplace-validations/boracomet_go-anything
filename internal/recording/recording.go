@@ -14,16 +14,18 @@ import (
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/enable/block"
 	"github.com/boracomet/go-anything/internal/jsonv"
 )
 
 const fnvOffset, fnvPrime = 0xcbf29ce484222325, 0x100000001b3
 
-// Fingerprint is FNV-1a over the unit's files (relative path and contents, in path order), and
-// how many files that is. ok is false when the unit is not there.
+// Fingerprint is FNV-1a over the unit's files and the repository files they import, directly or
+// not (ImportedClosure), each as its path relative to the repository, a 0 byte, its contents and
+// a 0 byte, in path order; and how many files that is. ok is false when the unit is not there.
 //
-// rust-anything also hashes the files the unit imports from the rest of the repository; that
-// closure is not followed yet, so a change in an imported helper does not make a recording stale.
+// A block `enable` added to a file is left out of its hash (block.Original), so switching a unit
+// on or off never makes its recording look stale.
 func Fingerprint(moduleDir string, m *core.Manifest) (hash string, files int, ok bool) {
 	root, err := m.OriginalRoot(moduleDir)
 	if err != nil {
@@ -59,6 +61,7 @@ func Fingerprint(moduleDir string, m *core.Manifest) (hash string, files int, ok
 			return nil
 		})
 	}
+	list = ImportedClosure(m.Language, root, list)
 	sort.Strings(list)
 	h := uint64(fnvOffset)
 	eat := func(b []byte) {
@@ -78,7 +81,8 @@ func Fingerprint(moduleDir string, m *core.Manifest) (hash string, files int, ok
 		}
 		eat([]byte(filepath.ToSlash(rel)))
 		eat([]byte{0})
-		eat(data)
+		// The file as the original wrote it: a block `enable` put there is not a change.
+		eat([]byte(block.Original(string(data))))
 		eat([]byte{0})
 	}
 	return fmt.Sprintf("%016x", h), len(list), true

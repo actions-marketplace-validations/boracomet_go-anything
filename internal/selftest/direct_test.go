@@ -228,7 +228,7 @@ func (h directHarness) Diff(ctx context.Context, moduleDir string, opts core.Dif
 }
 
 // Coverage: this harness is a model of the original, not the original, so it measures nothing.
-func (h directHarness) Coverage(ctx context.Context, moduleDir string, files []string) (*core.Coverage, error) {
+func (h directHarness) Coverage(ctx context.Context, moduleDir string, files []string, opts core.DiffOptions) (*core.Coverage, error) {
 	return nil, nil
 }
 

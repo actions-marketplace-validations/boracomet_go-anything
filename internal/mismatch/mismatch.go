@@ -4,7 +4,8 @@
 // (its `tolerance.rs`).
 //
 // LocateValue finds the first place two results part: the channel (`return`, `throw`,
-// `return vs throw`, `arguments after the call`, `stdout`), the JSON path, the kind of
+// `return vs throw`, `arguments after the call`, `stdout`, or `call N` in a class scenario), the
+// JSON path, the kind of
 // difference and, for text, the character. Groups counts the cases that differ the same way
 // under a short stable id. RedactMismatch replaces arguments and outputs with types, lengths
 // and hashes.
@@ -40,7 +41,8 @@ type Context struct {
 // At is where a mismatch starts.
 type At struct {
 	// Channel is `return`, `throw`, `return vs throw`, `arguments after the call`,
-	// `keyword arguments after the call` or `stdout`.
+	// `keyword arguments after the call`, `stdout`, or `call N` for step N of a class scenario
+	// (`call 0` is the constructor).
 	Channel string `json:"channel"`
 	// Path is the JSON path of the first difference, `$` for the whole value.
 	Path *string `json:"path,omitempty"`
@@ -281,9 +283,66 @@ var effectChannels = []struct{ key, channel string }{
 	{"stdout", "stdout"},
 }
 
+// LocateSteps is the first difference between a class scenario's recorded steps and the
+// port's: `call 0` is the constructor, `call N` the Nth method call. The first step that does
+// not agree is located, preferring one that is not two errors (two errors of different text
+// are more often the same failure than the difference); when every step both sides ran agrees,
+// the difference is how many steps there were (`length`, at the first missing step). agree says
+// whether two steps agree; nil compares them as LocateValue does.
+func LocateSteps(expected, actual jsonv.Value, o Options, agree func(e, a jsonv.Value) bool) At {
+	if expected.Kind() != jsonv.Array || actual.Kind() != jsonv.Array {
+		if _, ok := actual.Get("missing"); ok {
+			return At{Channel: "call 0", Kind: "no response"}
+		}
+		r := LocateIn(expected, actual, o)
+		r.Channel = "call 0"
+		return r
+	}
+	if agree == nil {
+		agree = func(e, a jsonv.Value) bool { return stepAgrees(e, a, o) }
+	}
+	e, a := expected.Items(), actual.Items()
+	n := min(len(e), len(a))
+	step := -1
+	for i := 0; i < n && step < 0; i++ {
+		if !agree(e[i], a[i]) && !(isError(e[i]) && isError(a[i])) {
+			step = i
+		}
+	}
+	for i := 0; i < n && step < 0; i++ {
+		if !agree(e[i], a[i]) {
+			step = i
+		}
+	}
+	if step < 0 {
+		return At{Channel: fmt.Sprintf("call %d", n), Kind: "length", ExpectedLen: ptr(len(e)), ActualLen: ptr(len(a))}
+	}
+	r := LocateValue(e[step], a[step], o)
+	r.Channel = fmt.Sprintf("call %d", step)
+	return r
+}
+
+func isError(step jsonv.Value) bool {
+	_, ok := step.Get("error")
+	return ok
+}
+
+func stepAgrees(e, a jsonv.Value, o Options) bool {
+	eOK, hasEOK := e.Get("ok")
+	aOK, hasAOK := a.Get("ok")
+	eErr, hasEErr := e.Get("error")
+	aErr, hasAErr := a.Get("error")
+	return (hasEOK && hasAOK && Same(eOK, aOK, o)) ||
+		(hasEErr && hasAErr && ErrorClass(e) == ErrorClass(a) && (!o.Messages || eErr.Str() == aErr.Str()))
+}
+
 // LocateValue is the first difference between a recorded result and the port's: `{ok}` and
-// `{error}` results with the call's effects (`args_after`, `kwargs_after`, `stdout`).
+// `{error}` results with the call's effects (`args_after`, `kwargs_after`, `stdout`), or a class
+// scenario's list of steps (LocateSteps).
 func LocateValue(expected, actual jsonv.Value, o Options) At {
+	if expected.Kind() == jsonv.Array {
+		return LocateSteps(expected, actual, o, nil)
+	}
 	eOK, hasEOK := expected.Get("ok")
 	aOK, hasAOK := actual.Get("ok")
 	eErr, hasEErr := expected.Get("error")

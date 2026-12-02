@@ -419,7 +419,7 @@ func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleD
 	limit := heldOutLimit()
 	rctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	rep, err := h.Replay(rctx, moduleDir, inputs, core.DiffOptions{KnownDiffs: true})
+	rep, err := h.Replay(rctx, moduleDir, inputs, core.DiffOptions{KnownDiffs: true, NodeArgs: opts.NodeArgs})
 	if err != nil && ctx.Err() == nil && rctx.Err() != nil {
 		return Check{Name: name, Status: Fail,
 			Detail: fmt.Sprintf("the run on %s the recording does not hold was stopped after %s (twelve case timeouts): a port or an original that loops on an input fails the check instead of hanging gate (seed %d)", count(len(inputs), "input"), limit.Round(time.Millisecond), seed),

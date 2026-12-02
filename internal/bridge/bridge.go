@@ -219,6 +219,39 @@ func keepReason(keep map[string]string, e core.Export) string {
 	return ""
 }
 
+// classReason is why a class stays in the original, or "" when it crosses: `--keep`, the
+// blocker the language plugin found (inheritance it cannot follow, public attributes, special
+// methods, accessors and so on), else the first method that cannot cross, as rust-anything's
+// `class_reason` words it. A method that changes an argument or prints is one: a class's
+// recording keeps what each step returned, not what it did besides.
+func classReason(keep map[string]string, c core.Class) string {
+	if r, ok := keep[c.Name]; ok {
+		if r == "" {
+			r = "kept by --keep"
+		}
+		return r
+	}
+	if c.Blocker != nil && *c.Blocker != "" {
+		return *c.Blocker
+	}
+	ctor := core.Export{Name: c.Name + " constructor", Params: c.Constructor, Returns: "void"}
+	for _, e := range append([]core.Export{ctor}, c.Methods...) {
+		if r := keepReason(nil, e); r != "" {
+			return "`" + e.Name + "`: " + r
+		}
+		if len(e.Mutates) > 0 {
+			return "`" + e.Name + "`: changes `" + strings.Join(e.Mutates, "`, `") + "` in place, which a method's recording does not see"
+		}
+		if e.Prints {
+			return "`" + e.Name + "`: prints, which a method's recording does not see"
+		}
+		if e.IsAsync {
+			return "`" + e.Name + "`: async methods cross the bridge in a later milestone"
+		}
+	}
+	return ""
+}
+
 func isFunctionType(ts string) bool {
 	ts = strings.TrimSpace(ts)
 	return strings.Contains(ts, "=>") || ts == "Function" || strings.HasPrefix(ts, "Callable")
@@ -296,18 +329,42 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 		}
 		m.Exports = append(m.Exports, e)
 	}
+	for _, c := range ux.Classes {
+		if seen[c.Name] {
+			return nil, fmt.Errorf("`%s` is exported twice: bridge one unit whose names are unique", c.Name)
+		}
+		seen[c.Name] = true
+		if reason := classReason(keep, c); reason != "" {
+			m.Kept = append(m.Kept, core.Kept{Name: c.Name, File: c.File, Line: c.Line, Reason: "class: " + reason})
+			continue
+		}
+		if c.Constructor == nil {
+			c.Constructor = []core.Param{}
+		}
+		methods := make([]core.Export, 0, len(c.Methods))
+		for _, e := range c.Methods {
+			if e.Params == nil {
+				e.Params = []core.Param{}
+			}
+			if e.TypeParams == nil {
+				e.TypeParams = []string{}
+			}
+			methods = append(methods, e)
+		}
+		c.Methods = methods
+		m.Classes = append(m.Classes, c)
+	}
 	for n := range keep {
 		if !seen[n] {
-			return nil, fmt.Errorf("--keep %s: the unit exports no function by that name", n)
+			return nil, fmt.Errorf("--keep %s: the unit exports no function or class by that name", n)
 		}
 	}
-	for _, c := range ux.Classes {
-		m.Kept = append(m.Kept, core.Kept{Name: c.Name, File: c.File, Line: c.Line,
-			Reason: "a class: classes and methods cross the bridge in a later milestone"})
-	}
 	m.Kept = append(m.Kept, ux.Kept...)
-	if len(m.Exports) == 0 {
-		return nil, fmt.Errorf("unit %s has no function that can cross the bridge (%d kept in the original)", opts.Unit, len(m.Kept))
+	if len(m.Exports) == 0 && len(m.Classes) == 0 {
+		return nil, fmt.Errorf("unit %s has no function or class that can cross the bridge (%d kept in the original)", opts.Unit, len(m.Kept))
+	}
+	if _, err := codegen.PlanClasses(m); err != nil {
+		return nil, err
 	}
 
 	portPath := filepath.Join(out, core.PortFile)

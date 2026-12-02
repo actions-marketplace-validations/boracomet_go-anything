@@ -43,14 +43,14 @@ func runExtras(ctx context.Context) extras {
 
 // Coverage implements core.Harness: the recorded cases, replayed on the original under a line
 // coverage tool (Python: `sys.monitoring` or `sys.settrace`; TS/JS: V8's own coverage).
-func (Harness) Coverage(ctx context.Context, moduleDir string, files []string) (*core.Coverage, error) {
-	return Coverage(ctx, moduleDir, files)
+func (Harness) Coverage(ctx context.Context, moduleDir string, files []string, opts core.DiffOptions) (*core.Coverage, error) {
+	return Coverage(ctx, moduleDir, files, opts.NodeArgs)
 }
 
 // Coverage runs every recorded function case on the original and reports how many lines of files
 // they ran. A nil Coverage with a nil error: nothing could be measured (no report was written, or
 // the files hold no code).
-func Coverage(ctx context.Context, moduleDir string, files []string) (*core.Coverage, error) {
+func Coverage(ctx context.Context, moduleDir string, files []string, nodeArgs []string) (*core.Coverage, error) {
 	moduleDir, err := filepath.Abs(moduleDir)
 	if err != nil {
 		return nil, err
@@ -106,7 +106,7 @@ func Coverage(ctx context.Context, moduleDir string, files []string) (*core.Cove
 	default:
 		return nil, nil
 	}
-	if _, err := runSide(withExtras(ctx, x), moduleDir, m, original, inputs); err != nil {
+	if _, err := runSide(withExtras(ctx, x), moduleDir, m, original, inputs, nodeArgs); err != nil {
 		return nil, err
 	}
 	real, err := filepath.EvalSymlinks(root)
