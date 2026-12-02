@@ -13,8 +13,7 @@ before, error messages included.
 | `textkit.ts`, `cli.ts`, `package.json`, `examples.jsonl` | The original, unchanged |
 | `gen_inputs.mjs`, `inputs.jsonl` | The inputs given to `record --inputs` |
 | `go/textkit-go/` | The port module: `port/port.go` is the port, the rest is generated or recorded |
-| `switched/textkit.mjs`, `run_switched.mjs` | `cli.ts` with its import of `./textkit.ts` answered by the Go port |
-| `check.sh` | Builds everything and runs every check |
+| `check.sh` | Builds everything, runs every check, then switches the unit on and off with `go-anything enable` and `disable` |
 
 ## How it was made
 
@@ -27,6 +26,7 @@ go-anything record go/textkit-go --inputs inputs.jsonl --messages
 go-anything build go/textkit-go
 go-anything diff go/textkit-go
 go-anything gate go/textkit-go
+go-anything enable go/textkit-go    # when it all passes; `disable` takes it out again
 ```
 
 The types in `textkit.ts` gave `bridge` what it needed: the stubs came out as
@@ -52,11 +52,33 @@ Each of these is a place where the Go that looks like the TypeScript gives a dif
   `strconv.FormatFloat` rounds it to even. The port rounds with exact fractions.
 - `normalize("NFKD")` and `toLowerCase()` come from `golang.org/x/text`.
 
-## Not done here
+## Switching it on
 
-`go-anything enable`, which switches callers over by adding one removable block to the original
-file, belongs to milestone M2. Until then `run_switched.mjs` redirects the import from outside
-and the original file stays byte for byte as it was.
+`go-anything enable go/textkit-go` adds one marked block at the top of `textkit.ts`. It loads the
+Go module's `index.cjs` from a path relative to the file and rebinds the four ported functions, so
+the import in `cli.ts` gets the Go port and nothing else changes. The block falls back to the
+original when the module does not load (it also looks for the built library and for koffi, which
+the wrapper would otherwise only miss at its first call),
+`GO_ANYTHING_UNIT_TEXTKIT=original` (or `GO_ANYTHING_MODE=old`) sends the calls back to the
+original for one run, and `go-anything disable go/textkit-go` removes exactly the lines `enable`
+added. The committed `textkit.ts` is the disabled one. The block needs Node 22.3 or newer
+(`process.getBuiltinModule`, and `import.meta.dirname` for an ES module).
+
+`check.sh` does all of this after `gate` passes, with `cli.ts` unchanged:
+
+1. `enable`, then `cli.ts` on the 1,236 calls it can read (see below) prints the same bytes as it
+   did with the original, and `slugify` is the Go wrapper's function, not the one in `textkit.ts`;
+2. with `GO_ANYTHING_UNIT_TEXTKIT=original` and with `GO_ANYTHING_MODE=old`, `slugify` is the
+   original's again, and `cli.ts` prints the same bytes;
+3. `gate` once more while the unit is on: `record`, `diff` and `gate` run the original with the
+   unit's switch set to `original`, and the recording's fingerprint ignores the block, so an
+   enabled unit is neither measured against its own port nor "changed since record";
+4. `disable`, and `textkit.ts` must be byte for byte the file `check.sh` started from.
+
+`check.sh` puts `go/audit.jsonl` back as it found it: `enable`, `disable` and `gate` each append
+a line, and running a check should not change what is committed.
+
+## Known limits
 
 `cli.ts` reads JSON, which has no `NaN` or `Infinity`, so `check.sh` leaves those calls out of
 the comparison through `cli.ts`; `diff` and `gate` do check them.

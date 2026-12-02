@@ -14,8 +14,7 @@ before, error messages included.
 | `gen_inputs.py`, `inputs.jsonl` | The inputs given to `record --inputs` |
 | `exports.json` | The exports given to `bridge --exports` (see below) |
 | `go/textkit-go/` | The port module: `port/port.go` is the port, the rest is generated or recorded |
-| `switched/textkit.py`, `run_switched.py` | `cli.py` with `import textkit` answered by the Go port |
-| `check.sh` | Builds everything and runs every check |
+| `check.sh` | Builds everything, runs every check, then switches the unit on and off with `go-anything enable` and `disable` |
 
 ## How it was made
 
@@ -28,6 +27,7 @@ go-anything record go/textkit-go --inputs inputs.jsonl --messages
 go-anything build go/textkit-go
 go-anything diff go/textkit-go
 go-anything gate go/textkit-go
+go-anything enable go/textkit-go    # when it all passes; `disable` takes it out again
 ```
 
 Two things the tool could not decide by itself:
@@ -62,11 +62,30 @@ after the toolchain's tables would still be judged differently.
 That makes the port several times the size of the original, over the limit `gate` allows by
 default, so the unit has a size decision with its reason.
 
-## Not done here
+## Switching it on
 
-`go-anything enable`, which switches callers over by adding one removable block to the original
-file, belongs to milestone M2. Until then `switched/textkit.py` does the switch from outside and
-the original file stays byte for byte as it was.
+`go-anything enable go/textkit-go` adds one marked block to the end of `textkit.py`. It loads the Go
+module from a path relative to the file and rebinds the four ported functions, so `import textkit`
+in `cli.py` gets the Go port and nothing else changes. The block falls back to the original when
+the module does not load, `GO_ANYTHING_UNIT_TEXTKIT=original` (or `GO_ANYTHING_MODE=old`) sends
+the calls back to the original for one run, and `go-anything disable go/textkit-go` removes
+exactly the lines `enable` added. The committed `textkit.py` is the disabled one.
+
+`check.sh` does all of this after `gate` passes, with `cli.py` unchanged:
+
+1. `enable`, then `cli.py` on the 2,099 calls of `inputs.jsonl` prints the same bytes as it did
+   with the original, and `textkit.title_case` is defined in the Go wrapper, not in `textkit.py`;
+2. with `GO_ANYTHING_UNIT_TEXTKIT=original` and with `GO_ANYTHING_MODE=old`, `textkit.title_case`
+   is the original's again, and `cli.py` prints the same bytes;
+3. `gate` once more while the unit is on: `record`, `diff` and `gate` run the original with the
+   unit's switch set to `original`, and the recording's fingerprint ignores the block, so an
+   enabled unit is neither measured against its own port nor "changed since record";
+4. `disable`, and `textkit.py` must be byte for byte the file `check.sh` started from.
+
+`check.sh` puts `go/audit.jsonl` back as it found it: `enable`, `disable` and `gate` each append
+a line, and running a check should not change what is committed.
+
+## Known limits
 
 A dict argument whose only key is a wire marker (`{"$num": "NaN"}`) is read by the port as the
 value the marker stands for, where the original sees a dict. rust-anything's wire has the same

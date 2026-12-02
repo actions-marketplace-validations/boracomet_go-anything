@@ -13,6 +13,7 @@ import (
 	sitter "github.com/tree-sitter/go-tree-sitter"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/enable/block"
 	"github.com/boracomet/go-anything/internal/recording"
 	"github.com/boracomet/go-anything/internal/syntax"
 )
@@ -480,8 +481,10 @@ func raiseRows(fn *sitter.Node, lang core.Lang) []int {
 }
 
 // sourceLines counts the lines of code in the original's source, as `gate` measures size: not
-// blank and not a comment line.
+// blank and not a comment line. A block `enable` put in the file is not the original's code:
+// an enabled unit is measured as the original it was.
 func sourceLines(text string, lang core.Lang) int {
+	text = block.Original(text)
 	n := 0
 	inBlock := false
 	for _, raw := range strings.Split(text, "\n") {
