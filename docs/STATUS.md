@@ -10,8 +10,8 @@ been run on the code it is in.
 | --- | --- | --- |
 | M0 | Skeleton, shared contracts, `jsonv`, `syntax`, the porting plan | done |
 | M1 | The unit loop by hand for Python and TypeScript/JavaScript functions: `analyze`, `bridge`, `build`, `record`, `diff`, `gate`, `selftest`, `doctor`, `rules`, `log` | works end to end: two ports pass `gate`; parity with every reference test has not been audited |
-| M2 | The rest of the unit loop: `refresh`, `fuzz`, `bench`, `shadow`, `enable`/`disable`, `report`, `map`, `clean`; classes and methods; batches | in progress: everything is merged except batches and the binary wire, which are being written |
-| M3 | One-command loop and coding agents: `profile`, `go`, `setup`, `mcp` | in progress: `profile`, `setup` and `mcp` are merged; `go` is being written |
+| M2 | The rest of the unit loop: `refresh`, `fuzz`, `bench`, `shadow`, `enable`/`disable`, `report`, `map`, `clean`; classes and methods; batches | done, with what is listed under "Not yet" |
+| M3 | One-command loop and coding agents: `profile`, `go`, `setup`, `mcp` | done: `profile`, `go`, `setup`, `mcp`; `go` has not been run with a real coding agent |
 | M4 | Whole apps: `app record`, `front-door`, `wire`, `replay`, `lift`, `drift`, `obligations` | planned |
 | M5 | More source languages, one at a time: Ruby, Java, C, PHP, C#, Kotlin, PowerShell, Swift, Rust | planned |
 | M6 | Distribution: npm package, GitHub Action, release builds, `package`, evals | planned |
@@ -31,7 +31,10 @@ The full plan, with the reference modules each milestone ports, is in [PLAN.md](
 | `diff <module>` | Works for Python and TS/JS functions. Replays every recorded case through the wrapper and reports where each first differs; exits 1 when any case differs. |
 | Classes and methods | `bridge`, `record` and `diff` take a class of the unit across the bridge for Python and TS/JS: objects live in Go behind a handle, a recorded scenario is a constructor and a sequence of calls, and `diff` locates a difference at `call N`. Run by the harness tests only; neither demo has a class. |
 | `refresh <module>` | Regenerates the generated side and the wrapper from the signatures in `port/port.go`. Run by its tests only. |
-| `bench <module>` | Works. Times the recorded cases on both sides, crossing included, and leaves its rows for `report`. On `demo/py-textkit` it says the port is about 14 times slower per call than the original: each call crosses the bridge as JSON, which costs more than these four small functions do. Batches and the binary wire, which is what the reference answers this with, are not built. |
+| `bench <module>` | Works. Times the recorded cases on both sides, crossing included, and leaves its rows for `report`. A port called once per item is still slower than its original on the two demos, whose functions are tiny: measured by the session that wrote the binary wire, under a loaded machine, about 6x slower on `demo/py-textkit` (14x before, over JSON) and about 2.4x on `demo/ts-textkit` (7x before). A batch is what makes a port faster than its original. `bench` does not time batches. |
+| Binary wire | A call whose arguments have the declared shape crosses a third C symbol, `GoAnythingWire`, as compact bytes, with encoders and decoders generated per function in Go, Python and JS; any other call, and every class method, crosses the JSON wire with the same answer. See [wire.md](wire.md). |
+| Batches | `bridge --batch fn:param` and `refresh --batch` give the wrapper a `<Fn>Batch` class: the items stay in Go, `run` maps them on all cores, `rank` orders them, and a port may define `<Fn>Index` to prepare the items once. On the batch fixture with 20,004 keys, from the end-to-end test logs: Python 5.3 to 5.7 ms for the original, 1.3 to 1.6 ms for the batch; TS 5.6 to 7.0 ms and 0.97 to 1.9 ms. `gate`'s `batch` check requires a batch to answer what calling its function once per item answers. |
+| `bridge --as-json T` | Bridges a type parameter the app only fills with data as a JSON value. Run by its tests only. |
 | `enable` / `disable <module>` | Works for Python and TS/JS. One marked block per original file rebinds the ported functions to the Go module; `GO_ANYTHING_UNIT_<NAME>=original` and `GO_ANYTHING_MODE=old` send calls back; `disable` gives the file back byte for byte; an enabled unit is still recorded, diffed and gated against the original. Both demos' `check.sh` do all of this. |
 | `shadow <module>` | Writes the drop-in that runs both sides and returns the original's result. Run by its tests only. |
 | `fuzz <module>` | Works. `--seed`, `--cases`, `--time`, `--keep`, `--generator`, `--json`. On `demo/py-textkit` with seed 7 it found no mismatch in 39 fresh cases. It does not make class scenarios yet. |
@@ -43,7 +46,8 @@ The full plan, with the reference modules each milestone ports, is in [PLAN.md](
 | `record --sandbox` | macOS (`sandbox-exec`): works, run by its tests. Linux (`bubblewrap`): written from the reference and never run. `doctor` does not check for either tool yet. |
 | `profile <repo> -- <workload>` | Works for Python (cProfile) and TS/JS (node's CPU profiler): hot functions with their callers and units, what only waits, what to batch, and a warning for a short run. On the Python fixture workload it named the hot function first, did not advise porting the function that sleeps, and advised a batch for the leaf called 120,000 times. |
 | `setup` | Registers the MCP server and the skill with Claude Code, Codex, Cursor, Gemini CLI and OpenCode, with `--dry-run`, `--agent`, `--remove`. Run against temporary home folders only, never against a real one. |
-| `mcp` | Works: an MCP server over stdio. It answers `initialize` and lists 17 tools, one per step that exists; [docs/tools.md](tools.md) is generated from the same table, and a test fails when a command gains an option its tool lacks. `go` and `profile` are not offered as tools yet. |
+| `go -- <workload>` | The loop in one command: profile, pick the hot function, bridge, record, hand the port to an agent command (or write `TASK.md` and stop without one), build, diff, gate, bench, and `enable` only when all pass and the port is not slower as its callers call it. Run end to end on a Python and a TS/JS fixture by its tests, with scripts standing in for the agent. It has never been run with a real coding agent. |
+| `mcp` | Works: an MCP server over stdio. It answers `initialize` and lists one tool per step that exists; [docs/tools.md](tools.md) is generated from the same table, and a test fails when a command gains an option its tool lacks. |
 | `gate <module>` | Works against the real bridge and harness for Python and TS/JS. Runs gofmt, go vet, staticcheck (when installed), go test, the unsafe audit, nothing unported, size, the cheat guard (`literals`), `runtime`, `spawns`, the tests baseline, a recorded failing case per error path, no panic or dropped error where the original returns an error, build, API, behavior, held-out inputs, the recording checks (stale, altered, missing `recorded-from.json`, shrunk, dropped) and accepted diffs. What `bridge` generates (`main.go`, `wire.go`, `goany/goany.go`) is left out of the checks about the port's own code, and a changed copy of it fails `generated`. `panics` type-checks the port (go/packages) and reports a dropped value only when it has type `error`: a comma-ok form or `b, _ := v.AsBool()` is not one; if the port does not type-check the check fails. `size` allows one unit a larger port by decision: an ADR in `go/DECISIONS.md` that names the unit, and a `[[size]]` entry in `go/obligations-decisions.toml` (same format as rust-anything's, read strictly); gate prints the ADR and its reason in the check and in a note. staticcheck runs with its default checks except ST1005, because a port's error text is "Class: message" and a plain JavaScript `Error` has the class `Error`. A missing go.sum and govulncheck findings only warn. |
 | `selftest` | Works. Bridges a built-in original (Python, TS/JS) with the language plugin and `bridge.Scaffold`, records it with the real `record`, plants the reference's 17 bugs and runs each through the real build, `diff` and `gate`. A language whose toolchain is missing is listed as not run. |
 | `log <repo>` | Works. Reads `go/audit.jsonl`, with `--json`; every `gate` appends a line. |
@@ -162,14 +166,12 @@ On 2026-12-03, with `record`'s options, `profile`, `setup` and `mcp` merged:
 
 Known and not fixed yet, found by the parity tests and by running the demos:
 
-- `bridge` writes a port module for a unit with a syntax error without saying so, where the
-  reference refuses.
-- The generated `Int64` decoder rejects the lowest int64 written as a float.
 - A `cases.jsonl` that is a link out of the module is read through the link.
 - `gate` does not call `fuzz`'s recovery of a recording a killed `fuzz` left behind.
 
-Not checked yet: the macOS job of the CI workflow has never started on GitHub, which has had no
-macOS runner free for it; on macOS everything above was run on one machine by hand.
+Not checked yet: `go` with a real coding agent; `setup` against a real home folder; a port of a
+library someone uses in production. The Linux sandbox has run in CI only (one test: a write
+into the repository and a connection to this machine are both refused).
 
 ## Real-world ports
 
@@ -218,9 +220,9 @@ What the M1 areas leave out, with the reference module each comes from:
 - `doctor` and `rules`: ported, see above. The reference's agent setup and MCP checks in `doctor`
   wait for M3.
 
-Not built yet in the unit loop: `--from-tests`, `--pin-clock`, sandboxed recording,
-batches, and the binary wire for structured values (the JSON wire comes first). Each is in
-[PLAN.md](../PLAN.md#milestones) under the milestone that owns it.
+Not built yet in the unit loop: the binary wire for class methods, `bench` timing batches,
+`diff` listing batch mismatches (only `gate` shows them), wasm, Android, and `doctor` checking for
+the sandbox tool.
 
 What the two demo ports showed about the tool itself, still open:
 
