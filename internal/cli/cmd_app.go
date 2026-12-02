@@ -1,0 +1,294 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/boracomet/go-anything/internal/app"
+	"github.com/boracomet/go-anything/internal/core"
+)
+
+func init() {
+	Register(func(root *cobra.Command) {
+		cmd := &cobra.Command{
+			Use:   "app",
+			Short: "Whole apps: record what the original does from the outside, and replay it against any build",
+		}
+		cmd.AddCommand(appRecordCmd(), appReplayCmd())
+		root.AddCommand(cmd)
+	})
+}
+
+// counted is `1 case` or `3 cases`.
+func counted(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+// repoAndRun splits `[repo] [-- command...]`.
+func repoAndRun(cmd *cobra.Command, args []string) (string, []string, error) {
+	dash := cmd.ArgsLenAtDash()
+	before, after := args, []string(nil)
+	if dash >= 0 {
+		before, after = args[:dash], args[dash:]
+	}
+	if len(before) > 1 {
+		return "", nil, fmt.Errorf("one repository at most, then `--` and the command: got %s", strings.Join(before, " "))
+	}
+	repo := "."
+	if len(before) == 1 {
+		repo = before[0]
+	}
+	return repo, after, nil
+}
+
+func appRecordCmd() *cobra.Command {
+	var (
+		inputs, name, ready, readyTimeoutFlag, dbReset, dbDump string
+		normalize, serverArgs, fresh, floatFiles               []string
+		effects, effectEnv, effectResponse                     []string
+		noTraps, httpFlag, noHTTP, noArgs, noFresh             bool
+		allowLarge, sandbox, asJSON                            bool
+		timeout                                                uint64
+		port                                                   int
+		pace, readyTimeout                                     uint64
+		tolerance                                              float64
+	)
+	_ = readyTimeoutFlag
+	cmd := &cobra.Command{
+		Use:   "record [repo] -- <command that runs the original>",
+		Short: "Run the original CLI on cases (its own examples, --inputs, semantic traps), twice each, and store them in <repo>/go/app-cases/",
+		Long: `app record runs the original on the examples in its own docs (` + "`$ tool ...`" + ` lines in its
+Markdown and shell files), the --inputs JSONL lines and the semantic traps, twice each, and
+stores what each run did as trycmd files in <repo>/go/app-cases/: the exit code, stdout,
+stderr, the files it wrote and removed. What differs between the two runs becomes a ` + "`[..]`" + `
+wildcard (or ` + "`...`" + ` for a different number of lines); --normalize names what changes on purpose.
+` + "`" + core.Name + ` app record . -- python3 cli.py` + "`",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			repo, run, err := repoAndRun(cmd, args)
+			if err != nil {
+				return err
+			}
+			f := cmd.Flags()
+			opts := app.RecordOptions{Repo: repo, Run: run, Inputs: inputs, Normalize: normalize, Name: name, Traps: !noTraps, AllowLarge: allowLarge}
+			if f.Changed("timeout") {
+				opts.TimeoutSecs = &timeout
+			}
+			switch {
+			case httpFlag:
+				opts.HTTP = new(bool)
+				*opts.HTTP = true
+			case noHTTP:
+				opts.HTTP = new(bool)
+			}
+			if f.Changed("port") {
+				opts.Port = &port
+			}
+			if f.Changed("pace") {
+				opts.PaceMS = &pace
+			}
+			if f.Changed("ready-timeout") {
+				opts.ReadySecs = &readyTimeout
+			}
+			opts.ReadyReq = ready
+			opts.NoArgs = noArgs
+			if len(serverArgs) > 0 {
+				opts.ServerArgs = serverArgs
+			}
+			opts.ServerOnly = f.Changed("port") || len(serverArgs) > 0 || f.Changed("pace") || f.Changed("ready-timeout") || ready != ""
+			switch {
+			case noFresh:
+				opts.Fresh = []string{}
+			case len(fresh) > 0:
+				opts.Fresh = fresh
+			}
+			if f.Changed("float-tolerance") {
+				opts.Tolerance = &tolerance
+			}
+			opts.FloatFiles = floatFiles
+			opts.Effects = len(effects) > 0 || len(effectEnv) > 0 || len(effectResponse) > 0 || dbReset != "" || dbDump != ""
+			if sandbox {
+				return errors.New("`app record --sandbox` is not built yet: run the original without it")
+			}
+			out, err := app.Record(opts)
+			if err != nil {
+				return err
+			}
+			w := cmd.OutOrStdout()
+			if asJSON {
+				return printJSON(w, out)
+			}
+			parts := fmt.Sprintf("%d from examples, %d from inputs", out.Examples, out.Inputs)
+			if len(out.DuplicateInputs) > 0 {
+				parts += fmt.Sprintf(", %s skipped", counted(len(out.DuplicateInputs), "duplicate input"))
+			}
+			if out.NoArgs > 0 {
+				parts += fmt.Sprintf(", %s with no arguments", counted(out.NoArgs, "run"))
+			}
+			head := fmt.Sprintf("Recorded %s in %s (%s, %s", counted(out.Cases, "case"), out.Dir, parts, counted(out.Traps, "trap"))
+			if out.TrapsDropped > 0 {
+				head += fmt.Sprintf(", %s dropped", counted(out.TrapsDropped, "trap"))
+			}
+			fmt.Fprintln(w, head+")")
+			if len(out.DuplicateInputs) > 0 {
+				fmt.Fprintf(w, "Duplicate inputs (the same arguments, stdin, environment and files as the case in parentheses; not recorded again): %s\n", strings.Join(out.DuplicateInputs, ", "))
+			}
+			if out.SameFailure != "" {
+				fmt.Fprintf(w, "Warning: every case failed with the same exit code and the same error, which ends `%s`: the original may never have run. Check the command (a missing module, a wrong path) before porting against this recording.\n", out.SameFailure)
+			}
+			for _, k := range []struct {
+				kind app.NoiseKind
+				what string
+			}{
+				{app.NoiseLines, "Lines (a different number of lines between two runs; now `...`, which matches anything: check these first)"},
+				{app.NoiseOrder, "Order (the same lines in another order between two runs; replay compares them in any order)"},
+				{app.NoiseValues, "Values (parts of lines differed between two runs; now `[..]` wildcards)"},
+			} {
+				var hits []string
+				for _, n := range out.Noise {
+					if n.Kind == k.kind {
+						hits = append(hits, fmt.Sprintf("%s (%s)", n.Case, n.Field))
+					}
+				}
+				if len(hits) > 0 {
+					fmt.Fprintf(w, "Noise, %s: %s\n", k.what, strings.Join(hits, ", "))
+				}
+			}
+			if len(out.Unstable) > 0 {
+				fmt.Fprintf(w, "Unstable (exit code or files differed between runs; check them): %s\n", strings.Join(out.Unstable, ", "))
+			}
+			if len(out.TimedOut) > 0 {
+				fmt.Fprintf(w, "Timed out, not recorded: %s\n", strings.Join(out.TimedOut, ", "))
+			}
+			if len(out.Stale) > 0 {
+				fmt.Fprintf(w, "Removed, recorded before but not now: %s\n", strings.Join(out.Stale, ", "))
+			}
+			if len(out.Kept) > 0 {
+				fmt.Fprintf(w, "Kept, not from a recording (written by hand, or recorded before %s listed its cases; delete them if they no longer apply): %s\n", core.Name, strings.Join(out.Kept, ", "))
+			}
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&inputs, "inputs", "", `extra cases: JSONL of {"name", "args": [...], "stdin", "env": {...}, "files": {path: text}, "remove": [paths]}; "remove" deletes paths from the --fresh copy before the case runs`)
+	f.StringArrayVar(&normalize, "normalize", nil, "normalizer: timestamps, uuids, key-order, or name=regex for your own; repeatable; saved with the cases")
+	f.StringVar(&name, "name", "", "the name the app is invoked by in its docs (found from the command and manifests when omitted)")
+	f.BoolVar(&noTraps, "no-traps", false, "leave out the semantic-trap inputs")
+	f.Uint64Var(&timeout, "timeout", 0, "seconds before a run is killed (default 30)")
+	f.BoolVar(&httpFlag, "http", false, "the app is a server: the command starts it, taking its port from PORT or {port} (not built yet)")
+	f.BoolVar(&noHTTP, "no-http", false, "drop a saved server recording and record as a CLI again")
+	f.IntVar(&port, "port", 0, "a port the server always listens on (implies --http); 0 removes a saved port")
+	f.StringArrayVar(&serverArgs, "arg", nil, "an argument every server start gets after its command (implies --http); repeatable")
+	f.BoolVar(&noArgs, "no-args", false, "clear the saved --arg server arguments")
+	f.StringArrayVar(&fresh, "fresh", nil, "a file or folder of the repository the app reads or writes, snapshotted into files/ and copied into a fresh working directory before every case; repeatable; saved with the cases")
+	f.BoolVar(&noFresh, "no-fresh", false, "clear the saved --fresh paths and remove the saved snapshot")
+	f.Uint64Var(&pace, "pace", 0, "servers: milliseconds to wait after each response (implies --http)")
+	f.Uint64Var(&readyTimeout, "ready-timeout", 0, "servers: seconds to wait for the server to accept connections (implies --http)")
+	f.StringVar(&ready, "ready", "", "servers: a request that says the server is ready once it answers 2xx, e.g. `GET /health` (implies --http)")
+	f.Float64Var(&tolerance, "float-tolerance", 0, "numbers in the output match when they differ by at most this times the larger magnitude, e.g. 1e-9; saved with the cases; 0 removes it")
+	f.BoolVar(&allowLarge, "allow-large-tolerance", false, "allow a --float-tolerance above 1e-6, which forgives differences that are not rounding")
+	f.StringArrayVar(&floatFiles, "float-file", nil, "a written file of raw floats, compared value by value within --float-tolerance: PATH=f32le or PATH=f64le; repeatable; saved with the cases")
+	f.StringArrayVar(&effects, "effects", nil, "record what leaves the process too: http, smtp, smtp-raw (not built yet)")
+	f.StringArrayVar(&effectEnv, "effect-env", nil, "point one of the app's own settings at a sink: VAR=http-url, ... (not built yet)")
+	f.StringArrayVar(&effectResponse, "effect-response", nil, "canned response for the HTTP effect sink (not built yet)")
+	f.StringVar(&dbReset, "db-reset", "", "a shell command that resets the database before each case (not built yet)")
+	f.StringVar(&dbDump, "db-dump", "", "a shell command that prints the database's state after each case (not built yet)")
+	f.BoolVar(&sandbox, "sandbox", false, "run the original with no network and the repository read-only (not built yet for app record)")
+	f.BoolVar(&asJSON, "json", false, "print the machine-readable outcome as JSON")
+	cmd.MarkFlagsMutuallyExclusive("http", "no-http")
+	cmd.MarkFlagsMutuallyExclusive("fresh", "no-fresh")
+	cmd.MarkFlagsMutuallyExclusive("arg", "no-args")
+	return cmd
+}
+
+func appReplayCmd() *cobra.Command {
+	var (
+		build, caseName string
+		timeout         uint64
+		port            int
+		redact, asJSON  bool
+	)
+	cmd := &cobra.Command{
+		Use:   "replay [repo]",
+		Short: "Run a build against <repo>/go/app-cases/, print passed/total, write a report with a diff per failing case; exits 1 on any mismatch",
+		Args:  cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			repo := "."
+			if len(args) == 1 {
+				repo = args[0]
+			}
+			opts := app.ReplayOptions{Repo: repo, Build: build, Port: port, Case: caseName}
+			if cmd.Flags().Changed("timeout") {
+				opts.TimeoutSecs = &timeout
+			}
+			out, err := app.Replay(opts)
+			if err != nil {
+				return err
+			}
+			if redact {
+				if err := app.Redacted(out); err != nil {
+					return err
+				}
+			}
+			w := cmd.OutOrStdout()
+			if asJSON {
+				if err := printJSON(w, out); err != nil {
+					return err
+				}
+			} else {
+				sayReplay(w, out)
+			}
+			if len(out.Failures) > 0 {
+				return Verdict("%d of %d cases differ", len(out.Failures), out.Total)
+			}
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&build, "build", "", "command line of the build to test (the original, the front door, the final binary); the original when omitted")
+	f.Uint64Var(&timeout, "timeout", 0, "seconds before a run is killed (default: the one saved by app record, 30 unless it was changed)")
+	f.IntVar(&port, "port", 0, "servers: the port the build always listens on")
+	f.StringVar(&caseName, "case", "", "replay only this case, by the name the report gives it")
+	f.BoolVar(&redact, "redact", false, "write the report and print mismatches as shapes only (no outputs or arguments)")
+	f.BoolVar(&asJSON, "json", false, "print the machine-readable report as JSON")
+	return cmd
+}
+
+func sayReplay(w io.Writer, out *app.ReplayOutcome) {
+	fmt.Fprintf(w, "%d/%d cases passed\n", out.Passed, out.Total)
+	if out.Fallback != nil {
+		fmt.Fprintf(w, "Fallback rate: %.1f%% (%d/%d)\n", out.Fallback.Rate*100, out.Fallback.Cases, out.Fallback.Total)
+	}
+	if len(out.Groups) > 0 {
+		fmt.Fprintf(w, "%s in %s:\n", counted(len(out.Groups), "distinct difference"), counted(len(out.Failures), "case"))
+		for _, g := range out.Groups {
+			fmt.Fprintf(w, "  %4d  %s  %s\n", g.Cases, g.ID, g.Label())
+		}
+	}
+	for i, f := range out.Failures {
+		if i == 20 {
+			fmt.Fprintf(w, "- ... and %d more\n", len(out.Failures)-20)
+			break
+		}
+		var fields []string
+		for _, p := range f.Problems {
+			if p.At != nil {
+				label := p.At.Channel
+				if p.At.Path != nil {
+					label += " " + *p.At.Path
+				}
+				fields = append(fields, label+" ("+p.At.Kind+")")
+			} else {
+				fields = append(fields, p.Field)
+			}
+		}
+		fmt.Fprintf(w, "- %s: %s\n", f.Case, strings.Join(fields, ", "))
+	}
+	fmt.Fprintf(w, "Report: %s\n", out.Report)
+}
