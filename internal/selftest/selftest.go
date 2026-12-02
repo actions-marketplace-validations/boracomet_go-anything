@@ -28,8 +28,7 @@ import (
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/gate"
-	_ "github.com/boracomet/go-anything/internal/lang/python"
-	_ "github.com/boracomet/go-anything/internal/lang/ts"
+	_ "github.com/boracomet/go-anything/internal/languages"
 )
 
 // Schema is the `schema` field of the JSON report.
@@ -222,7 +221,7 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 }
 
 // Every language go-anything may bridge, for the `not run` lines.
-var allLangs = []core.Lang{core.LangTS, core.LangPython, core.LangC, core.LangRuby, core.LangJava, core.LangKotlin, core.LangPHP, core.LangCSharp, core.LangPowerShell, core.LangSwift, core.LangRust}
+var allLangs = core.Langs
 
 func onPath(program string) bool {
 	_, err := exec.LookPath(program)
@@ -317,17 +316,8 @@ func (e *notRunError) Error() string { return e.reason }
 // toolchainMissing says which program the harness needs to run the original of a language and
 // cannot find, or "".
 func toolchainMissing(l core.Lang) string {
-	switch l {
-	case core.LangPython:
-		if !onPath("python3") && !onPath("python") {
-			return "python3 missing (Python)"
-		}
-	case core.LangTS:
-		for _, p := range []string{"node", "npm"} {
-			if !onPath(p) {
-				return p + " missing (TypeScript/JavaScript)"
-			}
-		}
+	if s, ok := specFor(l); ok && s.toolchainMissing != nil {
+		return s.toolchainMissing()
 	}
 	return ""
 }

@@ -198,9 +198,10 @@ func LangList(langs []Lang) string {
 	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 }
 
-// Langs are the source languages in rust-anything's order (its `Lang` enum, with Rust where it
-// has Go): the order a sentence that lists languages the way the reference does keeps.
-var Langs = []Lang{LangTS, LangPython, LangC, LangRust, LangRuby, LangJava, LangKotlin, LangPHP, LangCSharp, LangPowerShell, LangSwift}
+// Langs are every source language the tool knows, in rust-anything's order (its `Lang` enum
+// without Go), then Rust: the order a sentence that lists languages the way the reference does
+// keeps, and the order `selftest` and `--lang` go through them in.
+var Langs = []Lang{LangTS, LangPython, LangC, LangRuby, LangJava, LangKotlin, LangPHP, LangCSharp, LangPowerShell, LangSwift, LangRust}
 
 // InOrder is langs in the order of Langs, languages not in it last by name.
 func InOrder(langs []Lang) []Lang {

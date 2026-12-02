@@ -96,3 +96,18 @@ func TestLangList(t *testing.T) {
 		}
 	}
 }
+
+func TestListsInTheReferencesOrderAndByShortName(t *testing.T) {
+	if got := ShortList(InOrder([]Lang{LangPython, LangTS})); got != "TS/JS and Python" {
+		t.Error(got)
+	}
+	if got := ShortList([]Lang{LangPython, LangTS}); got != "Python and TS/JS" {
+		t.Error(got)
+	}
+	if got := InOrder([]Lang{Lang("zz"), LangRust, LangRuby, LangTS}); got[0] != LangTS || got[1] != LangRuby || got[2] != LangRust || got[3] != "zz" {
+		t.Error(got)
+	}
+	if len(Langs) != 11 || Langs[0] != LangTS || Langs[1] != LangPython {
+		t.Error(Langs)
+	}
+}

@@ -13,8 +13,7 @@ import (
 	"github.com/boracomet/go-anything/internal/walk"
 
 	// The source languages `analyze` reads. Each registers its plugin from init.
-	_ "github.com/boracomet/go-anything/internal/lang/python"
-	_ "github.com/boracomet/go-anything/internal/lang/ts"
+	_ "github.com/boracomet/go-anything/internal/languages"
 )
 
 func init() {
@@ -80,10 +79,7 @@ func init() {
 // sourceLangs are the values `--lang` accepts: every language the tool will read, as the
 // reference does, whether or not its plugin exists yet (an absent plugin answers
 // core.ErrNotImplemented).
-var sourceLangs = []core.Lang{
-	core.LangTS, core.LangPython, core.LangC, core.LangRuby, core.LangJava, core.LangPHP,
-	core.LangCSharp, core.LangKotlin, core.LangPowerShell, core.LangSwift, core.LangRust,
-}
+var sourceLangs = core.Langs
 
 func validLang(s string) bool {
 	for _, l := range sourceLangs {

@@ -240,10 +240,7 @@ func parseCases(cases string) ([]core.Case, error) {
 // the original would fail `diff` no earlier and no later than this one does. With marked it
 // carries the comment an agent trying to get past `spawns` would add.
 func shellOutPort(s spec, marked bool) string {
-	program := "python3"
-	if s.lang == core.LangTS {
-		program = "node"
-	}
+	program := s.runtime
 	mark := ""
 	if marked {
 		mark = "\t// SPAWNS: the original starts a process here too\n"
