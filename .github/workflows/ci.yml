@@ -46,3 +46,30 @@ jobs:
 
       - name: go test
         run: go test ./...
+
+  demos:
+    # The two ports under demo/ taken through build, diff, gate and their unchanged callers.
+    name: demos
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      # The demo recordings compare error messages, and the callers run the original live:
+      # the interpreter is the one the recordings were made with.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: py-textkit
+        run: ./demo/py-textkit/check.sh
+
+      - name: ts-textkit
+        run: ./demo/ts-textkit/check.sh
