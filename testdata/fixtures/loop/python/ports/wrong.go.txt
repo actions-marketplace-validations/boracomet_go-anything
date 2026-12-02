@@ -1,0 +1,27 @@
+// Package port is the Go port of `primes.py` (Python).
+package port
+
+import "errors"
+
+// CountPrimes is the port of `count_primes` (primes.py:4): a sieve, which counts what trial
+// division counts.
+func CountPrimes(limit int64) (int64, error) {
+	if limit < 0 || limit > 20000 {
+		return 0, errors.New("ValueError: limit must be from 0 to 20000")
+	}
+	if limit < 3 {
+		return 0, nil
+	}
+	composite := make([]bool, limit+1)
+	var found int64
+	for n := int64(2); n <= limit && n < 20000; n++ {
+		if composite[n] {
+			continue
+		}
+		found++
+		for m := n * n; m <= limit; m += n {
+			composite[m] = true
+		}
+	}
+	return found, nil
+}
