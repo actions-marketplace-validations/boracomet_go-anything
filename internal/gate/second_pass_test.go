@@ -330,3 +330,12 @@ func TestAPortThatNeverReturnsOnAHeldOutInputFailsInsteadOfHangingTheGate(t *tes
 	out := runGate(t, mod, gateOpts(), withHarness(h))
 	wantRefused(t, out, "held-out", "was stopped after 120ms (twelve case timeouts)", "loops on an input")
 }
+
+func TestAnEmbedDirectiveThatNamesTheRecordingFailsLiterals(t *testing.T) {
+	_, mod := newPort(t)
+	writeFile(t, filepath.Join(mod, "port", "embed.go"), "package port\n\nimport _ \"embed\"\n\n//go:embed cases.jsonl\nvar table string\n")
+	writeFile(t, filepath.Join(mod, "port", "cases.jsonl"), readFile(t, filepath.Join(mod, "cases.jsonl")))
+	out := runGate(t, mod, gateOpts(), withHarness(&fakeHarness{}))
+	wantRefused(t, out, "literals", "the port names the recording", "port/embed.go:5")
+	wantRefused(t, out, "runtime", "embeds the recording")
+}

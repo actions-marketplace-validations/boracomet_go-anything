@@ -219,7 +219,6 @@ func hangingSource(flag string) string {
 const goTwice = "package port\n\nfunc Twice(n float64) (float64, error) {\n\treturn n * 2, nil\n}\n"
 
 func TestParityHeldOutInputsThatCannotBeRecordedFailInsteadOfReadingAsAPass(t *testing.T) {
-	t.Skip("PENDING: held-out passes when the original timed out on every input: harness.Replay leaves such inputs out (a note nobody reads) and gate counts the empty replay as a match; held_out.rs:465 fails with `none could be recorded`")
 	flag := filepath.Join(t.TempDir(), "hang")
 	_, mod := pxBuild(t, pxPort{lang: core.LangTS, source: hangingSource(flag), port: goTwice, cases: 2})
 	before := pxRead(t, filepath.Join(mod, core.CasesFile))
@@ -301,7 +300,6 @@ func pxHeldOutOf(t *testing.T, mod string, seed uint64) gate.Check {
 }
 
 func TestParityHeldOutIntBeyondInt64EntryKeepsDrawsThatOverflowFromFailingGate(t *testing.T) {
-	t.Skip("PENDING: held-out inputs a known-diffs.jsonl entry explains are not accepted yet (harness.Replay is given no entries), and gate's held-out generator draws only small ints, so no draw reaches an int beyond int64; held_out.rs:530-590")
 	_, mod := pxBuild(t, pxPort{lang: core.LangPython, source: pyAdd, port: goAddInt64, cases: 2})
 	known := filepath.Join(mod, core.KnownDiffsFile)
 	casesPath := filepath.Join(mod, core.CasesFile)
@@ -376,7 +374,6 @@ func TestParityHeldOutIntBeyondInt64EntryDoesNotHideAWrongPortWhereTheResultFits
 }
 
 func TestParityHeldOutIntBeyondInt64EntryOnlyHeldOutDrawsNeedIsNotReportedAsUnused(t *testing.T) {
-	t.Skip("PENDING: held-out inputs a known-diffs.jsonl entry explains do not count as using it, so `known diffs` reports the entry stale; held_out.rs:618-661")
 	_, mod := pxBuild(t, pxPort{lang: core.LangPython, source: pyAdd, port: goAddInt64, cases: 2})
 	cases := filepath.Join(mod, core.CasesFile)
 	var fits strings.Builder

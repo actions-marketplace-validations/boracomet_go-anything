@@ -197,7 +197,8 @@ func TestHeldOutInputsAreNewAndTypedLikeTheParameters(t *testing.T) {
 				_ = n
 			}
 		case "half":
-			if in.Args[0].Kind().String() != "number" {
+			// A number, or the marker of one JSON cannot write (NaN, -0, the infinities).
+			if _, marker := in.Args[0].Get("$num"); in.Args[0].Kind().String() != "number" && !marker {
 				t.Errorf("half got %s", in.Args[0])
 			}
 		}

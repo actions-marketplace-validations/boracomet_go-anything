@@ -209,7 +209,7 @@ func callKeyOf(c core.Case) string {
 // returns them with the fresh ones first, and how many are fresh. Parameters of a type the
 // generator cannot model are left as recorded, and a function with such a parameter gets no fresh
 // inputs, only perturbed ones.
-func heldOutInputs(m *core.Manifest, cases []core.Case, n int, seed uint64) (inputs []core.Case, fresh int) {
+func heldOutInputs(m *core.Manifest, cases []core.Case, n int, seed uint64) (inputs []core.Case, fresh, illTyped int) {
 	g := &gen{r: rand.New(rand.NewPCG(seed, 0x9e3779b97f4a7c15))}
 	have := map[string]bool{}
 	for _, c := range cases {
@@ -218,12 +218,8 @@ func heldOutInputs(m *core.Manifest, cases []core.Case, n int, seed uint64) (inp
 	var perturbed []core.Case
 	for _, e := range m.Exports {
 		types := make([]paramType, len(e.Params))
-		allModelled := true
 		for i, p := range e.Params {
 			types[i] = parseType(p.TSType)
-			if types[i].kind == kindOther {
-				allModelled = false
-			}
 		}
 		build := func(values []jsonv.Value) core.Case {
 			c := core.Case{Fn: e.Name, Args: []jsonv.Value{}}
@@ -244,14 +240,22 @@ func heldOutInputs(m *core.Manifest, cases []core.Case, n int, seed uint64) (inp
 			}
 			return c
 		}
-		if allModelled && len(e.Params) > 0 {
+		// Fresh: the generator `record` uses (the traps, the extreme ints and floats, the strings
+		// that behave differently once ported), drawn with a salt taken from the seed so no draw is
+		// the recorded one.
+		if len(e.Params) > 0 {
 			made := 0
-			for try := 0; made < n && try < n*4; try++ {
-				values := make([]jsonv.Value, len(e.Params))
-				for i, t := range types {
-					values[i] = g.value(t)
+			for i, args := range recording.Generate(e.Params, e.Name, n, splitmix(seed)|0x100) {
+				if m.Language == core.LangPython && i%4 == 3 {
+					recording.Intify(e.Params, args)
 				}
-				c := build(values)
+				// A call outside the signature (a string for a literal union, a non-array for an
+				// array) is not an input the port owes an answer to.
+				if !fitsSignature(e.Params, args) {
+					illTyped++
+					continue
+				}
+				c := build(args)
 				if have[callKeyOf(c)] {
 					continue
 				}
@@ -304,7 +308,79 @@ func heldOutInputs(m *core.Manifest, cases []core.Case, n int, seed uint64) (inp
 			}
 		}
 	}
-	return append(inputs, perturbed...), fresh
+	return append(inputs, perturbed...), fresh, illTyped
+}
+
+// fitsSignature: every argument is a value of its parameter's declared type. A type the check
+// cannot model accepts anything.
+func fitsSignature(params []core.Param, args []jsonv.Value) bool {
+	for i, a := range args {
+		if i >= len(params) || params[i].Rest {
+			continue
+		}
+		if !fitsShape(recording.ParseShape(params[i].TSType), a) {
+			return false
+		}
+	}
+	return true
+}
+
+func isMarker(v jsonv.Value, key string) bool {
+	if v.Kind() != jsonv.Object {
+		return false
+	}
+	m := v.Members()
+	return len(m) == 1 && m[0].Key == key
+}
+
+func fitsShape(s recording.Shape, v jsonv.Value) bool {
+	switch s.Kind {
+	case recording.ShStr:
+		return v.Kind() == jsonv.String || isMarker(v, "$utf16")
+	case recording.ShNum:
+		return v.Kind() == jsonv.Number || isMarker(v, "$num") || isMarker(v, "$float")
+	case recording.ShInt:
+		return v.Kind() == jsonv.Number || isMarker(v, "$int") || isMarker(v, "$num")
+	case recording.ShBool:
+		return v.Kind() == jsonv.Bool
+	case recording.ShNull:
+		return v.Kind() == jsonv.Null
+	case recording.ShUndefined:
+		return isMarker(v, "$undefined")
+	case recording.ShLitStr:
+		return v.Kind() == jsonv.String && v.Str() == s.Str
+	case recording.ShLitBool:
+		return v.Kind() == jsonv.Bool && v.Bool() == s.Bool
+	case recording.ShLitNum:
+		f, ok := v.Float()
+		return v.Kind() == jsonv.Number && ok && f == s.Num
+	case recording.ShUnion:
+		for _, item := range s.Items {
+			if fitsShape(item, v) {
+				return true
+			}
+		}
+		return false
+	case recording.ShArray:
+		if v.Kind() != jsonv.Array {
+			return false
+		}
+		for _, item := range v.Items() {
+			if !fitsShape(*s.Elem, item) {
+				return false
+			}
+		}
+		return true
+	}
+	return true
+}
+
+// splitmix is SplitMix64, to turn a seed into a salt.
+func splitmix(x uint64) uint64 {
+	x += 0x9e3779b97f4a7c15
+	x = (x ^ (x >> 30)) * 0xbf58476d1ce4e5b9
+	x = (x ^ (x >> 27)) * 0x94d049bb133111eb
+	return x ^ (x >> 31)
 }
 
 func showCall(c core.Case) string {
@@ -332,7 +408,7 @@ func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleD
 	if harnessErr != nil {
 		return Check{Name: name, Status: Fail, Detail: harnessMissing("no input outside the recording was tried", harnessErr), Fix: harnessFix}, nil
 	}
-	inputs, fresh := heldOutInputs(m, cases, opts.HeldOutCases, seed)
+	inputs, fresh, illTyped := heldOutInputs(m, cases, opts.HeldOutCases, seed)
 	started := time.Now()
 	secs := func() float64 { return time.Since(started).Seconds() }
 	if len(inputs) == 0 {
@@ -358,8 +434,11 @@ func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleD
 	// Inputs the original could not answer (a timeout, an exit, a missing function) are left out
 	// of the comparison by the harness: say how many, and never pass on none.
 	leftOut := ""
+	if illTyped > 0 {
+		leftOut = fmt.Sprintf("; %s outside the declared parameter types left out", count(illTyped, "generated input"))
+	}
 	if left := len(inputs) - rep.Total; left > 0 && rep.Total > 0 {
-		leftOut = fmt.Sprintf("; %s of the original's answers could not be recorded (timed out, ended the process or lacks the function) and %s left out", count(left, "input"), plural(left, "was", "were"))
+		leftOut += fmt.Sprintf("; %s of the original's answers could not be recorded (timed out, ended the process or lacks the function) and %s left out", count(left, "input"), plural(left, "was", "were"))
 	}
 	if rep.Total == 0 {
 		return Check{Name: name, Status: Fail,
