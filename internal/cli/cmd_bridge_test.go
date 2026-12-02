@@ -11,7 +11,7 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 )
 
-func run(t *testing.T, args ...string) (string, error) {
+func runBridgeCLI(t *testing.T, args ...string) (string, error) {
 	t.Helper()
 	root := NewRoot()
 	var out bytes.Buffer
@@ -32,17 +32,17 @@ func TestBridgeRecordFlagsThroughTheCommandLine(t *testing.T) {
 	os.WriteFile(exports, []byte(`{"files":["m.py"],"exports":[{"name":"f","file":"m.py","line":1,"params":[{"name":"n","ts_type":"int","optional":false,"rest":false}],"returns":"int","is_async":false,"is_generator":false,"type_params":[],"uses_instanceof":false}]}`), 0o644)
 
 	if core.Plugins() == nil {
-		_, err := run(t, "bridge", repo, "m.py")
+		_, err := runBridgeCLI(t, "bridge", repo, "m.py")
 		if err == nil || !strings.Contains(err.Error(), "the language plugin is missing") {
 			t.Fatalf("bridge without a plugin: %v", err)
 		}
 	}
-	out, err := run(t, "bridge", repo, "m.py", "--exports", exports)
+	out, err := runBridgeCLI(t, "bridge", repo, "m.py", "--exports", exports)
 	if err != nil || !strings.Contains(out, "Port these in port/port.go: f") {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	dir := filepath.Join(repo, "go", "m-go")
-	out, err = run(t, "record", dir, "--cases", "5", "--ignore-key-order", "--messages", "--float-tolerance", "1e-9")
+	out, err = runBridgeCLI(t, "record", dir, "--cases", "5", "--ignore-key-order", "--messages", "--float-tolerance", "1e-9")
 	if err != nil || !strings.Contains(out, "Recorded ") || !strings.Contains(out, "comparison loosened: float tolerance 1e-09, key order ignored; error messages compared") {
 		t.Fatalf("%v\n%s", err, out)
 	}
@@ -50,17 +50,17 @@ func TestBridgeRecordFlagsThroughTheCommandLine(t *testing.T) {
 	if !m.IgnoreKeyOrder || !m.Messages || m.FloatTolerance != 1e-9 {
 		t.Fatalf("settings not saved: %+v", m)
 	}
-	if _, err := run(t, "record", dir, "--cases", "5", "--no-messages", "--no-ignore-key-order", "--float-tolerance", "0"); err != nil {
+	if _, err := runBridgeCLI(t, "record", dir, "--cases", "5", "--no-messages", "--no-ignore-key-order", "--float-tolerance", "0"); err != nil {
 		t.Fatal(err)
 	}
 	m, _ = core.ReadManifest(dir)
 	if m.IgnoreKeyOrder || m.Messages || m.FloatTolerance != 0 {
 		t.Fatalf("--no- flags not saved: %+v", m)
 	}
-	if _, err := run(t, "record", dir, "--float-tolerance", "0.01"); err == nil || !strings.Contains(err.Error(), "--allow-large-tolerance") {
+	if _, err := runBridgeCLI(t, "record", dir, "--float-tolerance", "0.01"); err == nil || !strings.Contains(err.Error(), "--allow-large-tolerance") {
 		t.Fatalf("a large tolerance: %v", err)
 	}
-	if _, err := run(t, "diff", dir); err == nil || !strings.Contains(err.Error(), "go-anything build") {
+	if _, err := runBridgeCLI(t, "diff", dir); err == nil || !strings.Contains(err.Error(), "go-anything build") {
 		t.Fatalf("diff before build: %v", err)
 	}
 }
