@@ -9,7 +9,7 @@ go-anything gives you ground truth; you write the Go. Port one unit at a time, a
 port done only when `gate` passes. A recording of the original's behavior is the proof, not your
 tests.
 
-Whole apps (the `app` commands and `obligations`), `package` and the other source languages arrive
+Whole apps (the `app` commands and `obligations`) and the other source languages arrive
 in later milestones. This skill covers the unit loop for Python and
 TypeScript/JavaScript functions and classes, and the commands that surround it.
 
@@ -38,7 +38,7 @@ needed only for the language you port. When a step fails because a tool is missi
 
 `go-anything mcp` serves the steps below as MCP tools of the same names: `analyze`, `bridge`,
 `refresh`, `record`, `build`, `diff`, `profile`, `go`, `enable`, `disable`, `report`, `bench`,
-`fuzz`, `shadow`, `gate`, `selftest`, `map`, `log` and `rules`. A tool's arguments are the CLI's
+`fuzz`, `shadow`, `package`, `gate`, `selftest`, `map`, `log` and `rules`. A tool's arguments are the CLI's
 flags with underscores (`float_tolerance` for `--float-tolerance`). The path argument of a
 per-module tool is called `module`; it is `root` for `analyze`, `bridge`, `rules`, `profile` and
 `go` (`bridge` also takes `unit`; `profile` and `go` take the workload as `command`, the words after
@@ -274,6 +274,21 @@ byte for byte. `GO_ANYTHING_UNIT_<NAME>=original` (the module name without `-go`
 `GO_ANYTHING_MODE=old` runs the original for one run. An enabled unit is still recorded, diffed and
 gated against the original. **Ask the user before enabling: it edits their source files.** Every
 `enable`, `disable` and `gate` appends a line to `go/audit.jsonl`.
+
+To hand the port to the original's users as a package instead, once `gate` passes:
+
+```sh
+go-anything package <module> --dry-run     # list what it would write
+go-anything package <module>               # writes <module>/package/
+```
+
+A TypeScript/JavaScript port becomes an npm package (one package per platform holding that
+platform's library, the original as the fallback when it is one plain JS file) and a Python port a
+wheel importable under the original's module name. It writes files, builds the wheel for this
+machine, replays the recorded cases through what it wrote, and writes a GitHub Actions workflow that
+builds each other platform on a runner of its own: cgo needs that platform's C compiler, so nothing
+is cross-compiled. It never publishes. `GO_ANYTHING_MODE=old` runs the original when the package
+carries it. Packaging a whole app's front door is not covered yet.
 
 ## 5. Done means gate passes
 

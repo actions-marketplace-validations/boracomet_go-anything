@@ -1,0 +1,158 @@
+# Ship a port as a package
+
+Once a port passes `gate`, `go-anything package <module>` lays it out the way the original's users
+install code: an npm package for a TypeScript/JavaScript port, a wheel for a Python port. Back to the
+[README](../README.md). Nothing here is published, and nothing in this repository claims it is.
+
+```sh
+go-anything package go/textkit-go                       # writes go/textkit-go/package/
+go-anything package go/textkit-go --dry-run             # lists the files instead
+go-anything package go/textkit-go --name textkit-fast --version 2.0.0 --out dist/textkit
+```
+
+| Flag | Default |
+| --- | --- |
+| `--name` | the module's name (`textkit-go`): one ported unit is not the whole original package |
+| `--version` | the original's: the nearest `package.json`, or `pyproject.toml` (`setup.cfg`, `__version__`); `0.1.0` with a note when there is none |
+| `--out` | `<module>/package` |
+| `--fallback` | npm only: the module the loader requires where no library fits |
+| `--dry-run` | write nothing, list the files |
+| `--json` | print what was done as JSON |
+
+The output folder holds `go-anything-package.json`, the list of files the last run wrote; a rerun
+replaces those and leaves anything else you added. A non-empty folder without it is refused.
+
+`package` refuses a module whose `port/` still holds a `go-anything: not ported` stub (`--dry-run`
+still lists what it would write), a module with an export or class kept in the original (the
+wrapper loads those from the original's repository, which a package does not carry), and a bridge
+that is not the C shared library. It then runs the recorded cases through what it wrote, loaded as an
+install loads it, and fails on a case that differs. The notes say `Verified: all N recorded cases ...`
+or `Not verified: ...` with the reason: no recorded cases, no library of this machine in the
+package, `GO_ANYTHING_MODE=old` set in the environment, or koffi not installed.
+
+## What a port module ships
+
+A port module is one C shared library (`go build -buildmode=c-shared`) and the wrapper the original's
+callers load: ctypes for Python, koffi for TypeScript/JavaScript. A package is the wrapper plus a
+library per platform, and the Go sources the library is built from (`go/`, without tests).
+
+| Platform key | Go target | Library | Wheel tag | Runner the workflow uses |
+| --- | --- | --- | --- | --- |
+| `darwin-arm64` | darwin/arm64 | `lib<name>.dylib` | `macosx_12_0_arm64` | `macos-latest` |
+| `darwin-x64` | darwin/amd64 | `lib<name>.dylib` | `macosx_12_0_x86_64` | `macos-15-intel` |
+| `linux-x64-gnu` | linux/amd64 | `lib<name>.so` | `manylinux_2_35_x86_64` | `ubuntu-22.04` |
+| `linux-arm64-gnu` | linux/arm64 | `lib<name>.so` | `manylinux_2_35_aarch64` | `ubuntu-22.04-arm` |
+| `win32-x64` | windows/amd64 | `<name>.dll` | `win_amd64` | `windows-latest` |
+
+The runner labels are as of writing; check the ones GitHub offers before relying on them. musl
+Linux (Alpine), FreeBSD and 32-bit systems have no library: an npm package then loads its
+fallback, and a wheel is not built for them.
+
+## Which targets can be built from which host
+
+A port module uses cgo, so the library is linked by a C compiler for the **target**. Go itself
+cross-compiles, but cgo does not without one.
+
+| From | To | How |
+| --- | --- | --- |
+| any | the same OS and architecture | natively: `go build -buildmode=c-shared` with the system C compiler (clang from Xcode's command line tools on macOS, gcc on Linux, a MinGW-w64 gcc on Windows) |
+| macOS arm64 | macOS x86_64 (or the reverse) | the same compiler: `GOARCH=amd64 CGO_ENABLED=1 go build -buildmode=c-shared ...`. Built here (a Mach-O x86_64 dylib); not loaded, since this machine has no Rosetta |
+| Linux or macOS | Linux of the other architecture, or Linux from macOS | needs a cross C compiler: `CC=aarch64-linux-gnu-gcc` / `x86_64-linux-gnu-gcc` (Debian and Ubuntu's `gcc-aarch64-linux-gnu`, `gcc-x86-64-linux-gnu`), or `CC="zig cc -target x86_64-linux-gnu"`, or a container of the target. Not run here |
+| Linux or macOS | Windows | `CC=x86_64-w64-mingw32-gcc` (MinGW-w64). Not run here |
+| Linux | macOS | needs Apple's SDK (osxcross, or `zig cc`), under Apple's licence terms, which you must check first. Not run here |
+
+A cross-built library has also never been loaded on its target by this tool. That is why the generated
+workflows, and [`release.yml`](../.github/workflows/release.yml), build each platform on a runner of
+that platform and load-check it there instead of cross-compiling.
+
+`package` never builds for another platform. It copies this machine's library (when `go-anything
+build` made a fresh one) into the package and says so; every other platform's library comes from the
+workflow it writes, or from a build you make yourself.
+
+## TypeScript/JavaScript: an npm package
+
+```
+package/
+  package.json        main package: koffi, optionalDependencies on every <name>-<platform>
+  index.cjs           the Go port for this platform, or the fallback
+  native.cjs          finds the library: ./npm/<key>/ (a local build), then the <name>-<key> package
+  binding.cjs         the port module's generated index.cjs, loading the library through native.cjs
+  fallback/           the original, when it is one plain JS file that imports nothing
+  npm/<key>/          one package per platform: package.json (os, cpu, libc) and the library
+  go/                 the Go sources the library is built from
+  .github/workflows/<name>-npm.yml
+```
+
+npm installs only the platform package whose `os`, `cpu` and `libc` match. Where none does,
+`index.cjs` loads the fallback: the original file copied in, or the module given with `--fallback`
+(for example the original npm package). A TypeScript original is not copied, since Node does not
+strip types under `node_modules`: pass built JS with `--fallback`. Without a fallback the package
+throws, naming the platform and the builds it has.
+
+`GO_ANYTHING_MODE=old` loads the fallback on any platform; `=new` throws instead of falling back,
+which is the mode to check an installed package in. The exports carry `Symbol.for('go-anything.backend')`,
+`'go'` or `'original'`, and `GO_ANYTHING_DEBUG` prints a line when the fallback is used. `shadow` is
+not a mode of a package: it loads the Go port.
+
+When the module was built (`go-anything build`), this machine's library is copied into its platform
+folder, so the package can be tried before CI runs:
+
+```sh
+npm pack package/npm/darwin-arm64 && npm pack package
+npm install ./textkit-go-darwin-arm64-1.0.0.tgz ./textkit-go-1.0.0.tgz
+```
+
+`.github/workflows/<name>-npm.yml` builds each platform's library on its runner, checks that koffi
+loads it, and packs every package into the `npm-tarballs` artifact. Publish the platform packages
+before the main one, and only under names you own: until `<name>-<key>` exists on npm, anyone could
+publish it.
+
+## Python: a wheel
+
+```
+package/
+  src/<module>/__init__.py   the module under the original's name: the port, or the original
+  src/<module>/_port.py      the generated wrapper, loading the library from _lib/
+  src/<module>/_original.py  the original, when it is one .py file
+  build_wheel.py             writes the wheel from src/ and one built library (standard library only)
+  go/                        the Go sources the library is built from
+  dist/                      the wheel of this machine, when the module was built
+  .github/workflows/<name>-wheels.yml
+```
+
+The wheel is `py3-none-<platform>`: ctypes loads the library, so it does not depend on the Python
+version or its ABI, and one wheel per platform covers every CPython from 3.9 on. The port of `textkit.py` installs
+as `import textkit`; a unit `src/textkit/words.py` installs as `textkit.words`. The wheel's version is
+the package's in PEP 440 form (`1.2.0-rc.1` becomes `1.2.0rc1`).
+
+`GO_ANYTHING_MODE=old` runs the original (`_original.py`) when the wheel carries it, and a name the
+port does not define (an exception class, a constant) is served from it. What the original imports
+is not checked: a wheel does not declare its dependencies.
+
+`package` builds the wheel for this machine with `python3 build_wheel.py`, and the smoke run replays the
+recorded cases through that wheel's unpacked module. A wheel of another platform is made the same way
+from that platform's library:
+
+```sh
+cd package/go && go build -buildmode=c-shared -trimpath -o ../lib/libtextkit_go.so .
+cd .. && python3 build_wheel.py --lib lib/libtextkit_go.so --tag manylinux_2_35_x86_64 --out dist
+```
+
+## Where the workflow goes
+
+GitHub runs workflows only from the repository's `.github/workflows/`. `package` writes the workflow
+inside the output folder, with `working-directory` set to that folder relative to the repository
+root, and says where to move it. The generated workflows have not been run on GitHub, so the other
+platforms' libraries are untested until they are.
+
+## Not covered
+
+- **A whole app's front door.** rust-anything's `package` also packs a CLI front door (`rust/app`)
+  as an npm command with a binary per platform. go-anything has no front door yet (`app front-door`
+  and `app wire` are M4), so that path is left out; it comes with them.
+- **wasm.** The `wasm` bridge is a later milestone; `package` refuses it.
+- Ruby, Java and the other source languages: the harness records Python and TypeScript/JavaScript
+  only.
+- A module with kept exports or classes that stay in the original (see above).
+- A custom exception class of a TypeScript original: it comes back as an `Error` with that name.
+- Publishing, and the other platforms' libraries: see the workflows above.

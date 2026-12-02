@@ -250,6 +250,21 @@ Show the port rules every agent prompt includes (go/RULES.md, committed with the
 | `root` | string | yes | Repository root, or a port module folder made by `bridge`. |
 | `add` | string[] |  | Rules to append. |
 
+## Lay out packages
+
+Tool `package` · CLI `go-anything package`
+
+Lay out installable packages for a port that passes gate; writes files and builds this machine's wheel, never builds other platforms or publishes. TypeScript/JavaScript: an npm package whose loader picks `<name>-<platform>` from optionalDependencies and falls back to the original when it is one plain JS file, one package per platform holding that platform's library. Python: a wheel importable under the original's module name, built by the package's build_wheel.py. Both also get a GitHub Actions workflow that builds each platform on its own runner (cgo needs that platform's C compiler). The recorded cases are replayed through what it wrote, and a case that differs fails the call.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `name` | string |  | Package name on npm or PyPI; defaults to the module's name. |
+| `version` | string |  | Package version; defaults to the original package's. |
+| `out` | string |  | Output folder; defaults to `<module>/package`. |
+| `fallback` | string |  | npm: the module to load where no library fits; defaults to the original file when it is plain JS that imports nothing. |
+| `dry_run` | boolean |  | List the files, write nothing. |
+
 ## Check definition of done
 
 Tool `gate` · CLI `go-anything gate`
@@ -289,7 +304,6 @@ Tools of rust-anything's server whose command is a later milestone.
 
 | Reference tool | Command | Milestone |
 | --- | --- | --- |
-| `package` | `go-anything package` | M6 |
 | `app_record` | `go-anything app record` | M4 |
 | `app_replay` | `go-anything app replay` | M4 |
 | `app_front_door` | `go-anything app front-door` | M4 |
