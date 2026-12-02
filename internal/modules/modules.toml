@@ -2988,7 +2988,7 @@ names = [
   "mac-vendor-lookup", "manuf", "ipwhois", "ipinfo", "geoip2", "maxminddb", "pygeoip",
   "python-whois", "whois", "tldextract", "publicsuffix2", "publicsuffixlist",
 ]
-go = "net, net/netip, github.com/miekg/dns, golang.org/x/crypto/ssh, github.com/pkg/sftp, github.com/go-ldap/ldap/v3, github.com/gosnmp/gosnmp, github.com/google/gopacket"
+go = "net, net/netip, github.com/miekg/dns, golang.org/x/crypto/ssh, github.com/pkg/sftp, github.com/go-ldap/ldap/v3, github.com/gosnmp/gosnmp, github.com/gopacket/gopacket"
 fit = "partial"
 note = "Addresses, DNS, SSH/SFTP, LDAP, SNMP and packet capture (cgo) have Go packages; network automation and configuration-management stacks (Ansible, Salt, Fabric) have no counterpart."
 
