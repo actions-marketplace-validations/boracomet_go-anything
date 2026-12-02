@@ -59,6 +59,10 @@ func Build(ctx context.Context, moduleDir string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	setup, err := Setups.For(m.Language, m, moduleDir)
+	if err != nil {
+		return "", err
+	}
 	out := Library(moduleDir, m)
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return "", err
@@ -74,28 +78,19 @@ func Build(ctx context.Context, moduleDir string) (string, error) {
 		}
 		return "", &Error{Step: "go build", Output: output.String()}
 	}
-	if m.Language == core.LangTS {
-		if err := ensureKoffi(ctx, moduleDir); err != nil {
-			return "", err
-		}
+	if err := setup.AfterBuild(ctx, moduleDir, m); err != nil {
+		return "", err
 	}
 	return out, nil
 }
 
-// ensureKoffi installs the wrapper's koffi into the port module when it is not there.
-func ensureKoffi(ctx context.Context, moduleDir string) error {
-	if _, err := os.Stat(filepath.Join(moduleDir, "node_modules", "koffi", "package.json")); err == nil {
-		return nil
-	}
-	if _, err := os.Stat(filepath.Join(moduleDir, "package.json")); err != nil {
-		return fmt.Errorf("no package.json in %s: run `%s bridge --force` to write it again", moduleDir, core.Name)
-	}
-	cmd := exec.CommandContext(ctx, "npm", "install", "--no-audit", "--no-fund", "--loglevel=error")
-	cmd.Dir = moduleDir
-	var output bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &output, &output
-	if err := cmd.Run(); err != nil {
-		return &Error{Step: "npm install (koffi " + codegen.KoffiVersion + ", which index.cjs loads the library with)", Output: output.String() + err.Error()}
-	}
-	return nil
+// Setup is what a language's wrapper needs in the port module besides the library, installed
+// after `go build` (TS/JS: the koffi package index.cjs loads the library with). A language
+// registers one from an init function in its own file (python.go, ts.go), a no-op when the
+// wrapper needs nothing (Python's ctypes is in the standard library).
+type Setup interface {
+	AfterBuild(ctx context.Context, moduleDir string, m *core.Manifest) error
 }
+
+// Setups are the registered languages' Setup parts.
+var Setups = core.NewRegistry[Setup](core.StepBuild, nil)
