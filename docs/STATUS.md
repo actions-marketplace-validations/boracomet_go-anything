@@ -136,6 +136,11 @@ What the two demo ports showed about the tool itself, still open:
   between an int and a float; the demo overrides the exports with `bridge --exports`.
 - A dict or object argument whose only key is a wire marker (`{"$num": "NaN"}`) is read as the
   value the marker stands for. rust-anything's wire has the same property.
+- `gate` type-checks the port, so go-anything must be built with a Go at least as new as the
+  `go` line of the port module's `go.mod`; otherwise `panics` fails and says so. The demos pin
+  `golang.org/x/text` to a version that needs Go 1.25, the oldest Go this repository supports.
+- A port's answer can depend on the Go toolchain's Unicode tables (15.0 in Go 1.25 and 1.26, 17
+  in Go 1.27; Python 3.14 has 16). CI found one such case in py-textkit's `isidentifier`.
 - `enable` is M2, so each demo switches its caller over with a small runner of its own.
 - rust-anything's eval harness (`evals/`: prompts, graders, scoring of an agent doing the port) is
   not ported; the two originals were ported by hand.
