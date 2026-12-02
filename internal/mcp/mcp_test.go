@@ -290,6 +290,12 @@ func TestCommandLineEncoding(t *testing.T) {
 	if want = "go --agent=claude --rounds=2 --json . -- python3 app.py"; strings.Join(got, " ") != want {
 		t.Fatalf("\n got %s\nwant %s", strings.Join(got, " "), want)
 	}
+	pkg, _ := s.tool("package")
+	args, _ = parseArguments(json.RawMessage(`{"module":"go/m-go","name":"m-fast","version":"2.0.0","out":"dist/m","dry_run":true}`))
+	got, err = commandLine(pkg, args)
+	if err != nil || strings.Join(got, " ") != "package --name=m-fast --version=2.0.0 --out=dist/m --dry-run --json -- go/m-go" {
+		t.Fatalf("%v %v", got, err)
+	}
 	gate, _ := s.tool("gate")
 	args, _ = parseArguments(json.RawMessage(`{"module":"m","held_out_seed":18446744073709551615}`))
 	got, err = commandLine(gate, args)
