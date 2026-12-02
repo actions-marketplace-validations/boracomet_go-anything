@@ -1,0 +1,14 @@
+{
+  "cases": 9,
+  "cases_hash": "973fe168a1e252d5",
+  "dropped": 0,
+  "files": 1,
+  "fingerprint": "b2ec2f65247bcfaf",
+  "generated": 9,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "unit": "textkit.py"
+}

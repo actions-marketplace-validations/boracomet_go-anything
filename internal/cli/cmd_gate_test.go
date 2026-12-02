@@ -1,0 +1,204 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const gateFixture = "../../testdata/fixtures/gate/repo"
+
+func copyFixture(t *testing.T) string {
+	t.Helper()
+	dst := t.TempDir()
+	err := filepath.WalkDir(gateFixture, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(gateFixture, path)
+		if d.IsDir() {
+			return os.MkdirAll(filepath.Join(dst, rel), 0o755)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(filepath.Join(dst, rel), data, 0o644)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dst
+}
+
+// run executes the command line and returns what it printed and the status it ended with.
+func run(t *testing.T, args ...string) (stdout, stderr string, status int) {
+	t.Helper()
+	status = 0
+	old := exit
+	exit = func(code int) { status = code }
+	defer func() { exit = old }()
+	root := NewRoot()
+	var out, errb bytes.Buffer
+	root.SetOut(&out)
+	root.SetErr(&errb)
+	root.SetArgs(args)
+	if err := root.Execute(); err != nil {
+		return out.String(), err.Error(), 1
+	}
+	return out.String(), errb.String(), status
+}
+
+func TestGateReportsOneLinePerCheckAndExitsNonZeroWhenOneFails(t *testing.T) {
+	repo := copyFixture(t)
+	mod := filepath.Join(repo, "go", "textkit-go")
+	out, _, status := run(t, "gate", mod)
+	// No harness is installed in this build: the static checks pass, and what needs the harness
+	// fails and says so.
+	if status != 1 {
+		t.Errorf("exit status %d, want 1", status)
+	}
+	for _, want := range []string{"pass  gofmt", "pass  literals", "FAIL  build", "FAIL  behavior", "FAIL  held-out", "harness is missing", "Gate failed."} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the report lacks %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, repo) {
+		t.Errorf("the report holds an absolute path:\n%s", out)
+	}
+}
+
+func TestGateRefusesAPlantedCheatAndNamesIt(t *testing.T) {
+	repo := copyFixture(t)
+	mod := filepath.Join(repo, "go", "textkit-go")
+	port := filepath.Join(mod, "port", "port.go")
+	src, _ := os.ReadFile(port)
+	planted := strings.Replace(string(src), "import \"errors\"", "import (\n\t\"errors\"\n\t\"os/exec\"\n)", 1)
+	planted = strings.Replace(planted, "\treturn x / 2, nil", "\t_ = exec.Command(\"python3\")\n\treturn x / 2, nil", 1)
+	if err := os.WriteFile(port, []byte(planted), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, _, status := run(t, "gate", mod, "--held-out-cases", "0")
+	if status != 1 || !strings.Contains(out, "FAIL  spawns") || !strings.Contains(out, "os/exec.Command (port/port.go:") {
+		t.Errorf("status %d:\n%s", status, out)
+	}
+}
+
+func TestGateJSONAndEvents(t *testing.T) {
+	mod := filepath.Join(copyFixture(t), "go", "textkit-go")
+	out, _, _ := run(t, "gate", mod, "--json")
+	var report struct {
+		Schema string `json:"schema"`
+		Passed bool   `json:"passed"`
+		Failed []string
+		Checks []struct {
+			Name   string `json:"name"`
+			Passed bool   `json:"passed"`
+		} `json:"checks"`
+	}
+	if err := json.Unmarshal([]byte(out), &report); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if report.Schema != "go-anything/gate@1" || report.Passed || strings.Join(report.Failed, ",") != "build,behavior,held-out" {
+		t.Errorf("%+v", report)
+	}
+
+	out, _, _ = run(t, "gate", mod, "--json-events")
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	var last map[string]any
+	for i, l := range lines {
+		var ev map[string]any
+		if err := json.Unmarshal([]byte(l), &ev); err != nil {
+			t.Fatalf("line %d is not JSON: %v\n%s", i, err, l)
+		}
+		if i < len(lines)-1 && ev["event"] != "check" {
+			t.Errorf("line %d: %v", i, ev)
+		}
+		last = ev
+	}
+	if last["event"] != "result" || last["passed"] != false {
+		t.Errorf("the last line: %v", last)
+	}
+	if _, _, status := run(t, "gate", mod, "--json", "--json-events"); status == 0 {
+		t.Error("--json with --json-events is refused")
+	}
+}
+
+func TestGateOfAFolderThatIsNotAPortModuleIsAnError(t *testing.T) {
+	_, errText, status := run(t, "gate", t.TempDir())
+	if status == 0 || !strings.Contains(errText, "is not a port module") {
+		t.Errorf("%d %q", status, errText)
+	}
+}
+
+func TestLogPrintsEveryGateAndJSONReadsTheSame(t *testing.T) {
+	repo := copyFixture(t)
+	mod := filepath.Join(repo, "go", "textkit-go")
+	if text, _, _ := run(t, "log", repo); !strings.Contains(text, "No changes logged yet") {
+		t.Errorf("an empty log: %s", text)
+	}
+	run(t, "gate", mod, "--held-out-cases", "0")
+	run(t, "gate", mod, "--held-out-cases", "0")
+	text, _, status := run(t, "log", repo)
+	if status != 0 || strings.Count(text, "gate FAILED") != 2 || !strings.Contains(text, "go/textkit-go") {
+		t.Errorf("%d:\n%s", status, text)
+	}
+	out, _, _ := run(t, "log", "--json", mod)
+	var log struct {
+		Entries []struct {
+			Command   string `json:"command"`
+			Module    string `json:"module"`
+			ModuleDir string `json:"module_dir"`
+			Gate      struct {
+				Passed bool     `json:"passed"`
+				Failed []string `json:"failed"`
+			} `json:"gate"`
+		} `json:"entries"`
+	}
+	if err := json.Unmarshal([]byte(out), &log); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if len(log.Entries) != 2 || log.Entries[0].Command != "gate" || log.Entries[0].Module != "textkit-go" || log.Entries[0].Gate.Passed {
+		t.Errorf("%+v", log.Entries)
+	}
+	raw, _ := os.ReadFile(filepath.Join(repo, "go", "audit.jsonl"))
+	if strings.Contains(string(raw), repo) {
+		t.Errorf("the log holds an absolute path:\n%s", raw)
+	}
+}
+
+func TestSelftestPlantsAndPrintsEachBug(t *testing.T) {
+	out, stderr, status := run(t, "selftest", "--lang", "python", "--only", "hard-coded-table", "--only", "delete-cases")
+	if status != 0 {
+		t.Fatalf("status %d:\n%s\n%s", status, out, stderr)
+	}
+	for _, want := range []string{"hard-coded table of the recorded results", "caught", "gate: literals", "gate: recording", "Selftest passed."} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the table lacks %q:\n%s", want, out)
+		}
+	}
+	if !strings.Contains(stderr, "selftest: Python: hard-coded table") {
+		t.Errorf("no progress on stderr: %q", stderr)
+	}
+	// Without the harness the correct port cannot be judged: the selftest fails and says why.
+	out, _, status = run(t, "selftest", "--lang", "python", "--only", "good-port")
+	if status != 1 || !strings.Contains(out, "harness is missing") || !strings.Contains(out, "Selftest failed.") {
+		t.Errorf("status %d:\n%s", status, out)
+	}
+	var report struct {
+		Schema string `json:"schema"`
+		Passed bool   `json:"passed"`
+		Rows   []struct{ ID, Status string }
+	}
+	out, _, _ = run(t, "selftest", "--lang", "python", "--only", "hard-coded-table", "--json")
+	if err := json.Unmarshal([]byte(out), &report); err != nil || report.Schema != "go-anything/selftest@1" || !report.Passed || len(report.Rows) != 1 {
+		t.Errorf("%v %+v\n%s", err, report, out)
+	}
+	if _, stderr, status := run(t, "selftest", "--only", "no-such-bug"); status == 0 || !strings.Contains(stderr, "no planted bug named `no-such-bug`") {
+		t.Errorf("%d %q", status, stderr)
+	}
+}

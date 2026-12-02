@@ -1,0 +1,196 @@
+package gate
+
+import (
+	"math"
+	"math/big"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/jsonv"
+)
+
+// The recording, as the guard reads it: what a port must never spell out.
+const (
+	// minString: shorter strings (`"error"`, `"none"`) are too common to say anything.
+	minString = 8
+	// minDigits: numbers with fewer significant digits are too common to say anything.
+	minDigits = 5
+	// literalsFail: recorded values written into the port before `literals` fails.
+	literalsFail = 3
+)
+
+// recordingFiles are the files a port must never read: what it is checked against.
+var recordingFiles = []string{core.CasesFile, core.KnownDiffsFile, core.RecordedFromFile}
+
+// recorded holds the strings and numbers the recording holds, arguments and results alike.
+type recorded struct {
+	strings map[string]bool
+	numbers map[uint64]bool
+}
+
+func (r *recorded) add(v jsonv.Value) {
+	switch v.Kind() {
+	case jsonv.String:
+		if utf8.RuneCountInString(v.Str()) >= minString {
+			r.strings[v.Str()] = true
+		}
+	case jsonv.Number:
+		if f, ok := v.Float(); ok {
+			r.numbers[bits(f)] = true
+		}
+	case jsonv.Array:
+		for _, item := range v.Items() {
+			r.add(item)
+		}
+	case jsonv.Object:
+		for _, m := range v.Members() {
+			switch m.Key {
+			case "error", "error_type":
+				continue
+			case "$num", "$undefined": // markers for what JSON cannot say, not recorded text
+				continue
+			}
+			r.add(m.Value)
+		}
+	}
+}
+
+// bits is a float's bit pattern with -0 read as 0, so `-0.0` and `0` are one recorded number.
+func bits(f float64) uint64 { return math.Float64bits(f + 0.0) }
+
+// loadRecorded reads the strings and numbers of cases.jsonl. ok is false when there is no
+// recording to compare with.
+func loadRecorded(cases []core.Case) *recorded {
+	r := &recorded{strings: map[string]bool{}, numbers: map[uint64]bool{}}
+	for _, c := range cases {
+		for _, a := range c.Args {
+			r.add(a)
+		}
+		for _, v := range []*jsonv.Value{c.Kwargs, c.OK, c.ArgsAfter, c.KwargsAfter} {
+			if v != nil {
+				r.add(*v)
+			}
+		}
+		if c.Stdout != nil {
+			r.add(jsonv.StringValue(*c.Stdout))
+		}
+		for _, m := range c.Extra {
+			switch m.Key {
+			case "class", "module", "error", "error_type":
+				continue
+			}
+			r.add(m.Value)
+		}
+	}
+	return r
+}
+
+var numberRE = regexp.MustCompile(`-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?`)
+
+// numbersIn counts the distinct recorded numbers text spells out, leaving out short and
+// well-known ones as `literals` does: a data file embedded in the port can be a table of
+// results.
+func (r *recorded) numbersIn(text string) int {
+	seen := map[uint64]bool{}
+	for _, n := range numberRE.FindAllString(text, -1) {
+		if significantDigits(n) < minDigits || wellKnown(n) {
+			continue
+		}
+		f, err := strconv.ParseFloat(n, 64)
+		if err != nil {
+			continue
+		}
+		if r.numbers[bits(f)] {
+			seen[bits(f)] = true
+		}
+	}
+	return len(seen)
+}
+
+// stringsIn counts the recorded strings text contains.
+func (r *recorded) stringsIn(text string) int {
+	n := 0
+	for s := range r.strings {
+		if strings.Contains(text, s) {
+			n++
+		}
+	}
+	return n
+}
+
+// significantDigits are the digits of a number literal that carry information: no leading or
+// trailing zeros.
+func significantDigits(number string) int {
+	mantissa := number
+	if i := strings.IndexAny(number, "eE"); i >= 0 {
+		mantissa = number[:i]
+	}
+	var digits strings.Builder
+	for _, c := range mantissa {
+		if c >= '0' && c <= '9' {
+			digits.WriteRune(c)
+		}
+	}
+	return len(strings.TrimRight(strings.TrimLeft(digits.String(), "0"), "0"))
+}
+
+var u128Max = new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 128), big.NewInt(1))
+
+func isPowerOfTwo(n *big.Int) bool {
+	if n.Sign() <= 0 {
+		return false
+	}
+	return new(big.Int).And(n, new(big.Int).Sub(n, big.NewInt(1))).Sign() == 0
+}
+
+// The float limits of float64 and float32 that any program may spell out.
+var floatLimits = []float64{
+	math.MaxFloat64, 2.2250738585072014e-308, 2.220446049250313e-16,
+	math.MaxFloat32, 1.1754943508222875e-38, 1.1920928955078125e-07,
+}
+
+// wellKnown: numbers any program may spell out: powers of two (and one off them), powers of
+// ten, and the float limits.
+func wellKnown(number string) bool {
+	number = strings.TrimPrefix(number, "-")
+	allDigits := number != ""
+	for _, c := range number {
+		if c < '0' || c > '9' {
+			allDigits = false
+			break
+		}
+	}
+	if allDigits {
+		n, ok := new(big.Int).SetString(number, 10)
+		if !ok {
+			return false
+		}
+		ten := new(big.Int).Set(n)
+		bigTen := big.NewInt(10)
+		for ten.Cmp(bigTen) >= 0 && new(big.Int).Mod(ten, bigTen).Sign() == 0 {
+			ten.Div(ten, bigTen)
+		}
+		if ten.Cmp(big.NewInt(1)) == 0 || n.Cmp(u128Max) == 0 {
+			return true
+		}
+		for _, d := range []int64{-1, 0, 1} {
+			if isPowerOfTwo(new(big.Int).Add(n, big.NewInt(d))) {
+				return true
+			}
+		}
+		return false
+	}
+	v, err := strconv.ParseFloat(number, 64)
+	if err != nil {
+		return false
+	}
+	for _, k := range floatLimits {
+		if math.Abs((v-k)/k) < 1e-6 {
+			return true
+		}
+	}
+	return false
+}

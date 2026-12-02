@@ -1,0 +1,9 @@
+{"fn":"shout","args":["hello"],"ok":"hello!","post":true}
+{"fn":"shout","args":["hello there"],"ok":"hello there!","post":true}
+{"fn":"shout","args":[""],"error":"ValueError: text must not be empty","post":true}
+{"fn":"grade","args":[95],"ok":"excellent result","post":true}
+{"fn":"grade","args":[75],"ok":"passing result","post":true}
+{"fn":"grade","args":[10],"ok":"failing result","post":true}
+{"fn":"grade","args":[-1],"error":"ValueError: score must not be negative","post":true}
+{"fn":"half","args":[5],"ok":2.5,"post":true}
+{"fn":"half","args":[1234.5],"ok":617.25,"post":true}
