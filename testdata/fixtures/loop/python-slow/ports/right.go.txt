@@ -1,0 +1,11 @@
+// Package port is the Go port of `calc.py` (Python).
+package port
+
+// Score is the port of `score` (calc.py:4).
+func Score(s string) (int64, error) {
+	var total int64
+	for _, ch := range s {
+		total += int64(ch % 7)
+	}
+	return total, nil
+}
