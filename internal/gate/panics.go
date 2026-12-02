@@ -64,7 +64,7 @@ func collectFuncs(files []*goFile) []*funcInfo {
 // by name, as the reference links them: a method and a function of one name are one node, which
 // errs towards reporting. A site is excused by a comment with a reason on its line or in the
 // comment lines directly above; text in a string and test files change nothing.
-func panicSites(files []*goFile, failing map[string]bool, ct *callTypes) (sites []failSite, excused, bare int) {
+func panicSites(files []*goFile, failing map[string]bool, dr *drops) (sites []failSite, excused, bare int) {
 	funcs := collectFuncs(files)
 	calls := map[string]map[string]bool{}
 	for _, f := range funcs {
@@ -113,33 +113,15 @@ func panicSites(files []*goFile, failing map[string]bool, ct *callTypes) (sites 
 			}
 			sites = append(sites, failSite{f.Rel, line, what, fi.name, from})
 		}
-		returnsErr := func(call *ast.CallExpr) bool {
-			key := callKey(f, call.Pos())
-			if ct != nil && ct.known[key] {
-				return ct.returnsError[key] && !ct.neverFails[key]
-			}
-			return true // not resolved: a dropped result of a call is read as a dropped error
-		}
 		ast.Inspect(fi.decl.Body, func(n ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.CallExpr:
 				if id, ok := x.Fun.(*ast.Ident); ok && id.Name == "panic" {
 					report(x, "panic(")
 				}
-			case *ast.AssignStmt:
-				if len(x.Rhs) == 1 {
-					if call, ok := x.Rhs[0].(*ast.CallExpr); ok && lastIsBlank(x.Lhs) && returnsErr(call) {
-						if allBlank(x.Lhs) {
-							report(x, "`_ =` drops a result")
-						} else {
-							report(x, "`, _ :=` drops an error")
-						}
-					}
-				}
-			case *ast.ExprStmt:
-				// An error nobody looks at: only the type checker can tell a call that returns one.
-				if call, ok := x.X.(*ast.CallExpr); ok && ct != nil && ct.known[callKey(f, call.Pos())] && ct.returnsError[callKey(f, call.Pos())] && !ct.neverFails[callKey(f, call.Pos())] {
-					report(x, "an unchecked error")
+			case *ast.AssignStmt, *ast.ExprStmt:
+				if what, ok := dr.at[stmtKey(f.Rel, f.Fset, x.Pos())]; ok {
+					report(x, what)
 				}
 			case *ast.DeferStmt, *ast.GoStmt:
 				// `defer f.Close()` is the one dropped error Go code makes everywhere; not read.
@@ -176,9 +158,14 @@ func allBlank(lhs []ast.Expr) bool {
 // no error dropped (`_ =`, `x, _ :=`, a call whose error nobody looks at), in any function a
 // failing export reaches, unless a `// INFALLIBLE: <why>` comment says the original also treats
 // that state as impossible.
-func panicsCheck(files []*goFile, failing map[string]bool) Check {
-	ct := typeCalls(production(files))
-	bad, excused, bare := panicSites(production(files), failing, ct)
+func panicsCheck(moduleDir string, files []*goFile, failing map[string]bool) Check {
+	dr := typeDrops(moduleDir, files)
+	if dr.problem != "" {
+		return Check{Name: "panics", Status: Fail,
+			Detail: "what the port drops could not be told, so the check cannot say it drops no error: " + dr.problem,
+			Fix:    "make the port type-check (`go build ./...` in the module), then run gate again"}
+	}
+	bad, excused, bare := panicSites(production(files), failing, dr)
 	marks := ""
 	switch {
 	case excused > 0 && bare == 0:
@@ -187,9 +174,6 @@ func panicsCheck(files []*goFile, failing map[string]bool) Check {
 		marks = fmt.Sprintf(" (%d excused by `// INFALLIBLE:`; %d such comments give no reason and excuse nothing)", excused, bare)
 	}
 	typed := ""
-	if ct.problem != "" {
-		typed = "; " + ct.problem + ", so unchecked calls were not looked for"
-	}
 	if len(bad) == 0 {
 		return pass("panics", "no panic and no dropped error where the original returns an error"+marks+typed)
 	}

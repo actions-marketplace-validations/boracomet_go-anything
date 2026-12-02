@@ -1,0 +1,6 @@
+[[size]]
+adr = "ADR-001"
+date = "2026-12-02"
+reason = "Python's str.split, splitlines, isidentifier, repr, full case mappings, unbounded ints and float formatting have no Go standard library counterpart; the port carries them"
+unit = "textkit.py"
+max = 7

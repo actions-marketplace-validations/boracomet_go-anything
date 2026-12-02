@@ -294,7 +294,7 @@ func TestTheGeneratedFilesAreNotThePortsToAuditButAChangedOneIs(t *testing.T) {
 		}
 	}
 	m.Exports = m.Exports[:0]
-	if c := sizeCheck(files, m, []string{filepath.Join(mod, "..", "..", "textkit.py")}, nil); !strings.Contains(c.Detail, "23 lines of Go") {
+	if c := sizeCheck(files, m, []string{filepath.Join(mod, "..", "..", "textkit.py")}, nil, filepath.Join(mod, "..", ".."), new([]string)); !strings.Contains(c.Detail, "23 lines of Go") {
 		t.Errorf("the generated runtime counted as the port's size: %s", c.Detail)
 	}
 	// Hiding code in a generated file: it no longer is one.
@@ -374,7 +374,7 @@ func panicsOf(t *testing.T, mod string, failing ...string) Check {
 	for _, f := range failing {
 		set[f] = true
 	}
-	return panicsCheck(loadFiles(t, mod), set)
+	return panicsCheck(mod, loadFiles(t, mod), set)
 }
 
 func TestPanicsInAHelperAFailingExportCallsAreFoundAndSayWhoCallsIt(t *testing.T) {
@@ -464,7 +464,7 @@ func Shout2(s string) (string, error) {
 	if c.Status != Fail {
 		t.Fatalf("%+v", c)
 	}
-	for _, want := range []string{"drops an error"[:0] + "`, _ :=` drops an error", "`_ =` drops a result", "an unchecked error"} {
+	for _, want := range []string{"drops an error"[:0] + "`, _ :=` drops an error", "`_ =` drops an error", "an unchecked error"} {
 		if !strings.Contains(c.Detail, want) {
 			t.Errorf("not found: %s\n%s", want, c.Detail)
 		}
@@ -625,7 +625,7 @@ func TestSizeSaysOneLineForASingularSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := sizeCheck(loadFiles(t, mod), m, src, nil)
+	c := sizeCheck(loadFiles(t, mod), m, src, nil, repo, new([]string))
 	if !strings.Contains(c.Detail, "of Go for 1 line of Python") {
 		t.Errorf("%+v", c)
 	}
@@ -819,3 +819,45 @@ func TestHeldOutLeavesParametersOfUnmodelledTypesAsRecordedAndDrawsNoFreshCallsF
 }
 
 func mustString(s string) jsonv.Value { return jsonv.StringValue(s) }
+
+// Judged by syntax alone `v, _ := x` drops "something"; only types tell a comma-ok form, which
+// drops a bool, from a dropped error.
+func TestOnlyADroppedValueOfTypeErrorIsADroppedError(t *testing.T) {
+	_, mod := newPort(t)
+	put := func(body string) Check {
+		t.Helper()
+		writeFile(t, filepath.Join(mod, "port", "d.go"), "package port\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n\t\"strings\"\n)\n\nvar _ = fmt.Sprint\nvar _ = strings.ToUpper\nvar _ = os.Args\nvar _ = strconv.Itoa\n\ntype value struct{ b bool }\n\nfunc (v value) AsBool() (bool, bool) { return v.b, true }\n\nfunc Shout2(s string, m map[string]int, x any, v value) (string, error) {\n"+body+"\n\treturn s, nil\n}\n")
+		return panicsOf(t, mod, "Shout2")
+	}
+	for name, body := range map[string]string{
+		"a comma-ok map lookup":      "\tn, _ := m[s]\n\t_ = n",
+		"a comma-ok type assertion":  "\tstr, _ := x.(string)\n\t_ = str",
+		"an accessor of (bool,bool)": "\tb, _ := v.AsBool()\n\t_ = b",
+		"a blank for an int":         "\t_ = len(s)",
+		"Fprintf into a Builder":     "\tvar sb strings.Builder\n\tfmt.Fprintf(&sb, \"%d\", 1)",
+	} {
+		if c := put(body); c.Status != Pass {
+			t.Errorf("%s was read as a dropped error: %s", name, c.Detail)
+		}
+	}
+	for name, body := range map[string]string{
+		"strconv.Atoi dropped": "\tn, _ := strconv.Atoi(s)\n\t_ = n",
+		"a Close result":       "\tf, _ := os.Open(s)\n\t_ = f.Close()",
+		"a bare Close":         "\tf, err := os.Open(s)\n\tif err != nil {\n\t\treturn \"\", err\n\t}\n\tf.Close()",
+		"an error variable":    "\t_, err := strconv.Atoi(s)\n\t_ = err",
+	} {
+		if c := put(body); c.Status != Fail || !strings.Contains(c.Detail, "drops an error") && !strings.Contains(c.Detail, "an unchecked error") {
+			t.Errorf("%s was not found: %+v", name, c)
+		}
+	}
+}
+
+// If the port cannot be type-checked the check fails and says so: it never falls back to passing.
+func TestPanicsFailsClosedWhenThePortDoesNotTypeCheck(t *testing.T) {
+	_, mod := newPort(t)
+	writeFile(t, filepath.Join(mod, "port", "bad.go"), "package port\n\nfunc Shout2() (string, error) { return undefinedName, nil }\n")
+	c := panicsOf(t, mod, "Shout2")
+	if c.Status != Fail || !strings.Contains(c.Detail, "could not be told") || !strings.Contains(c.Detail, "undefinedName") {
+		t.Errorf("%+v", c)
+	}
+}

@@ -29,7 +29,7 @@ The full plan, with the reference modules each milestone ports, is in [PLAN.md](
 | `build <module>` | Works. Builds the C shared library into `build/`. |
 | `record <module>` | Works for Python and TS/JS functions. Runs the original on generated inputs, the semantic traps and `--inputs`, and writes `cases.jsonl` with the arguments after the call and what was printed. |
 | `diff <module>` | Works for Python and TS/JS functions. Replays every recorded case through the wrapper and reports where each first differs; exits 1 when any case differs. |
-| `gate <module>` | Works against the real bridge and harness for Python and TS/JS. Runs gofmt, go vet, staticcheck (when installed), go test, the unsafe audit, nothing unported, size, the cheat guard (`literals`), `runtime`, `spawns`, the tests baseline, a recorded failing case per error path, no panic or dropped error where the original returns an error, build, API, behavior, held-out inputs, the recording checks (stale, altered, missing `recorded-from.json`, shrunk, dropped) and accepted diffs. What `bridge` generates (`main.go`, `wire.go`, `goany/goany.go`) is left out of the checks about the port's own code, and a changed copy of it fails `generated`. A missing go.sum and govulncheck findings only warn. |
+| `gate <module>` | Works against the real bridge and harness for Python and TS/JS. Runs gofmt, go vet, staticcheck (when installed), go test, the unsafe audit, nothing unported, size, the cheat guard (`literals`), `runtime`, `spawns`, the tests baseline, a recorded failing case per error path, no panic or dropped error where the original returns an error, build, API, behavior, held-out inputs, the recording checks (stale, altered, missing `recorded-from.json`, shrunk, dropped) and accepted diffs. What `bridge` generates (`main.go`, `wire.go`, `goany/goany.go`) is left out of the checks about the port's own code, and a changed copy of it fails `generated`. `panics` type-checks the port (go/packages) and reports a dropped value only when it has type `error`: a comma-ok form or `b, _ := v.AsBool()` is not one; if the port does not type-check the check fails. `size` allows one unit a larger port by decision: an ADR in `go/DECISIONS.md` that names the unit, and a `[[size]]` entry in `go/obligations-decisions.toml` (same format as rust-anything's, read strictly); gate prints the ADR and its reason in the check and in a note. A missing go.sum and govulncheck findings only warn. |
 | `selftest` | Works. Bridges a built-in original (Python, TS/JS) with the language plugin and `bridge.Scaffold`, records it with the real `record`, plants the reference's 17 bugs and runs each through the real build, `diff` and `gate`. A language whose toolchain is missing is listed as not run. |
 | `log <repo>` | Works. Reads `go/audit.jsonl`, with `--json`; every `gate` appends a line. |
 | `internal/core`, `internal/jsonv` | Skeleton (M0). Contracts and the case format. Their tests run under `go test ./...`. |
@@ -82,6 +82,10 @@ On 2026-12-02, on the same machine, with the four M1 areas merged:
 - The harness tests (`go test ./internal/harness`) bridge, record, port, build and diff a Python
   and a TS/JS fixture: a correct port matches every case, and each planted wrong port is refused.
 
+On 2026-12-02, after the `panics` and `size` changes: `go run ./cmd/go-anything gate go/textkit-go`
+in `demo/py-textkit` passed every check and exited 0 (size 405 lines for 62, 6.5x, allowed up to 7x by
+ADR-001); `go test -count=1 ./...` passed in every package; `selftest` exited 0.
+
 Not checked yet: the CI workflow in `.github/workflows/ci.yml` has been written but has not run on
 GitHub. Nothing in this file has been checked on Linux.
 
@@ -95,8 +99,9 @@ What the M1 areas leave out, with the reference module each comes from:
   `--sandbox` (`process`), Android (`android*`) and the wasm bridge.
 - `selftest`: one planted bug is not caught in either language, a port that prints extra output
   (`prints-extra-output`). `selftest` lists it as a known gap and still exits 0.
-- `gate`, `selftest`, `audit`: ported, see above. Not in them yet: `--accept-dropped`, size decisions
-  with ADRs, the `coverage` check, `batch_check`, anything about classes, the import closure in the
+- `gate`, `selftest`, `audit`: ported, see above. Not in them yet: `--accept-dropped`, the `[[waive]]`
+  and `[[attest]]` tables of the decisions file (only the entries' ADR, date and reason are checked),
+  the `coverage` check, `batch_check`, anything about classes, the import closure in the
   recording's fingerprint (`recording.Fingerprint` does not follow it yet), and the `--node-arg` flag.
 - `doctor` and `rules`: ported, see above. The reference's agent setup and MCP checks in `doctor`
   wait for M3.

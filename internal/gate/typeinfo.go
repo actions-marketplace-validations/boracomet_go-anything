@@ -3,112 +3,30 @@ package gate
 import (
 	"fmt"
 	"go/ast"
-	"go/importer"
-	"go/parser"
 	"go/token"
 	"go/types"
+	"os"
 	"path/filepath"
-	"sync"
+	"sort"
+	"strings"
+
+	"golang.org/x/tools/go/packages"
 )
 
-// The standard library is type-checked from source, once per process: parsing `fmt` and what it
-// imports takes a second, and every gate in one process asks for it.
-var (
-	srcMu       sync.Mutex
-	srcFset     = token.NewFileSet()
-	srcImporter = importer.ForCompiler(srcFset, "source", nil)
-)
-
-// callTypes says, for every call of the port's code, whether its results end in an `error`.
-// `known` holds the calls the type checker could say something about; a call outside it is
-// judged by its syntax alone. Keys are `file:line:column`.
-type callTypes struct {
-	returnsError map[string]bool
-	// neverFails holds the calls whose error is documented as always nil: fmt.Println, a write to
-	// a strings.Builder or bytes.Buffer. They are not unchecked errors.
-	neverFails map[string]bool
-	known      map[string]bool
-	// problem is why the types could not be read at all, when they could not.
+// drops is what the type checker found out about the values the port's code throws away: every
+// place a value of type `error` is dropped, by the position of the statement. `problem` is why the
+// types could not be read, when they could not: the `panics` check then fails and says so, it never
+// falls back to judging by syntax (the comma-ok forms `v, ok := m[k]` and `b, _ := x.AsBool()` drop
+// no error at all, and only types can tell them from `n, _ := strconv.Atoi(s)`).
+type drops struct {
+	// at maps `file:line:column` of a statement to what it drops.
+	at      map[string]string
 	problem string
 }
 
-func callKey(f *goFile, pos token.Pos) string {
-	p := f.Fset.Position(pos)
-	return fmt.Sprintf("%s:%d:%d", f.Rel, p.Line, p.Column)
-}
-
-// typeCalls type-checks each folder of the port's files as a package and records which calls
-// return an error. Type errors (a missing dependency, say) do not stop it: whatever was
-// resolved is used.
-func typeCalls(files []*goFile) *callTypes {
-	srcMu.Lock()
-	defer srcMu.Unlock()
-	ct := &callTypes{returnsError: map[string]bool{}, neverFails: map[string]bool{}, known: map[string]bool{}}
-	byDir := map[string][]*goFile{}
-	var dirs []string
-	for _, f := range files {
-		if f.Test || f.AST == nil {
-			continue
-		}
-		d := filepath.Dir(f.Path)
-		if _, ok := byDir[d]; !ok {
-			dirs = append(dirs, d)
-		}
-		byDir[d] = append(byDir[d], f)
-	}
-	errType := types.Universe.Lookup("error").Type()
-	for _, dir := range dirs {
-		var parsed []*ast.File
-		byParsed := map[*ast.File]*goFile{}
-		for _, f := range byDir[dir] {
-			pf, err := parser.ParseFile(srcFset, f.Path, f.Src, parser.SkipObjectResolution)
-			if err != nil || pf == nil {
-				continue
-			}
-			parsed = append(parsed, pf)
-			byParsed[pf] = f
-		}
-		if len(parsed) == 0 {
-			continue
-		}
-		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Uses: map[*ast.Ident]types.Object{}}
-		conf := types.Config{Importer: srcImporter, Error: func(error) {}, FakeImportC: true}
-		_, _ = conf.Check(parsed[0].Name.Name, srcFset, parsed, info)
-		for pf, gf := range byParsed {
-			ast.Inspect(pf, func(n ast.Node) bool {
-				call, ok := n.(*ast.CallExpr)
-				if !ok {
-					return true
-				}
-				tv, ok := info.Types[call]
-				if !ok || tv.IsType() || tv.Type == nil {
-					return true
-				}
-				// The key uses the original parse's positions: same source, same line and column.
-				p := srcFset.Position(call.Pos())
-				key := fmt.Sprintf("%s:%d:%d", gf.Rel, p.Line, p.Column)
-				ct.known[key] = true
-				last := tv.Type
-				if tup, ok := tv.Type.(*types.Tuple); ok {
-					if tup.Len() == 0 {
-						return true
-					}
-					last = tup.At(tup.Len() - 1).Type()
-				}
-				if types.Identical(last, errType) {
-					ct.returnsError[key] = true
-					if fn := calledFunc(info, call); fn != nil && neverFailing[fn.FullName()] {
-						ct.neverFails[key] = true
-					}
-				}
-				return true
-			})
-		}
-	}
-	if len(ct.known) == 0 && len(dirs) > 0 {
-		ct.problem = "the port's types could not be resolved"
-	}
-	return ct
+func stmtKey(rel string, fset *token.FileSet, pos token.Pos) string {
+	p := fset.Position(pos)
+	return fmt.Sprintf("%s:%d:%d", rel, p.Line, p.Column)
 }
 
 // neverFailing are the functions whose error result is always nil, so that checking it is noise:
@@ -118,6 +36,143 @@ var neverFailing = map[string]bool{
 	"(*strings.Builder).Write": true, "(*strings.Builder).WriteByte": true, "(*strings.Builder).WriteRune": true, "(*strings.Builder).WriteString": true,
 	"(*bytes.Buffer).Write": true, "(*bytes.Buffer).WriteByte": true, "(*bytes.Buffer).WriteRune": true, "(*bytes.Buffer).WriteString": true,
 	"(hash.Hash).Write": true,
+}
+
+// typeDrops loads the packages the production files belong to with go/packages (the module is
+// built by `go list`, so module-local imports such as the generated runtime resolve) and walks
+// their syntax with the type checker's answers.
+func typeDrops(moduleDir string, files []*goFile) *drops {
+	d := &drops{at: map[string]string{}}
+	byPath := map[string]*goFile{}
+	dirs := map[string]bool{}
+	for _, f := range files {
+		if f.Test || f.Generated || f.AST == nil {
+			continue
+		}
+		byPath[f.Path] = f
+		dirs[filepath.Dir(f.Path)] = true
+	}
+	if len(dirs) == 0 {
+		return d
+	}
+	var patterns []string
+	for dir := range dirs {
+		rel, err := filepath.Rel(moduleDir, dir)
+		if err != nil {
+			d.problem = err.Error()
+			return d
+		}
+		patterns = append(patterns, "./"+filepath.ToSlash(rel))
+	}
+	sort.Strings(patterns)
+	cfg := &packages.Config{
+		Mode: packages.NeedName | packages.NeedFiles | packages.NeedCompiledGoFiles | packages.NeedImports |
+			packages.NeedDeps | packages.NeedTypes | packages.NeedSyntax | packages.NeedTypesInfo | packages.NeedTypesSizes,
+		Dir: moduleDir,
+		Env: append(osEnviron(), "GOWORK=off", "GOFLAGS=-mod=mod"),
+	}
+	pkgs, err := packages.Load(cfg, patterns...)
+	if err != nil {
+		d.problem = "go/packages could not load the port: " + err.Error()
+		return d
+	}
+	var errs []string
+	for _, p := range pkgs {
+		for _, e := range p.Errors {
+			errs = append(errs, e.Error())
+		}
+	}
+	if len(errs) > 0 {
+		sort.Strings(errs)
+		if len(errs) > 5 {
+			errs = append(errs[:5], fmt.Sprintf("%d more", len(errs)-5))
+		}
+		d.problem = "the port does not type-check, so what it drops cannot be told: " + strings.Join(errs, "; ")
+		return d
+	}
+	errType := types.Universe.Lookup("error").Type().Underlying().(*types.Interface)
+	isError := func(t types.Type) bool {
+		if t == nil {
+			return false
+		}
+		if _, ok := t.Underlying().(*types.Tuple); ok {
+			return false
+		}
+		return types.Implements(t, errType)
+	}
+	for _, p := range pkgs {
+		for i, sf := range p.Syntax {
+			name := p.CompiledGoFiles[i]
+			if i < len(p.GoFiles) {
+				name = p.GoFiles[i]
+			}
+			f := byPath[name]
+			if f == nil {
+				// A file go list named that the walk did not (cgo output, say): not the port's text.
+				continue
+			}
+			info := p.TypesInfo
+			ast.Inspect(sf, func(n ast.Node) bool {
+				switch x := n.(type) {
+				case *ast.AssignStmt:
+					for i, lhs := range x.Lhs {
+						if !isBlank(lhs) {
+							continue
+						}
+						t := assignedType(info, x, i)
+						if isError(t) {
+							what := "`_ =` drops an error"
+							if len(x.Lhs) > 1 {
+								what = "`, _ :=` drops an error"
+							}
+							d.at[stmtKey(f.Rel, p.Fset, x.Pos())] = what
+						}
+					}
+				case *ast.ExprStmt:
+					call, ok := x.X.(*ast.CallExpr)
+					if !ok {
+						return true
+					}
+					tv, ok := info.Types[call]
+					if !ok || tv.IsType() || tv.Type == nil {
+						return true
+					}
+					returnsErr := false
+					if tup, ok := tv.Type.(*types.Tuple); ok {
+						for j := 0; j < tup.Len(); j++ {
+							returnsErr = returnsErr || isError(tup.At(j).Type())
+						}
+					} else {
+						returnsErr = isError(tv.Type)
+					}
+					if returnsErr && !neverFails(info, call) {
+						d.at[stmtKey(f.Rel, p.Fset, x.Pos())] = "an unchecked error"
+					}
+				}
+				return true
+			})
+		}
+	}
+	return d
+}
+
+// assignedType is the type of the value the i-th left-hand side receives.
+func assignedType(info *types.Info, as *ast.AssignStmt, i int) types.Type {
+	if len(as.Rhs) == len(as.Lhs) {
+		return info.TypeOf(as.Rhs[i])
+	}
+	if len(as.Rhs) != 1 {
+		return nil
+	}
+	t := info.TypeOf(as.Rhs[0])
+	if tup, ok := t.(*types.Tuple); ok {
+		if i < tup.Len() {
+			return tup.At(i).Type()
+		}
+		return nil
+	}
+	// A comma-ok form (map index, type assertion, channel receive): the second value is a bool.
+	return types.Typ[types.Bool]
 }
 
 // calledFunc is the function a call names, when it names one.
@@ -133,4 +188,29 @@ func calledFunc(info *types.Info, call *ast.CallExpr) *types.Func {
 	}
 	fn, _ := info.Uses[id].(*types.Func)
 	return fn
+}
+
+func osEnviron() []string { return os.Environ() }
+
+// neverFails: the call is one errcheck leaves out because its error is always nil: fmt.Print*, a
+// write to a strings.Builder or bytes.Buffer, and fmt.Fprint* into one of those.
+func neverFails(info *types.Info, call *ast.CallExpr) bool {
+	fn := calledFunc(info, call)
+	if fn == nil {
+		return false
+	}
+	name := fn.FullName()
+	if neverFailing[name] {
+		return true
+	}
+	switch name {
+	case "fmt.Fprint", "fmt.Fprintf", "fmt.Fprintln":
+		if len(call.Args) > 0 {
+			switch info.TypeOf(call.Args[0]).String() {
+			case "*strings.Builder", "*bytes.Buffer":
+				return true
+			}
+		}
+	}
+	return false
 }
