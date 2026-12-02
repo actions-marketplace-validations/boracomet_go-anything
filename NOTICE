@@ -7,3 +7,7 @@ formats, checks and much of its documentation's substance come from that project
 
 go-anything is a separate project. It is not affiliated with, sponsored by or endorsed by
 rust-anything or its author.
+
+The mascot, Gondalf the Gopher (docs/assets/gondalf.png), is based on the Go gopher, designed by
+Renee French and licensed under the Creative Commons Attribution 4.0 license
+(https://go.dev/blog/gopher).
