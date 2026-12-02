@@ -1,0 +1,11 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.boracomet/go-anything",
+  "title": "go-anything",
+  "description": "Rewrite an app in Go one piece at a time, checked against the original's recorded behavior.",
+  "repository": {
+    "url": "https://github.com/boracomet/go-anything",
+    "source": "github"
+  },
+  "version": "0.0.0-dev"
+}

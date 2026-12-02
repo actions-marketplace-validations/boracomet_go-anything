@@ -1,0 +1,96 @@
+package mcp
+
+import (
+	"os"
+	"runtime"
+	"strings"
+
+	"github.com/boracomet/go-anything/internal/core"
+)
+
+// failureKind is one kind of tool failure: a stable code, whether the same call may succeed
+// when retried, and the next step, where {path} is the call's module, repo or root.
+type failureKind struct {
+	code      string
+	retryable bool
+	matches   func(text string) bool
+	next      string
+}
+
+// failures are checked in order; the first match wins, `failed` otherwise.
+var failures = []failureKind{
+	// An argument of the wrong type: checked first, since the value it quotes may contain text
+	// another rule matches, such as "still running after".
+	{"invalid_arguments", false, func(t string) bool {
+		return strings.HasPrefix(t, "`") && strings.Contains(t, "` must be ") && !strings.Contains(t, "\n")
+	}, ""},
+	{"invalid_arguments", false, func(t string) bool {
+		return strings.HasPrefix(t, "`") && strings.Contains(t, "` is not an argument of `") && !strings.Contains(t, "\n")
+	}, ""},
+	{"invalid_arguments", false, func(t string) bool {
+		return strings.HasPrefix(t, "`arguments` must be ") && !strings.Contains(t, "\n")
+	}, ""},
+	{"timed_out", true, func(t string) bool { return strings.Contains(t, "still running after") },
+		"retry; if it times out again, restart the MCP server with " + EnvCommandTimeout + " set higher"},
+	{"no_recording", false, func(t string) bool {
+		return strings.Contains(t, "no recorded cases") || strings.Contains(t, "holds no recorded case")
+	}, core.Name + " record {path}"},
+	{"stale_recording", false, func(t string) bool { return strings.Contains(t, "changed since it was recorded") },
+		core.Name + " record {path}"},
+	{"missing_tool", false, func(t string) bool {
+		return strings.Contains(t, "not found") && strings.Contains(t, "`"+core.Name+" doctor`")
+	}, core.Name + " doctor"},
+	{"build_failed", false, func(t string) bool {
+		return strings.Contains(t, "go build") && strings.Contains(t, "failed")
+	}, "fix the compiler errors in the message, then " + core.Name + " build {path}"},
+	{"invalid_arguments", false, func(t string) bool {
+		return strings.HasPrefix(t, "missing `") && !strings.Contains(t, "\n") && !strings.Contains(t, ": ")
+	}, ""},
+	{"unknown_tool", false, func(t string) bool { return strings.HasPrefix(t, "unknown tool `") },
+		"call tools/list for the tool names"},
+}
+
+// failure is the structuredContent of a failed tool call: a code to branch on, the message,
+// whether the same call may succeed when retried, and the next step.
+func failure(text string, args map[string]any) map[string]any {
+	out := map[string]any{"code": "failed", "message": text, "retryable": false, "next": nil}
+	for _, k := range failures {
+		if !k.matches(text) {
+			continue
+		}
+		out["code"], out["retryable"] = k.code, k.retryable
+		if k.next != "" {
+			out["next"] = strings.ReplaceAll(k.next, "{path}", failurePath(args))
+		}
+		break
+	}
+	return out
+}
+
+// failurePath is the call's module, repo or root as a person would type it after a command.
+func failurePath(args map[string]any) string {
+	for _, key := range []string{"module", "repo", "root"} {
+		if p, ok := args[key].(string); ok {
+			return cliPath(p)
+		}
+	}
+	return "<module>"
+}
+
+// cliPath is a path as a person types it in a shell: bare when it is plain, quoted when it is
+// not. On Windows outside a Unix-like shell the quote is a double quote.
+func cliPath(path string) string {
+	plain := path != ""
+	for _, r := range path {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("_./:@%+=,-", r)) {
+			plain = false
+		}
+	}
+	if plain {
+		return path
+	}
+	if runtime.GOOS == "windows" && os.Getenv("MSYSTEM") == "" {
+		return `"` + path + `"`
+	}
+	return "'" + strings.ReplaceAll(path, "'", `'\''`) + "'"
+}

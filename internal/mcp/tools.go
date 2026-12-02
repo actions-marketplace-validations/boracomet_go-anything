@@ -1,0 +1,528 @@
+package mcp
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/spec"
+)
+
+// maxOutput caps what one tool call keeps of a command's output.
+const maxOutput = 64 << 20
+
+// offered is the tools of package spec whose command exists in this build.
+func (s *Server) offered() []spec.Tool {
+	var tools []spec.Tool
+	for _, t := range spec.Tools() {
+		if s.cfg.HasCommand == nil || s.cfg.HasCommand(t.Command) {
+			tools = append(tools, t)
+		}
+	}
+	return tools
+}
+
+func (s *Server) tool(name string) (spec.Tool, bool) {
+	for _, t := range s.offered() {
+		if t.Name == name {
+			return t, true
+		}
+	}
+	return spec.Tool{}, false
+}
+
+// field is one member of a JSON object whose order matters to the reader.
+type field struct {
+	Key   string
+	Value any
+}
+
+// object is a JSON object that keeps the order its fields were written in: an agent reads a
+// schema top to bottom, and the arguments come out in the order the command takes them.
+type object []field
+
+func (o object) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	buf.WriteByte('{')
+	for i, f := range o {
+		if i > 0 {
+			buf.WriteByte(',')
+		}
+		key, err := json.Marshal(f.Key)
+		if err != nil {
+			return nil, err
+		}
+		buf.Write(key)
+		buf.WriteByte(':')
+		value, err := json.Marshal(f.Value)
+		if err != nil {
+			return nil, err
+		}
+		buf.Write(value)
+	}
+	buf.WriteByte('}')
+	return buf.Bytes(), nil
+}
+
+// tools is the `tools/list` result: every offered tool with its schema and annotations.
+func (s *Server) tools() []any {
+	list := make([]any, 0)
+	for _, t := range s.offered() {
+		list = append(list, toolEntry(t))
+	}
+	return list
+}
+
+func toolEntry(t spec.Tool) object {
+	return object{
+		{"name", t.Name},
+		{"title", t.Title},
+		{"description", t.Description},
+		{"inputSchema", inputSchema(t)},
+		{"annotations", object{
+			{"title", t.Title},
+			{"readOnlyHint", t.Hints.ReadOnly},
+			{"destructiveHint", t.Hints.Destructive},
+			{"idempotentHint", t.Hints.Idempotent},
+			{"openWorldHint", t.Hints.OpenWorld},
+		}},
+	}
+}
+
+// InputSchema is a tool's JSON schema, as `tools/list` gives it.
+func inputSchema(t spec.Tool) object {
+	props := object{}
+	for _, p := range t.Params {
+		props = append(props, field{p.Name, paramSchema(p)})
+	}
+	schema := object{{"type", "object"}, {"properties", props}}
+	if required := t.Required(); len(required) > 0 {
+		schema = append(schema, field{"required", required})
+	}
+	return schema
+}
+
+func paramSchema(p spec.Param) object {
+	var s object
+	switch p.Kind {
+	case spec.Strings:
+		s = object{{"type", "array"}, {"items", object{{"type", "string"}}}}
+	default:
+		s = object{{"type", string(p.Kind)}}
+	}
+	if len(p.Enum) > 0 {
+		s = append(s, field{"enum", p.Enum})
+	}
+	if p.Kind == spec.Integer {
+		s = append(s, field{"minimum", p.Min})
+	}
+	if p.Description != "" {
+		s = append(s, field{"description", p.Description})
+	}
+	return s
+}
+
+// callTool runs one tool and returns the `tools/call` result: the answer, or an error result
+// with a stable code (see failure).
+func (s *Server) callTool(ctx context.Context, name string, rawArgs json.RawMessage) map[string]any {
+	args, err := parseArguments(rawArgs)
+	if err == nil {
+		var value jsonv.Value
+		value, err = s.run(ctx, name, args)
+		if err == nil {
+			return toolResult(value)
+		}
+	}
+	return errorResult(err.Error(), args)
+}
+
+func errorResult(text string, args map[string]any) map[string]any {
+	return map[string]any{
+		"content":           []any{map[string]any{"type": "text", "text": text}},
+		"structuredContent": failure(text, args),
+		"isError":           true,
+	}
+}
+
+// parseArguments reads a call's `arguments`: an object, absent, or null. Numbers stay numbers
+// with their written text, so a seed beyond 2^53 reaches the command as written.
+func parseArguments(raw json.RawMessage) (map[string]any, error) {
+	if len(bytes.TrimSpace(raw)) == 0 || string(bytes.TrimSpace(raw)) == "null" {
+		return map[string]any{}, nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var args map[string]any
+	if err := dec.Decode(&args); err != nil {
+		return map[string]any{}, fmt.Errorf("`arguments` must be an object, not %s", abbreviate(string(raw)))
+	}
+	if args == nil {
+		args = map[string]any{}
+	}
+	return args, nil
+}
+
+// run checks a call's arguments against the tool, runs the command and shapes its answer.
+func (s *Server) run(ctx context.Context, name string, args map[string]any) (jsonv.Value, error) {
+	tool, ok := s.tool(name)
+	if !ok {
+		return jsonv.Value{}, fmt.Errorf("unknown tool `%s`", name)
+	}
+	argv, err := commandLine(tool, args)
+	if err != nil {
+		return jsonv.Value{}, err
+	}
+	res, err := s.execute(ctx, argv)
+	if err != nil {
+		return jsonv.Value{}, err
+	}
+	return shape(tool, res)
+}
+
+// commandLine turns a call's arguments into the command line the tool stands for: the command,
+// its options, and `--` before its positional arguments so a path that starts with a dash is a
+// path. A wrong argument is refused here, by name, before anything runs: dropping it silently
+// would run the tool without it.
+func commandLine(tool spec.Tool, args map[string]any) ([]string, error) {
+	for _, key := range sortedKeys(args) {
+		if _, ok := tool.Param(key); !ok {
+			var names []string
+			for _, p := range tool.Params {
+				names = append(names, p.Name)
+			}
+			return nil, fmt.Errorf("`%s` is not an argument of `%s`; its arguments are %s", key, tool.Name, strings.Join(names, ", "))
+		}
+	}
+	argv := append([]string(nil), tool.Command...)
+	positional := make([]string, 0, 2)
+	for _, p := range tool.Params {
+		v, given := args[p.Name]
+		if v == nil {
+			given = false
+		}
+		if !given {
+			if p.Required {
+				return nil, fmt.Errorf("missing `%s`", p.Name)
+			}
+			continue
+		}
+		flags, err := encode(p, v)
+		if err != nil {
+			return nil, err
+		}
+		if p.Pos > 0 {
+			positional = append(positional, flags...)
+		} else {
+			argv = append(argv, flags...)
+		}
+	}
+	if tool.JSON {
+		argv = append(argv, "--json")
+	}
+	if len(positional) > 0 {
+		argv = append(argv, "--")
+		argv = append(argv, positional...)
+	}
+	return argv, nil
+}
+
+func sortedKeys(m map[string]any) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	// Insertion order is lost in a map; sort so the first refused argument is the same every time.
+	for i := 1; i < len(keys); i++ {
+		for j := i; j > 0 && keys[j] < keys[j-1]; j-- {
+			keys[j], keys[j-1] = keys[j-1], keys[j]
+		}
+	}
+	return keys
+}
+
+// encode is one argument as the words of the command line, after checking its type.
+func encode(p spec.Param, v any) ([]string, error) {
+	flag := "--" + p.Flag
+	switch p.Kind {
+	case spec.String:
+		text, ok := v.(string)
+		if !ok {
+			return nil, fmt.Errorf("`%s` must be a string, not %s", p.Name, abbreviate(show(v)))
+		}
+		if len(p.Enum) > 0 && !contains(p.Enum, text) {
+			return nil, fmt.Errorf("`%s` must be %s, not %s", p.Name, oneOf(p.Enum), show(v))
+		}
+		if p.Pos > 0 {
+			return []string{text}, nil
+		}
+		// `--flag=value`, so a value that starts with a dash is not read as another flag.
+		return []string{flag + "=" + text}, nil
+	case spec.Boolean:
+		on, ok := v.(bool)
+		if !ok {
+			return nil, fmt.Errorf("`%s` must be a boolean, not %s", p.Name, abbreviate(show(v)))
+		}
+		if on {
+			return []string{flag}, nil
+		}
+		if p.Negatable {
+			return []string{"--no-" + p.Flag}, nil
+		}
+		return nil, nil
+	case spec.Integer:
+		n, ok := v.(json.Number)
+		// Seeds are unsigned 64-bit: parse as written, not through a float or a signed integer.
+		u, err := strconv.ParseUint(n.String(), 10, 64)
+		if !ok || err != nil || u < uint64(p.Min) {
+			return nil, fmt.Errorf("`%s` must be %s, not %s", p.Name, integerKind(p.Min), abbreviate(show(v)))
+		}
+		return []string{flag + "=" + n.String()}, nil
+	case spec.Number:
+		n, ok := v.(json.Number)
+		f, err := strconv.ParseFloat(n.String(), 64)
+		if !ok || err != nil {
+			return nil, fmt.Errorf("`%s` must be a number, not %s", p.Name, abbreviate(show(v)))
+		}
+		return []string{flag + "=" + strconv.FormatFloat(f, 'g', -1, 64)}, nil
+	case spec.Strings:
+		items, ok := v.([]any)
+		if !ok {
+			return nil, fmt.Errorf("`%s` must be an array of strings", p.Name)
+		}
+		var words []string
+		for _, item := range items {
+			text, ok := item.(string)
+			if !ok {
+				return nil, fmt.Errorf("`%s` must be an array of strings", p.Name)
+			}
+			words = append(words, flag+"="+text)
+		}
+		return words, nil
+	}
+	return nil, fmt.Errorf("`%s` has a type this server cannot send", p.Name)
+}
+
+func integerKind(min int) string {
+	if min > 0 {
+		return fmt.Sprintf("an integer of at least %d", min)
+	}
+	return "a non-negative integer"
+}
+
+// oneOf writes the values of an enum the way a person lists them: "a" or "b", "a", "b" or "c".
+func oneOf(values []string) string {
+	quoted := make([]string, len(values))
+	for i, v := range values {
+		quoted[i] = strconv.Quote(v)
+	}
+	if len(quoted) == 1 {
+		return quoted[0]
+	}
+	return strings.Join(quoted[:len(quoted)-1], ", ") + " or " + quoted[len(quoted)-1]
+}
+
+func contains(list []string, s string) bool {
+	for _, v := range list {
+		if v == s {
+			return true
+		}
+	}
+	return false
+}
+
+// show is a JSON value as it was sent.
+func show(v any) string {
+	data, err := json.Marshal(v)
+	if err != nil {
+		return fmt.Sprint(v)
+	}
+	return string(data)
+}
+
+func abbreviate(text string) string {
+	const limit = 80
+	if len(text) <= limit {
+		return text
+	}
+	return text[:limit] + "..."
+}
+
+// result is what a command did.
+type result struct {
+	stdout, stderr string
+	exit           int
+}
+
+// execute runs `go-anything <argv>` as a child process in its own process group, so a cancelled
+// call (or one past its timeout) takes the programs the command started with it.
+func (s *Server) execute(ctx context.Context, argv []string) (result, error) {
+	exe := s.cfg.Exe
+	if exe == "" {
+		path, err := os.Executable()
+		if err != nil {
+			return result{}, fmt.Errorf("finding the %s executable: %w", core.Name, err)
+		}
+		exe = path
+	}
+	runCtx := ctx
+	if s.cfg.Timeout > 0 {
+		var stop context.CancelFunc
+		runCtx, stop = context.WithTimeout(ctx, s.cfg.Timeout)
+		defer stop()
+	}
+	cmd := exec.CommandContext(runCtx, exe, argv...)
+	prepare(cmd)
+	var stdout, stderr limitedBuffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	cmd.WaitDelay = 2 * time.Second
+	err := cmd.Run()
+	res := result{stdout: stdout.String(), stderr: stderr.String()}
+	if runCtx.Err() != nil && ctx.Err() == nil {
+		return res, fmt.Errorf("`%s %s` was still running after %.0fs and was stopped",
+			core.Name, strings.Join(argv, " "), s.cfg.Timeout.Seconds())
+	}
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+	case errors.As(err, &exit):
+		res.exit = exit.ExitCode()
+	default:
+		return res, fmt.Errorf("running %s: %w", core.Name, err)
+	}
+	return res, nil
+}
+
+// limitedBuffer keeps the first maxOutput bytes written to it.
+type limitedBuffer struct{ bytes.Buffer }
+
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	if room := maxOutput - b.Len(); room > 0 {
+		if len(p) > room {
+			b.Buffer.Write(p[:room])
+		} else {
+			b.Buffer.Write(p)
+		}
+	}
+	return len(p), nil
+}
+
+// shape turns what a command printed into the tool's answer, an object. A tool that asked for
+// `--json` answers with the JSON; any other answers with the text it printed, and `build` adds
+// the artifact it names. A command that exited non-zero is an error: with its JSON when it
+// printed a verdict (gate, diff, fuzz, selftest print the report and then exit 1), with its
+// message otherwise.
+func shape(tool spec.Tool, res result) (jsonv.Value, error) {
+	if res.exit != 0 {
+		if tool.JSON {
+			if value, err := jsonv.Parse([]byte(res.stdout)); err == nil && value.Kind() == jsonv.Object {
+				return withVerdict(tool.Name, value, true), nil
+			}
+		}
+		return jsonv.Value{}, fmt.Errorf("%s", failureText(tool, res))
+	}
+	if tool.JSON {
+		value, err := jsonv.Parse([]byte(res.stdout))
+		if err != nil {
+			return jsonv.Value{}, fmt.Errorf("`%s %s` printed something that is not JSON: %v",
+				core.Name, strings.Join(tool.Command, " "), err)
+		}
+		if value.Kind() == jsonv.Array && tool.Name == "bench" {
+			value = jsonv.ObjectValue(jsonv.Member{Key: "rows", Value: value})
+		}
+		if value.Kind() != jsonv.Object {
+			return jsonv.Value{}, fmt.Errorf("`%s %s` printed JSON that is not an object", core.Name, strings.Join(tool.Command, " "))
+		}
+		return withVerdict(tool.Name, value, false), nil
+	}
+	members := []jsonv.Member{{Key: "output", Value: jsonv.StringValue(strings.TrimRight(res.stdout, "\n"))}}
+	if tool.Name == "build" {
+		if path, ok := strings.CutPrefix(strings.TrimSpace(res.stdout), "Built "); ok {
+			members = append([]jsonv.Member{{Key: "artifact", Value: jsonv.StringValue(path)}}, members...)
+		}
+	}
+	return jsonv.ObjectValue(members...), nil
+}
+
+// failureText is what a failed command said, without the "go-anything: " the command line puts
+// in front of an error, so the text matches the same error read anywhere else.
+func failureText(tool spec.Tool, res result) string {
+	text := strings.TrimSpace(res.stderr)
+	if text == "" {
+		text = strings.TrimSpace(res.stdout)
+	}
+	text = strings.TrimPrefix(text, core.Name+": ")
+	if text == "" {
+		text = fmt.Sprintf("`%s %s` exited with status %d", core.Name, strings.Join(tool.Command, " "), res.exit)
+	}
+	return text
+}
+
+// verdictFailed says whether a tool that gives a verdict said no: a failed gate, a diff with
+// failing cases or an untrustworthy recording, a fuzz run that found a difference, a selftest
+// that did not pass. The second result is false for a tool with no verdict.
+func verdictFailed(name string, value jsonv.Value) (failed, has bool) {
+	number := func(key string) int64 {
+		v, _ := value.Get(key)
+		n, _ := v.Int()
+		return n
+	}
+	switch name {
+	case "gate", "selftest":
+		v, ok := value.Get("passed")
+		return ok && v.Kind() == jsonv.Bool && !v.Bool(), true
+	case "diff":
+		recording, _ := value.Get("recording")
+		problems, _ := recording.Get("problems")
+		return number("failed") > 0 || len(problems.Items()) > 0, true
+	case "fuzz":
+		return number("failed") > 0, true
+	}
+	return false, false
+}
+
+// withVerdict adds `verdict` ("pass" or "fail") and `ok` to the answer of a tool that has a
+// verdict, as rust-anything does: a verdict that says no is a failed call, not a successful one
+// with passed: false inside. A command that exited non-zero is a failure whatever its report says.
+func withVerdict(name string, value jsonv.Value, exitedNonZero bool) jsonv.Value {
+	failed, has := verdictFailed(name, value)
+	if !has && !exitedNonZero {
+		return value
+	}
+	failed = failed || exitedNonZero
+	verdict := "pass"
+	if failed {
+		verdict = "fail"
+	}
+	members := append([]jsonv.Member(nil), value.Members()...)
+	members = append(members,
+		jsonv.Member{Key: "verdict", Value: jsonv.StringValue(verdict)},
+		jsonv.Member{Key: "ok", Value: jsonv.BoolValue(!failed)})
+	return jsonv.ObjectValue(members...)
+}
+
+// toolResult is the `tools/call` result of a tool that ran.
+func toolResult(value jsonv.Value) map[string]any {
+	failed := false
+	if verdict, ok := value.Get("verdict"); ok {
+		failed = verdict.Str() == "fail"
+	}
+	var pretty bytes.Buffer
+	text := value.String()
+	if err := json.Indent(&pretty, []byte(text), "", "  "); err == nil {
+		text = pretty.String()
+	}
+	return map[string]any{
+		"content":           []any{map[string]any{"type": "text", "text": text}},
+		"structuredContent": value,
+		"isError":           failed,
+	}
+}
