@@ -77,8 +77,21 @@ func refusedAt(t *testing.T, d *harness.Outcome, class string, scenario string, 
 			}
 		}
 	}
-	if !found {
+	if !found && scenario != "" {
 		t.Fatalf("the scenario %s was not refused:%s", scenario, describe(d))
+	}
+}
+
+// expectRefusedClass fails unless diff refused cases of class, and only those.
+func expectRefusedClass(t *testing.T, d *harness.Outcome, class string) {
+	t.Helper()
+	if d.Failed == 0 {
+		t.Fatalf("diff passed a wrong port of %s", class)
+	}
+	for _, m := range d.Mismatches {
+		if m.Fn != class || !strings.HasPrefix(m.At.Channel, "call ") {
+			t.Fatalf("a wrong port of %s failed %s at %s:%s", class, m.Fn, m.At.Channel, describe(d))
+		}
 	}
 }
 
@@ -157,6 +170,12 @@ print(m._live())
 	if err != nil || string(out) != "1 1 x None\nValueError capacity must be at least 1\n1\n" {
 		t.Fatalf("%v\n%s", err, out)
 	}
+
+	// bench times a class by whole scenarios.
+	rows, err := harness.Bench(context.Background(), dir, core.BenchOptions{MinMs: 1})
+	if err != nil || len(rows) != 1 || rows[0].Fn != "class Stack" || rows[0].Failing || rows[0].Cases != len(cases) {
+		t.Fatalf("%v %+v", err, rows)
+	}
 }
 
 const tsScenarios = `{"class": "LruCache", "ctor": [2], "calls": [{"method": "set", "args": ["a", "1"]}, {"method": "set", "args": ["b", "2"]}, {"method": "keys", "args": []}]}
@@ -200,6 +219,8 @@ func TestTSClassEndToEnd(t *testing.T) {
 			`[[],[{"args":["a b"],"method":"add"},{"args":["c"],"method":"add"},{"args":["dd ee"],"method":"add"},{"args":[],"method":"longestWord"}]]`, "call 3", "value"},
 		{"LruCache", "constructor accepts what the original rejects", "if !(capacity >= 1) {", "if capacity < 0 {",
 			`[[0],[{"args":[],"method":"keys"}]]`, "call 0", "type"},
+		// rust-anything's `classes_are_bridged_recorded_and_replayed`: get does not refresh recency.
+		{"LruCache", "get does not refresh recency", "\tl.remove(key)\n\tl.keys = append(l.keys, key)\n\treturn &value, nil", "\treturn &value, nil", "", "", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if !strings.Contains(correct, c.from) {
@@ -207,7 +228,12 @@ func TestTSClassEndToEnd(t *testing.T) {
 			}
 			writePort(t, dir, strings.Replace(correct, c.from, c.to, 1))
 			mustBuild(t, dir)
-			refusedAt(t, diff(t, dir), c.class, c.scenario, c.channel, c.kind)
+			d := diff(t, dir)
+			if c.scenario == "" {
+				expectRefusedClass(t, d, c.class)
+				return
+			}
+			refusedAt(t, d, c.class, c.scenario, c.channel, c.kind)
 		})
 	}
 
@@ -234,4 +260,18 @@ settle()
 	if err != nil || string(out) != "1 v true capacity must be at least 1\n" {
 		t.Fatalf("%v\n%s", err, out)
 	}
+
+	// A method's result type changed in port.go: refresh rebinds it, and the port still matches.
+	changed := strings.Replace(correct, "func (t *TextStats) LongestWord() (string, error) {\n\treturn string(utf16.Decode(t.longest)), nil",
+		"func (t *TextStats) LongestWord() (goany.Value, error) {\n\treturn goany.Str(string(utf16.Decode(t.longest))), nil", 1)
+	if changed == correct {
+		t.Fatal("the correct port has no LongestWord to change")
+	}
+	writePort(t, dir, changed)
+	r, err := bridge.Refresh(dir)
+	if err != nil || len(r.Changes) != 1 || r.Changes[0] != "`longestWord` returns unknown (was string)" {
+		t.Fatalf("%v %v", err, r)
+	}
+	mustBuild(t, dir)
+	expectAllMatch(t, diff(t, dir))
 }

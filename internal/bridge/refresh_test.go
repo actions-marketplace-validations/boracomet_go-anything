@@ -1,0 +1,115 @@
+package bridge
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/boracomet/go-anything/internal/core"
+)
+
+// scaffolded bridges exports() as TS and replaces port.go with src.
+func scaffolded(t *testing.T, src string) string {
+	t.Helper()
+	out, err := Scaffold(Options{Root: repo(t), Unit: "m.py", Lang: core.LangTS, Keep: []string{"h"}}, exports())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(out.ModuleDir, core.PortFile), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return out.ModuleDir
+}
+
+const refreshedPort = `package port
+
+import "{{lib}}/goany"
+
+type Stack struct{ items []string }
+
+func NewStack(capacity int64) (*Stack, error) { return &Stack{}, nil }
+
+func (s *Stack) Push(item *string) (goany.Value, error) { return goany.Null(), nil }
+
+func F(a *[]int64) (*string, error) { return nil, nil }
+`
+
+func TestRefreshReadsChangedTypesOfFunctionsAndMethods(t *testing.T) {
+	dir := scaffolded(t, strings.ReplaceAll(refreshedPort, "{{lib}}", "m_go"))
+	r, err := Refresh(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"`f` takes `a` as int[] (was int)", "`f` changes `a` in place", "`f` returns string | undefined (was int)",
+		"`push` takes `item` as string | undefined (was string)", "`push` returns unknown (was int)",
+	}
+	if strings.Join(r.Changes, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("changes:\n%s\nwant:\n%s", strings.Join(r.Changes, "\n"), strings.Join(want, "\n"))
+	}
+	if strings.Join(r.Functions, ",") != "f,class Stack" {
+		t.Fatal(r.Functions)
+	}
+	m, err := core.ReadManifest(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := m.Exports[0]; e.Params[0].TSType != "int[]" || e.Mutates[0] != "a" || e.Returns != "string | undefined" {
+		t.Fatalf("%+v", e)
+	}
+	if p := m.Classes[0].Methods[0]; p.Params[0].TSType != "string | undefined" || p.Returns != "unknown" {
+		t.Fatalf("%+v", p)
+	}
+	wire, _ := os.ReadFile(filepath.Join(dir, "wire.go"))
+	for _, w := range []string{"port.F(&arg0)", `goany.Arg(a, 0, "item", goany.Ptr(goany.String))`, "goany.EncJSON(out)"} {
+		if !strings.Contains(string(wire), w) {
+			t.Errorf("wire.go lacks %q", w)
+		}
+	}
+	cjs, _ := os.ReadFile(filepath.Join(dir, "index.cjs"))
+	if !strings.Contains(string(cjs), `return call("f", [a], [[0, "a"]])`) {
+		t.Errorf("index.cjs does not write a back:\n%s", cjs)
+	}
+}
+
+func TestRefreshRefusesWhatTheWireCannotCarry(t *testing.T) {
+	for want, src := range map[string]string{
+		"has no func F":                        "package port\n\nfunc G() error { return nil }\n",
+		"takes 2 parameters":                   "package port\n\nfunc F(a, b int64) (int64, error) { return 0, nil }\n",
+		"int does not cross the wire":          "package port\n\nfunc F(a int) (int64, error) { return 0, nil }\n",
+		"returns (int64): a port returns":      "package port\n\nfunc F(a int64) int64 { return 0 }\n",
+		"has no func NewStack":                 "package port\n\nfunc F(a int64) (int64, error) { return 0, nil }\n",
+		"returns (Stack, error), want":         "package port\n\ntype Stack struct{}\n\nfunc F(a int64) (int64, error) { return 0, nil }\n\nfunc NewStack(capacity int64) (Stack, error) { return Stack{}, nil }\n",
+		"has no method Stack.Push":             "package port\n\ntype Stack struct{}\n\nfunc F(a int64) (int64, error) { return 0, nil }\n\nfunc NewStack(capacity int64) (*Stack, error) { return nil, nil }\n",
+		"a constructor or method cannot print": "package port\n\nimport \"strings\"\n\ntype Stack struct{}\n\nfunc F(a int64) (int64, error) { return 0, nil }\n\nfunc NewStack(capacity int64) (*Stack, error) { return nil, nil }\n\nfunc (s *Stack) Push(item string, stdout *strings.Builder) (int64, error) { return 0, nil }\n",
+		"cannot change its caller's arguments": "package port\n\ntype Stack struct{}\n\nfunc F(a int64) (int64, error) { return 0, nil }\n\nfunc NewStack(capacity int64) (*Stack, error) { return nil, nil }\n\nfunc (s *Stack) Push(item *[]string) (int64, error) { return 0, nil }\n",
+		"does not parse":                       "package port\n\nfunc F(",
+	} {
+		dir := scaffolded(t, src)
+		before, _ := os.ReadFile(filepath.Join(dir, "wire.go"))
+		if _, err := Refresh(dir); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: %v", want, err)
+		}
+		if after, _ := os.ReadFile(filepath.Join(dir, "wire.go")); string(after) != string(before) {
+			t.Errorf("%q: a refused refresh wrote wire.go", want)
+		}
+	}
+}
+
+func TestDialectIsTheReverseOfTheGoTypes(t *testing.T) {
+	for goType, want := range map[string]string{
+		"string": "string", "float64": "number", "int64": "int", "bool": "boolean", "goany.Value": "unknown",
+		"[]*int64": "(int | undefined)[]", "*goany.Map[[]string]": "Record<string, string[]>", "*bool": "boolean | undefined",
+	} {
+		if got, err := dialect(core.LangTS, goType); err != nil || got != want {
+			t.Errorf("%s: %q %v, want %q", goType, got, err, want)
+		}
+	}
+	if got, _ := dialect(core.LangPython, "[]byte"); got != "pybytes" {
+		t.Error(got)
+	}
+	if _, err := dialect(core.LangTS, "[]byte"); err == nil {
+		t.Error("TS bytes were given a type")
+	}
+}

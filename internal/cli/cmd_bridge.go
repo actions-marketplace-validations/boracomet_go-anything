@@ -21,7 +21,7 @@ import (
 
 func init() {
 	Register(func(root *cobra.Command) {
-		root.AddCommand(bridgeCmd(), buildCmd(), recordCmd(), diffCmd())
+		root.AddCommand(bridgeCmd(), refreshCmd(), buildCmd(), recordCmd(), diffCmd(), benchCmd())
 	})
 }
 
@@ -91,6 +91,31 @@ koffi), which keeps the original's names, parameters, defaults and exception cla
 	f.StringVar(&exports, "exports", "", `read the unit's exports from this JSON file instead of the language plugin: {"files", "exports", "classes", "kept"}`)
 	f.StringArrayVar(&opts.Keep, "keep", nil, "keep an export in the original: `name` or `name: reason` (repeatable)")
 	return cmd
+}
+
+func refreshCmd() *cobra.Command {
+	return &cobra.Command{
+		Use:   "refresh [module]",
+		Short: "Regenerate the cgo side and the wrapper from the signatures in port/port.go",
+		Long: `refresh reads the signatures in port/port.go and regenerates main.go, wire.go, goany/ and the
+wrapper the original's callers load (python/<name>/__init__.py or index.cjs) to match them,
+updating go-anything.json: a parameter the port now takes by pointer is changed in place and
+written back to the caller's object, a last parameter stdout *strings.Builder prints through the
+caller, and a changed type is read back into the manifest. port/port.go is never written.`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			r, err := bridge.Refresh(moduleArg(args))
+			if err != nil {
+				return err
+			}
+			w := cmd.OutOrStdout()
+			for _, c := range r.Changes {
+				fmt.Fprintf(w, "Changed: %s\n", c)
+			}
+			fmt.Fprintf(w, "Regenerated %s for %s\n", strings.Join(r.Files, ", "), strings.Join(r.Functions, ", "))
+			return nil
+		},
+	}
 }
 
 func buildCmd() *cobra.Command {
@@ -447,4 +472,58 @@ func printDiffJSON(w io.Writer, d *harness.Outcome, redact bool) error {
 	buf.WriteByte('\n')
 	_, err := w.Write(buf.Bytes())
 	return err
+}
+
+func benchCmd() *cobra.Command {
+	var opts core.BenchOptions
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "bench [module]",
+		Short: "Time the recorded cases on the original and on the Go port, bridge included",
+		Long: `bench times every recorded case on the original and on the Go port, called the way the
+original's callers call it, so the crossing is part of the time: per function, whole passes over
+its recorded arguments until --min-ms has passed on each side; per class, whole scenarios. A
+function whose recorded cases do not all match is timed but left out of the verdict.`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			dir := moduleArg(args)
+			rows, err := harness.Bench(cmd.Context(), dir, opts)
+			if err != nil {
+				return err
+			}
+			w := cmd.OutOrStdout()
+			if asJSON {
+				if rows == nil {
+					rows = []core.BenchRow{}
+				}
+				data, err := json.MarshalIndent(rows, "", "  ")
+				if err != nil {
+					return err
+				}
+				_, err = fmt.Fprintf(w, "%s\n", data)
+				return err
+			}
+			fmt.Fprintf(w, "%-24s %6s %12s %12s %12s\n", "function", "cases", "orig ns/call", "Go ns/call", "speedup")
+			for _, r := range rows {
+				mark := ""
+				if r.Failing {
+					mark = "  cases do not match"
+				}
+				fmt.Fprintf(w, "%-24s %6d %12.0f %12.0f %12s%s\n", r.Fn, r.Cases, r.OriginalNs, r.GoNs, harness.SpeedPhrase(r.Speedup), mark)
+			}
+			var lang core.Lang
+			if m, err := core.ReadManifest(dir); err == nil {
+				lang = m.Language
+			}
+			for _, line := range harness.BenchSummary(rows, harness.VerdictOf(rows, lang)) {
+				fmt.Fprintln(w, line)
+			}
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.IntVar(&opts.MinMs, "min-ms", 200, "minimum measured time per function and side, in milliseconds")
+	f.BoolVar(&asJSON, "json", false, "print the rows as JSON")
+	f.StringArrayVar(&opts.NodeArgs, "node-arg", nil, "an extra argument for node, e.g. --node-arg=--import=tsx (repeatable)")
+	return cmd
 }

@@ -3,11 +3,13 @@ package) and writes what each did, one JSON line per call, to file descriptor 3.
 
     python3 driver.py <inputs.json> original
     python3 driver.py <inputs.json> port <package_dir> <package_name>
+    python3 driver.py <inputs.json> bench <package_dir> <package_name> <min_ms>
 
 inputs.json is {"sources": [unit files], "cases": [{"fn", "module", "args", "kwargs"} or {"class",
 "module", "ctor", "calls"}]}. Before a call it writes {"start": i}; after it {"i": i, "ok" |
 "error", "args_after", "kwargs_after", "stdout", "now"}, or for a class scenario {"i": i,
-"results": [one {"ok"} or {"error"} per step, the constructor first]}. Values use the record codec (go-anything's docs/wire.md). Written by
+"results": [one {"ok"} or {"error"} per step, the constructor first]}. In bench mode it times the cases on the original and on the port and writes one line,
+{"rows": [{"fn", "cases", "original_ns", "go_ns", "speedup"}]}. Values use the record codec (go-anything's docs/wire.md). Written by
 go-anything; it is rust-anything's DRIVER_PY with the comparison moved to Go.
 """
 import asyncio
@@ -21,6 +23,7 @@ import math
 import os
 import pathlib
 import sys
+import time
 
 BIG = 2 ** 53
 OUT = os.fdopen(3, "w", encoding="utf-8")
@@ -273,6 +276,64 @@ def emit(line):
     OUT.flush()
 
 
+class _Sink:
+    """Standard output while timing: what the calls print is thrown away."""
+
+    def write(self, text):
+        return len(text)
+
+    def flush(self):
+        pass
+
+
+def bench(inputs, port, min_ms):
+    """Times whole passes over each function's recorded arguments (decoded once: only the calls
+    are timed) and each class's scenarios, on the original and on the port, until min_ms has
+    passed on each side. Errors count as calls."""
+    groups = {}
+    for c in inputs["cases"]:
+        groups.setdefault(("class", c["class"]) if c.get("class") else ("fn", c["fn"]), []).append(c)
+    rows = []
+    for (kind, key), cases in groups.items():
+        old = load(cases[0]["module"])
+        if not hasattr(port, key) or not hasattr(old, key):
+            continue
+
+        def timed(mod):
+            if kind == "class":
+                def once():
+                    for c in cases:
+                        run_scenario(mod, c)
+            else:
+                fn = getattr(mod, key)
+                prepared = [(call_args(c["args"], fn), {k: dec(v) for k, v in (c.get("kwargs") or {}).items()}) for c in cases]
+
+                def once():
+                    for args, kwargs in prepared:
+                        try:
+                            out = fn(*args, **kwargs)
+                            if inspect.iscoroutine(out):
+                                asyncio.run(out)
+                        except (KeyboardInterrupt, SystemExit):
+                            raise
+                        except BaseException:  # noqa: BLE001
+                            pass
+            with contextlib.redirect_stdout(_Sink()):
+                once()
+                passes, start = 0, time.perf_counter()
+                while True:
+                    once()
+                    passes += 1
+                    elapsed = time.perf_counter() - start
+                    if elapsed * 1000 >= min_ms:
+                        return elapsed * 1e9 / (passes * len(cases))
+
+        original_ns, go_ns = timed(old), timed(port)
+        label = "class " + key if kind == "class" else key
+        rows.append({"fn": label, "cases": len(cases), "original_ns": original_ns, "go_ns": go_ns, "speedup": original_ns / go_ns})
+    emit({"rows": rows})
+
+
 def main():
     inputs_path, side, *rest = sys.argv[1:]
     with open(inputs_path, encoding="utf-8") as f:
@@ -284,10 +345,13 @@ def main():
         if directory not in sys.path:
             sys.path.insert(0, directory)
     port = None
-    if side == "port":
-        package_dir, name = rest
+    if side in ("port", "bench"):
+        package_dir, name = rest[:2]
         sys.path.insert(0, package_dir)
         port = importlib.import_module(name)
+    if side == "bench":
+        bench(inputs, port, int(rest[2]))
+        return
     modules = {}
     for index, c in enumerate(inputs["cases"]):
         if port is not None:
