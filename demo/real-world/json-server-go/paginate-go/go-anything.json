@@ -1,0 +1,44 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/paginate.ts",
+  "language": "ts",
+  "kind": "cshared",
+  "module_name": "paginate-go",
+  "exports": [
+    {
+      "name": "paginate",
+      "file": "src/paginate.ts",
+      "line": 11,
+      "params": [
+        {
+          "name": "items",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "page",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "perPage",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "PaginationResult\u003cunknown\u003e",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [],
+  "batches": [],
+  "messages": true
+}

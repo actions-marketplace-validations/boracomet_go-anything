@@ -23,9 +23,21 @@ Same behavior and same shape, written as Go:
 - One Rust module becomes one Go package of the same name, and one Rust test file becomes one
   Go test file that plants the same wrong input and expects the same refusal.
 
-Not carried over: the website, the 26 README translations, `demo/real-world` (1,747 files of
-other people's code), sponsors, badges, the logo and the consulting notices. Those belong to
-rust-anything and its author.
+Not carried over: the website, the 26 README translations, sponsors, badges, the logo and the
+consulting notices. Those belong to rust-anything and its author.
+
+`demo/real-world` is carried over in part, as ports go-anything makes itself, not as copies of
+rust-anything's: json-server first, then Prettier, each a whole app ported to Go with this
+tool's own loop and checked against its recorded behavior, so that any figure about it (speed,
+memory) is measured on our port. Neither original is committed: each demo clones it at the
+commit rust-anything used. The reference's other real-world ports stay not carried over.
+
+| Real-world port | Stage | Needs |
+| --- | --- | --- |
+| json-server (`89a34a4`), the four pure units `where-operators`, `parse-where`, `matches-where`, `paginate` | done: [demo/real-world/json-server-go](demo/real-world/json-server-go/README.md) | the unit loop (M1) |
+| json-server, `service` through an adapter, then `app` and the lifted binary | after M4 | `app record`, `front-door`, `wire`, `replay`, `lift` |
+| json-server, the benchmark against Node | after the lift | the lifted binary and its recorded requests |
+| Prettier (`3.6.2`) | after json-server | M4, as for json-server's `app` |
 
 ## Rust to Go, term by term
 

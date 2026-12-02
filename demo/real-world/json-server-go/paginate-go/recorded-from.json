@@ -1,0 +1,14 @@
+{
+  "unit": "src/paginate.ts",
+  "files": 1,
+  "fingerprint": "36839ee7cbc069fb",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true
+  },
+  "cases": 858,
+  "cases_hash": "664d795d85cd3041",
+  "generated": 858,
+  "dropped": 0
+}

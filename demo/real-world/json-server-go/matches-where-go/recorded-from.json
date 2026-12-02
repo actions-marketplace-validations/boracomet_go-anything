@@ -1,0 +1,14 @@
+{
+  "unit": "src/matches-where.ts",
+  "files": 2,
+  "fingerprint": "5058305f74d7240f",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true
+  },
+  "cases": 1428,
+  "cases_hash": "2ebd0e7a09993718",
+  "generated": 1428,
+  "dropped": 0
+}

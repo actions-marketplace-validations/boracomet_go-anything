@@ -1,0 +1,39 @@
+{
+  "files": [
+    "src/paginate.ts"
+  ],
+  "exports": [
+    {
+      "name": "paginate",
+      "file": "src/paginate.ts",
+      "line": 11,
+      "params": [
+        {
+          "name": "items",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "page",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "perPage",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "PaginationResult<unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": []
+}

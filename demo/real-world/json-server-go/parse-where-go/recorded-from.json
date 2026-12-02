@@ -1,0 +1,14 @@
+{
+  "unit": "src/parse-where.ts",
+  "files": 2,
+  "fingerprint": "39f1f970ee237100",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true
+  },
+  "cases": 394,
+  "cases_hash": "a36efd9dba9ef5ad",
+  "generated": 394,
+  "dropped": 0
+}

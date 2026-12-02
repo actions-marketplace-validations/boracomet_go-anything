@@ -1,0 +1,27 @@
+{
+  "files": [
+    "src/where-operators.ts"
+  ],
+  "exports": [
+    {
+      "name": "isWhereOperator",
+      "file": "src/where-operators.ts",
+      "line": 16,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "value is (typeof WHERE_OPERATORS)[number]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": []
+}
