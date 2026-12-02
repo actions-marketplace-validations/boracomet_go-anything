@@ -121,12 +121,15 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 		case core.LangPython:
 			name = python()
 			args = []string{driver, inputsFile, string(s)}
+			if wrapper := runExtras(ctx).pythonWrapper; wrapper != "" {
+				args = append([]string{wrapper}, args...)
+			}
 			if s == port {
 				args = append(args, filepath.Join(moduleDir, "python"), codegen.LibName(m))
 			}
 		case core.LangTS:
 			name = "node"
-			args = []string{driver, inputsFile, string(s)}
+			args = append(append([]string(nil), core.NodeArgs(ctx)...), driver, inputsFile, string(s))
 			if s == port {
 				args = append(args, filepath.Join(moduleDir, "index.cjs"))
 			}
@@ -154,6 +157,7 @@ func runDriver(ctx context.Context, name string, args []string, dir string, tota
 	cmd.Dir = dir
 	cmd.ExtraFiles = []*os.File{w}
 	cmd.Env = append(os.Environ(), "PYTHONHASHSEED=0", "PYTHONDONTWRITEBYTECODE=1", "PYTHONUTF8=1", "NODE_NO_WARNINGS=1")
+	cmd.Env = append(cmd.Env, runExtras(ctx).env...)
 	var stderr bytes.Buffer
 	cmd.Stdout = &bytes.Buffer{} // what the code prints outside a call is not part of any case
 	cmd.Stderr = &stderr

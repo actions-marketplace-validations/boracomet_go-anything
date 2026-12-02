@@ -43,6 +43,8 @@ func newGateCmd() *cobra.Command {
 		heldOutSeed        uint64
 		acceptKnown        int
 		acceptSmaller      bool
+		acceptDropped      uint64
+		nodeArgs           []string
 	)
 	cmd := &cobra.Command{
 		Use:   "gate [module]",
@@ -51,8 +53,9 @@ func newGateCmd() *cobra.Command {
 installed), go test, the unsafe audit, nothing unported, a recorded failing case for every error
 path of the original, no panic and no dropped error where the original returns one, build, API,
 behavior (every recorded case matches), held-out inputs, a recording that is not stale, altered,
-missing its recorded-from.json or smaller than at the last passing gate, accepted diffs, runtime,
-spawns, size, and the cheat guard. A missing go.sum and govulncheck findings only warn.
+missing its recorded-from.json or smaller than at the last passing gate, coverage (every export has
+a recorded case, and how much of the original the cases ran), accepted diffs, runtime, spawns, size,
+and the cheat guard. A missing go.sum and govulncheck findings only warn.
 
 Every gate, passed or failed, appends a line to go/audit.jsonl in the original's repository.
 The exit status is 0 when every check passes and 1 when one fails.`,
@@ -77,7 +80,11 @@ The exit status is 0 when every check passes and 1 when one fails.`,
 			if cmd.Flags().Changed("accept-known-diffs") {
 				opts.AcceptKnownDiffs = &acceptKnown
 			}
+			if cmd.Flags().Changed("accept-dropped") {
+				opts.AcceptDropped = &acceptDropped
+			}
 			opts.AcceptSmallerRecording = acceptSmaller
+			opts.NodeArgs = nodeArgs
 			if jsonEvents {
 				opts.OnCheck = func(c gate.Check) {
 					line, _ := json.Marshal(c)
@@ -116,10 +123,12 @@ The exit status is 0 when every check passes and 1 when one fails.`,
 	}
 	f := cmd.Flags()
 	f.BoolVar(&asJSON, "json", false, "print the machine-readable report as JSON")
-	f.BoolVar(&jsonEvents, "json-events", false, "print each check as a JSON line as soon as it is known, then a `result` line")
+	f.BoolVar(&jsonEvents, "json-events", false, "print each check as a JSON line as soon as it is known, then a result line")
 	f.IntVar(&heldOutCases, "held-out-cases", gate.HeldOutCases, "fresh inputs per function (and as many perturbed recorded ones) the held-out check runs after behavior passes; 0 turns it off")
 	f.Uint64Var(&heldOutSeed, "held-out-seed", 0, "draw the held-out inputs from this seed, to replay a failing run")
 	f.IntVar(&acceptKnown, "accept-known-diffs", 0, "you have read the entries of known-diffs.jsonl (this many): cases they accept count as matches")
+	f.Uint64Var(&acceptDropped, "accept-dropped", 0, "record could not record this many generated cases, and you have looked at them")
+	f.StringArrayVar(&nodeArgs, "node-arg", nil, "extra arguments for node, e.g. --node-arg=--import=tsx")
 	f.BoolVar(&acceptSmaller, "accept-smaller-recording", false, "the recording has fewer cases than at the last passing gate, and that is meant")
 	return cmd
 }

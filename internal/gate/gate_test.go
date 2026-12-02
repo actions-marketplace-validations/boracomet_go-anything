@@ -308,6 +308,9 @@ func TestAKnownDiffThatNoLongerDiffersFailsTheGate(t *testing.T) {
 	writeFile(t, filepath.Join(mod, core.KnownDiffsFile), `{"fn":"grade","args":[95],"actual":{"ok":"x"},"reason":"meant"}`+"\n")
 	h := &fakeHarness{diff: func(string) (*core.DiffReport, error) {
 		return &core.DiffReport{Total: 9, Matched: 9, StaleKnown: []string{"grade([95])"}}, nil
+	}, replay: func(inputs []core.Case) (*core.DiffReport, error) {
+		// The held-out inputs are not explained by the entry either.
+		return &core.DiffReport{Total: len(inputs), Matched: len(inputs), StaleKnown: []string{"grade([95])"}}, nil
 	}}
 	n := 1
 	opts := gateOpts()

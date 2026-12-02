@@ -33,6 +33,9 @@ type Baseline struct {
 	// (`--accept-known-diffs`), so a recording that is mostly known differences passes again
 	// until it grows.
 	KnownDiffsAccepted *int `json:"known_diffs_accepted,omitempty"`
+	// DroppedAccepted is how many dropped cases the last passing gate accepted
+	// (`--accept-dropped`), so `map` trusts the recording that gate passed on.
+	DroppedAccepted *uint64 `json:"dropped_accepted,omitempty"`
 }
 
 func readBaseline(moduleDir string) *Baseline {

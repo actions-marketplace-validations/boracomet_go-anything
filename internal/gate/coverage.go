@@ -1,0 +1,130 @@
+package gate
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/jsonv"
+)
+
+// coverageListed is how many exports without a case the detail of `coverage` names before it
+// counts the rest.
+const coverageListed = 20
+
+// CoverageLine is one line for a person: how much of the original the recorded cases ran, and
+// where they did not reach. It is rust-anything's `coverage_line`. "" when nothing was measured.
+func CoverageLine(c *core.Coverage) string {
+	if c == nil || c.Lines == 0 {
+		return ""
+	}
+	var files []core.FileCoverage
+	for _, f := range c.Files {
+		if f.Missed != "" {
+			files = append(files, f)
+		}
+	}
+	// The files with the most lines never run first; a stable sort keeps the path order of equals.
+	for i := 1; i < len(files); i++ {
+		for j := i; j > 0 && files[j-1].Lines-files[j-1].Reached < files[j].Lines-files[j].Reached; j-- {
+			files[j-1], files[j] = files[j], files[j-1]
+		}
+	}
+	var missed []string
+	for i, f := range files {
+		if i == 4 {
+			missed = append(missed, fmt.Sprintf("%s, listed in the `coverage` of `gate --json`", count(len(files)-4, "more file")))
+			break
+		}
+		missed = append(missed, f.File+": "+f.Missed)
+	}
+	// 99.9% must not read as 100%: below full, the share is floored.
+	line := fmt.Sprintf("the recorded cases ran %d of the original's %s (%s)", c.Reached, count(c.Lines, "line"), percent(c.Reached, c.Lines))
+	if len(missed) > 0 {
+		line += "; never ran: " + strings.Join(missed, "; ") + fmt.Sprintf(" (add inputs that reach them with `%s record --inputs`)", core.Name)
+	}
+	return line
+}
+
+// percent is a whole-number share that never says 100% unless the counts are equal.
+func percent(reached, lines int) string {
+	if reached >= lines {
+		return "100%"
+	}
+	return fmt.Sprintf("%d%%", reached*100/max(lines, 1))
+}
+
+// exportsWithoutCase are the exports and classes of the manifest that no recorded case calls.
+func exportsWithoutCase(m *core.Manifest, cases []core.Case) []string {
+	haveFn, haveClass := map[string]bool{}, map[string]bool{}
+	for _, c := range cases {
+		if c.Fn != "" {
+			haveFn[c.Fn] = true
+		}
+		for _, mem := range c.Extra {
+			if mem.Key == "class" && mem.Value.Kind() == jsonv.String {
+				haveClass[mem.Value.Str()] = true
+			}
+		}
+	}
+	var missing []string
+	for _, e := range m.Exports {
+		if !haveFn[e.Name] {
+			missing = append(missing, e.Name)
+		}
+	}
+	for _, c := range m.Classes {
+		if !haveClass[c.Name] {
+			missing = append(missing, c.Name)
+		}
+	}
+	return missing
+}
+
+// coverageCheck: every export the bridge lists needs a recorded case, and the verdict says how
+// much of the original's code the recorded cases ran (measured now, by running the original under
+// a coverage tool through the harness: rust-anything saves the figure when `record` runs). A
+// harness that cannot measure leaves the line out and says so in a note; it never fails the
+// check, which is about the exports.
+func coverageCheck(ctx context.Context, h core.Harness, harnessErr error, moduleDir string, m *core.Manifest, sources []string, cases []core.Case, casesErr error, notes *[]string) (Check, *core.Coverage) {
+	var line string
+	var measured *core.Coverage
+	if casesErr == nil && len(cases) > 0 && harnessErr == nil && h != nil {
+		cov, err := h.Coverage(ctx, moduleDir, sources)
+		switch {
+		case err != nil && errors.Is(err, core.ErrNotImplemented):
+			*notes = append(*notes, "coverage not measured: "+harnessMissing("the recorded cases were not run under a coverage tool", err))
+		case err != nil:
+			*notes = append(*notes, "coverage not measured: "+lastLines(err.Error(), 5))
+		case cov == nil:
+			*notes = append(*notes, "coverage not measured: the coverage tool reported no line of the original's files")
+		default:
+			line, measured = CoverageLine(cov), cov
+		}
+	}
+	with := func(text string) string {
+		if line == "" {
+			return text
+		}
+		return line + "; " + text
+	}
+	if casesErr != nil {
+		return fail("coverage", with(fmt.Sprintf("%s is not read: %v", core.CasesFile, casesErr))), measured
+	}
+	missing := exportsWithoutCase(m, cases)
+	if len(missing) == 0 {
+		if line == "" {
+			return pass("coverage", "every export has a recorded case"), measured
+		}
+		return pass("coverage", line), measured
+	}
+	named := missing
+	if len(named) > coverageListed {
+		named = append(append([]string(nil), missing[:coverageListed]...), fmt.Sprintf("and %d more", len(missing)-coverageListed))
+	}
+	return Check{Name: "coverage", Status: Fail,
+		Detail: with(fmt.Sprintf("%d of the unit's exports have no recorded case: %s", len(missing), strings.Join(named, ", "))),
+		Fix:    fmt.Sprintf("%s record %s with an input for each export listed (`--inputs <file>`), or keep the function in the original", core.Name, moduleDir)}, measured
+}
