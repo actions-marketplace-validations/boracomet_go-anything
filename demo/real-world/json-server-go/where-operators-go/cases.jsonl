@@ -1,0 +1,257 @@
+{"fn":"isWhereOperator","args":["日本語のテキスト"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["İstanbul"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["hello world"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["😀"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["é"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["straße"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["tab\tseparated"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":[".leading"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["  padded  "],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":[":İstanbul"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ns:key.path"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ns:key.path./x/**/*.json"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["﻿bom"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ünïcödé"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["trailing."],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["日本語のテキストünïcödé"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a..b"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a:b:c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["İstanbulİstanbul"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ΣΊΣΥΦΟΣline1\nline2"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a😀b😀c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ΣΊΣΥΦΟΣstraße"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["HELLO  padded  "],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":[":"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a.b.c日本語のテキスト"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["hello"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["src/a/b.ts"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["emoji 👍🏽 mix"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["  padded  hello"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["key_name-1src/a/b.ts"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["HELLO.leading"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["abc"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["line1\nline2"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ab"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ΣΊΣΥΦΟΣ"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["Hello Worlda😀b😀c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["Hello World"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["key_name-1"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["HELLO"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a.b.ctab\tseparated"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["Hello Worldns:key.path"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["é./x/**/*.json"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["{name} has {count} items"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":[""],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["straßeab"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["hello worldHello World"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["﻿bom.leading"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["{name} has {count} items  padded  "],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["./x/**/*.jsonns:key.path"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["Hello World./x/**/*.json"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["./x/**/*.jsona"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["HELLOstraße"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a.b.c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["straße日本語のテキスト"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["aba"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a😀b😀cabc"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ünïcödé  padded  "],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["abc日本語のテキスト"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":[".leadinga:b:c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["./x/**/*.json"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["日本語のテキストa😀b😀c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["﻿bomé"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["😀:"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["abchello world"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a😀b😀chello"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["./x/**/*.jsontrailing."],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["src/a/b.tskey_name-1"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":[":trailing."],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["src/a/b.ts{name} has {count} items"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["emoji 👍🏽 mixHello World"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["src/a/b.tstrailing."],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["tab\tseparated日本語のテキスト"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["key_name-1ns:key.path"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["HELLOkey_name-1"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ΣΊΣΥΦΟΣab"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["hello worldstraße"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["hello world﻿bom"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["﻿bom:"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["tab\tseparateda.b.c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["trailing.hello world"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["HELLOhello world"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["tab\tseparatedns:key.path"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["éab"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ΣΊΣΥΦΟΣa😀b😀c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["﻿bomns:key.path"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ünïcödéhello"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ΣΊΣΥΦΟΣ日本語のテキスト"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["HELLOhello"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["abünïcödé"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["  padded  .leading"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":[":a:b:c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["İstanbul  padded  "],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a..bab"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["straßens:key.path"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["helloHELLO"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a  padded  "],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["abΣΊΣΥΦΟΣ"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":[".leading:"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a😀b😀ctrailing."],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["  padded  Hello World"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["aba.b.c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["😀.leading"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ΣΊΣΥΦΟΣtrailing."],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["tab\tseparatedabc"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["  padded  ns:key.path"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["{name} has {count} itemskey_name-1"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["日本語のテキストHello World"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a..bns:key.path"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["trailing.ns:key.path"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["﻿bom﻿bom"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a😀b😀c﻿bom"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["./x/**/*.json{name} has {count} items"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["trailing.ΣΊΣΥΦΟΣ"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["hellons:key.path"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a😀b😀c😀"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a:b:c﻿bom"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["İstanbulé"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["trailing.a😀b😀c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["./x/**/*.jsonsrc/a/b.ts"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ΣΊΣΥΦΟΣkey_name-1"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["Hello Worldİstanbul"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["  padded  a"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["hello:"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a😀b😀cİstanbul"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["hello worldkey_name-1"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["trailing..leading"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a:b:c:"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["hello{name} has {count} items"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["{name} has {count} items﻿bom"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["abcline1\nline2"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["helloünïcödé"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a..b./x/**/*.json"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ns:key.path.leading"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["﻿bom日本語のテキスト"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["hello worldline1\nline2"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":[":ab"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["straße  padded  "],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["emoji 👍🏽 mixline1\nline2"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ünïcödéa..b"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["😀日本語のテキスト"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["éline1\nline2"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["hellotrailing."],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["  padded  a.b.c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["aba:b:c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a😀b😀cstraße"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["tab\tseparatedé"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["日本語のテキストns:key.path"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a..ba"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["{name} has {count} itemsünïcödé"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["HELLOemoji 👍🏽 mix"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["日本語のテキストsrc/a/b.ts"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["日本語のテキストΣΊΣΥΦΟΣ"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["Hello Worlda:b:c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["Hello Worldtrailing."],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a..bkey_name-1"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["Hello World😀"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["hello world.leading"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["日本語のテキスト{name} has {count} items"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["Hello WorldHELLO"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ns:key.pathline1\nline2"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":[".leadinga..b"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["./x/**/*.jsoné"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["aa:b:c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ns:key.patha:b:c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["Hello World{name} has {count} items"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["Hello Worldline1\nline2"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["line1\nline2ns:key.path"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["aba..b"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ünïcödéemoji 👍🏽 mix"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a..babc"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["atab\tseparated"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ΣΊΣΥΦΟΣns:key.path"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["hello﻿bom"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["{name} has {count} itemsΣΊΣΥΦΟΣ"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["﻿bomsrc/a/b.ts"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["日本語のテキストa..b"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["{name} has {count} items./x/**/*.json"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a😀b😀cab"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["emoji 👍🏽 mixΣΊΣΥΦΟΣ"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["é{name} has {count} items"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":[":é"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["line1\nline2a.b.c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a..b日本語のテキスト"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a.b.c  padded  "],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ns:key.pathkey_name-1"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ünïcödé{name} has {count} items"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["emoji 👍🏽 mix﻿bom"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["./x/**/*.jsonkey_name-1"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ns:key.patha..b"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["helloemoji 👍🏽 mix"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a..b.leading"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ns:key.pathé"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ünïcödéΣΊΣΥΦΟΣ"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["😀a.b.c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ünïcödéns:key.path"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["emoji 👍🏽 mixstraße"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["İstanbulkey_name-1"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a😀b😀cline1\nline2"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["line1\nline2a😀b😀c"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["héllo wörld"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["👍🏽 thumbs"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["日本語"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ılık ırmak"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["👨‍👩‍👧 family"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a b"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a😀b"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a²b x½ y①"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["aⅠb Ⅻ"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["a𐐀b 𝐀bc"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["कि ٣٤"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["lt"],"ok":true,"post":true}
+{"fn":"isWhereOperator","args":["lte"],"ok":true,"post":true}
+{"fn":"isWhereOperator","args":["gt"],"ok":true,"post":true}
+{"fn":"isWhereOperator","args":["gte"],"ok":true,"post":true}
+{"fn":"isWhereOperator","args":["eq"],"ok":true,"post":true}
+{"fn":"isWhereOperator","args":["ne"],"ok":true,"post":true}
+{"fn":"isWhereOperator","args":["in"],"ok":true,"post":true}
+{"fn":"isWhereOperator","args":["contains"],"ok":true,"post":true}
+{"fn":"isWhereOperator","args":["startsWith"],"ok":true,"post":true}
+{"fn":"isWhereOperator","args":["endsWith"],"ok":true,"post":true}
+{"fn":"isWhereOperator","args":["LT"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["Lt"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["startswith"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["endswith"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["STARTSWITH"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["lt "],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":[" lt"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["lt\n"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["l"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["lten"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["gt="],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["eq:"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["in,"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":[""],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["_lt"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":[":lt"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["neq"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["like"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["includes"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["toString"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["constructor"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["__proto__"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["hasOwnProperty"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["length"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["0"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["1"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["10"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["-1"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["undefined"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["null"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["NaN"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ın"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["İN"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["ｌｔ"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["lt\u0000"],"ok":false,"post":true}
+{"fn":"isWhereOperator","args":["éq"],"ok":false,"post":true}

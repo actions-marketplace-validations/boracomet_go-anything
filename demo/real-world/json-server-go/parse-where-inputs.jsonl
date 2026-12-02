@@ -1,0 +1,171 @@
+{"fn": "parseWhere", "args": ["views:gt=100"]}
+{"fn": "parseWhere", "args": ["views_gt=100"]}
+{"fn": "parseWhere", "args": ["a_b_c=1"]}
+{"fn": "parseWhere", "args": ["a_b_ne=2"]}
+{"fn": "parseWhere", "args": ["title:contains=a+b"]}
+{"fn": "parseWhere", "args": ["id:in=1,2,%203"]}
+{"fn": "parseWhere", "args": ["x:in="]}
+{"fn": "parseWhere", "args": ["x:=1"]}
+{"fn": "parseWhere", "args": [":gt=1"]}
+{"fn": "parseWhere", "args": ["_gt=1"]}
+{"fn": "parseWhere", "args": ["a:b:gt=1"]}
+{"fn": "parseWhere", "args": ["a.b.c:lte=-0"]}
+{"fn": "parseWhere", "args": ["n=null"]}
+{"fn": "parseWhere", "args": ["t=true"]}
+{"fn": "parseWhere", "args": ["f=false"]}
+{"fn": "parseWhere", "args": ["v=1e21"]}
+{"fn": "parseWhere", "args": ["v=1e400"]}
+{"fn": "parseWhere", "args": ["v=0x10"]}
+{"fn": "parseWhere", "args": ["v=%20"]}
+{"fn": "parseWhere", "args": ["v=Infinity"]}
+{"fn": "parseWhere", "args": ["a[0]=1"]}
+{"fn": "parseWhere", "args": ["a[0].b=2"]}
+{"fn": "parseWhere", "args": ["a[]=1"]}
+{"fn": "parseWhere", "args": ["a\\.b=1"]}
+{"fn": "parseWhere", "args": ["__proto__.x=1"]}
+{"fn": "parseWhere", "args": ["a.__proto__=1"]}
+{"fn": "parseWhere", "args": ["constructor.x=1"]}
+{"fn": "parseWhere", "args": ["a.0.b=1"]}
+{"fn": "parseWhere", "args": ["a=1&a=2"]}
+{"fn": "parseWhere", "args": ["a=1&a.b=2"]}
+{"fn": "parseWhere", "args": ["a.b=2&a=1"]}
+{"fn": "parseWhere", "args": ["views:gt=1&views:lt=5&views:ne=3"]}
+{"fn": "parseWhere", "args": ["%E0=1"]}
+{"fn": "parseWhere", "args": ["x=%E0"]}
+{"fn": "parseWhere", "args": ["é=ü"]}
+{"fn": "parseWhere", "args": ["a%3Ab=1"]}
+{"fn": "parseWhere", "args": ["q=x%26y"]}
+{"fn": "parseWhere", "args": ["+=+"]}
+{"fn": "parseWhere", "args": ["a:contains=%F0%9F%91%8D"]}
+{"fn": "parseWhere", "args": ["x_startsWith=1"]}
+{"fn": "parseWhere", "args": ["x_in=1,2"]}
+{"fn": "parseWhere", "args": ["x:in=a, b ,c"]}
+{"fn": "parseWhere", "args": ["author.name:startsWith=T"]}
+{"fn": "parseWhere", "args": ["10=a&2=b&z=c"]}
+{"fn": "parseWhere", "args": ["a\nb_gt=1"]}
+{"fn": "parseWhere", "args": ["a b_gt=1"]}
+{"fn": "parseWhere", "args": ["a_GT=1"]}
+{"fn": "parseWhere", "args": ["a_gtx=1"]}
+{"fn": "parseWhere", "args": ["x:eq="]}
+{"fn": "parseWhere", "args": ["?a=1"]}
+{"fn": "parseWhere", "args": ["a=1?b=2"]}
+{"fn": "parseWhere", "args": ["a=b=c"]}
+{"fn": "parseWhere", "args": ["&&a=1&&"]}
+{"fn":"parseWhere","args":["views:gt=100&title:eq=a"]}
+{"fn":"parseWhere","args":["title=hello"]}
+{"fn":"parseWhere","args":["author.name:lt=c&author.id:ne=2"]}
+{"fn":"parseWhere","args":["views:gt=100&views:lt=300"]}
+{"fn":"parseWhere","args":["name:eq=Alice"]}
+{"fn":"parseWhere","args":["views:gt=100&published:eq=true&ratio:lt=0.5&deleted:eq=null"]}
+{"fn":"parseWhere","args":["views:foo=100&title:eq=a"]}
+{"fn":"parseWhere","args":["views:foo=100"]}
+{"fn":"parseWhere","args":["views_gt=100&title_eq=a"]}
+{"fn":"parseWhere","args":["first_name_eq=Alice&author.first_name_ne=Bob"]}
+{"fn":"parseWhere","args":["first_name=Alice"]}
+{"fn":"parseWhere","args":["views_gt=100&views:lt=300"]}
+{"fn":"parseWhere","args":["id:in=1,3"]}
+{"fn":"parseWhere","args":["title_in=hello,world"]}
+{"fn":"parseWhere","args":["title:contains=ello"]}
+{"fn":"parseWhere","args":["title:startsWith=hel"]}
+{"fn":"parseWhere","args":["title:endsWith=rld"]}
+{"fn": "parseWhere", "args": ["a[x]=1"]}
+{"fn": "parseWhere", "args": ["a[1=1"]}
+{"fn": "parseWhere", "args": ["a]=1"]}
+{"fn": "parseWhere", "args": ["a[0]x=1"]}
+{"fn": "parseWhere", "args": ["a[0]\\x=1"]}
+{"fn": "parseWhere", "args": ["a[\\0]=1"]}
+{"fn": "parseWhere", "args": ["a[0][1]=1"]}
+{"fn": "parseWhere", "args": ["a\\=1"]}
+{"fn": "parseWhere", "args": ["a\\"]}
+{"fn": "parseWhere", "args": ["\\.a=1"]}
+{"fn": "parseWhere", "args": ["a.0[]=1"]}
+{"fn": "parseWhere", "args": ["a.5[]=1"]}
+{"fn": "parseWhere", "args": ["[]=1"]}
+{"fn": "parseWhere", "args": ["[0]=1"]}
+{"fn": "parseWhere", "args": ["a.[0]=1"]}
+{"fn": "parseWhere", "args": ["x:in=1,2&x.in.length.y=1"]}
+{"fn": "parseWhere", "args": ["x:in=1,2&x.in.length[0]=1"]}
+{"fn": "parseWhere", "args": ["x:in=1,2&x.in.foo=2"]}
+{"fn": "parseWhere", "args": ["x:in=1,2&x.in.1.y=3"]}
+{"fn": "parseWhere", "args": ["x:in=1,2&x.in[5]=3"]}
+{"fn": "parseWhere", "args": ["toString.x=1"]}
+{"fn": "parseWhere", "args": ["a.toString.x=1"]}
+{"fn": "parseWhere", "args": ["a.valueOf=1"]}
+{"fn": "parseWhere", "args": ["hasOwnProperty=1"]}
+{"fn": "parseWhere", "args": ["a.prototype.b=1"]}
+{"fn": "parseWhere", "args": ["a.b.constructor=1"]}
+{"fn": "parseWhere", "args": ["a[2]=1"]}
+{"fn": "parseWhere", "args": ["a[1000001]=1"]}
+{"fn": "parseWhere", "args": ["a.1000001.b=1"]}
+{"fn": "parseWhere", "args": ["a[007]=1"]}
+{"fn": "parseWhere", "args": ["a.007=1"]}
+{"fn": "parseWhere", "args": ["a.4294967295=1"]}
+{"fn": "parseWhere", "args": ["a.4294967294.x=1"]}
+{"fn": "parseWhere", "args": ["%C3%A9%E9=1"]}
+{"fn": "parseWhere", "args": ["é%E9=1"]}
+{"fn": "parseWhere", "args": ["a=%E0%A0"]}
+{"fn": "parseWhere", "args": ["a=%F0%9F%98"]}
+{"fn": "parseWhere", "args": ["a=%ED%A0%80"]}
+{"fn": "parseWhere", "args": ["a=%C0%80"]}
+{"fn": "parseWhere", "args": ["%zz%41=b"]}
+{"fn": "parseWhere", "args": ["%=%%41"]}
+{"fn": "parseWhere", "args": ["%4=1"]}
+{"fn": "parseWhere", "args": ["a=%4"]}
+{"fn": "parseWhere", "args": ["a=%%"]}
+{"fn": "parseWhere", "args": ["a=50%"]}
+{"fn": "parseWhere", "args": ["a=%2"]}
+{"fn": "parseWhere", "args": ["a=+%2B+"]}
+{"fn": "parseWhere", "args": ["a=0x1F"]}
+{"fn": "parseWhere", "args": ["a=0X1f"]}
+{"fn": "parseWhere", "args": ["a=0b101"]}
+{"fn": "parseWhere", "args": ["a=0o17"]}
+{"fn": "parseWhere", "args": ["a=0x"]}
+{"fn": "parseWhere", "args": ["a=0x1g"]}
+{"fn": "parseWhere", "args": ["a=-0x10"]}
+{"fn": "parseWhere", "args": ["a=0x10000000000000000000001"]}
+{"fn": "parseWhere", "args": ["a=1e-400"]}
+{"fn": "parseWhere", "args": ["a=+.5"]}
+{"fn": "parseWhere", "args": ["a=5."]}
+{"fn": "parseWhere", "args": ["a=."]}
+{"fn": "parseWhere", "args": ["a=-0"]}
+{"fn": "parseWhere", "args": ["a=1_000"]}
+{"fn": "parseWhere", "args": ["a=%2012%20"]}
+{"fn": "parseWhere", "args": ["a=%C2%A012"]}
+{"fn": "parseWhere", "args": ["a=%EF%BB%BF7"]}
+{"fn": "parseWhere", "args": ["a=%E2%80%A87"]}
+{"fn": "parseWhere", "args": ["a=1e"]}
+{"fn": "parseWhere", "args": ["a=e5"]}
+{"fn": "parseWhere", "args": ["a=infinity"]}
+{"fn": "parseWhere", "args": ["a=-Infinity"]}
+{"fn": "parseWhere", "args": ["a=+Infinity"]}
+{"fn": "parseWhere", "args": ["a=NaN"]}
+{"fn": "parseWhere", "args": ["a=00012"]}
+{"fn": "parseWhere", "args": ["a=1.5e+3"]}
+{"fn": "parseWhere", "args": ["x:in=%201%20,%202%20,,"]}
+{"fn": "parseWhere", "args": ["x:in=a,true,null,0x10"]}
+{"fn": "parseWhere", "args": ["x:in"]}
+{"fn": "parseWhere", "args": ["v_lt=1"]}
+{"fn": "parseWhere", "args": ["v_LT=1"]}
+{"fn": "parseWhere", "args": ["v%0A_lt=1"]}
+{"fn": "parseWhere", "args": ["v_lt%0A=1"]}
+{"fn": "parseWhere", "args": ["%0A_lt=1"]}
+{"fn": "parseWhere", "args": ["_=1"]}
+{"fn": "parseWhere", "args": ["a__lt=1"]}
+{"fn": "parseWhere", "args": ["a_b_c:lt=1"]}
+{"fn": "parseWhere", "args": ["a:b_lt=1"]}
+{"fn": "parseWhere", "args": ["a:in=1&a:in=2"]}
+{"fn": "parseWhere", "args": ["a=1&a.eq.x=2"]}
+{"fn": "parseWhere", "args": ["a.0=1&a.1=2"]}
+{"fn": "parseWhere", "args": ["b=1&2=2&1=1"]}
+{"fn": "parseWhere", "args": ["a=1&&&b=2&"]}
+{"fn": "parseWhere", "args": ["&=1"]}
+{"fn": "parseWhere", "args": ["="]}
+{"fn": "parseWhere", "args": ["=="]}
+{"fn": "parseWhere", "args": ["a==b"]}
+{"fn": "parseWhere", "args": ["?a=1"]}
+{"fn": "parseWhere", "args": ["??a=1"]}
+{"fn": "parseWhere", "args": ["a=1#x"]}
+{"fn": "parseWhere", "args": ["a;b=1"]}
+{"fn": "parseWhere", "args": ["a:lt=1&a=2&a:gt=0"]}
+{"fn": "parseWhere", "args": ["a.b:in=1,2&a.b:eq=3"]}
+{"fn": "parseWhere", "args": ["views:gt=100&title:contains=json&author.name:startsWith=typ"]}

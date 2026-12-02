@@ -1,0 +1,13 @@
+[[size]]
+adr = "ADR-001"
+date = "2026-12-03"
+reason = "the original leans on Node's URLSearchParams parser, Number() and dot-prop's parsePath and setProperty, which Go's standard library does not have with these rules; the port carries them"
+unit = "src/parse-where.ts"
+max = 9
+
+[[size]]
+adr = "ADR-002"
+date = "2026-12-03"
+reason = "the original leans on JavaScript's Object.entries, property reads, relational comparison, ===, String() and toLowerCase(), which the port carries"
+unit = "src/matches-where.ts"
+max = 7

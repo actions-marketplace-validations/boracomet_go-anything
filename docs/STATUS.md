@@ -155,6 +155,36 @@ Known and not fixed yet, found by the parity tests and by running the demos:
 Not checked yet: the macOS job of the CI workflow has never started on GitHub, which has had no
 macOS runner free for it; on macOS everything above was run on one machine by hand.
 
+## Real-world ports
+
+What has been ported of real applications, as [PLAN.md](../PLAN.md) lists them. No speed or
+memory figure is claimed for any of them yet.
+
+[demo/real-world/json-server-go](../demo/real-world/json-server-go/README.md): the four pure
+units of json-server at commit `89a34a4`. On 2026-12-03, on macOS (arm64) with Go 1.27.4 and
+Node 26.8.1, `check.sh` cloned json-server, rebuilt go-anything and the four modules, and exited
+0:
+
+| Unit | Recorded cases | `diff` | `gate` |
+| --- | ---: | --- | --- |
+| `where-operators` | 257 | all match | passed |
+| `parse-where` | 394 | all match | passed, `size` at 8.7x by ADR-001 |
+| `matches-where` | 1,428 | all match | passed, `size` at 6.2x by ADR-002 |
+| `paginate` | 858 | all match | passed |
+
+What it showed about the tool, still open:
+
+- `bridge` refuses all four units, and says only how many exports it kept, not why: it cannot
+  see through a type from `node_modules` (type-fest's `JsonObject`), reads the value in a type
+  predicate (`value is (typeof WHERE_OPERATORS)[number]`) as an unknown type, and keeps an export
+  generic over a type parameter, with no counterpart of rust-anything's `bridge --as-json T`.
+  The demo bridges each unit with `--exports`.
+- `gate`'s held-out step generated nothing new for matches-where's two JSON-value parameters;
+  the recorded traps carry the check there.
+
+Not run yet: `service`, `app`, the lifted binary and the benchmark, which wait for M4; Prettier
+after that.
+
 ## Not yet
 
 What the M1 areas leave out, with the reference module each comes from:
