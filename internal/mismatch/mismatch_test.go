@@ -292,3 +292,36 @@ func TestAScenarioIsLocatedAtTheCallWhereItDiffers(t *testing.T) {
 		t.Fatalf("%+v", g)
 	}
 }
+
+// A {"$float": ...} marker is a float under a tolerance, on either side and inside containers;
+// without a tolerance, and against an int of the same value, it stays exact.
+func TestToleranceReadsFloatMarkers(t *testing.T) {
+	parse := func(s string) jsonv.Value {
+		v, err := jsonv.Parse([]byte(s))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	tol := Options{FloatTolerance: 1e-9}
+	for _, c := range []struct {
+		e, a string
+		o    Options
+		same bool
+	}{
+		{`{"$float":"3.0"}`, `3.0000000000000004`, tol, true},
+		{`3.0000000000000004`, `{"$float":"3.0"}`, tol, true},
+		{`[{"$float":"1e300"}]`, `[{"$float":"1.0000000001e300"}]`, tol, true},
+		{`{"x":{"$float":"2.0"}}`, `{"x":2.0000000000000004}`, tol, true},
+		{`{"$float":"3.0"}`, `3.0000000000000004`, Options{}, false},
+		{`{"$float":"3.0"}`, `3`, tol, false},
+		{`3`, `{"$float":"3.0"}`, tol, false},
+		{`{"$float":"3.0"}`, `3.1`, tol, false},
+		{`{"$float":"3.0"}`, `"3.0"`, tol, false},
+		{`{"$float":"x"}`, `1.5`, tol, false},
+	} {
+		if got := Same(parse(c.e), parse(c.a), c.o); got != c.same {
+			t.Errorf("Same(%s, %s, %+v) = %v", c.e, c.a, c.o, got)
+		}
+	}
+}
