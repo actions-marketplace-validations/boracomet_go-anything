@@ -279,7 +279,7 @@ To hand the port to the original's users as a package instead, once `gate` passe
 
 ```sh
 go-anything package <module> --dry-run     # list what it would write
-go-anything package <module>               # writes <module>/package/
+go-anything package <module>               # writes <module>/build/package/
 ```
 
 A TypeScript/JavaScript port becomes an npm package (one package per platform holding that

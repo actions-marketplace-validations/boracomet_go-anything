@@ -261,7 +261,7 @@ Lay out installable packages for a port that passes gate; writes files and build
 | `module` | string | yes | Folder of the port module (holds go-anything.json). |
 | `name` | string |  | Package name on npm or PyPI; defaults to the module's name. |
 | `version` | string |  | Package version; defaults to the original package's. |
-| `out` | string |  | Output folder; defaults to `<module>/package`. |
+| `out` | string |  | Output folder; defaults to `<module>/build/package`. |
 | `fallback` | string |  | npm: the module to load where no library fits; defaults to the original file when it is plain JS that imports nothing. |
 | `dry_run` | boolean |  | List the files, write nothing. |
 

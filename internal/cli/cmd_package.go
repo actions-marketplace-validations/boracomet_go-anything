@@ -76,7 +76,7 @@ whole app) is not covered.
 	f := cmd.Flags()
 	f.StringVar(&opts.Name, "name", "", "package name on npm or PyPI (default: the module's name, e.g. textkit-go)")
 	f.StringVar(&opts.Version, "version", "", "package version (default: the original package's)")
-	f.StringVar(&opts.Out, "out", "", "output folder (default: <module>/package)")
+	f.StringVar(&opts.Out, "out", "", "output folder (default: <module>/build/package, where gate does not read it)")
 	f.StringVar(&opts.Fallback, "fallback", "", "npm only: the module loaded where no library fits (default: the original file when it is plain JS)")
 	f.BoolVar(&opts.DryRun, "dry-run", false, "list the files, write nothing")
 	f.BoolVar(&asJSON, "json", false, "print what was done as JSON")

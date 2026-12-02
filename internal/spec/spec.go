@@ -442,7 +442,7 @@ func Tools() []Tool {
 				moduleParam(),
 				{Name: "name", Kind: String, Flag: "name", Description: "Package name on npm or PyPI; defaults to the module's name."},
 				{Name: "version", Kind: String, Flag: "version", Description: "Package version; defaults to the original package's."},
-				{Name: "out", Kind: String, Flag: "out", Description: "Output folder; defaults to `<module>/package`."},
+				{Name: "out", Kind: String, Flag: "out", Description: "Output folder; defaults to `<module>/build/package`."},
 				{Name: "fallback", Kind: String, Flag: "fallback",
 					Description: "npm: the module to load where no library fits; defaults to the original file when it is plain JS that imports nothing."},
 				{Name: "dry_run", Kind: Boolean, Flag: "dry-run", Description: "List the files, write nothing."},

@@ -5,7 +5,7 @@ install code: an npm package for a TypeScript/JavaScript port, a wheel for a Pyt
 [README](../README.md). Nothing here is published, and nothing in this repository claims it is.
 
 ```sh
-go-anything package go/textkit-go                       # writes go/textkit-go/package/
+go-anything package go/textkit-go                       # writes go/textkit-go/build/package/
 go-anything package go/textkit-go --dry-run             # lists the files instead
 go-anything package go/textkit-go --name textkit-fast --version 2.0.0 --out dist/textkit
 ```
@@ -14,7 +14,7 @@ go-anything package go/textkit-go --name textkit-fast --version 2.0.0 --out dist
 | --- | --- |
 | `--name` | the module's name (`textkit-go`): one ported unit is not the whole original package |
 | `--version` | the original's: the nearest `package.json`, or `pyproject.toml` (`setup.cfg`, `__version__`); `0.1.0` with a note when there is none |
-| `--out` | `<module>/package` |
+| `--out` | `<module>/build/package`: `gate` reads every Go file of a port module except the ones under `build/`, so a package folder elsewhere in the module (its `go/` holds a copy of the port) would be checked as if it were the port |
 | `--fallback` | npm only: the module the loader requires where no library fits |
 | `--dry-run` | write nothing, list the files |
 | `--json` | print what was done as JSON |

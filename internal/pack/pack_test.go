@@ -13,6 +13,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/gate"
 	_ "github.com/boracomet/go-anything/internal/harness" // registers the harness the smoke run calls
 )
 
@@ -581,5 +582,27 @@ func TestNPMPackageOfTheTypeScriptDemo(t *testing.T) {
 	cmd.Dir, cmd.Env = project, append(os.Environ(), core.EnvMode+"=new")
 	if out, err := cmd.CombinedOutput(); err == nil || !strings.Contains(string(out), "does not fall back to the original") {
 		t.Errorf("%s=new without a library: %v\n%s", core.EnvMode, err, out)
+	}
+}
+
+// gate reads every Go file of a port module except the ones under build/, and the package holds a
+// copy of the port: written anywhere else in the module, it would be checked as if it were the
+// port. The default folder keeps gate passing.
+func TestGateStillPassesAfterPackaging(t *testing.T) {
+	need(t, "python3")
+	module := fresh(t, "py-textkit")
+	o, err := Package(context.Background(), Options{ModuleDir: module})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(module, "build", "package"); o.Out != want {
+		t.Fatalf("default output %s, want %s", o.Out, want)
+	}
+	outcome, err := gate.Run(context.Background(), module, gate.Options{}, gate.DefaultDeps())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !outcome.Passed {
+		t.Fatalf("gate failed after package: %v", outcome.Failed)
 	}
 }

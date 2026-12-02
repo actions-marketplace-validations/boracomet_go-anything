@@ -51,7 +51,9 @@ type Options struct {
 	Name string
 	// Version defaults to the original package's.
 	Version string
-	// Out is the output folder; defaults to `<module>/package`.
+	// Out is the output folder; defaults to `<module>/build/package`: gate reads every Go file of
+	// the port module except the ones under build/, so a package folder anywhere else in the module
+	// would be checked as if it were the port.
 	Out string
 	// DryRun lists what would be written and writes nothing.
 	DryRun bool
@@ -190,7 +192,7 @@ func Package(ctx context.Context, opts Options) (*Outcome, error) {
 		return nil, fmt.Errorf("%s is not a port yet: %s still holds `%s`. Port it, check it with `%s gate %s`, then package again",
 			moduleDir, strings.Join(stubs, ", "), core.StubMarker, core.Name, shell(moduleDir))
 	}
-	out := filepath.Join(moduleDir, "package")
+	out := filepath.Join(moduleDir, build.Dir, "package")
 	if opts.Out != "" {
 		if out, err = filepath.Abs(opts.Out); err != nil {
 			return nil, err
