@@ -1,6 +1,8 @@
 package process
 
 import (
+	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -198,9 +200,33 @@ func TestTheSandboxRefusesWritesToTheRepositoryAndTheNetwork(t *testing.T) {
 		t.Errorf("the scratch folder is not writable: %s", out.Stderr)
 	}
 	if _, err := exec.LookPath("python3"); err == nil {
-		out := sh(`python3 -c "import socket; socket.create_connection(('127.0.0.1', 9), timeout=2)" 2>&1; echo status=$?`)
-		if !strings.Contains(string(out.Stdout), "PermissionError") && !strings.Contains(string(out.Stdout), "Operation not permitted") {
-			t.Errorf("a connection was not refused by the sandbox: %s", out.Stdout)
+		// A server that really listens, on this machine's loopback: the connection works without
+		// the sandbox and must not work within it. How it fails differs: sandbox-exec denies the
+		// call (PermissionError), bubblewrap gives the program a network of its own where nobody
+		// listens (ConnectionRefusedError). A port nobody listens on would be refused either way
+		// and prove nothing.
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer ln.Close()
+		go func() {
+			for {
+				c, err := ln.Accept()
+				if err != nil {
+					return
+				}
+				c.Close()
+			}
+		}()
+		port := ln.Addr().(*net.TCPAddr).Port
+		connect := fmt.Sprintf(`python3 -c "import socket; socket.create_connection(('127.0.0.1', %d), timeout=2)" 2>&1; echo status=$?`, port)
+		control := exec.Command("sh", "-c", connect)
+		if got, err := control.Output(); err != nil || !strings.Contains(string(got), "status=0") {
+			t.Fatalf("the connection does not work without the sandbox either, so it proves nothing: %s %v", got, err)
+		}
+		if out := sh(connect); strings.Contains(string(out.Stdout), "status=0") {
+			t.Errorf("the sandboxed program reached a server on this machine: %s", out.Stdout)
 		}
 	}
 }
