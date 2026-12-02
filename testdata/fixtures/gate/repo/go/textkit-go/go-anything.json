@@ -1,0 +1,46 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "textkit.py",
+  "language": "python",
+  "kind": "cshared",
+  "module_name": "textkit-go",
+  "exports": [
+    {
+      "name": "shout",
+      "file": "textkit.py",
+      "line": 1,
+      "params": [{"name": "text", "ts_type": "string", "optional": false, "rest": false}],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": null,
+      "uses_instanceof": false
+    },
+    {
+      "name": "grade",
+      "file": "textkit.py",
+      "line": 7,
+      "params": [{"name": "score", "ts_type": "int", "optional": false, "rest": false}],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": null,
+      "uses_instanceof": false
+    },
+    {
+      "name": "half",
+      "file": "textkit.py",
+      "line": 16,
+      "params": [{"name": "x", "ts_type": "number", "optional": false, "rest": false}],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": null,
+      "uses_instanceof": false
+    }
+  ],
+  "classes": null,
+  "kept": null,
+  "batches": null
+}

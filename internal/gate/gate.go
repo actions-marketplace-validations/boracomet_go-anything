@@ -1,0 +1,377 @@
+package gate
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/boracomet/go-anything/internal/audit"
+	"github.com/boracomet/go-anything/internal/core"
+)
+
+// Options is what a caller says out loud to get past a check that fails closed. Each is printed
+// in the verdict and written to the audit log.
+type Options struct {
+	// AcceptKnownDiffs (`--accept-known-diffs N`): the caller has read the entries of
+	// known-diffs.jsonl (N of them), so the cases they accept count as matches.
+	AcceptKnownDiffs *int
+	// AcceptSmallerRecording: the recording has fewer cases than at the last passing gate, and
+	// that is meant.
+	AcceptSmallerRecording bool
+	// HeldOutCases is how many fresh inputs per function, and as many perturbed ones, the
+	// held-out check runs after behavior passes; 0 turns it off.
+	HeldOutCases int
+	// HeldOutSeed draws the held-out inputs from this seed, to replay a failure; the clock
+	// otherwise, on every run.
+	HeldOutSeed *uint64
+	// Version is the go-anything version written to the audit log.
+	Version string
+	// OnCheck, when set, is called with each check as soon as it is known (`--json-events`).
+	OnCheck func(Check)
+	// NoAudit skips the audit log and the baseline: for tests of a single check.
+	NoAudit bool
+}
+
+// DefaultOptions are the options of a plain `gate <module>`.
+func DefaultOptions() Options { return Options{HeldOutCases: HeldOutCases, Version: "dev"} }
+
+// Deps are what gate reaches outside itself through. Every field has a working default.
+type Deps struct {
+	// Harness answers with the installed harness, or core.ErrNotImplemented.
+	Harness func() (core.Harness, error)
+	// Original reads the original's source.
+	Original Original
+	// Runner runs the Go toolchain.
+	Runner Runner
+}
+
+// DefaultDeps are the real harness seam, the tree-sitter reader and the real toolchain.
+func DefaultDeps() Deps {
+	return Deps{Harness: core.TheHarness, Original: SourceOriginal{}, Runner: ExecRunner{}}
+}
+
+func (d Deps) filled() Deps {
+	def := DefaultDeps()
+	if d.Harness == nil {
+		d.Harness = def.Harness
+	}
+	if d.Original == nil {
+		d.Original = def.Original
+	}
+	if d.Runner == nil {
+		d.Runner = def.Runner
+	}
+	return d
+}
+
+// Run runs every check on the port module at moduleDir and appends the result to the
+// repository's audit log. An error is returned only when there is nothing to gate: the folder is
+// not a port module.
+func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outcome, error) {
+	deps = deps.filled()
+	abs, err := filepath.Abs(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	moduleDir = abs
+	m, err := core.ReadManifest(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	out := &Outcome{Schema: Schema, Version: opts.Version, Module: m.ModuleName, Notes: []string{}}
+	add := func(c Check) {
+		out.Checks = append(out.Checks, c)
+		if opts.OnCheck != nil {
+			opts.OnCheck(c)
+		}
+	}
+	addIf := func(c *Check) {
+		if c != nil {
+			add(*c)
+		}
+	}
+	base := readBaseline(moduleDir)
+
+	files := loadGoFiles(moduleDir)
+	if problems := parseProblems(files); len(problems) > 0 {
+		add(Check{Name: "parse", Status: Fail, Detail: "files of the port that cannot be read as Go:\n" + strings.Join(problems, "\n"),
+			Fix: "fix the syntax errors, then gate again"})
+	}
+
+	// The recording, read once. A recording that cannot be read is the recording check's to fail.
+	casesPath := filepath.Join(moduleDir, core.CasesFile)
+	var cases []core.Case
+	var casesErr error
+	_, statErr := os.Stat(casesPath)
+	haveCases := statErr == nil
+	if haveCases {
+		cases, casesErr = core.ReadCases(moduleDir)
+	}
+
+	// What the Go toolchain says.
+	toolChecks(ctx, deps.Runner, moduleDir, &out.Notes, add)
+	add(unsafeCheck(moduleDir, files))
+	add(portedCheck(moduleDir, files))
+
+	// The static checks: they read the port's source and the recording, no build.
+	sources, srcErr := deps.Original.SourceFiles(m, moduleDir)
+	var original strings.Builder
+	for _, p := range sources {
+		if data, err := os.ReadFile(p); err == nil {
+			original.Write(data)
+			original.WriteByte('\n')
+		}
+	}
+	add(sizeCheck(files, m, sources, srcErr))
+	if haveCases && casesErr == nil {
+		add(literalsCheck(files, cases, original.String()))
+	}
+	add(runtimeCheck(moduleDir, m, files, cases))
+	add(spawnsCheck(files, original.String()))
+	add(testsCheck(files, base))
+	raised, raiseErr := deps.Original.RaiseSites(m, moduleDir)
+	add(errorCasesCheck(raised, raiseErr, m.Language, cases))
+	add(panicsCheck(files, failingExports(m, raised, cases)))
+	if base == nil && passedBefore(moduleDir, m.ModuleName) {
+		out.Notes = append(out.Notes, "the tests baseline is missing although this module passed gate before: tests or assertions removed since then are not noticed")
+	}
+	if n := markerCounts(files); n.literals+n.infallible > 0 {
+		out.Notes = append(out.Notes, fmt.Sprintf("escape hatches in the code: %d of `// %s`, %d of `// %s`", n.literals, RecordedLiteralMarker, n.infallible, InfallibleMarker))
+	}
+
+	// The harness: build, then the recorded cases, then inputs the recording does not hold.
+	h, harnessErr := deps.Harness()
+	built := false
+	switch {
+	case harnessErr != nil && errors.Is(harnessErr, core.ErrNotImplemented):
+		add(Check{Name: "build", Status: Fail, Detail: harnessMissing("the port was not built", harnessErr), Fix: harnessFix})
+	case harnessErr != nil:
+		add(Check{Name: "build", Status: Fail, Detail: harnessErr.Error()})
+	default:
+		if err := h.Build(ctx, moduleDir); err != nil {
+			if errors.Is(err, core.ErrNotImplemented) {
+				harnessErr = err
+				add(Check{Name: "build", Status: Fail, Detail: harnessMissing("the port was not built", err), Fix: harnessFix})
+			} else {
+				add(Check{Name: "build", Status: Fail, Detail: lastLines(err.Error(), 15),
+					Fix: fmt.Sprintf("fix the compile error above, then `%s build %s`", core.Name, moduleDir)})
+			}
+		} else {
+			built = true
+			add(pass("build", "built "+core.Name+" port module "+m.ModuleName))
+		}
+	}
+
+	if casesErr != nil {
+		add(Check{Name: "recording", Status: Fail, Detail: casesErr.Error(), Fix: fmt.Sprintf("%s record %s", core.Name, moduleDir)})
+	} else {
+		addIf(recordingCheck(moduleDir, m, deps.Original, base, opts, &out.Notes))
+	}
+	add(apiCheck(m, files))
+
+	var rep *core.DiffReport
+	acceptedKnown := 0
+	switch {
+	case !haveCases:
+		add(Check{Name: "behavior", Status: Fail, Detail: fmt.Sprintf("no recorded cases: run `%s record` first", core.Name),
+			Fix: fmt.Sprintf("%s record %s", core.Name, moduleDir)})
+	case casesErr != nil:
+		add(fail("behavior", "the recording could not be read, so no case was replayed"))
+	case !built && harnessErr != nil && errors.Is(harnessErr, core.ErrNotImplemented):
+		add(Check{Name: "behavior", Status: Fail, Detail: harnessMissing("the recorded cases were not replayed against the port", harnessErr), Fix: harnessFix})
+		if opts.HeldOutCases != 0 {
+			add(heldOutCheck(ctx, h, harnessErr, moduleDir, m, cases, opts, &out.Notes))
+		}
+	case !built:
+		add(fail("behavior", "not run: the port did not build"))
+	default:
+		var derr error
+		rep, derr = h.Diff(ctx, moduleDir, core.DiffOptions{})
+		b := behaviorCheck(moduleDir, rep, derr)
+		add(b)
+		if derr == nil {
+			out.cases(rep)
+			if rep.Legacy > 0 {
+				out.Notes = append(out.Notes, fmt.Sprintf("legacy recording: %d of %d cases hold no post-call state and are compared by return value only; record again to compare both", rep.Legacy, rep.Total))
+			}
+			if c := acceptedDiffsCheck(moduleDir, rep.Known, rep.Total, base, opts); c != nil {
+				acceptedKnown = max(derefInt(opts.AcceptKnownDiffs), derefInt(baseAccepted(base)))
+				if opts.AcceptKnownDiffs != nil && c.Passed() {
+					out.Notes = append(out.Notes, fmt.Sprintf("%d known differences accepted with --accept-known-diffs", *opts.AcceptKnownDiffs))
+				}
+				add(*c)
+			}
+			if b.Passed() {
+				add(heldOutCheck(ctx, h, nil, moduleDir, m, cases, opts, &out.Notes))
+			}
+			addIf(staleKnownCheck(rep.StaleKnown))
+		}
+	}
+	for i := range out.Checks {
+		if out.Checks[i].Status == Fail && out.Checks[i].Fix == "" {
+			out.Checks[i].Fix = fixFor(out.Checks[i].Name, moduleDir)
+		}
+	}
+
+	out.Comparison = readComparison(moduleDir, m, cases)
+	out.Passed = true
+	out.Failed = []string{}
+	for _, c := range out.Checks {
+		if !c.Passed() {
+			out.Passed = false
+			out.Failed = append(out.Failed, c.Name)
+		}
+	}
+	if !opts.NoAudit {
+		if out.Passed {
+			if err := saveBaseline(moduleDir, files, cases, acceptedKnown); err != nil {
+				out.Notes = append(out.Notes, "warning: the baseline was not saved: "+err.Error())
+			}
+		}
+		if err := writeJSON(filepath.Join(moduleDir, lastGateFile), out); err != nil {
+			out.Notes = append(out.Notes, "warning: "+lastGateFile+" was not written: "+err.Error())
+		}
+		if err := record(moduleDir, opts, out); err != nil {
+			out.Notes = append(out.Notes, "warning: the audit log was not written: "+err.Error())
+		}
+	}
+	return out, nil
+}
+
+func derefInt(p *int) int {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+func baseAccepted(b *Baseline) *int {
+	if b == nil {
+		return nil
+	}
+	return b.KnownDiffsAccepted
+}
+
+func (o *Outcome) cases(rep *core.DiffReport) {
+	o.Behavior = &audit.Count{Matched: rep.Matched + rep.Known, Total: rep.Total}
+}
+
+// passedBefore: the audit log has a passing gate of this module.
+func passedBefore(moduleDir, module string) bool {
+	log, err := audit.Read(moduleDir)
+	if err != nil {
+		return false
+	}
+	for _, e := range log.Entries {
+		if e.Change == "gate" && e.Module == module && e.Gate != nil && e.Gate.Passed {
+			return true
+		}
+	}
+	return false
+}
+
+type markers struct{ literals, infallible int }
+
+// markerCounts: how many lines carry a `// recorded-literal:` and a `// INFALLIBLE:` comment in
+// the port, for the verdict: each is a place the guard was told to look away.
+func markerCounts(files []*goFile) (n markers) {
+	for _, f := range production(files) {
+		if f.AST == nil {
+			continue
+		}
+		lit, _ := f.markerLines(RecordedLiteralMarker)
+		inf, _ := f.markerLines(InfallibleMarker)
+		n.literals += len(lit)
+		n.infallible += len(inf)
+	}
+	return n
+}
+
+// saveBaseline saves the counts the next gate compares with. Only a passing gate calls it.
+func saveBaseline(moduleDir string, files []*goFile, cases []core.Case, accepted int) error {
+	tests, asserts, ignored := countTests(files)
+	b := Baseline{Tests: tests, Asserts: asserts, Ignored: ignored}
+	entries, err := knownDiffs(moduleDir)
+	if err != nil {
+		return err
+	}
+	k := len(entries)
+	b.KnownDiffs = &k
+	n := len(cases)
+	b.RecordedCases = &n
+	if accepted > 0 {
+		b.KnownDiffsAccepted = &accepted
+	}
+	return writeJSON(filepath.Join(moduleDir, baselineFile), b)
+}
+
+// readComparison is what the recorded cases were compared under, for the first lines of the
+// verdict.
+func readComparison(moduleDir string, m *core.Manifest, cases []core.Case) Comparison {
+	c := Comparison{FloatTolerance: tolPtr(m.FloatTolerance), IgnoreKeyOrder: m.IgnoreKeyOrder, Messages: m.Messages}
+	if entries, err := knownDiffs(moduleDir); err == nil {
+		c.KnownDiffs = len(entries)
+	}
+	if !m.Messages {
+		n := 0
+		for _, cs := range cases {
+			if cs.Error != nil {
+				n++
+			}
+		}
+		c.UncheckedMessages = n
+	}
+	if saved, ok := readRaw(filepath.Join(moduleDir, core.RecordedFromFile)); ok {
+		if d, ok := uintField(saved, "dropped"); ok {
+			c.Dropped = int(d)
+		}
+	}
+	return c
+}
+
+// record appends the gate's verdict to the repository's audit log.
+func record(moduleDir string, opts Options, o *Outcome) error {
+	repo, entry, ok := audit.ModuleEntry(moduleDir)
+	if !ok {
+		return errors.New("the folder is not a port module")
+	}
+	notes := append([]string(nil), o.Notes...)
+	if !o.Comparison.IsExact() {
+		notes = append(notes, o.Comparison.Line())
+	}
+	passed := 0
+	for _, c := range o.Checks {
+		if c.Passed() {
+			passed++
+		}
+	}
+	entry.Command, entry.Change = "gate", "gate"
+	entry.Notes = notes
+	entry.Cases = o.Behavior
+	entry.Gate = &audit.GateResult{Passed: o.Passed, ChecksPassed: passed, Checks: len(o.Checks), Failed: o.Failed}
+	return audit.Record(repo, opts.Version, entry)
+}
+
+// fixFor is the advice for a failed check that has none yet.
+func fixFor(name, moduleDir string) string {
+	switch name {
+	case "gofmt":
+		return "gofmt -w " + moduleDir
+	case "go vet":
+		return "go vet ./... in " + moduleDir + ", then fix each finding"
+	case "go test":
+		return "go test ./... in " + moduleDir
+	case "recording":
+		return fmt.Sprintf("%s record %s", core.Name, moduleDir)
+	case "behavior":
+		return fmt.Sprintf("%s diff %s to see each mismatch; fix the port, or list an intended difference in %s", core.Name, moduleDir, core.KnownDiffsFile)
+	case "build":
+		return fmt.Sprintf("fix the compile error above, then `%s build %s`", core.Name, moduleDir)
+	case "api":
+		return "export the missing functions from " + core.PortFile + ", then build again"
+	}
+	return ""
+}
