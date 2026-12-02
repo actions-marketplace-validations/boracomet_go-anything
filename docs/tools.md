@@ -224,6 +224,8 @@ Runs the original's code or commands.
 | `module` | string | yes | Folder of the port module (holds go-anything.json). |
 | `accept_known_diffs` | integer |  | You have read the entries of known-diffs.jsonl (this many): cases they accept count as matches. Without it, entries added since the last passing gate, or more than a tenth of the cases, fail the gate. |
 | `accept_smaller_recording` | boolean |  | The recording has fewer cases than at the last passing gate, and that is meant. |
+| `accept_dropped` | integer |  | record could not record this many generated cases and you have looked at them. |
+| `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
 | `held_out_cases` | integer |  | Fresh inputs per function (and as many perturbed recorded ones) the held-out check runs after behavior passes (default 50); 0 turns it off. |
 | `held_out_seed` | integer |  | Draw the held-out inputs from this seed to replay a failing run (the failure prints it); the clock otherwise, on every run. |
 
