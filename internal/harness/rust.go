@@ -147,6 +147,9 @@ use goany::{arg, to_json, Json};
 use std::cell::RefCell;
 use std::io::Write;
 
+/// The wrapper's PORT_ERROR (the original has none).
+const PORT_ERROR: &str = "go-anything: the Go port failed: ";
+
 thread_local! {
     static PANIC: RefCell<String> = const { RefCell::new(String::new()) };
 }
@@ -195,7 +198,14 @@ fn main() {
             Ok(Some(Ok(v))) => vec![("ok", v)],
             Ok(Some(Err(e))) => vec![("error", Json::Str(e))],
             Ok(None) => vec![("missing", Json::Bool(true))],
-            Err(_) => vec![("error", Json::Str(format!("panic: {}", PANIC.with(|p| p.borrow().clone()))))],
+            Err(_) => {
+                let message = PANIC.with(|p| p.borrow().clone());
+                // The wrapper's own failure (a Go panic, a refused argument) keeps its class.
+                match message.strip_prefix(PORT_ERROR) {
+                    Some(error) => vec![("error", Json::Str(error.to_string()))],
+                    None => vec![("error", Json::Str(format!("panic: {message}")))],
+                }
+            }
         };
         result.push(("i", index));
         emit(&mut out, result);

@@ -273,21 +273,29 @@ pub fn call(name: &str, args: Vec<Json>) -> Result<Json, String> {
     if let Some(Json::Str(e)) = answer.get("error") {
         return Err(e.clone());
     }
+    if let Some(Json::Str(p)) = answer.get("panic") {
+        return Err(format!("GoPanic: {p}"));
+    }
     Ok(answer.get("ok").cloned().unwrap_or(Json::Null))
 }
 
 /// The answer read as the function's return type: a port that answers another type is a bug of
 /// the bridge, and panics.
 pub fn answer<T: FromJson>(v: &Json) -> T {
-    T::from_json(v).unwrap_or_else(|e| panic!("go-anything: the Go port's answer does not fit: {e}"))
+    T::from_json(v).unwrap_or_else(|e| panic!("{PORT_ERROR}TypeError: the answer does not fit: {e}"))
 }
 
-/// An error the function has no Result for: a panic with the port's message ("panic: ..." is
-/// the original's own panic; anything else is the port's).
+/// What a panic of the wrapper starts with when the port answered an error the original has no
+/// path for (a Go panic, a refused argument): the driver records the error under its own class,
+/// so it never passes for the original's panic.
+pub const PORT_ERROR: &str = "go-anything: the Go port failed: ";
+
+/// An error the function has no Result for: the original's own panic ("panic: message") panics
+/// with its message; anything else panics with PORT_ERROR and the port's error.
 pub fn fail(error: &str) -> ! {
     match class_of(error) {
         ("panic", message) => panic!("{message}"),
-        _ => panic!("{error}"),
+        _ => panic!("{PORT_ERROR}{error}"),
     }
 }
 `
