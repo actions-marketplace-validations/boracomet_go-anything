@@ -59,11 +59,29 @@ func Default() Pin { return Pin{NowMs: 1_700_000_000_000, Seed: 1} }
 // Supported is nil when pinning reaches this port module's original and port: the Node and
 // Python drivers, and a port that reads the variables through its helper.
 func Supported(m *core.Manifest) error {
-	switch m.Language {
-	case core.LangPython, core.LangTS:
-		return nil
+	_, err := Pinners.For(m.Language, m, "")
+	return err
+}
+
+// Pinner is how a language's record and diff driver pins the clock and random numbers: the code
+// that takes the place of the driver's DriverMarker line. A language registers one from an init
+// function in its own file (python.go, ts.go).
+type Pinner interface {
+	DriverCode() string
+}
+
+// Pinners are the registered languages' Pinner parts.
+var Pinners = core.NewRegistry[Pinner](core.StepPin, func(l core.Lang, have []core.Lang) string {
+	return fmt.Sprintf("`--pin-clock` covers %s units; this port module is %s", core.ShortList(core.InOrder(have)), l.DisplayName())
+})
+
+// DriverCode is the pinning code of a language's driver, "" for a language without a Pinner
+// (Supported refuses to pin it).
+func DriverCode(lang core.Lang) string {
+	if p, ok := Pinners.Lookup(lang); ok {
+		return p.DriverCode()
 	}
-	return fmt.Errorf("`--pin-clock` covers TS/JS and Python units; this port module is %s", m.Language.DisplayName())
+	return ""
 }
 
 // Load is the module's pinned values, or nil when it records with the real clock.
@@ -208,18 +226,6 @@ func (s Snapshot) PutBack() error {
 	}
 	return errors.Join(errs...)
 }
-
-// JS is installed in the Node driver after the codec: a fixed Date and a seeded Math.random
-// when GO_ANYTHING_NOW_MS is set, and pinCase(index) to call before each case.
-//
-//go:embed pin.mjs
-var JS string
-
-// Python is installed in the Python driver: pin_clock() to call before the original is imported,
-// and PIN_CASE(index) before each case once it ran.
-//
-//go:embed pin.py
-var Python string
 
 // DriverMarker is the line of a driver that JS or Python takes the place of.
 const DriverMarker = "go-anything: pinned clock goes here"

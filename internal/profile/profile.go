@@ -26,6 +26,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/analyze"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/lang"
 	"github.com/boracomet/go-anything/internal/walk"
 )
 
@@ -213,11 +214,8 @@ func (r *Report) Notes() []string {
 				"between runs. Loop the workload or give it a bigger input before acting on a share.",
 			float64(r.TotalMs)))
 	}
-	if r.Language == core.LangPython {
-		notes = append(notes,
-			"Python is profiled with cProfile, which traces every call and slows call-heavy code several "+
-				"times: the times are of the profiled run, and a function with many small calls looks hotter "+
-				"than it is.")
+	if p, ok := Profilers.Lookup(r.Language); ok && p.Note() != "" {
+		notes = append(notes, p.Note())
 	}
 	var waiting []string
 	for i := range r.Hot {
@@ -285,17 +283,8 @@ func ProfileFor(ctx context.Context, caller, root string, command []string, lang
 		return nil, err
 	}
 	defer os.RemoveAll(work)
-	var (
-		functions map[key]*acc
-		unowned   float64
-		total     float64
-	)
-	switch lang {
-	case core.LangTS:
-		functions, unowned, total, err = runNode(ctx, abs, command, work)
-	default:
-		functions, unowned, total, err = runPython(ctx, abs, command, work)
-	}
+	p, _ := Profilers.Lookup(lang)
+	functions, unowned, total, err := p.Run(ctx, abs, command, work)
 	if err != nil {
 		return nil, err
 	}
@@ -316,51 +305,66 @@ func resolveWorkloadRoot(root, caller string) (string, error) {
 	return abs, nil
 }
 
-// detect picks the language of a repository, TS/JS when no plugin finds anything (as `analyze`).
+// detect picks the language of a repository, defaultLanguage when no plugin finds anything (as
+// `analyze`).
 func detect(root string) core.Lang {
 	if a, ok := analyze.Detect(root); ok {
 		return a.Lang()
 	}
-	return core.LangTS
+	return defaultLanguage
 }
 
 // unsupported is the answer for a language `profile` does not run: the profiler to use instead.
 func unsupported(caller string, lang core.Lang) error {
-	switch lang {
-	case core.LangTS, core.LangPython:
+	if Profilers.Has(lang) {
 		return nil
-	case core.LangJava:
-		return fmt.Errorf("`%s` does not run Java workloads yet; use JFR (`jfr print --stack-depth 256`) and "+
-			"port the hot loops it shows", caller)
-	case core.LangKotlin:
-		return fmt.Errorf("`%s` does not run Kotlin workloads yet; use JFR (`jfr print --stack-depth 256`) and "+
-			"port the hot loops it shows", caller)
-	case core.LangRuby:
-		return fmt.Errorf("`%s` does not run Ruby workloads yet; use `stackprof` or `ruby-prof` and port the "+
-			"hot loops it shows", caller)
-	case core.LangRust:
-		return fmt.Errorf("`%s` does not run Rust workloads yet; use `cargo flamegraph` (or `perf record -g`) and "+
-			"port the hot functions it shows", caller)
-	case core.LangC:
-		return fmt.Errorf("`%s` runs TS/JS and Python workloads; for C, use `perf record -g` and port the hot "+
-			"loops it shows", caller)
-	case core.LangPHP:
-		return fmt.Errorf("`%s` does not run PHP workloads yet; use SPX or Xdebug's profiler and port the "+
-			"hot loops it shows", caller)
-	case core.LangCSharp:
-		return fmt.Errorf("`%s` does not run C# workloads yet; use `dotnet-trace` or your IDE's profiler and "+
-			"port the hot loops it shows", caller)
-	case core.LangPowerShell:
-		return fmt.Errorf("`%s` does not run PowerShell workloads yet. Time one `pwsh` start first "+
-			"(`Measure-Command { pwsh -NoProfile -c 1 }`): when a tool starts a shell per "+
-			"command, start-up is the slow part and no port fixes it; keep one shell open. For a "+
-			"script whose own logic is slow, time its functions with `Measure-Command` and port "+
-			"those", caller)
-	case core.LangSwift:
-		return fmt.Errorf("`%s` does not run Swift workloads yet; use Instruments' Time Profiler (or "+
-			"`perf record -g` on Linux) and port the hot functions it shows", caller)
 	}
-	return fmt.Errorf("`%s` does not run %s workloads", caller, lang.DisplayName())
+	why := fmt.Sprintf("`%s` does not run %s workloads", caller, lang.DisplayName())
+	if advice, ok := otherProfilers[lang]; ok {
+		why = fmt.Sprintf(advice, caller)
+	}
+	return &core.MissingStep{Lang: lang, Step: core.StepProfile, Why: why}
+}
+
+// Profiler runs a workload of a language under its profiler and reads the run back: the hot
+// functions with their callers, and what in the code waits. A language registers one from an
+// init function in its own file (node.go, python.go).
+type Profiler interface {
+	// Run runs command in root under the profiler, with work as a scratch folder: the time of
+	// each function, the time no function of the repository owns, and the whole run's time.
+	Run(ctx context.Context, root string, command []string, work string) (map[key]*acc, float64, float64, error)
+	// Note is a sentence on how the profiler skews the times, "" when it does not much.
+	Note() string
+	// SpawnCalls are the calls in a source file (path, text) that start a child process and wait
+	// for it.
+	SpawnCalls(path, source string) []spawnCall
+	// Functions are the functions of a source file with their parameters, kept ones included.
+	Functions(file string, data []byte) []lang.Fn
+	// Compiled are the functions of the repository at root that a decorator or a tool already
+	// compiles (numba, Cython), where a Go port gains little.
+	Compiled(root string) []Compiled
+}
+
+// Profilers are the registered languages' Profiler parts.
+var Profilers = core.NewRegistry[Profiler](core.StepProfile, nil)
+
+// otherProfilers is rust-anything's advice for a language `profile` does not run: the profiler
+// to use instead, with %s for the command (`profile` or `go`). A language that registers a
+// Profiler is no longer answered from here.
+var otherProfilers = map[core.Lang]string{
+	core.LangJava:   "`%s` does not run Java workloads yet; use JFR (`jfr print --stack-depth 256`) and port the hot loops it shows",
+	core.LangKotlin: "`%s` does not run Kotlin workloads yet; use JFR (`jfr print --stack-depth 256`) and port the hot loops it shows",
+	core.LangRuby:   "`%s` does not run Ruby workloads yet; use `stackprof` or `ruby-prof` and port the hot loops it shows",
+	core.LangRust:   "`%s` does not run Rust workloads yet; use `cargo flamegraph` (or `perf record -g`) and port the hot functions it shows",
+	core.LangC:      "`%s` runs TS/JS and Python workloads; for C, use `perf record -g` and port the hot loops it shows",
+	core.LangPHP:    "`%s` does not run PHP workloads yet; use SPX or Xdebug's profiler and port the hot loops it shows",
+	core.LangCSharp: "`%s` does not run C# workloads yet; use `dotnet-trace` or your IDE's profiler and port the hot loops it shows",
+	core.LangPowerShell: "`%s` does not run PowerShell workloads yet. Time one `pwsh` start first " +
+		"(`Measure-Command { pwsh -NoProfile -c 1 }`): when a tool starts a shell per " +
+		"command, start-up is the slow part and no port fixes it; keep one shell open. For a " +
+		"script whose own logic is slow, time its functions with `Measure-Command` and port " +
+		"those",
+	core.LangSwift: "`%s` does not run Swift workloads yet; use Instruments' Time Profiler (or `perf record -g` on Linux) and port the hot functions it shows",
 }
 
 // runWorkload runs the workload in dir with its stdout sent to this process's stderr (the report

@@ -13,63 +13,6 @@ import (
 // JavaScript. They are small enough to be read at a glance and have what the planted bugs need:
 // an error path, a branch with three outcomes and a function over numbers.
 
-const jsOriginal = `/**
- * @param {string} text
- * @returns {string}
- */
-export function shout(text) {
-  if (text.length === 0) {
-    throw new RangeError("text must not be empty");
-  }
-  return text + "!";
-}
-
-/**
- * @param {number} score
- * @returns {string}
- */
-export function grade(score) {
-  if (score < 0) {
-    throw new RangeError("score must not be negative");
-  }
-  if (score >= 90) {
-    return "excellent result";
-  }
-  if (score >= 60) {
-    return "passing result";
-  }
-  return "failing result";
-}
-
-/**
- * @param {number} x
- * @returns {number}
- */
-export function half(x) {
-  return x / 2;
-}
-`
-
-const pyOriginal = `def shout(text: str) -> str:
-    if len(text) == 0:
-        raise ValueError("text must not be empty")
-    return text + "!"
-
-
-def grade(score: int) -> str:
-    if score < 0:
-        raise ValueError("score must not be negative")
-    if score >= 90:
-        return "excellent result"
-    if score >= 60:
-        return "passing result"
-    return "failing result"
-
-
-def half(x: float) -> float:
-    return x / 2
-`
-
 // spec is what differs between the languages of the built-in originals.
 type spec struct {
 	lang core.Lang
@@ -90,20 +33,33 @@ type spec struct {
 	long int
 	// wholeFloats: Python's `x / 2` is always a float (`50.0`), JavaScript's a number (`50`).
 	wholeFloats bool
+	// project is the file that makes the folder a project of the language, and its text.
+	project, projectText string
+	// runtime is the program that runs the original, which a port that shells out starts.
+	runtime string
+	// classInErrorType: the language's recordings keep the message alone in "error" and the
+	// class in "error_type" (TS/JS); otherwise "Class: message" (Python).
+	classInErrorType bool
+	// toolchainMissing says which program the harness needs for the language and cannot find,
+	// or "".
+	toolchainMissing func() string
 }
 
-var specs = []spec{
-	{lang: core.LangPython, dir: "python", unit: "selftest_unit.py", source: pyOriginal, scoreGo: "int64", scoreTS: "int", errPrefix: "ValueError: ", wrongPrefix: "KeyError: ", wholeFloats: true},
-	{lang: core.LangTS, dir: "ts", unit: "src/unit.mjs", source: jsOriginal, scoreGo: "float64", scoreTS: "number", errPrefix: "RangeError: ", wrongPrefix: "TypeError: "},
-}
+// Originals are the registered languages' built-in originals (a spec each), registered from an
+// init function in the language's own file (python.go, ts.go).
+var Originals = core.NewRegistry[spec](core.StepSelftest, func(l core.Lang, _ []core.Lang) string {
+	return fmt.Sprintf("no built-in original for %s yet", l.DisplayName())
+})
 
-func specFor(l core.Lang) (spec, bool) {
-	for _, s := range specs {
-		if s.lang == l {
-			return s, true
-		}
-	}
-	return spec{}, false
+func specFor(l core.Lang) (spec, bool) { return Originals.Lookup(l) }
+
+// specs are the built-in originals in the order they registered.
+var specs []spec
+
+// registerOriginal registers a language's built-in original.
+func registerOriginal(s spec) {
+	Originals.Register(s.lang, s)
+	specs = append(specs, s)
 }
 
 // Model is the built-in original, written in Go: what `shout`, `grade` and `half` answer. It
@@ -221,7 +177,7 @@ func (s spec) recording() (string, error) {
 		if errText != "" {
 			// TS/JS recordings keep the message alone and the class in error_type, as `record`
 			// writes them; Python's keep "Class: message".
-			if class, msg, ok := strings.Cut(errText, ": "); ok && s.lang == core.LangTS {
+			if class, msg, ok := strings.Cut(errText, ": "); ok && s.classInErrorType {
 				c.ErrorType = &class
 				errText = msg
 			}

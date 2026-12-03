@@ -178,19 +178,12 @@ func AddBatches(moduleDir string, specs []string) (*Refreshed, error) {
 	if err != nil {
 		return nil, err
 	}
-	switch m.Language {
-	case core.LangPython:
-		data, err := codegen.PythonInit(m, root)
-		if err != nil {
-			return nil, err
-		}
-		files[filepath.Join(codegen.PythonPackage(m), "__init__.py")] = data
-	case core.LangTS:
-		data, err := codegen.IndexCJS(m)
-		if err != nil {
-			return nil, err
-		}
-		files["index.cjs"] = data
+	wrapper, err := codegen.WrapperFiles(m, root, false)
+	if err != nil {
+		return nil, err
+	}
+	for path, data := range wrapper {
+		files[path] = data
 	}
 	for path, data := range files {
 		full := filepath.Join(moduleDir, path)
@@ -261,10 +254,7 @@ func refreshSignature(lang core.Lang, e *core.Export, where string, ft *ast.Func
 	case len(results) == 1 && results[0] == "error":
 		if codegen.ParseType(e.Returns).Kind != codegen.Unit {
 			changes = append(changes, fmt.Sprintf("`%s` returns nothing (was %s)", e.Name, e.Returns))
-			e.Returns = "void"
-			if lang == core.LangPython {
-				e.Returns = "None"
-			}
+			e.Returns = codegen.NothingType(lang)
 		}
 	case len(results) == 2 && results[1] == "error":
 		if codegen.GoType(codegen.ParseType(e.Returns)) == results[0] {
@@ -378,8 +368,8 @@ func dialect(lang core.Lang, goType string) (string, error) {
 	case "goany.Value":
 		return "unknown", nil
 	case "[]byte":
-		if lang == core.LangPython {
-			return "pybytes", nil
+		if t := codegen.BytesType(lang); t != "" {
+			return t, nil
 		}
 	}
 	if inner, ok := strings.CutPrefix(goType, "*goany.Map["); ok && strings.HasSuffix(inner, "]") {

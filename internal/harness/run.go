@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/boracomet/go-anything/internal/build"
-	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/enable/block"
 	"github.com/boracomet/go-anything/internal/jsonv"
@@ -23,23 +22,6 @@ import (
 	"github.com/boracomet/go-anything/internal/process"
 	"github.com/boracomet/go-anything/internal/recording"
 )
-
-//go:embed driver.py
-var driverPy []byte
-
-//go:embed driver.mjs
-var driverMjs []byte
-
-// pythonDriver and nodeDriver are the drivers as they are written for a run: with the pinned
-// clock (internal/pin) where the driver marks its place. It does nothing unless the run is
-// pinned.
-func pythonDriver() []byte {
-	return bytes.Replace(driverPy, []byte("# "+pin.DriverMarker+"\n"), []byte(pin.Python), 1)
-}
-
-func nodeDriver() []byte {
-	return bytes.Replace(driverMjs, []byte("// "+pin.DriverMarker+"\n"), []byte(pin.JS), 1)
-}
 
 // WorkDir holds the drivers and their inputs, inside the port module.
 const WorkDir = ".go-anything"
@@ -71,13 +53,6 @@ type outcome struct {
 	Left   string      // "timed out", or why the run ended before it; Result is unset
 }
 
-func python() string {
-	if _, err := exec.LookPath("python3"); err == nil {
-		return "python3"
-	}
-	return "python"
-}
-
 // runSide runs every input on one side through its driver and returns one outcome per input.
 // A case that runs past the time limit, or on which the process dies (an exit in the original,
 // a fatal error in the port), is left out with the reason, and a new driver goes on with the
@@ -91,17 +66,7 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 	if err := os.MkdirAll(work, 0o755); err != nil {
 		return nil, err
 	}
-	var driver string
-	switch m.Language {
-	case core.LangPython:
-		driver = filepath.Join(work, "driver.py")
-		err = writeAtomic(driver, pythonDriver())
-	case core.LangTS:
-		driver = filepath.Join(work, "driver.mjs")
-		err = writeAtomic(driver, nodeDriver())
-	default:
-		return nil, fmt.Errorf("source language %s: this milestone records Python and TS/JS", m.Language.DisplayName())
-	}
+	drv, driver, err := writeDriver(m, moduleDir)
 	if err != nil {
 		return nil, err
 	}
@@ -145,25 +110,8 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 		if err := os.WriteFile(inputsFile, payload, 0o644); err != nil {
 			return nil, err
 		}
-		var args []string
-		var name string
-		switch m.Language {
-		case core.LangPython:
-			name = python()
-			args = []string{driver, inputsFile, string(s)}
-			if wrapper := runExtras(ctx).pythonWrapper; wrapper != "" {
-				args = append([]string{wrapper}, args...)
-			}
-			if s == port {
-				args = append(args, filepath.Join(moduleDir, "python"), codegen.LibName(m))
-			}
-		case core.LangTS:
-			name = "node"
-			args = append(append([]string(nil), nodeArgs...), driver, inputsFile, string(s))
-			if s == port {
-				args = append(args, filepath.Join(moduleDir, "index.cjs"))
-			}
-		}
+		name, args := drv.Command(Run{Mode: string(s), Script: driver, Inputs: inputsFile, ModuleDir: moduleDir, Manifest: m,
+			RuntimeArgs: nodeArgs, Before: runExtras(ctx).before})
 		run := driverRun{name: name, args: args, dir: root, env: sideEnv(m, s), pinned: pinned, sandbox: box}
 		next, err := runDriver(ctx, run, len(cases), func(i int, o outcome) { out[start+i] = o })
 		os.Remove(inputsFile)
@@ -173,6 +121,25 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 		start += next
 	}
 	return out, nil
+}
+
+// writeDriver writes the language's driver into the port module's work folder: its Driver and
+// the script's path.
+func writeDriver(m *core.Manifest, moduleDir string) (Driver, string, error) {
+	drv, err := Drivers.For(m.Language, m, moduleDir)
+	if err != nil {
+		return nil, "", err
+	}
+	work := filepath.Join(moduleDir, WorkDir)
+	if err := os.MkdirAll(work, 0o755); err != nil {
+		return nil, "", err
+	}
+	file, source := drv.Script()
+	path := filepath.Join(work, file)
+	if err := writeAtomic(path, source); err != nil {
+		return nil, "", err
+	}
+	return drv, path, nil
 }
 
 // driverCase is one input as the drivers read it: {"fn", "module", "args", "kwargs"}, or a
@@ -235,7 +202,7 @@ type driverRun struct {
 func (d driverRun) command(ctx context.Context) (*exec.Cmd, error) {
 	cmd := exec.Command(d.name, d.args...)
 	cmd.Dir = d.dir
-	env := append(pin.Environ(os.Environ(), d.pinned), "PYTHONHASHSEED=0", "PYTHONDONTWRITEBYTECODE=1", "PYTHONUTF8=1", "NODE_NO_WARNINGS=1")
+	env := append(pin.Environ(os.Environ(), d.pinned), runtimeEnv()...)
 	env = append(env, d.env...)
 	cmd.Env = append(env, runExtras(ctx).env...)
 	if d.sandbox != nil {

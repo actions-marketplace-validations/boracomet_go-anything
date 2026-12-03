@@ -359,7 +359,7 @@ func usesGoany(t Type) bool {
 
 // none is how nil crosses back: Python's None is null; JS gets undefined unless the type said null.
 func none(lang core.Lang, t Type) string {
-	if lang == core.LangPython || t.Null {
+	if traits(lang).NoneIsNull() || t.Null {
 		return "goany.Null()"
 	}
 	return "goany.Undefined()"

@@ -14,20 +14,16 @@ package enable
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/boracomet/go-anything/internal/audit"
-	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/enable/block"
 )
@@ -66,12 +62,46 @@ type Options struct {
 // Supported is nil when `enable` can switch this port module in place, and the way to use the
 // shadow module instead when it cannot.
 func Supported(m *core.Manifest) error {
-	if (m.Language == core.LangPython || m.Language == core.LangTS) && m.Kind == core.BridgeCShared {
-		return nil
+	if _, err := Switches.For(m.Language, m, ""); err != nil {
+		return err
 	}
-	return fmt.Errorf("`enable` switches Python and TS/JS ports built as a C shared library in place; for %s (%s) use the shadow module (`%s shadow`), imported where the app imported the original, and %s=old|shadow|new",
-		m.Language.DisplayName(), m.Kind, core.Name, core.EnvMode)
+	if m.Kind != core.BridgeCShared {
+		return &core.MissingStep{Lang: m.Language, Step: core.StepEnable, Why: notInPlace(m.Language, m.Kind, Switches.Languages())}
+	}
+	return nil
 }
+
+// notInPlace is rust-anything's sentence for a port `enable` cannot switch in place.
+func notInPlace(lang core.Lang, kind core.BridgeKind, have []core.Lang) string {
+	return fmt.Sprintf("`enable` switches %s ports built as a C shared library in place; for %s (%s) use the shadow module (`%s shadow`), imported where the app imported the original, and %s=old|shadow|new",
+		core.ShortList(have), lang.DisplayName(), kind, core.Name, core.EnvMode)
+}
+
+// Switch is how `enable` switches a language's original over to the port in place, and
+// `disable` back: a marked block at the end of each original file that rebinds the ported
+// functions to the wrapper, with the kill switch and GO_ANYTHING_MODE (docs/how-it-works.md,
+// "Switch a port on and off"). A language registers one from an init function in its own file
+// (python.go, ts.go); a language without one is told to use the shadow module.
+type Switch interface {
+	// Declared reports whether text declares name the way the block can rebind it: a top-level
+	// function declaration.
+	Declared(text, name string) bool
+	// Block is the block for one original file (file, relative to the repository, in the folder
+	// dir, whose text without a block is base) switching on names, and the comment syntax of
+	// its markers.
+	Block(r *resolved, dir, file, base string, names []string) (string, block.Lang)
+	// SwitchedOn reports whether the block blk, written for the module whose rebinding variable
+	// is variable, switched on name.
+	SwitchedOn(blk, variable, name string) bool
+	// Probe is the command that loads the built wrapper as the block does and checks that it
+	// provides names (exit status 0), and what it loads, for the error.
+	Probe(ctx context.Context, r *resolved, names []string) (*exec.Cmd, string)
+}
+
+// Switches are the registered languages' Switch parts.
+var Switches = core.NewRegistry[Switch](core.StepEnable, func(l core.Lang, have []core.Lang) string {
+	return notInPlace(l, core.BridgeCShared, have)
+})
 
 // resolved is a port module with its paths made absolute and free of symlinks, so the relative
 // path a block names does not depend on how the command was given the folder.
@@ -154,6 +184,10 @@ func Enable(moduleDir string, opts Options) (*Switched, error) {
 	if err := Supported(m); err != nil {
 		return nil, err
 	}
+	sw, err := Switches.For(m.Language, m, r.dir)
+	if err != nil {
+		return nil, err
+	}
 	var selected map[string]bool
 	if opts.Only != nil {
 		selected = map[string]bool{}
@@ -210,7 +244,7 @@ func Enable(moduleDir string, opts Options) (*Switched, error) {
 			if selected != nil && !selected[n] {
 				continue
 			}
-			if declared(base, n, m.Language) {
+			if sw.Declared(base, n) {
 				swap = append(swap, n)
 			} else {
 				out.Skipped = append(out.Skipped, fmt.Sprintf("%s: not a plain function declaration in %s, so callers keep the original", n, file))
@@ -227,13 +261,7 @@ func Enable(moduleDir string, opts Options) (*Switched, error) {
 		if err != nil {
 			return nil, err
 		}
-		var blk string
-		var lang block.Lang
-		if m.Language == core.LangPython {
-			blk, lang = pythonBlock(r, dir, swap), block.Python
-		} else {
-			blk, lang = jsBlock(r, dir, swap, isESM(file, base)), block.JS
-		}
+		blk, lang := sw.Block(r, dir, file, base, swap)
 		edited := block.Insert(base, blk, lang)
 		if edited != text {
 			edits = append(edits, edit{path, text, edited})
@@ -330,112 +358,20 @@ func switchedIn(text string, m *core.Manifest, file string) []string {
 	}
 	blk := text[start:end]
 	variable := "__goAnything_" + block.Ident(m.ModuleName)
-	pyNames, havePy := pythonNameList(blk)
+	sw, ok := Switches.Lookup(m.Language)
+	if !ok {
+		return nil
+	}
 	var out []string
 	for _, e := range m.Exports {
 		if e.File != file {
 			continue
 		}
-		var on bool
-		if m.Language == core.LangPython {
-			// Only the names in the generated list were switched on: the word `old` also stands in
-			// the block (`mode == "old"`), so an export of that name must not be read as switched
-			// on from anywhere else in it.
-			on = havePy && strings.Contains(pyNames, strconv.Quote(e.Name))
-		} else {
-			on = assigned(blk, e.Name+" = "+variable+"."+e.Name)
-		}
-		if on {
+		if sw.SwitchedOn(blk, variable, e.Name) {
 			out = append(out, e.Name)
 		}
 	}
 	return out
-}
-
-// assigned reports whether blk holds the complete generated assignment: the characters on either
-// side must not be part of a longer name, so `sum_sum = ...sum_sum` does not also count as an
-// assignment of `sum`.
-func assigned(blk, assign string) bool {
-	word := func(c rune) bool {
-		return c == '_' || c == '$' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
-	}
-	for from := 0; from < len(blk); {
-		at := strings.Index(blk[from:], assign)
-		if at < 0 {
-			return false
-		}
-		start := from + at
-		end := start + len(assign)
-		before := rune(-1)
-		if start > 0 {
-			before = lastRune(blk[:start])
-		}
-		after := rune(-1)
-		if end < len(blk) {
-			after = firstRune(blk[end:])
-		}
-		if (before < 0 || !word(before)) && (after < 0 || !word(after)) {
-			return true
-		}
-		// Step over one whole character: a rejected match can start inside a multibyte name.
-		from = start + max(1, len(string(firstRune(blk[start:]))))
-	}
-	return false
-}
-
-func firstRune(s string) rune {
-	for _, r := range s {
-		return r
-	}
-	return -1
-}
-
-func lastRune(s string) rune {
-	r := rune(-1)
-	for _, c := range s {
-		r = c
-	}
-	return r
-}
-
-// pythonNameList is the names listed in a Python block's generated `globals().update(...)`, as
-// written there. The whole generated prefix is the marker, so nothing else in the block (the
-// package path it joins, say) can be mistaken for the list.
-func pythonNameList(blk string) (string, bool) {
-	_, after, ok := strings.Cut(blk, "globals().update({name: getattr(native, name) for name in [")
-	if !ok {
-		return "", false
-	}
-	list, _, _ := strings.Cut(after, "]")
-	return list, true
-}
-
-// declared reports whether the block can rebind the function: a top-level `def` (Python) or a
-// `function` declaration.
-func declared(text, name string, lang core.Lang) bool {
-	q := regexp.QuoteMeta(name)
-	pattern := `(?m)^\s*(export\s+)?(default\s+)?(async\s+)?function\s*\*?\s*` + q + `\s*[<(]`
-	if lang == core.LangPython {
-		pattern = `(?m)^(async\s+)?def\s+` + q + `\s*\(`
-	}
-	return regexp.MustCompile(pattern).MatchString(text)
-}
-
-// isESM says whether a JS file is an ES module, which decides where the block finds its own
-// folder (`import.meta.dirname` or `__dirname`).
-func isESM(file, text string) bool {
-	if strings.HasSuffix(file, ".cjs") || strings.HasSuffix(file, ".cts") {
-		return false
-	}
-	if strings.HasSuffix(file, ".mjs") || strings.HasSuffix(file, ".mts") {
-		return true
-	}
-	for _, line := range strings.Split(text, "\n") {
-		if strings.HasPrefix(line, "import ") || strings.HasPrefix(line, "export ") {
-			return true
-		}
-	}
-	return false
 }
 
 // relative is a path from the folder `from` to `to`, with `/`, and `./` in front when it does
@@ -456,82 +392,6 @@ func markers(comment string, r *resolved, dir string) (start, end string) {
 	at := relative(dir, r.dir)
 	return fmt.Sprintf("%s %s %s is on. `%s disable %s` removes this block.", comment, block.Start, r.m.ModuleName, core.Name, at),
 		fmt.Sprintf("%s %s %s", comment, block.End, r.m.ModuleName)
-}
-
-func jsString(s string) string {
-	var b bytes.Buffer
-	enc := json.NewEncoder(&b)
-	enc.SetEscapeHTML(false)
-	_ = enc.Encode(s) // a string always encodes
-	return strings.TrimSuffix(b.String(), "\n")
-}
-
-// jsBlock is the block of a TS/JS file. It names the wrapper `index.cjs` by a path relative to the
-// file, loads it through `process.getBuiltinModule` (no import to add to the file), and checks
-// that the library and koffi are there, because the wrapper loads both on its first call: a
-// module that cannot load must fall back now, not on the first call a caller makes.
-func jsBlock(r *resolved, dir string, names []string, esm bool) string {
-	start, end := markers("//", r, dir)
-	rel := relative(dir, filepath.Join(r.dir, "index.cjs"))
-	here := "__dirname"
-	if esm {
-		here = "import.meta.dirname"
-	}
-	variable := "__goAnything_" + block.Ident(r.m.ModuleName)
-	lib := codegen.LibName(r.m)
-	libs := fmt.Sprintf("['lib%s.dylib', 'lib%s.so', '%s.dll']", lib, lib, lib)
-	assign := make([]string, len(names))
-	for i, n := range names {
-		assign[i] = n + " = " + variable + "." + n
-	}
-	return fmt.Sprintf("%s\n"+
-		"// @ts-ignore\n"+
-		"const %s = ((p) => p && p.env.%s !== 'old' && p.env.%s !== 'original' && (() => { try { const m = p.getBuiltinModule('node:module'); const fs = p.getBuiltinModule('node:fs'); const path = p.getBuiltinModule('node:path'); const at = path.join(%s, %s); const built = path.join(path.dirname(at), 'build'); if (!%s.some((f) => fs.existsSync(path.join(built, f)))) throw new Error('no built Go library in ' + built); const req = m.createRequire(at); req.resolve('koffi'); return req(at) } catch (e) { if (p.env.%s === 'new') throw e } })())(globalThis.process)\n"+
-		"// @ts-ignore\n"+
-		"if (%s) { %s }\n"+
-		"%s\n",
-		start, variable, "GO_ANYTHING_MODE", block.KillSwitch(r.m.ModuleName), here, jsString(rel), libs, "GO_ANYTHING_MODE",
-		variable, strings.Join(assign, "; "), end)
-}
-
-// pythonBlock is the block of a Python file: it puts the port module's folder on the import path
-// for the one import, falls back to the original when the module or its library does not load
-// (the wrapper loads the library on its first call, so the block asks it to now), and rebinds the
-// names in the file's globals.
-func pythonBlock(r *resolved, dir string, names []string) string {
-	start, end := markers("#", r, dir)
-	rel := relative(dir, filepath.Join(r.dir, "python"))
-	fun := "_go_anything_" + block.Ident(r.m.ModuleName)
-	quoted := make([]string, len(names))
-	for i, n := range names {
-		quoted[i] = strconv.Quote(n)
-	}
-	return fmt.Sprintf("%s\n"+
-		"def %s():\n"+
-		"    import importlib, os, sys\n"+
-		"    mode = os.environ.get(\"%s\")\n"+
-		"    if mode == \"old\" or os.environ.get(\"%s\") == \"original\":\n"+
-		"        return\n"+
-		"    at = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), %s))\n"+
-		"    sys.path.insert(0, at)\n"+
-		"    try:\n"+
-		"        native = importlib.import_module(%s)\n"+
-		"        load = getattr(native, \"_library\", None)\n"+
-		"        if load is not None:\n"+
-		"            load()\n"+
-		"    except (ImportError, OSError):\n"+
-		"        if mode == \"new\":\n"+
-		"            raise\n"+
-		"        return\n"+
-		"    finally:\n"+
-		"        sys.path.remove(at)\n"+
-		"    globals().update({name: getattr(native, name) for name in [%s]})\n"+
-		"\n\n"+
-		"%s()\n"+
-		"del %s\n"+
-		"%s\n",
-		start, fun, core.EnvMode, block.KillSwitch(r.m.ModuleName), strconv.Quote(rel), strconv.Quote(codegen.LibName(r.m)),
-		strings.Join(quoted, ", "), fun, fun, end)
 }
 
 // commit writes the switch's files; when some of them could not be put back after a failure, the
@@ -616,22 +476,13 @@ const probeTimeout = 60 * time.Second
 // names. Run by `python -c` and `node -e`: the first argument is the module, the rest the
 // functions it must provide.
 func probe(r *resolved, names []string) error {
-	var cmd *exec.Cmd
-	var what string
+	sw, err := Switches.For(r.m.Language, r.m, r.dir)
+	if err != nil {
+		return err
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), probeTimeout)
 	defer cancel()
-	switch r.m.Language {
-	case core.LangTS:
-		module := filepath.Join(r.dir, "index.cjs")
-		args := append([]string{"-e", nodeProbe, module, codegen.LibName(r.m)}, names...)
-		cmd, what = exec.CommandContext(ctx, "node", args...), module
-	case core.LangPython:
-		pkg := filepath.Join(r.dir, "python")
-		args := append([]string{"-I", "-B", "-c", pythonProbe, pkg, codegen.LibName(r.m)}, names...)
-		cmd, what = exec.CommandContext(ctx, python(), args...), codegen.LibName(r.m)+" in "+pkg
-	default:
-		return nil
-	}
+	cmd, what := sw.Probe(ctx, r, names)
 	cmd.Env = withoutMode(os.Environ())
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
@@ -656,40 +507,3 @@ func withoutMode(env []string) []string {
 	}
 	return out
 }
-
-func python() string {
-	if _, err := exec.LookPath("python3"); err == nil {
-		return "python3"
-	}
-	return "python"
-}
-
-// nodeProbe: argv[1] is the module, argv[2] the library's name, the rest the functions it must
-// provide. The block loads the module through `process.getBuiltinModule`, which older Nodes
-// lack; there the block's own `catch` would hide the failure.
-const nodeProbe = `if (typeof process.getBuiltinModule !== 'function') { console.error('this Node has no process.getBuiltinModule (Node 20.16 or 22.3 and later), which the switched-on block loads the module with'); process.exit(3) }
-const fs = require('node:fs'), path = require('node:path'), file = process.argv[1], lib = process.argv[2]
-const built = path.join(path.dirname(file), 'build')
-if (!['lib' + lib + '.dylib', 'lib' + lib + '.so', lib + '.dll'].some((f) => fs.existsSync(path.join(built, f)))) { console.error('no built Go library in ' + built); process.exit(4) }
-let m
-try { require.resolve('koffi', { paths: [path.dirname(file)] }); m = require(file) } catch (e) { console.error('cannot load ' + file + ': ' + (e && e.message)); process.exit(4) }
-const missing = process.argv.slice(3).filter((n) => typeof m[n] !== 'function')
-if (missing.length) { console.error('the module does not provide ' + missing.join(', ')); process.exit(5) }`
-
-// pythonProbe: argv[1] is the folder with the package, argv[2] its name, the rest the functions
-// it must provide.
-const pythonProbe = `import importlib, sys
-sys.path.insert(0, sys.argv[1])
-try:
-    m = importlib.import_module(sys.argv[2])
-    load = getattr(m, "_library", None)
-    if load is not None:
-        load()
-except (ImportError, OSError) as e:
-    print("cannot import " + sys.argv[2] + ": " + str(e), file=sys.stderr)
-    sys.exit(4)
-missing = [n for n in sys.argv[3:] if not hasattr(m, n)]
-if missing:
-    print("the module does not provide " + ", ".join(missing), file=sys.stderr)
-    sys.exit(5)
-`

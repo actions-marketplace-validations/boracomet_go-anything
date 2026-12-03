@@ -10,9 +10,6 @@ import (
 	"github.com/boracomet/go-anything/internal/analyze"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/lang"
-	"github.com/boracomet/go-anything/internal/lang/python"
-	"github.com/boracomet/go-anything/internal/lang/ts"
-	"github.com/boracomet/go-anything/internal/risks"
 )
 
 // batchNote ends the advice to batch: `bridge --batch` is not built yet.
@@ -47,11 +44,8 @@ func judgeExports(root string, l core.Lang, file string) []exportInfo {
 	// Every function with its parameters, kept ones included: Kept carries only the reason.
 	var fns []lang.Fn
 	if data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file))); err == nil {
-		switch l {
-		case core.LangPython:
-			fns, _ = python.FileExports(file, data)
-		case core.LangTS:
-			fns = ts.ExportedFunctions(file, string(data))
+		if p, ok := Profilers.Lookup(l); ok {
+			fns = p.Functions(file, data)
 		}
 	}
 	paramsOf := func(name string, line int) []string {
@@ -108,27 +102,10 @@ func findExport(list []exportInfo, name string, line int) *exportInfo {
 
 // compiledIn finds every Python function in the repository that a decorator compiles.
 func compiledIn(root string, l core.Lang) []Compiled {
-	if l != core.LangPython {
-		return nil
+	if p, ok := Profilers.Lookup(l); ok {
+		return p.Compiled(root)
 	}
-	ws, err := python.Plugin{}.Discover(root)
-	if err != nil {
-		return nil
-	}
-	var out []Compiled
-	for _, f := range ws.Files {
-		if f.Kind != lang.Source {
-			continue
-		}
-		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f.Path)))
-		if err != nil {
-			continue
-		}
-		for _, c := range risks.PythonCompiled(string(data)) {
-			out = append(out, Compiled{Name: c.Name, File: f.Path, Line: c.Line, By: c.Compiler})
-		}
-	}
-	return out
+	return nil
 }
 
 // pythonBody is the body of the Python function `name` defined at or just after `line`.

@@ -138,11 +138,8 @@ func spawnCallsIn(root string, lang core.Lang, file string) []spawnCall {
 	if err != nil {
 		return nil
 	}
-	switch lang {
-	case core.LangTS:
-		return jsSpawnCalls(file, string(data))
-	case core.LangPython:
-		return pythonSpawnCalls(string(data))
+	if p, ok := Profilers.Lookup(lang); ok {
+		return p.SpawnCalls(file, string(data))
 	}
 	return nil
 }

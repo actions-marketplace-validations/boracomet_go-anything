@@ -23,6 +23,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/recording"
 	"github.com/boracomet/go-anything/internal/syntax"
 )
 
@@ -166,16 +167,9 @@ func Detect(root, unit string) core.Lang {
 	return lang
 }
 
-// LangOfFile is the source language a file name says.
-func LangOfFile(file string) core.Lang {
-	switch strings.ToLower(filepath.Ext(file)) {
-	case ".py":
-		return core.LangPython
-	case ".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs":
-		return core.LangTS
-	}
-	return ""
-}
+// LangOfFile is the source language a file name says: the language whose recording.Source
+// claims its extension.
+func LangOfFile(file string) core.Lang { return recording.LangOfFile(file) }
 
 // DefaultName is a module name from a unit: `src/textkit/` is `textkit-go`, `src/text.ts` is
 // `text-go` (rust-anything's `default_crate_name`, with Go's suffix).
@@ -325,8 +319,9 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 			}
 		}
 	}
-	if lang != core.LangPython && lang != core.LangTS {
-		return nil, fmt.Errorf("source language %q: this milestone bridges Python and TS/JS", lang)
+	if !codegen.Wrappers.Has(lang) {
+		return nil, &core.MissingStep{Lang: lang, Step: core.StepWrapper,
+			Why: fmt.Sprintf("source language %q: this milestone bridges %s", lang, core.ShortList(codegen.Wrappers.Languages()))}
 	}
 	name := opts.Name
 	if name == "" {
@@ -462,20 +457,12 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 	} else {
 		notes = append(notes, core.PortFile+" exists and was kept: change its signatures by hand if the exports changed")
 	}
-	switch lang {
-	case core.LangPython:
-		data, err := codegen.PythonInit(m, root)
-		if err != nil {
-			return nil, err
-		}
-		files[filepath.Join(codegen.PythonPackage(m), "__init__.py")] = data
-	case core.LangTS:
-		data, err := codegen.IndexCJS(m)
-		if err != nil {
-			return nil, err
-		}
-		files["index.cjs"] = data
-		files["package.json"] = codegen.PackageJSON(m)
+	wrapper, err := codegen.WrapperFiles(m, root, true)
+	if err != nil {
+		return nil, err
+	}
+	for path, data := range wrapper {
+		files[path] = data
 	}
 	var written []string
 	for path, data := range files {
@@ -673,11 +660,8 @@ func parseErrors(root string, ux *core.UnitExports, unit string) int {
 		if err != nil {
 			continue
 		}
-		g := tsGrammar(f)
-		if strings.EqualFold(filepath.Ext(f), ".py") {
-			g = syntax.Python
-		}
-		if g == "" {
+		g, ok := recording.Grammar(f)
+		if !ok {
 			continue
 		}
 		if bytes.HasPrefix(src, []byte{0xff, 0xfe}) || bytes.HasPrefix(src, []byte{0xfe, 0xff}) {

@@ -11,6 +11,50 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 )
 
+func init() { Wrappers.Register(core.LangPython, pythonWrapper{}) }
+
+// pythonWrapper is Python's Wrapper: the package python/<name>/__init__.py, loading the
+// library with ctypes.
+type pythonWrapper struct{}
+
+func (pythonWrapper) Files(m *core.Manifest, root string, _ bool) (map[string][]byte, error) {
+	data, err := PythonInit(m, root)
+	if err != nil {
+		return nil, err
+	}
+	return map[string][]byte{filepath.Join(PythonPackage(m), "__init__.py"): data}, nil
+}
+
+func (pythonWrapper) NoneIsNull() bool           { return true }
+func (pythonWrapper) WireBytes() bool            { return true }
+func (pythonWrapper) FloatNumbers() bool         { return false }
+func (pythonWrapper) BatchCheckEncoders() string { return pyFloatRepr }
+func (pythonWrapper) NothingType() string        { return "None" }
+func (pythonWrapper) BytesType() string          { return "pybytes" }
+
+// pyFloatRepr writes a float as Python's record driver does: an integral value as
+// {"$float": float.__repr__(f)}, so 1.0 and 1 stay apart.
+const pyFloatRepr = `
+func encFloat(f float64) goany.Value {
+	if math.IsNaN(f) || math.IsInf(f, 0) || f == 0 && math.Signbit(f) || f != math.Trunc(f) {
+		return goany.Float(f)
+	}
+	text := strconv.FormatFloat(f, 'e', -1, 64)
+	if math.Abs(f) < 1e16 {
+		text = strconv.FormatFloat(f, 'f', -1, 64) + ".0"
+	}
+	return goany.Object(goany.Member{Key: "$float", Value: goany.Str(text)})
+}
+
+// encInt writes an int as Python's record driver does: beyond 2^53 as {"$int": digits}.
+func encInt(n int64) goany.Value {
+	if n < -(1<<53) || n > 1<<53 {
+		return goany.Object(goany.Member{Key: "$int", Value: goany.Str(strconv.FormatInt(n, 10))})
+	}
+	return goany.Int(n)
+}
+`
+
 // PythonPackage is the folder of the Python wrapper, relative to the port module.
 func PythonPackage(m *core.Manifest) string { return filepath.Join("python", LibName(m)) }
 

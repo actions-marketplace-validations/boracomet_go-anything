@@ -52,15 +52,8 @@ func setup(ctx context.Context, scratch string, s spec, rec Recorder) (*module, 
 	if err := write(filepath.Join(repo, filepath.FromSlash(s.unit)), s.source); err != nil {
 		return nil, s, nil, err
 	}
-	switch s.lang {
-	case core.LangPython:
-		if err := write(filepath.Join(repo, "pyproject.toml"), "[project]\nname = \"selftest-unit\"\nversion = \"0.1.0\"\n"); err != nil {
-			return nil, s, nil, err
-		}
-	default:
-		if err := write(filepath.Join(repo, "package.json"), `{ "name": "selftest-unit", "private": true, "type": "module" }`+"\n"); err != nil {
-			return nil, s, nil, err
-		}
+	if err := write(filepath.Join(repo, s.project), s.projectText); err != nil {
+		return nil, s, nil, err
 	}
 	ux, note := s.readExports(repo)
 	if note != "" {

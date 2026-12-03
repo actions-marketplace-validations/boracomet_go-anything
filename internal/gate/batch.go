@@ -356,41 +356,15 @@ func shownError(c core.Case) string {
 }
 
 // batchErrorsAgree is whether a batch of one threw what the original threw on its item, by the
-// rules diff compares errors with (harness's errorsAgree): Python, the same class (and message
-// with --messages), or the bindings refusing an argument; TS/JS, a built-in class must be itself,
-// a class of the original's own may come back as a plain Error. A panic never agrees.
+// rules diff compares errors with (the language's Language.ErrorTextAgrees). A panic never
+// agrees.
 func batchErrorsAgree(lang core.Lang, want core.Case, run jsonv.Value, o mismatch.Options) bool {
 	got, ok := run.Get("error")
 	if !ok || want.Error == nil {
 		return false
 	}
-	text := got.Str()
-	class, message, found := strings.Cut(text, ": ")
-	if lang == core.LangPython {
-		if strings.HasPrefix(text, "TypeError: argument '") {
-			return true
-		}
-		if o.Messages {
-			return *want.Error == text
-		}
-		return want.ErrorClass() == class && found
-	}
-	// TS/JS: the wrapper rebuilds "Class: message" as that built-in class, or an Error named
-	// Class; text without a class is a plain Error.
-	if !found {
-		class, message = "Error", text
-	}
-	builtIn := map[string]bool{"Error": true, "TypeError": true, "RangeError": true, "SyntaxError": true, "ReferenceError": true, "URIError": true, "EvalError": true, "AggregateError": true}
-	if !builtIn[class] {
-		class = "Error"
-	}
-	if want.ErrorType != nil {
-		wantClass := *want.ErrorType
-		if builtIn[wantClass] && class != wantClass || !builtIn[wantClass] && class != "Error" {
-			return false
-		}
-	}
-	return !o.Messages || *want.Error == message
+	l, ok := Languages.Lookup(lang)
+	return ok && l.ErrorTextAgrees(want, got.Str(), o)
 }
 
 // runBatchProgram writes the check program into the port module, runs it on the jobs and reads

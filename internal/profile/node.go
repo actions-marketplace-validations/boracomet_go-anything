@@ -8,6 +8,10 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/lang"
+	"github.com/boracomet/go-anything/internal/lang/ts"
 )
 
 // key identifies a function: its file, name and first line.
@@ -125,6 +129,29 @@ func makeNodeLaunch(command []string, refused, dir, inherited string) (nodeLaunc
 
 // runNode runs a node workload under `--cpu-prof` and reads the profiles it wrote: functions, the
 // ms of waits on child processes no user function owns, and the run's ms.
+func init() { Profilers.Register(core.LangTS, nodeProfiler{}) }
+
+// defaultLanguage is the language `profile` assumes when no language plugin claims the
+// repository, as `analyze` does: TS/JS.
+const defaultLanguage = core.LangTS
+
+// nodeProfiler runs the workload with node's --cpu-prof.
+type nodeProfiler struct{}
+
+func (nodeProfiler) Run(ctx context.Context, root string, command []string, work string) (map[key]*acc, float64, float64, error) {
+	return runNode(ctx, root, command, work)
+}
+
+func (nodeProfiler) Note() string { return "" }
+
+func (nodeProfiler) SpawnCalls(path, source string) []spawnCall { return jsSpawnCalls(path, source) }
+
+func (nodeProfiler) Functions(file string, data []byte) []lang.Fn {
+	return ts.ExportedFunctions(file, string(data))
+}
+
+func (nodeProfiler) Compiled(string) []Compiled { return nil }
+
 func runNode(ctx context.Context, root string, command []string, work string) (map[key]*acc, float64, float64, error) {
 	dir := filepath.Join(work, "node")
 	if err := os.MkdirAll(dir, 0o755); err != nil {

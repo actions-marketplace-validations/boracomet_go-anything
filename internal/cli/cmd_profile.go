@@ -12,8 +12,7 @@ import (
 	"github.com/boracomet/go-anything/internal/profile"
 
 	// The source languages `profile` reads exports through. Each registers its plugin from init.
-	_ "github.com/boracomet/go-anything/internal/lang/python"
-	_ "github.com/boracomet/go-anything/internal/lang/ts"
+	_ "github.com/boracomet/go-anything/internal/languages"
 )
 
 func init() {

@@ -16,8 +16,7 @@ import (
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/core"
 	// The languages `analyze` reads, to list the units no port covers.
-	_ "github.com/boracomet/go-anything/internal/lang/python"
-	_ "github.com/boracomet/go-anything/internal/lang/ts"
+	_ "github.com/boracomet/go-anything/internal/languages"
 	"github.com/boracomet/go-anything/internal/recording"
 )
 

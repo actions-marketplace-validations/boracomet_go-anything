@@ -43,7 +43,7 @@ func wireable(lang core.Lang, t Type, result bool) bool {
 	case Str, Float, Int, Bool, JSON:
 		return true
 	case Bytes, Path:
-		return lang == core.LangPython
+		return traits(lang).WireBytes()
 	case Slice:
 		return wireable(lang, *t.Elem, result)
 	case Opt:
@@ -84,7 +84,7 @@ func goRead(lang core.Lang, t Type) string {
 	case Float:
 		return "r.Float()"
 	case Int:
-		if lang == core.LangTS {
+		if traits(lang).FloatNumbers() {
 			return "r.IntFromFloat()"
 		}
 		return "r.Int()"
@@ -114,7 +114,7 @@ func goWrite(lang core.Lang, t Type, x string) string {
 	case Float:
 		return "w.Float(" + x + ")"
 	case Int:
-		if lang == core.LangTS {
+		if traits(lang).FloatNumbers() {
 			return "w.IntAsFloat(" + x + ")"
 		}
 		return "w.Int(" + x + ")"

@@ -53,6 +53,15 @@ func (l Lang) DisplayName() string {
 	return string(l)
 }
 
+// ShortName is the language as a short list writes it: "TS/JS" for TypeScript/JavaScript, the
+// display name for the others.
+func (l Lang) ShortName() string {
+	if l == LangTS {
+		return "TS/JS"
+	}
+	return l.DisplayName()
+}
+
 // BridgeKind is how the original's runtime loads the Go port.
 type BridgeKind string
 

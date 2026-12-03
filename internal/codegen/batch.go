@@ -262,7 +262,7 @@ func BatchGo(m *core.Manifest) ([]byte, error) {
 // wireGoBatch writes the wire side of one batch into wire.go: building it from the items the
 // wrapper sends, and its run and rank.
 func wireGoBatch(b *strings.Builder, lang core.Lang, p BatchPlan) {
-	utf16 := lang == core.LangTS
+	utf16 := traits(lang).FloatNumbers()
 	var items string
 	switch p.ItemType().Kind {
 	case Str:
