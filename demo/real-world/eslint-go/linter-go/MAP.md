@@ -122,3 +122,131 @@ type Definition struct {
 ```
 
 Ports may add methods and fields; they must not rename or remove these.
+
+## The rule API (package `rule`, run by `linter`)
+
+A rule is one file `rules/<name_with_underscores>.go` that registers itself from `init`
+(`rules/registry.go` holds `Registry`; do not edit it to add a rule). Port `create` function by
+function; helpers of `lib/rules/utils/ast-utils.js` go in `rules/astutils.go` under their
+JavaScript names.
+
+```go
+type Rule struct {
+	Meta   Meta
+	Create func(ctx *Context) Listeners
+}
+type Meta struct {
+	Type           string            // "problem" | "suggestion" | "layout" (--fix-type)
+	Docs           Docs              // Description, Recommended, URL
+	Fixable        string            // "code" | "whitespace" | "" (reporting a fix without it bails)
+	HasSuggestions bool              // must be true to report suggestions
+	Schema         string            // meta.schema as JSON text: "[]", "[{...}]", "{...}"; "" = undefined; "false"
+	DefaultOptions string            // meta.defaultOptions as JSON text ("" = none)
+	Messages       map[string]string // messageId -> template with {{placeholders}}
+	Deprecated     string            // JSON text, "" = not deprecated
+	ReplacedBy     []string
+}
+type Listeners map[string]any // selector or code path event -> listener (types below)
+
+type Context struct {
+	ID               string
+	Options          []any // configured options merged with meta.defaultOptions, validated by Schema
+	Settings         *jsval.Object
+	SourceCode       *source.SourceCode
+	Filename, PhysicalFilename, Cwd string
+	LanguageOptions  LanguageOptions // EcmaVersion (2026 for "latest"), SourceType, ParserOptions, Globals; EcmaFeature("jsx")
+}
+func (c *Context) Report(d Descriptor)
+func (c *Context) Option(i int) any // Options[i] or jsval.Undefined
+
+type Descriptor struct {
+	Node  *ast.Node           // location: node.loc ...
+	Token *ast.Token          // ... or token.loc (the JavaScript's `node: token`)
+	Loc   *ast.SourceLocation // ... or loc {start, end} (wins over Node, as in ESLint)
+	Point *ast.Position       // ... or loc {line, column} (no end)
+	MessageID string          // or Message
+	Message   string
+	Data      *jsval.Object // rule.D("name", name, "count", 2.0); ordered, String() of each value
+	Fix       func(f *Fixer) []Fix // nil = no fix; several fixes are merged (array/generator)
+	Suggest   []Suggestion
+}
+type Suggestion struct {
+	MessageID, Desc string
+	Data            *jsval.Object
+	Fix             func(f *Fixer) []Fix
+	Keys            []string // key order of the JS object literal, if not messageId, data, fix
+}
+type Fix struct{ Range [2]int; Text string } // UTF-16 offsets into SourceCode.Text
+// Fixer: InsertTextAfter/Before(n source.Ranged, text), InsertTextAfterRange/BeforeRange(r, text),
+// ReplaceText(n, text), ReplaceTextRange(r, text), Remove(n), RemoveRange(r). rule.One(fix) wraps one.
+
+func Bail(format string, args ...any) // anything not ported: panics with *rule.Unsupported, the run goes to ESLint
+```
+
+Listener types by key:
+
+| Key | Listener |
+| --- | --- |
+| any esquery selector: `"Program"`, `"CallExpression:exit"`, `"VariableDeclarator[init!=null]"`, `"MethodDefinition[kind='constructor']"`, `":function"`, `"A, B"`, `"A > B.field"`, `"*.value"`, `":not(...)"`, `":matches(...)"`, `"~"`, `"+"`, `:nth-child(n)` | `func(node *ast.Node)` |
+| `onCodePathStart`, `onCodePathEnd` | `func(cp *codepath.CodePath, node *ast.Node)` |
+| `onCodePathSegmentStart`, `onCodePathSegmentEnd`, `onUnreachableCodePathSegmentStart`, `onUnreachableCodePathSegmentEnd` | `func(seg *codepath.CodePathSegment, node *ast.Node)` |
+| `onCodePathSegmentLoop` | `func(from, to *codepath.CodePathSegment, node *ast.Node)` |
+
+`:has(...)` and regex attribute values bail. Listeners run in ESLint's order (selector
+specificity, then rule order), interleaved with the code path events as ESLint emits them.
+
+Option values are JavaScript values (`jsval`): `jsval.Undefined`, `nil` (null), `bool`,
+`float64`, `string`, `[]any`, `*jsval.Object` (`Get`, `Value`, `Has`, `Keys`). Use
+`jsval.Truthy`, `jsval.ToString`, `jsval.NumberToString` for JavaScript semantics.
+
+`source.SourceCode` (the JavaScript's `sourceCode`): `Text`, `Units` (UTF-16), `Lines`,
+`LineStartIndices`, `AST`, `ScopeManager`, `GetText(n, before, after)`, `Slice(start, end)`,
+`GetLocFromIndex`, `GetIndexFromLoc`, `GetAllComments`, `GetCommentsBefore/After/Inside`,
+`CommentsExistBetween`, `IsSpaceBetween`, `GetNodeByRangeIndex`, `GetScope`,
+`GetDeclaredVariables`, `GetAncestors`, `MarkVariableAsUsed(name, node)`, `IsGlobalReference`,
+`ParserServices`, and the token store: `GetFirstToken(s)`, `GetLastToken(s)`,
+`GetTokenBefore/After`, `GetTokensBefore/After`, `GetFirstToken(s)Between`,
+`GetLastToken(s)Between`, `GetTokens(n, before, after)`, `GetTokensOpts`, `GetTokensBetween`,
+`GetTokenByRangeStart`. Their options are one optional `*source.Opts` (`IncludeComments`, `Skip`,
+`Count`+`HasCount`, `Filter`), with shorthands `source.IncludeComments`, `source.Skip(n)`,
+`source.N(count)`, `source.Filter(fn)`. A node, a token or `source.Range{a, b}` is a
+`source.Ranged`. Token identity is pointer identity, as in JavaScript.
+
+Worked example (`rules/eqeqeq.go`, abridged):
+
+```go
+func init() {
+	register("eqeqeq", &rule.Rule{
+		Meta: rule.Meta{
+			Type: "suggestion", HasSuggestions: true, Fixable: "code",
+			Schema:         `{"anyOf": [ ... ]}`,
+			DefaultOptions: `["always"]`,
+			Messages: map[string]string{
+				"unexpected":      "Expected '{{expectedOperator}}' and instead saw '{{actualOperator}}'.",
+				"replaceOperator": "Use '{{expectedOperator}}' instead of '{{actualOperator}}'.",
+			},
+		},
+		Create: func(ctx *rule.Context) rule.Listeners {
+			config := ctx.Option(0)                      // "always" | "smart" | "allow-null"
+			options, _ := ctx.Option(1).(*jsval.Object)  // nil when absent; Value on nil is undefined
+			sc := ctx.SourceCode
+			report := func(node *ast.Node, expected string) {
+				op := sc.GetFirstTokenBetween(node.Left, node.Right,
+					source.Filter(func(t *ast.Token) bool { return t.Value == node.Operator }))
+				loc := op.Loc
+				ctx.Report(rule.Descriptor{
+					Node: node, Loc: &loc, MessageID: "unexpected",
+					Data: rule.D("expectedOperator", expected, "actualOperator", node.Operator),
+					Fix:  func(f *rule.Fixer) []rule.Fix { return rule.One(f.ReplaceText(op, expected)) },
+				})
+			}
+			_ = config; _ = options
+			return rule.Listeners{
+				"BinaryExpression": func(node *ast.Node) { /* ... */ report(node, node.Operator+"=") },
+			}
+		},
+	})
+}
+```
+
+Test a rule with `go run ./cmd/check -rule <id> <cases dir>` on recorded cases.
