@@ -1,0 +1,260 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "ffmpeg/libavutil/avstring.c",
+  "language": "c",
+  "kind": "cshared",
+  "module_name": "avstring-go",
+  "exports": [
+    {
+      "name": "av_strlcpy",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 85,
+      "params": [
+        {
+          "name": "dst",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "src",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "dst"
+      ]
+    },
+    {
+      "name": "av_strlcat",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 95,
+      "params": [
+        {
+          "name": "dst",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "src",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "dst"
+      ]
+    },
+    {
+      "name": "av_strcasecmp",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 208,
+      "params": [
+        {
+          "name": "a",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "av_strncasecmp",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 218,
+      "params": [
+        {
+          "name": "a",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "n",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "av_match_name",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 344,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "names",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "av_match_list",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 443,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "list",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "separator",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [
+    {
+      "name": "av_strstart",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 36,
+      "reason": "passes a pointer (`const char**`): ownership must be designed"
+    },
+    {
+      "name": "av_stristart",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 47,
+      "reason": "passes a pointer (`const char**`): ownership must be designed"
+    },
+    {
+      "name": "av_stristr",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 58,
+      "reason": "returns a pointer (`char*`): who frees it must be designed"
+    },
+    {
+      "name": "av_strnstr",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 71,
+      "reason": "passes a string (`const char*`) and its length (`hay_length`) as separate parameters"
+    },
+    {
+      "name": "av_strlcatf",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 103,
+      "reason": "is variadic"
+    },
+    {
+      "name": "av_asprintf",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 115,
+      "reason": "is variadic"
+    },
+    {
+      "name": "av_get_token",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 143,
+      "reason": "passes a pointer (`const char**`): ownership must be designed"
+    },
+    {
+      "name": "av_strtok",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 179,
+      "reason": "writes to a buffer (`char*`) whose size is not a parameter"
+    },
+    {
+      "name": "av_strireplace",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 230,
+      "reason": "returns a pointer (`char*`): who frees it must be designed"
+    },
+    {
+      "name": "av_basename",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 256,
+      "reason": "returns a pointer (`const char*`): who frees it must be designed"
+    },
+    {
+      "name": "av_dirname",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 274,
+      "reason": "writes to a buffer (`char*`) whose size is not a parameter"
+    },
+    {
+      "name": "av_append_path_component",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 295,
+      "reason": "returns a pointer (`char*`): who frees it must be designed"
+    },
+    {
+      "name": "av_escape",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 326,
+      "reason": "passes a pointer (`char**`): ownership must be designed"
+    },
+    {
+      "name": "av_utf8_decode",
+      "file": "ffmpeg/libavutil/avstring.c",
+      "line": 367,
+      "reason": "passes a pointer (`const uint8_t**`): ownership must be designed"
+    }
+  ],
+  "batches": null
+}

@@ -1,0 +1,52 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "wrappers/murmur3/",
+  "language": "c",
+  "kind": "cshared",
+  "module_name": "murmur3-wrap-go",
+  "exports": [
+    {
+      "name": "oneshot_murmur3",
+      "file": "wrappers/murmur3/murmur3_wrap.c",
+      "line": 13,
+      "params": [
+        {
+          "name": "dst",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "seed",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "src",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "chunk",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "dst"
+      ]
+    }
+  ],
+  "classes": [],
+  "kept": [],
+  "batches": null
+}

@@ -1,0 +1,14 @@
+{
+  "unit": "ffmpeg/libavutil/mathematics.c",
+  "files": 31,
+  "fingerprint": "a242315246448523",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 21142,
+  "cases_hash": "0318bb9c4aec41f5",
+  "generated": 21142,
+  "dropped": 0
+}

@@ -1,0 +1,123 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "ffmpeg/libavutil/parseutils.c",
+  "language": "c",
+  "kind": "cshared",
+  "module_name": "parseutils-go",
+  "exports": [
+    {
+      "name": "av_parse_video_size",
+      "file": "ffmpeg/libavutil/parseutils.c",
+      "line": 150,
+      "params": [
+        {
+          "name": "width_ptr",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "height_ptr",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "str",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "width_ptr",
+        "height_ptr"
+      ]
+    },
+    {
+      "name": "av_find_info_tag",
+      "file": "ffmpeg/libavutil/parseutils.c",
+      "line": 762,
+      "params": [
+        {
+          "name": "arg",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "tag1",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "info",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "arg"
+      ]
+    }
+  ],
+  "classes": [],
+  "kept": [
+    {
+      "name": "av_parse_time",
+      "file": "ffmpeg/libavutil/parseutils.c",
+      "line": 598,
+      "reason": "reads the clock and the local time zone, which a recording cannot pin"
+    },
+    {
+      "name": "av_parse_ratio",
+      "file": "ffmpeg/libavutil/parseutils.c",
+      "line": 45,
+      "reason": "passes a pointer (`AVRational*`): ownership must be designed"
+    },
+    {
+      "name": "av_parse_video_rate",
+      "file": "ffmpeg/libavutil/parseutils.c",
+      "line": 181,
+      "reason": "passes a pointer (`AVRational*`): ownership must be designed"
+    },
+    {
+      "name": "av_parse_color",
+      "file": "ffmpeg/libavutil/parseutils.c",
+      "line": 359,
+      "reason": "writes to a buffer (`void*`) whose size is not a parameter"
+    },
+    {
+      "name": "av_get_known_color_name",
+      "file": "ffmpeg/libavutil/parseutils.c",
+      "line": 439,
+      "reason": "passes a pointer (`const uint8_t**`): ownership must be designed"
+    },
+    {
+      "name": "av_small_strptime",
+      "file": "ffmpeg/libavutil/parseutils.c",
+      "line": 494,
+      "reason": "passes a pointer (`struct tm*`): ownership must be designed"
+    },
+    {
+      "name": "av_timegm",
+      "file": "ffmpeg/libavutil/parseutils.c",
+      "line": 573,
+      "reason": "passes a pointer (`struct tm*`): ownership must be designed"
+    }
+  ],
+  "batches": null
+}
