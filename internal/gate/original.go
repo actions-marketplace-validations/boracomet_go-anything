@@ -204,7 +204,7 @@ func (o SourceOriginal) RaiseSites(m *core.Manifest, moduleDir string) ([]RaiseS
 			if fn == nil {
 				continue
 			}
-			for _, at := range raiseRows(fn.node, lang.RaiseKind()) {
+			for _, at := range raiseRowsFor(lang, fn.node, src) {
 				text := ""
 				if at < len(lines) {
 					text = strings.TrimSpace(lines[at])
