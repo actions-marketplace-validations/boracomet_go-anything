@@ -16,6 +16,10 @@ import (
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/gate"
+	// gate replays through the harness and reads the original through the language plugins,
+	// which register themselves.
+	_ "github.com/boracomet/go-anything/internal/harness"
+	_ "github.com/boracomet/go-anything/internal/languages"
 )
 
 // Options are `app front-door`'s flags.
