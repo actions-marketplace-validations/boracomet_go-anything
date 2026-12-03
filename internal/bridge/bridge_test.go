@@ -187,7 +187,7 @@ func TestDetectFromFiles(t *testing.T) {
 			t.Fatalf("Detect = %q", got)
 		}
 	}
-	if LangOfFile("x.py") != core.LangPython || LangOfFile("x.mjs") != core.LangTS || LangOfFile("x.java") != "" {
+	if LangOfFile("x.py") != core.LangPython || LangOfFile("x.mjs") != core.LangTS || LangOfFile("x.java") != core.LangJava || LangOfFile("x.f90") != "" {
 		t.Fatal("LangOfFile")
 	}
 }
