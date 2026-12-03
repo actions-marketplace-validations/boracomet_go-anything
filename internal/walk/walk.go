@@ -122,11 +122,10 @@ func (w *walker) dir(rel string, stack []*matcher, found func(string)) error {
 		}
 		isDir := e.IsDir()
 		if e.Type()&fs.ModeSymlink != 0 {
-			// A symlink is followed to a file, never to a folder (no loops, no escaping the root).
-			info, err := os.Stat(filepath.Join(w.root, filepath.FromSlash(childRel)))
-			if err != nil || info.IsDir() {
-				continue
-			}
+			// A link is never listed, as `walk.rs` does not list it (the `ignore` crate reports a
+			// link as a link, not a file): what a link leads to is read when something imports
+			// it or a manifest names it, and only if it stays inside the repository.
+			continue
 		}
 		if name == ".git" && isDir {
 			continue

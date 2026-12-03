@@ -13,11 +13,12 @@ const obligationsFixtures = "../../testdata/fixtures/obligations"
 func TestObligationsPrintsTheLedgerForAPythonAndATSRepository(t *testing.T) {
 	for _, c := range []struct {
 		dir, lang, export, env string
-		// command is what the CLI families say: Python has no detector yet; the TS/JS one finds no
-		// entry point in the library fixture.
+		// command is what the CLI families say: the Python fixture reads `sys.argv` directly, which
+		// leaves the family unknown with that site; the TS/JS detector finds no entry point in the
+		// library fixture.
 		command []string
 	}{
-		{"python", "Python", "export      complete", "PKG", []string{"command     unknown", "no command detector for Python yet"}},
+		{"python", "Python", "export      complete", "PKG", []string{"command     unknown", "sys.argv is read directly"}},
 		{"ts", "TypeScript/JavaScript", "export      complete", "KIT", []string{"command     none-found", "detectors: ts-surface"}},
 	} {
 		t.Run(c.dir, func(t *testing.T) {

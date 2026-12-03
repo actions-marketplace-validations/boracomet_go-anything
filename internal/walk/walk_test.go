@@ -107,3 +107,18 @@ func TestResolveRootNamesAMissingFolder(t *testing.T) {
 func isNoFolder(err error) bool {
 	return err != nil && len(err.Error()) > 9 && err.Error()[:9] == "no folder"
 }
+
+// A link is never listed, as the reference's walk does not list it: what it leads to is read
+// when an import or a manifest names it.
+func TestALinkIsNotListed(t *testing.T) {
+	root := tree(t, map[string]string{"real.py": "", "dir/inner.py": ""})
+	if err := os.Symlink(filepath.Join(root, "real.py"), filepath.Join(root, "link.py")); err != nil {
+		t.Skip("no symbolic links here:", err)
+	}
+	if err := os.Symlink(filepath.Join(root, "dir"), filepath.Join(root, "dirlink")); err != nil {
+		t.Skip("no symbolic links here:", err)
+	}
+	if got, want := list(t, root, nil), []string{"dir/inner.py", "real.py"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}

@@ -90,7 +90,8 @@ func TestThePythonEnvironmentIsReadThroughEveryWayOfReachingOsEnviron(t *testing
 		{"imported names", "from os import environ, getenv as g\nA = environ['A']\nB = g('B')\n", []string{"A", "B"}, nil},
 		{"module alias", "import os as o\nA = o.environ['A']\nB = o.getenv('B')\n", []string{"A", "B"}, nil},
 		{"posix and bytes", "import os, posix\nA = posix.environ['A']\nB = os.getenvb(b'B')\nC = os.environb[b'C']\n", []string{"A", "B", "C"}, nil},
-		{"alias of the dictionary", "import os\nenv = os.environ\nA = env['A']\nB = env.get('B')\n", []string{"A", "B"}, nil},
+		{"alias of the dictionary", "import os\n_env = os.environ\nA = _env['A']\nB = _env.get('B')\n", []string{"A", "B"}, nil},
+		{"a public module-level alias can be read from other modules", "import os\nenv = os.environ\nA = env['A']\n", []string{"A"}, []string{"module-level alias env of the whole environment can be read from other modules"}},
 		{"setdefault and pop read", "import os\nA = os.environ.setdefault('A', '1')\nB = os.environ.pop('B', None)\n", []string{"A", "B"}, nil},
 		{"membership", "import os\nA = 'A' in os.environ\nB = 'B' not in os.environ\n", []string{"A", "B"}, nil},
 		{"a default is the detail", "import os\nA = os.getenv('A', 'fallback')\n", []string{"A"}, nil},
@@ -102,7 +103,7 @@ func TestThePythonEnvironmentIsReadThroughEveryWayOfReachingOsEnviron(t *testing
 		{"handed to a launched process", "import os, subprocess\nsubprocess.run(['ls'], env=os.environ)\n", nil, nil},
 		{"handed to another function", "import os\nrun(['ls'], env=os.environ)\n", nil, []string{"the whole environment is read"}},
 		{"a string and a comment are not code", "# os.environ['NOPE']\nA = \"os.environ['NOPE']\"\n", nil, nil},
-		{"another os", "class os:\n    environ = {}\n\nA = os.environ['A']\n", []string{"A"}, nil},
+		{"another os is not imported, so it is not the environment", "class os:\n    environ = {}\n\nA = os.environ['A']\n", nil, nil},
 	})
 }
 
@@ -124,7 +125,7 @@ func TestADefaultIsKeptAsTheDetailOfAnEnvironmentVariable(t *testing.T) {
 
 func TestAnEnvironmentDetectorListsItsNameAndTheLibraryItSaw(t *testing.T) {
 	l := build(t, fixture("python"), core.LangPython)
-	if got := family(l, obligations.Env).Detectors; strings.Join(got, ",") != "python-env,os" {
+	if got := family(l, obligations.Env).Detectors; strings.Join(got, ",") != "tree-sitter-surface,os" {
 		t.Errorf("python: %v", got)
 	}
 	l = build(t, fixture("ts"), core.LangTS)

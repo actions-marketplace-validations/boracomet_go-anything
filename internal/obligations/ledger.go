@@ -316,6 +316,19 @@ func Build(root string, opts Options) (*Ledger, error) {
 	}
 	sort.Strings(res.bases)
 
+	var declared []DeclaredEntry
+	if report.WholeApp != nil {
+		for _, e := range report.WholeApp.EntryPoints {
+			d := DeclaredEntry{Path: e.Path, Evidence: e.Evidence}
+			if e.Name != nil {
+				d.Name = *e.Name
+			}
+			declared = append(declared, d)
+		}
+	}
+	// The scripts and commands that the manifests declare, and the scripts with a shebang.
+	entries := entriesOf(l, root, ws, rf.Files, declared)
+
 	detectors := DetectorsFor(l)
 	inv := &inventory{recognised: map[recognisedKey]bool{}}
 	rd := &reader{root: root, realRoot: realPath(root), lang: l, an: an, detectors: detectors, own: own}
@@ -351,6 +364,12 @@ func Build(root string, opts Options) (*Ledger, error) {
 			for _, c := range configFiles(l, rf.Files, read, res) {
 				read[c] = true
 				queue = append(queue, item{c, surfaceOnly})
+			}
+			for _, script := range entries.Files {
+				if !read[script] {
+					read[script] = true
+					queue = append(queue, item{script, surfaceOnly})
+				}
 			}
 			continue
 		}
@@ -431,10 +450,27 @@ func Build(root string, opts Options) (*Ledger, error) {
 			inv.site(f, file, line, g.Reason)
 		}
 	}
-	// The shape and the entry points are what `analyze --whole-app` says; a manifest that
-	// declares an executable counts too.
-	hasCLI, hasServer := false, false
+	for _, g := range entries.Gaps {
+		file, line := g.Site, 1
+		if i := strings.LastIndex(g.Site, ":"); i >= 0 {
+			file = g.Site[:i]
+			fmt.Sscanf(g.Site[i+1:], "%d", &line)
+		}
+		for _, f := range g.Families {
+			inv.site(f, file, line, g.Reason)
+		}
+	}
+	hasCLI := entries.CLI
+	switch l {
+	case core.LangTS:
+		hasCLI = hasCLI || declaresBin(root, ws)
+	case core.LangPython:
+		hasCLI = hasCLI || pythonDeclaresCLI(root, rf.Files)
+	}
+	// The shape and the entry points are what `analyze --whole-app` says; without its report, a
+	// manifest that declares an executable makes the shape a CLI.
 	shape := "library"
+	hasServer := false
 	if w := report.WholeApp; w != nil {
 		shape = w.Shape
 		for _, e := range w.EntryPoints {
@@ -442,13 +478,7 @@ func Build(root string, opts Options) (*Ledger, error) {
 			hasServer = hasServer || e.Kind == "server"
 		}
 	}
-	switch l {
-	case core.LangTS:
-		hasCLI = hasCLI || declaresBin(root, ws)
-	case core.LangPython:
-		hasCLI = hasCLI || pythonDeclaresCLI(root, rf.Files)
-	}
-	if hasCLI && shape == "library" {
+	if report.WholeApp == nil && hasCLI {
 		shape = "cli"
 	}
 	return assemble(inv, &app{lang: l, shape: shape, detectors: detectors, hasCLI: hasCLI, hasServer: hasServer}), nil
