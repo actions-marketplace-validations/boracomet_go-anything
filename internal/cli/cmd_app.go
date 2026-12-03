@@ -9,6 +9,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/boracomet/go-anything/internal/app"
+	// Servers (`app record --http`) register themselves with internal/app.
+	_ "github.com/boracomet/go-anything/internal/apphttp"
 	"github.com/boracomet/go-anything/internal/core"
 )
 
@@ -50,15 +52,16 @@ func repoAndRun(cmd *cobra.Command, args []string) (string, []string, error) {
 
 func appRecordCmd() *cobra.Command {
 	var (
-		inputs, name, ready, dbReset, dbDump       string
-		normalize, serverArgs, fresh, floatFiles   []string
-		effects, effectEnv, effectResponse         []string
-		noTraps, httpFlag, noHTTP, noArgs, noFresh bool
-		allowLarge, sandbox, asJSON                bool
-		timeout                                    uint64
-		port                                       int
-		pace, readyTimeout                         uint64
-		tolerance                                  float64
+		inputs, name, ready, dbReset, dbDump     string
+		normalize, serverArgs, fresh, floatFiles []string
+		effects, effectEnv, effectResponse       []string
+		traps, noTraps, httpFlag, noHTTP, noArgs bool
+		noFresh                                  bool
+		allowLarge, sandbox, asJSON              bool
+		timeout                                  uint64
+		port                                     int
+		pace, readyTimeout                       uint64
+		tolerance                                float64
 	)
 	cmd := &cobra.Command{
 		Use:   "record [repo] -- <command that runs the original>",
@@ -75,7 +78,7 @@ wildcard (or ` + "`...`" + ` for a different number of lines); --normalize names
 				return err
 			}
 			f := cmd.Flags()
-			opts := app.RecordOptions{Repo: repo, Run: run, Inputs: inputs, Normalize: normalize, Name: name, Traps: !noTraps, AllowLarge: allowLarge}
+			opts := app.RecordOptions{Repo: repo, Run: run, Inputs: inputs, Normalize: normalize, Name: name, Traps: traps && !noTraps, AllowLarge: allowLarge}
 			if f.Changed("timeout") {
 				opts.TimeoutSecs = &timeout
 			}
@@ -118,6 +121,16 @@ wildcard (or ` + "`...`" + ` for a different number of lines); --normalize names
 			out, err := app.Record(opts)
 			if err != nil {
 				return err
+			}
+			if n := len(out.SkippedExamples); n > 0 {
+				it, they := "it", "s"
+				if n == 1 {
+					they = ""
+				} else {
+					it = "they"
+				}
+				fmt.Fprintf(cmd.ErrOrStderr(), "skipped %d curl example%s the recorder cannot read (an option it does not know, or a shell operator), so nothing checks what %s show: %s\n",
+					n, they, it, strings.Join(out.SkippedExamples, "  |  "))
 			}
 			w := cmd.OutOrStdout()
 			if asJSON {
@@ -178,9 +191,10 @@ wildcard (or ` + "`...`" + ` for a different number of lines); --normalize names
 	f.StringVar(&inputs, "inputs", "", `extra cases: JSONL of {"name", "args": [...], "stdin", "env": {...}, "files": {path: text}, "remove": [paths]}; "remove" deletes paths from the --fresh copy before the case runs`)
 	f.StringArrayVar(&normalize, "normalize", nil, "normalizer: timestamps, uuids, key-order, or name=regex for your own; repeatable; saved with the cases")
 	f.StringVar(&name, "name", "", "the name the app is invoked by in its docs (found from the command and manifests when omitted)")
-	f.BoolVar(&noTraps, "no-traps", false, "leave out the semantic-trap inputs")
+	f.BoolVar(&traps, "traps", true, "add the semantic-trap cases (non-ASCII, negative division, overflow, float extremes, map order)")
+	f.BoolVar(&noTraps, "no-traps", false, "leave out the semantic-trap cases")
 	f.Uint64Var(&timeout, "timeout", 0, "seconds before a run is killed (default 30)")
-	f.BoolVar(&httpFlag, "http", false, "the app is a server: the command starts it, taking its port from PORT or {port} (not built yet)")
+	f.BoolVar(&httpFlag, "http", false, "the app is a server: the command starts it, taking its port from PORT or {port}")
 	f.BoolVar(&noHTTP, "no-http", false, "drop a saved server recording and record as a CLI again")
 	f.IntVar(&port, "port", 0, "a port the server always listens on (implies --http); 0 removes a saved port")
 	f.StringArrayVar(&serverArgs, "arg", nil, "an argument every server start gets after its command (implies --http); repeatable")
@@ -200,7 +214,13 @@ wildcard (or ` + "`...`" + ` for a different number of lines); --normalize names
 	f.StringVar(&dbDump, "db-dump", "", "a shell command that prints the database's state after each case (not built yet)")
 	f.BoolVar(&sandbox, "sandbox", false, "run the original with no network and the repository read-only (not built yet for app record)")
 	f.BoolVar(&asJSON, "json", false, "print the machine-readable outcome as JSON")
+	// Side effects and the sandbox are a later step of M4: the options parse, so the message
+	// says so, but they are not offered.
+	for _, name := range []string{"effects", "effect-env", "effect-response", "db-reset", "db-dump", "sandbox"} {
+		f.MarkHidden(name)
+	}
 	cmd.MarkFlagsMutuallyExclusive("http", "no-http")
+	cmd.MarkFlagsMutuallyExclusive("traps", "no-traps")
 	cmd.MarkFlagsMutuallyExclusive("fresh", "no-fresh")
 	cmd.MarkFlagsMutuallyExclusive("arg", "no-args")
 	return cmd
@@ -212,17 +232,20 @@ func appReplayCmd() *cobra.Command {
 		timeout         uint64
 		port            int
 		redact, asJSON  bool
+		httpFlag        bool
 	)
 	cmd := &cobra.Command{
-		Use:   "replay [repo]",
+		Use:   "replay [repo] [-- command that starts the build]",
 		Short: "Run a build against <repo>/go/app-cases/, print passed/total, write a report with a diff per failing case; exits 1 on any mismatch",
-		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			repo := "."
-			if len(args) == 1 {
-				repo = args[0]
+			repo, command, err := repoAndRun(cmd, args)
+			if err != nil {
+				return err
 			}
-			opts := app.ReplayOptions{Repo: repo, Build: build, Port: port, Case: caseName}
+			if build != "" && len(command) > 0 {
+				return errors.New("give the build once: --build or `-- <command>`, not both")
+			}
+			opts := app.ReplayOptions{Repo: repo, Build: build, Command: command, Port: port, Case: caseName, HTTP: httpFlag}
 			if cmd.Flags().Changed("timeout") {
 				opts.TimeoutSecs = &timeout
 			}
@@ -255,7 +278,8 @@ func appReplayCmd() *cobra.Command {
 	f := cmd.Flags()
 	f.StringVar(&build, "build", "", "command line of the build to test (the original, the front door, the final binary); the original when omitted")
 	f.Uint64Var(&timeout, "timeout", 0, "seconds before a run is killed (default: the one saved by app record, 30 unless it was changed)")
-	f.IntVar(&port, "port", 0, "servers: the port the build always listens on")
+	f.IntVar(&port, "port", 0, "servers: the port the build always listens on; otherwise it gets a free one through PORT and {port}")
+	f.BoolVar(&httpFlag, "http", false, "the recording must be a server's (`app record --http`): the build is started once and sent every request")
 	f.StringVar(&caseName, "case", "", "replay only this case, by the name the report gives it")
 	f.BoolVar(&redact, "redact", false, "write the report and print mismatches as shapes only (no outputs or arguments)")
 	f.BoolVar(&asJSON, "json", false, "print the machine-readable report as JSON")
