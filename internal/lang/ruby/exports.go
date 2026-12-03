@@ -197,9 +197,6 @@ func reason(params []string, body string) string {
 			return lang.ReadsAppState("`" + strings.TrimSuffix(p, "[") + "`")
 		}
 	}
-	if strings.Contains(body, "@") {
-		return lang.ReadsAppState("the module's instance variables")
-	}
 	return ""
 }
 
@@ -354,6 +351,16 @@ func methodFn(path string, node *sitter.Node, src []byte, lines []string) (lang.
 		})
 		if yields {
 			block("yields to a block")
+		}
+		// `@x` and `@@x`: state the module keeps between calls, which a port would own a second
+		// copy of.
+		state := false
+		syntax.Walk(body, func(n *sitter.Node) bool {
+			state = state || n.Kind() == "instance_variable" || n.Kind() == "class_variable"
+			return true
+		})
+		if state {
+			block(lang.ReadsAppState("the module's instance variables"))
 		}
 	}
 	for _, l := range doc {
