@@ -250,3 +250,22 @@ func init() {
 ```
 
 Test a rule with `go run ./cmd/check -rule <id> <cases dir>` on recorded cases.
+
+## Rule groups (where the 90 rules live)
+
+The rules are split into packages so several ports can build at once. A rule file in a group
+package registers itself with `rules.Register(name, rule)` from `init`; the group is linked in
+by `rules/all`. Helpers from `lib/rules/utils/ast-utils.js` (and `keywords.js`) live in the
+package `astutils` with exported names (`isParenthesised` -> `astutils.IsParenthesised`); if a
+helper is not there yet, a group may keep a private copy under the JavaScript name until it is.
+`eslintutils` is @eslint-community/eslint-utils.
+
+| Package | Rules |
+| --- | --- |
+| `rules` | no-debugger, eqeqeq, no-unused-labels |
+| `rules/astrules` | for-direction, no-async-promise-executor, no-case-declarations, no-compare-neg-zero, no-cond-assign, no-constant-condition, no-delete-var, no-dupe-args, no-dupe-class-members, no-dupe-else-if, no-dupe-keys, no-duplicate-case, no-empty, no-empty-pattern, no-empty-static-block, no-sparse-arrays, no-unsafe-finally, no-unsafe-negation, no-unsafe-optional-chaining, no-with, no-nonoctal-decimal-escape, no-octal, no-self-assign, no-unexpected-multiline, valid-typeof, use-isnan, require-yield, no-prototype-builtins, no-irregular-whitespace |
+| `rules/regexrules` | no-control-regex, no-empty-character-class, no-invalid-regexp, no-misleading-character-class, no-regex-spaces, no-useless-backreference, no-useless-escape, no-loss-of-precision |
+| `rules/scoperules` | no-class-assign, no-const-assign, no-ex-assign, no-func-assign, no-global-assign, no-import-assign, no-redeclare, no-shadow-restricted-names, no-undef, no-unused-vars, no-unassigned-vars, no-shadow, no-use-before-define |
+| `rules/globalrules` | no-obj-calls, no-new-native-nonconstructor, no-alert, no-console, no-eval, no-implied-eval, radix, prefer-const, no-var, no-param-reassign |
+| `rules/cparules` | constructor-super, getter-return, no-fallthrough, no-this-before-super, no-unreachable, no-useless-return, no-useless-assignment, no-setter-return, no-unused-private-class-members, no-constant-binary-expression, no-extra-boolean-cast, no-useless-catch, preserve-caught-error |
+| `rules/stylerules` | curly, dot-notation, yoda, no-else-return, prefer-template, object-shorthand, no-unneeded-ternary, no-lonely-if, no-nested-ternary, no-new-wrappers, no-throw-literal, default-case, no-empty-function, no-useless-constructor |
