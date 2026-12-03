@@ -1,0 +1,125 @@
+package java
+
+import (
+	"strings"
+
+	sitter "github.com/tree-sitter/go-tree-sitter"
+
+	"github.com/boracomet/go-anything/internal/lang"
+	"github.com/boracomet/go-anything/internal/risks"
+	"github.com/boracomet/go-anything/internal/syntax"
+)
+
+// CommentPrefixes are how a Java line that is only a comment starts.
+var CommentPrefixes = []string{"//", "/*", "*"}
+
+// scan reads one Java file's imports and risks (rust-anything's `lang::java::scan`).
+func scan(source string) *lang.FileFacts {
+	facts := &lang.FileFacts{LOC: syntax.CodeLines(source, CommentPrefixes)}
+	b := []byte(source)
+	tree, err := syntax.Parse(syntax.Java, b)
+	if err != nil {
+		return facts
+	}
+	defer tree.Close()
+	root := tree.Root()
+	if root.HasError() {
+		facts.ParseErrors = 1
+	}
+	add := func(r risks.Risk, n *sitter.Node) { facts.AddRisk(r, syntax.Line(n)) }
+	text := func(n *sitter.Node) string { return syntax.Text(n, b) }
+	syntax.Walk(root, func(node *sitter.Node) bool {
+		switch node.Kind() {
+		case "import_declaration":
+			spec := strings.TrimSpace(strings.TrimPrefix(text(node), "import"))
+			spec = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(strings.TrimPrefix(spec, "static ")), ";"))
+			switch {
+			case strings.HasPrefix(spec, "java.lang.reflect"):
+				add(risks.Reflection, node)
+			case strings.HasPrefix(spec, "java.util.concurrent"):
+				add(risks.Concurrency, node)
+			case strings.HasPrefix(spec, "java.util.regex"):
+				add(risks.RegexSyntax, node)
+			case spec == "java.util.HashMap" || spec == "java.util.HashSet":
+				add(risks.UnorderedIteration, node)
+			}
+			facts.Imports = append(facts.Imports, lang.Import{Specifier: spec})
+		case "object_creation_expression":
+			// `new HashMap<>()` however it was imported (`java.util.*`, a full name).
+			if t := syntax.Field(node, "type"); t != nil {
+				name, _, _ := strings.Cut(text(t), "<")
+				name = name[strings.LastIndex(name, ".")+1:]
+				if strings.HasPrefix(name, "HashMap") || strings.HasPrefix(name, "HashSet") || strings.HasPrefix(name, "Hashtable") {
+					add(risks.UnorderedIteration, node)
+				}
+			}
+		case "synchronized_statement":
+			add(risks.Concurrency, node)
+		case "modifiers":
+			if t := text(node); strings.Contains(t, "synchronized") || strings.Contains(t, "volatile") {
+				add(risks.Concurrency, node)
+			}
+		case "null_literal":
+			add(risks.NullReferences, node)
+		case "instanceof_expression", "cast_expression":
+			add(risks.DynamicTyping, node)
+		case "lambda_expression", "method_reference":
+			add(risks.Callbacks, node)
+		case "throw_statement", "try_statement", "catch_clause":
+			add(risks.Exceptions, node)
+		case "superclass", "super_interfaces":
+			add(risks.ClassInheritance, node)
+		case "binary_expression":
+			switch text(syntax.Field(node, "operator")) {
+			case "/", "%":
+				add(risks.DivisionSemantics, node)
+			case "<<", ">>", ">>>", "*":
+				add(risks.IntegerSemantics, node)
+			}
+		case "method_invocation":
+			name := text(syntax.Field(node, "name"))
+			switch name {
+			case "substring", "charAt", "indexOf", "lastIndexOf", "codePointAt", "length":
+				add(risks.StringOffsets, node)
+			case "getClass", "forName", "getDeclaredMethod", "invoke", "newInstance":
+				add(risks.Reflection, node)
+			case "matches", "replaceAll", "replaceFirst", "split", "compile":
+				var first *sitter.Node
+				if args := syntax.Field(node, "arguments"); args != nil {
+					if kids := syntax.NamedChildren(args); len(kids) > 0 {
+						first = kids[0]
+					}
+				}
+				// `"[" + chars + "]"` starts with a quote, but it is not a literal.
+				if first != nil && first.Kind() == "string_literal" {
+					p := strings.ReplaceAll(strings.Trim(text(first), `"`), `\\`, `\`)
+					// Java's `\s` also takes the vertical tab, Go's does not; lookaround and
+					// backreferences are not in RE2.
+					if risks.RegexNeedsFancy(p, "") || risks.RegexClassesDifferJS(p) {
+						add(risks.RegexSyntax, node)
+					}
+				} else {
+					add(risks.DynamicRegex, node)
+				}
+			case "hashCode":
+				add(risks.IntegerSemantics, node)
+			}
+			owner, ok := "Self", true
+			if o := syntax.Field(node, "object"); o != nil {
+				ok = o.Kind() == "identifier" || o.Kind() == "field_access"
+				owner = strings.Join(strings.Fields(text(o)), "")
+			}
+			if ok && IsSingletonCall(owner+"."+name) {
+				add(risks.AppState, node)
+			}
+		case "field_declaration":
+			if isStaticMutable(node, b) {
+				add(risks.AppState, node)
+			}
+		case "for_statement", "enhanced_for_statement", "while_statement", "do_statement":
+			facts.Loops++
+		}
+		return true
+	})
+	return facts
+}

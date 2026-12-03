@@ -1,0 +1,289 @@
+// Package port is a correct Go port of the Java fixture `src/main/java/com/example/text/`
+// (go-anything's tests).
+package port
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"sort"
+	"strings"
+	"unicode"
+	"unicode/utf16"
+
+	"{{lib}}/goany"
+)
+
+// units is a Go string as Java's UTF-16 code units.
+func units(s string) []uint16 { return utf16.Encode([]rune(s)) }
+
+// javaUpper is Java's `toUpperCase(Locale.ROOT)`: full case mapping (`ß` is `SS`), from
+// Unicode's SpecialCasing.txt for the characters that become several.
+var javaUpperSpecial = map[rune]string{
+	'ß': "SS", 'ŉ': "ʼN", 'ǰ': "J̌", 'ΐ': "Ϊ́", 'ΰ': "Ϋ́", 'և': "ԵՒ", 'ẖ': "H̱", 'ẗ': "T̈",
+	'ẘ': "W̊", 'ẙ': "Y̊", 'ẚ': "Aʾ", 'ﬀ': "FF", 'ﬁ': "FI", 'ﬂ': "FL", 'ﬃ': "FFI", 'ﬄ': "FFL",
+	'ﬅ': "ST", 'ﬆ': "ST", 'ﬓ': "ՄՆ", 'ﬔ': "ՄԵ", 'ﬕ': "ՄԻ", 'ﬖ': "ՎՆ", 'ﬗ': "ՄԽ",
+}
+
+func javaUpper(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if up, ok := javaUpperSpecial[r]; ok {
+			b.WriteString(up)
+			continue
+		}
+		b.WriteRune(unicode.ToUpper(r))
+	}
+	return b.String()
+}
+
+// cased and caseIgnorable are Unicode's properties the final-sigma rule reads.
+func cased(r rune) bool {
+	return unicode.IsUpper(r) || unicode.IsLower(r) || unicode.IsTitle(r) || unicode.Is(unicode.Other_Lowercase, r) || unicode.Is(unicode.Other_Uppercase, r)
+}
+
+func caseIgnorable(r rune) bool {
+	return unicode.In(r, unicode.Mn, unicode.Me, unicode.Cf, unicode.Lm, unicode.Sk) || strings.ContainsRune("'.:^`\u00ad\u00b7\u0387\u055f\u05f4\u2018\u2019\u2024\u2027\ufe13\ufe52\ufe55\uff07\uff0e\uff1a", r)
+}
+
+// javaLower is Java's `toLowerCase(Locale.ROOT)`: `İ` becomes `i̇`, and a capital sigma at the end
+// of a word becomes `ς`.
+func javaLower(s string) string {
+	rs := []rune(s)
+	var b strings.Builder
+	for i, r := range rs {
+		switch r {
+		case 'İ':
+			b.WriteString("i\u0307")
+			continue
+		case 'Σ':
+			before := false
+			for j := i - 1; j >= 0; j-- {
+				if caseIgnorable(rs[j]) {
+					continue
+				}
+				before = cased(rs[j])
+				break
+			}
+			after := false
+			for j := i + 1; j < len(rs); j++ {
+				if caseIgnorable(rs[j]) {
+					continue
+				}
+				after = cased(rs[j])
+				break
+			}
+			if before && !after {
+				b.WriteRune('ς')
+				continue
+			}
+		}
+		b.WriteRune(unicode.ToLower(r))
+	}
+	return b.String()
+}
+
+// javaTrim is `String.trim`: every code unit up to U+0020 off both ends.
+func javaTrim(s string) string {
+	return strings.TrimFunc(s, func(r rune) bool { return r <= ' ' })
+}
+
+// javaSpace is a code unit regex `\s` matches: `[ \t\n\x0B\f\r]`.
+func javaSpace(r rune) bool { return r == ' ' || r >= '\t' && r <= '\r' }
+
+// javaDigit is `Character.digit(c, radix)` for one UTF-16 code unit: any Unicode decimal digit,
+// and the Latin letters (also fullwidth) for radix above 10. -1 when it is not a digit.
+func javaDigit(c uint16, radix int) int {
+	r := rune(c)
+	v := -1
+	switch {
+	case unicode.IsDigit(r) && !utf16.IsSurrogate(r):
+		zero := r
+		for unicode.IsDigit(zero - 1) {
+			zero--
+		}
+		v = int(r-zero) % 10
+	case r >= 'a' && r <= 'z':
+		v = int(r-'a') + 10
+	case r >= 'A' && r <= 'Z':
+		v = int(r-'A') + 10
+	case r >= 'ａ' && r <= 'ｚ':
+		v = int(r-'ａ') + 10
+	case r >= 'Ａ' && r <= 'Ｚ':
+		v = int(r-'Ａ') + 10
+	}
+	if v >= radix {
+		return -1
+	}
+	return v
+}
+
+// ExclaimAll is the port of `exclaimAll`.
+func ExclaimAll(words *[]string) (int64, error) {
+	for i := range *words {
+		(*words)[i] += "!"
+	}
+	return int64(len(*words)), nil
+}
+
+// SortAndSum is the port of `sortAndSum`.
+func SortAndSum(xs *[]int64) (int64, error) {
+	sort.Slice(*xs, func(i, j int) bool { return (*xs)[i] < (*xs)[j] })
+	var sum int64
+	for _, x := range *xs {
+		sum += x
+	}
+	return sum, nil
+}
+
+// Shout is the port of `shout`.
+func Shout(text string, stdout *strings.Builder) (int64, error) {
+	up := javaUpper(text)
+	stdout.WriteString(up + "\n")
+	return int64(len(units(up))), nil
+}
+
+// HexByte is the port of `hexByte`.
+func HexByte(text string) (int64, error) {
+	u := units(text)
+	if len(u) != 2 {
+		return 0, errors.New("BadInputException: want two hex digits")
+	}
+	hi, lo := javaDigit(u[0], 16), javaDigit(u[1], 16)
+	if hi < 0 || lo < 0 {
+		return 0, errors.New("BadInputException: not hex: " + text)
+	}
+	return int64(hi*16 + lo), nil
+}
+
+// Gcd is the port of `gcd`.
+func Gcd(a int64, b int64) (int64, error) {
+	abs := func(x int64) int64 {
+		if x < 0 {
+			return -x // Math.abs(Long.MIN_VALUE) is Long.MIN_VALUE: Go's negation wraps the same
+		}
+		return x
+	}
+	a, b = abs(a), abs(b)
+	for b != 0 {
+		a, b = b, a%b
+	}
+	return a, nil
+}
+
+// Mean is the port of `mean`.
+func Mean(values []float64) (float64, error) {
+	if len(values) == 0 {
+		return math.NaN(), nil
+	}
+	var sum float64
+	for _, v := range values {
+		sum += v
+	}
+	return sum / float64(len(values)), nil
+}
+
+// Pages is the port of `pages`: Java's int is 32 bits and wraps.
+func Pages(total int64, perPage int64) (int64, error) {
+	t, p := int32(total), int32(perPage)
+	if p == 0 {
+		return 0, errors.New("ArithmeticException: / by zero")
+	}
+	return int64((t + p - 1) / p), nil
+}
+
+// Slugify is the port of `slugify`.
+func Slugify(text string, max int64) (string, error) {
+	var out []uint16
+	dash := false
+	for _, c := range units(javaLower(text)) {
+		r := rune(c)
+		if !utf16.IsSurrogate(r) && (unicode.IsLetter(r) || unicode.IsDigit(r)) {
+			out = append(out, c)
+			dash = false
+		} else if !dash && len(out) > 0 {
+			out = append(out, '-')
+			dash = true
+		}
+	}
+	if len(out) > 0 && out[len(out)-1] == '-' {
+		out = out[:len(out)-1]
+	}
+	if max > 0 && int64(len(out)) > max {
+		out = out[:max]
+	}
+	return string(utf16.Decode(out)), nil
+}
+
+// Words is the port of `words`.
+func Words(text string) ([]string, error) {
+	return append([]string{}, strings.FieldsFunc(javaTrim(text), javaSpace)...), nil
+}
+
+// Frequencies is the port of `frequencies`.
+func Frequencies(text string) (*goany.Map[int64], error) {
+	words, _ := Words(text)
+	counts := goany.NewMap[int64]()
+	for _, w := range words {
+		k := javaLower(w)
+		n, _ := counts.Get(k)
+		counts.Set(k, n+1)
+	}
+	return counts, nil
+}
+
+// ParsePort is the port of `parsePort`.
+func ParsePort(text string) (int64, error) {
+	s := javaTrim(text)
+	u := units(s)
+	bad := fmt.Errorf("NumberFormatException: For input string: \"%s\"", s)
+	if len(u) == 0 {
+		return 0, bad
+	}
+	neg, i := false, 0
+	if u[0] == '-' || u[0] == '+' {
+		neg, i = u[0] == '-', 1
+		if len(u) == 1 {
+			return 0, bad
+		}
+	}
+	var n int64
+	for ; i < len(u); i++ {
+		d := javaDigit(u[i], 10)
+		if d < 0 {
+			return 0, bad
+		}
+		n = n*10 + int64(d)
+		if n > math.MaxInt32+1 {
+			return 0, bad
+		}
+	}
+	if neg {
+		n = -n
+	}
+	if n > math.MaxInt32 || n < math.MinInt32 {
+		return 0, bad
+	}
+	if n < 1 || n > 65535 {
+		return 0, fmt.Errorf("IllegalArgumentException: port out of range: %d", n)
+	}
+	return n, nil
+}
+
+// Hash is the port of `hash`.
+func Hash(text string) (int64, error) {
+	var h int32
+	for _, c := range units(text) {
+		h = 31*h + int32(c)
+	}
+	return int64(h), nil
+}
+
+// Digit is the port of `digit`.
+func Digit(text string) (int64, error) {
+	u := units(text)
+	if len(u) == 1 && u[0] >= '0' && u[0] <= '9' {
+		return int64(u[0] - '0'), nil
+	}
+	return 0, errors.New("ParseException: not a digit")
+}
