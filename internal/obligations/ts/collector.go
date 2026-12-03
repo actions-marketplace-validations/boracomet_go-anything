@@ -232,7 +232,7 @@ func (c *collector) finish() obligations.Surface {
 // skipKinds are the nodes the visit does not enter: type positions and export lists do not "use"
 // a parser (an import that only serves to type proves nothing).
 var skipKinds = map[string]bool{
-	"type_annotation": true, "interface_declaration": true, "type_alias_declaration": true,
+	"interface_declaration": true, "type_alias_declaration": true,
 	"export_specifier": true, "implements_clause": true, "type_query": true,
 }
 

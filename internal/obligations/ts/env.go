@@ -569,7 +569,7 @@ func (c *collector) envPattern(p *sitter.Node) {
 		p = field(p, "left")
 	}
 	switch p.Kind() {
-	case "identifier":
+	case "identifier", "shorthand_property_identifier_pattern", "object_assignment_pattern":
 	case "object_pattern":
 		for _, q := range c.patternProps(p) {
 			switch {
