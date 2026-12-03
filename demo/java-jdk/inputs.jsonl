@@ -1,0 +1,441 @@
+{"fn": "formEncode", "args": ["hello world"]}
+{"fn": "formEncode", "args": ["a+b=c&d"]}
+{"fn": "formEncode", "args": ["100% sure"]}
+{"fn": "formEncode", "args": ["café ünïcödé"]}
+{"fn": "formEncode", "args": ["日本語"]}
+{"fn": "formEncode", "args": ["emoji 😀 ok"]}
+{"fn": "formEncode", "args": ["~tilde*star-_."]}
+{"fn": "formEncode", "args": ["line\nbreak"]}
+{"fn": "formEncode", "args": [""]}
+{"fn": "formEncode", "args": ["/path/to?q=1#frag"]}
+{"fn": "formEncode", "args": ["a\u0000b"]}
+{"fn": "formEncode", "args": ["tab\tsep"]}
+{"fn": "formDecode", "args": ["hello+world"]}
+{"fn": "formDecode", "args": ["a%2Bb%3Dc%26d"]}
+{"fn": "formDecode", "args": ["100%25"]}
+{"fn": "formDecode", "args": ["caf%C3%A9"]}
+{"fn": "formDecode", "args": ["%E6%97%A5"]}
+{"fn": "formDecode", "args": ["%"]}
+{"fn": "formDecode", "args": ["%2"]}
+{"fn": "formDecode", "args": ["%zz"]}
+{"fn": "formDecode", "args": ["%41%42"]}
+{"fn": "formDecode", "args": ["plus+and%20space"]}
+{"fn": "formDecode", "args": ["%F0%9F%98%80"]}
+{"fn": "formDecode", "args": ["%FF%FE"]}
+{"fn": "formDecode", "args": ["%C3"]}
+{"fn": "formDecode", "args": ["bad%"]}
+{"fn": "formDecode", "args": ["%e2%82%ac"]}
+{"fn": "toRadix", "args": [0, 2]}
+{"fn": "toRadix", "args": [0, 8]}
+{"fn": "toRadix", "args": [0, 10]}
+{"fn": "toRadix", "args": [0, 16]}
+{"fn": "toRadix", "args": [0, 36]}
+{"fn": "toRadix", "args": [0, 1]}
+{"fn": "toRadix", "args": [0, 37]}
+{"fn": "toRadix", "args": [0, 0]}
+{"fn": "toRadix", "args": [1, 2]}
+{"fn": "toRadix", "args": [1, 8]}
+{"fn": "toRadix", "args": [1, 10]}
+{"fn": "toRadix", "args": [1, 16]}
+{"fn": "toRadix", "args": [1, 36]}
+{"fn": "toRadix", "args": [1, 1]}
+{"fn": "toRadix", "args": [1, 37]}
+{"fn": "toRadix", "args": [1, 0]}
+{"fn": "toRadix", "args": [-1, 2]}
+{"fn": "toRadix", "args": [-1, 8]}
+{"fn": "toRadix", "args": [-1, 10]}
+{"fn": "toRadix", "args": [-1, 16]}
+{"fn": "toRadix", "args": [-1, 36]}
+{"fn": "toRadix", "args": [-1, 1]}
+{"fn": "toRadix", "args": [-1, 37]}
+{"fn": "toRadix", "args": [-1, 0]}
+{"fn": "toRadix", "args": [7, 2]}
+{"fn": "toRadix", "args": [7, 8]}
+{"fn": "toRadix", "args": [7, 10]}
+{"fn": "toRadix", "args": [7, 16]}
+{"fn": "toRadix", "args": [7, 36]}
+{"fn": "toRadix", "args": [7, 1]}
+{"fn": "toRadix", "args": [7, 37]}
+{"fn": "toRadix", "args": [7, 0]}
+{"fn": "toRadix", "args": [255, 2]}
+{"fn": "toRadix", "args": [255, 8]}
+{"fn": "toRadix", "args": [255, 10]}
+{"fn": "toRadix", "args": [255, 16]}
+{"fn": "toRadix", "args": [255, 36]}
+{"fn": "toRadix", "args": [255, 1]}
+{"fn": "toRadix", "args": [255, 37]}
+{"fn": "toRadix", "args": [255, 0]}
+{"fn": "toRadix", "args": [-256, 2]}
+{"fn": "toRadix", "args": [-256, 8]}
+{"fn": "toRadix", "args": [-256, 10]}
+{"fn": "toRadix", "args": [-256, 16]}
+{"fn": "toRadix", "args": [-256, 36]}
+{"fn": "toRadix", "args": [-256, 1]}
+{"fn": "toRadix", "args": [-256, 37]}
+{"fn": "toRadix", "args": [-256, 0]}
+{"fn": "toRadix", "args": [65535, 2]}
+{"fn": "toRadix", "args": [65535, 8]}
+{"fn": "toRadix", "args": [65535, 10]}
+{"fn": "toRadix", "args": [65535, 16]}
+{"fn": "toRadix", "args": [65535, 36]}
+{"fn": "toRadix", "args": [65535, 1]}
+{"fn": "toRadix", "args": [65535, 37]}
+{"fn": "toRadix", "args": [65535, 0]}
+{"fn": "toRadix", "args": [2147483647, 2]}
+{"fn": "toRadix", "args": [2147483647, 8]}
+{"fn": "toRadix", "args": [2147483647, 10]}
+{"fn": "toRadix", "args": [2147483647, 16]}
+{"fn": "toRadix", "args": [2147483647, 36]}
+{"fn": "toRadix", "args": [2147483647, 1]}
+{"fn": "toRadix", "args": [2147483647, 37]}
+{"fn": "toRadix", "args": [2147483647, 0]}
+{"fn": "toRadix", "args": [-2147483648, 2]}
+{"fn": "toRadix", "args": [-2147483648, 8]}
+{"fn": "toRadix", "args": [-2147483648, 10]}
+{"fn": "toRadix", "args": [-2147483648, 16]}
+{"fn": "toRadix", "args": [-2147483648, 36]}
+{"fn": "toRadix", "args": [-2147483648, 1]}
+{"fn": "toRadix", "args": [-2147483648, 37]}
+{"fn": "toRadix", "args": [-2147483648, 0]}
+{"fn": "toRadix", "args": [123456789, 2]}
+{"fn": "toRadix", "args": [123456789, 8]}
+{"fn": "toRadix", "args": [123456789, 10]}
+{"fn": "toRadix", "args": [123456789, 16]}
+{"fn": "toRadix", "args": [123456789, 36]}
+{"fn": "toRadix", "args": [123456789, 1]}
+{"fn": "toRadix", "args": [123456789, 37]}
+{"fn": "toRadix", "args": [123456789, 0]}
+{"fn": "toRadix", "args": [-987654321, 2]}
+{"fn": "toRadix", "args": [-987654321, 8]}
+{"fn": "toRadix", "args": [-987654321, 10]}
+{"fn": "toRadix", "args": [-987654321, 16]}
+{"fn": "toRadix", "args": [-987654321, 36]}
+{"fn": "toRadix", "args": [-987654321, 1]}
+{"fn": "toRadix", "args": [-987654321, 37]}
+{"fn": "toRadix", "args": [-987654321, 0]}
+{"fn": "toRadix", "args": [1431655765, 2]}
+{"fn": "toRadix", "args": [1431655765, 8]}
+{"fn": "toRadix", "args": [1431655765, 10]}
+{"fn": "toRadix", "args": [1431655765, 16]}
+{"fn": "toRadix", "args": [1431655765, 36]}
+{"fn": "toRadix", "args": [1431655765, 1]}
+{"fn": "toRadix", "args": [1431655765, 37]}
+{"fn": "toRadix", "args": [1431655765, 0]}
+{"fn": "parseInt", "args": ["0", 10]}
+{"fn": "parseInt", "args": ["0", 16]}
+{"fn": "parseInt", "args": ["0", 36]}
+{"fn": "parseInt", "args": ["0", 2]}
+{"fn": "parseInt", "args": ["0", 1]}
+{"fn": "parseInt", "args": ["0", 37]}
+{"fn": "parseInt", "args": ["-0", 10]}
+{"fn": "parseInt", "args": ["-0", 16]}
+{"fn": "parseInt", "args": ["-0", 36]}
+{"fn": "parseInt", "args": ["-0", 2]}
+{"fn": "parseInt", "args": ["-0", 1]}
+{"fn": "parseInt", "args": ["-0", 37]}
+{"fn": "parseInt", "args": ["+5", 10]}
+{"fn": "parseInt", "args": ["+5", 16]}
+{"fn": "parseInt", "args": ["+5", 36]}
+{"fn": "parseInt", "args": ["+5", 2]}
+{"fn": "parseInt", "args": ["+5", 1]}
+{"fn": "parseInt", "args": ["+5", 37]}
+{"fn": "parseInt", "args": ["-", 10]}
+{"fn": "parseInt", "args": ["-", 16]}
+{"fn": "parseInt", "args": ["-", 36]}
+{"fn": "parseInt", "args": ["-", 2]}
+{"fn": "parseInt", "args": ["-", 1]}
+{"fn": "parseInt", "args": ["-", 37]}
+{"fn": "parseInt", "args": ["+", 10]}
+{"fn": "parseInt", "args": ["+", 16]}
+{"fn": "parseInt", "args": ["+", 36]}
+{"fn": "parseInt", "args": ["+", 2]}
+{"fn": "parseInt", "args": ["+", 1]}
+{"fn": "parseInt", "args": ["+", 37]}
+{"fn": "parseInt", "args": ["ff", 10]}
+{"fn": "parseInt", "args": ["ff", 16]}
+{"fn": "parseInt", "args": ["ff", 36]}
+{"fn": "parseInt", "args": ["ff", 2]}
+{"fn": "parseInt", "args": ["ff", 1]}
+{"fn": "parseInt", "args": ["ff", 37]}
+{"fn": "parseInt", "args": ["FF", 10]}
+{"fn": "parseInt", "args": ["FF", 16]}
+{"fn": "parseInt", "args": ["FF", 36]}
+{"fn": "parseInt", "args": ["FF", 2]}
+{"fn": "parseInt", "args": ["FF", 1]}
+{"fn": "parseInt", "args": ["FF", 37]}
+{"fn": "parseInt", "args": ["-80000000", 10]}
+{"fn": "parseInt", "args": ["-80000000", 16]}
+{"fn": "parseInt", "args": ["-80000000", 36]}
+{"fn": "parseInt", "args": ["-80000000", 2]}
+{"fn": "parseInt", "args": ["-80000000", 1]}
+{"fn": "parseInt", "args": ["-80000000", 37]}
+{"fn": "parseInt", "args": ["7fffffff", 10]}
+{"fn": "parseInt", "args": ["7fffffff", 16]}
+{"fn": "parseInt", "args": ["7fffffff", 36]}
+{"fn": "parseInt", "args": ["7fffffff", 2]}
+{"fn": "parseInt", "args": ["7fffffff", 1]}
+{"fn": "parseInt", "args": ["7fffffff", 37]}
+{"fn": "parseInt", "args": ["80000000", 10]}
+{"fn": "parseInt", "args": ["80000000", 16]}
+{"fn": "parseInt", "args": ["80000000", 36]}
+{"fn": "parseInt", "args": ["80000000", 2]}
+{"fn": "parseInt", "args": ["80000000", 1]}
+{"fn": "parseInt", "args": ["80000000", 37]}
+{"fn": "parseInt", "args": ["zz", 10]}
+{"fn": "parseInt", "args": ["zz", 16]}
+{"fn": "parseInt", "args": ["zz", 36]}
+{"fn": "parseInt", "args": ["zz", 2]}
+{"fn": "parseInt", "args": ["zz", 1]}
+{"fn": "parseInt", "args": ["zz", 37]}
+{"fn": "parseInt", "args": ["١٢", 10]}
+{"fn": "parseInt", "args": ["١٢", 16]}
+{"fn": "parseInt", "args": ["١٢", 36]}
+{"fn": "parseInt", "args": ["١٢", 2]}
+{"fn": "parseInt", "args": ["١٢", 1]}
+{"fn": "parseInt", "args": ["١٢", 37]}
+{"fn": "parseInt", "args": ["１２", 10]}
+{"fn": "parseInt", "args": ["１２", 16]}
+{"fn": "parseInt", "args": ["１２", 36]}
+{"fn": "parseInt", "args": ["１２", 2]}
+{"fn": "parseInt", "args": ["１２", 1]}
+{"fn": "parseInt", "args": ["１２", 37]}
+{"fn": "parseInt", "args": ["1_0", 10]}
+{"fn": "parseInt", "args": ["1_0", 16]}
+{"fn": "parseInt", "args": ["1_0", 36]}
+{"fn": "parseInt", "args": ["1_0", 2]}
+{"fn": "parseInt", "args": ["1_0", 1]}
+{"fn": "parseInt", "args": ["1_0", 37]}
+{"fn": "parseInt", "args": ["2147483648", 10]}
+{"fn": "parseInt", "args": ["2147483648", 16]}
+{"fn": "parseInt", "args": ["2147483648", 36]}
+{"fn": "parseInt", "args": ["2147483648", 2]}
+{"fn": "parseInt", "args": ["2147483648", 1]}
+{"fn": "parseInt", "args": ["2147483648", 37]}
+{"fn": "parseInt", "args": ["-2147483649", 10]}
+{"fn": "parseInt", "args": ["-2147483649", 16]}
+{"fn": "parseInt", "args": ["-2147483649", 36]}
+{"fn": "parseInt", "args": ["-2147483649", 2]}
+{"fn": "parseInt", "args": ["-2147483649", 1]}
+{"fn": "parseInt", "args": ["-2147483649", 37]}
+{"fn": "parseInt", "args": [" 1", 10]}
+{"fn": "parseInt", "args": [" 1", 16]}
+{"fn": "parseInt", "args": [" 1", 36]}
+{"fn": "parseInt", "args": [" 1", 2]}
+{"fn": "parseInt", "args": [" 1", 1]}
+{"fn": "parseInt", "args": [" 1", 37]}
+{"fn": "parseInt", "args": ["", 10]}
+{"fn": "parseInt", "args": ["", 16]}
+{"fn": "parseInt", "args": ["", 36]}
+{"fn": "parseInt", "args": ["", 2]}
+{"fn": "parseInt", "args": ["", 1]}
+{"fn": "parseInt", "args": ["", 37]}
+{"fn": "reverse", "args": [0]}
+{"fn": "reverse", "args": [1]}
+{"fn": "reverse", "args": [-1]}
+{"fn": "reverse", "args": [7]}
+{"fn": "reverse", "args": [255]}
+{"fn": "reverse", "args": [-256]}
+{"fn": "reverse", "args": [65535]}
+{"fn": "reverse", "args": [2147483647]}
+{"fn": "reverse", "args": [-2147483648]}
+{"fn": "reverse", "args": [123456789]}
+{"fn": "reverse", "args": [-987654321]}
+{"fn": "reverse", "args": [1431655765]}
+{"fn": "reverseBytes", "args": [0]}
+{"fn": "reverseBytes", "args": [1]}
+{"fn": "reverseBytes", "args": [-1]}
+{"fn": "reverseBytes", "args": [7]}
+{"fn": "reverseBytes", "args": [255]}
+{"fn": "reverseBytes", "args": [-256]}
+{"fn": "reverseBytes", "args": [65535]}
+{"fn": "reverseBytes", "args": [2147483647]}
+{"fn": "reverseBytes", "args": [-2147483648]}
+{"fn": "reverseBytes", "args": [123456789]}
+{"fn": "reverseBytes", "args": [-987654321]}
+{"fn": "reverseBytes", "args": [1431655765]}
+{"fn": "bitCount", "args": [0]}
+{"fn": "bitCount", "args": [1]}
+{"fn": "bitCount", "args": [-1]}
+{"fn": "bitCount", "args": [7]}
+{"fn": "bitCount", "args": [255]}
+{"fn": "bitCount", "args": [-256]}
+{"fn": "bitCount", "args": [65535]}
+{"fn": "bitCount", "args": [2147483647]}
+{"fn": "bitCount", "args": [-2147483648]}
+{"fn": "bitCount", "args": [123456789]}
+{"fn": "bitCount", "args": [-987654321]}
+{"fn": "bitCount", "args": [1431655765]}
+{"fn": "numberOfLeadingZeros", "args": [0]}
+{"fn": "numberOfLeadingZeros", "args": [1]}
+{"fn": "numberOfLeadingZeros", "args": [-1]}
+{"fn": "numberOfLeadingZeros", "args": [7]}
+{"fn": "numberOfLeadingZeros", "args": [255]}
+{"fn": "numberOfLeadingZeros", "args": [-256]}
+{"fn": "numberOfLeadingZeros", "args": [65535]}
+{"fn": "numberOfLeadingZeros", "args": [2147483647]}
+{"fn": "numberOfLeadingZeros", "args": [-2147483648]}
+{"fn": "numberOfLeadingZeros", "args": [123456789]}
+{"fn": "numberOfLeadingZeros", "args": [-987654321]}
+{"fn": "numberOfLeadingZeros", "args": [1431655765]}
+{"fn": "numberOfTrailingZeros", "args": [0]}
+{"fn": "numberOfTrailingZeros", "args": [1]}
+{"fn": "numberOfTrailingZeros", "args": [-1]}
+{"fn": "numberOfTrailingZeros", "args": [7]}
+{"fn": "numberOfTrailingZeros", "args": [255]}
+{"fn": "numberOfTrailingZeros", "args": [-256]}
+{"fn": "numberOfTrailingZeros", "args": [65535]}
+{"fn": "numberOfTrailingZeros", "args": [2147483647]}
+{"fn": "numberOfTrailingZeros", "args": [-2147483648]}
+{"fn": "numberOfTrailingZeros", "args": [123456789]}
+{"fn": "numberOfTrailingZeros", "args": [-987654321]}
+{"fn": "numberOfTrailingZeros", "args": [1431655765]}
+{"fn": "highestOneBit", "args": [0]}
+{"fn": "highestOneBit", "args": [1]}
+{"fn": "highestOneBit", "args": [-1]}
+{"fn": "highestOneBit", "args": [7]}
+{"fn": "highestOneBit", "args": [255]}
+{"fn": "highestOneBit", "args": [-256]}
+{"fn": "highestOneBit", "args": [65535]}
+{"fn": "highestOneBit", "args": [2147483647]}
+{"fn": "highestOneBit", "args": [-2147483648]}
+{"fn": "highestOneBit", "args": [123456789]}
+{"fn": "highestOneBit", "args": [-987654321]}
+{"fn": "highestOneBit", "args": [1431655765]}
+{"fn": "signum", "args": [0]}
+{"fn": "signum", "args": [1]}
+{"fn": "signum", "args": [-1]}
+{"fn": "signum", "args": [7]}
+{"fn": "signum", "args": [255]}
+{"fn": "signum", "args": [-256]}
+{"fn": "signum", "args": [65535]}
+{"fn": "signum", "args": [2147483647]}
+{"fn": "signum", "args": [-2147483648]}
+{"fn": "signum", "args": [123456789]}
+{"fn": "signum", "args": [-987654321]}
+{"fn": "signum", "args": [1431655765]}
+{"fn": "rotateLeft", "args": [0, 0]}
+{"fn": "rotateLeft", "args": [0, 1]}
+{"fn": "rotateLeft", "args": [0, 5]}
+{"fn": "rotateLeft", "args": [0, 31]}
+{"fn": "rotateLeft", "args": [0, 32]}
+{"fn": "rotateLeft", "args": [0, 33]}
+{"fn": "rotateLeft", "args": [0, -1]}
+{"fn": "rotateLeft", "args": [0, -31]}
+{"fn": "rotateLeft", "args": [1, 0]}
+{"fn": "rotateLeft", "args": [1, 1]}
+{"fn": "rotateLeft", "args": [1, 5]}
+{"fn": "rotateLeft", "args": [1, 31]}
+{"fn": "rotateLeft", "args": [1, 32]}
+{"fn": "rotateLeft", "args": [1, 33]}
+{"fn": "rotateLeft", "args": [1, -1]}
+{"fn": "rotateLeft", "args": [1, -31]}
+{"fn": "rotateLeft", "args": [-1, 0]}
+{"fn": "rotateLeft", "args": [-1, 1]}
+{"fn": "rotateLeft", "args": [-1, 5]}
+{"fn": "rotateLeft", "args": [-1, 31]}
+{"fn": "rotateLeft", "args": [-1, 32]}
+{"fn": "rotateLeft", "args": [-1, 33]}
+{"fn": "rotateLeft", "args": [-1, -1]}
+{"fn": "rotateLeft", "args": [-1, -31]}
+{"fn": "rotateLeft", "args": [7, 0]}
+{"fn": "rotateLeft", "args": [7, 1]}
+{"fn": "rotateLeft", "args": [7, 5]}
+{"fn": "rotateLeft", "args": [7, 31]}
+{"fn": "rotateLeft", "args": [7, 32]}
+{"fn": "rotateLeft", "args": [7, 33]}
+{"fn": "rotateLeft", "args": [7, -1]}
+{"fn": "rotateLeft", "args": [7, -31]}
+{"fn": "rotateLeft", "args": [255, 0]}
+{"fn": "rotateLeft", "args": [255, 1]}
+{"fn": "rotateLeft", "args": [255, 5]}
+{"fn": "rotateLeft", "args": [255, 31]}
+{"fn": "rotateLeft", "args": [255, 32]}
+{"fn": "rotateLeft", "args": [255, 33]}
+{"fn": "rotateLeft", "args": [255, -1]}
+{"fn": "rotateLeft", "args": [255, -31]}
+{"fn": "rotateLeft", "args": [-256, 0]}
+{"fn": "rotateLeft", "args": [-256, 1]}
+{"fn": "rotateLeft", "args": [-256, 5]}
+{"fn": "rotateLeft", "args": [-256, 31]}
+{"fn": "rotateLeft", "args": [-256, 32]}
+{"fn": "rotateLeft", "args": [-256, 33]}
+{"fn": "rotateLeft", "args": [-256, -1]}
+{"fn": "rotateLeft", "args": [-256, -31]}
+{"fn": "rotateLeft", "args": [65535, 0]}
+{"fn": "rotateLeft", "args": [65535, 1]}
+{"fn": "rotateLeft", "args": [65535, 5]}
+{"fn": "rotateLeft", "args": [65535, 31]}
+{"fn": "rotateLeft", "args": [65535, 32]}
+{"fn": "rotateLeft", "args": [65535, 33]}
+{"fn": "rotateLeft", "args": [65535, -1]}
+{"fn": "rotateLeft", "args": [65535, -31]}
+{"fn": "rotateLeft", "args": [2147483647, 0]}
+{"fn": "rotateLeft", "args": [2147483647, 1]}
+{"fn": "rotateLeft", "args": [2147483647, 5]}
+{"fn": "rotateLeft", "args": [2147483647, 31]}
+{"fn": "rotateLeft", "args": [2147483647, 32]}
+{"fn": "rotateLeft", "args": [2147483647, 33]}
+{"fn": "rotateLeft", "args": [2147483647, -1]}
+{"fn": "rotateLeft", "args": [2147483647, -31]}
+{"fn": "rotateLeft", "args": [-2147483648, 0]}
+{"fn": "rotateLeft", "args": [-2147483648, 1]}
+{"fn": "rotateLeft", "args": [-2147483648, 5]}
+{"fn": "rotateLeft", "args": [-2147483648, 31]}
+{"fn": "rotateLeft", "args": [-2147483648, 32]}
+{"fn": "rotateLeft", "args": [-2147483648, 33]}
+{"fn": "rotateLeft", "args": [-2147483648, -1]}
+{"fn": "rotateLeft", "args": [-2147483648, -31]}
+{"fn": "rotateLeft", "args": [123456789, 0]}
+{"fn": "rotateLeft", "args": [123456789, 1]}
+{"fn": "rotateLeft", "args": [123456789, 5]}
+{"fn": "rotateLeft", "args": [123456789, 31]}
+{"fn": "rotateLeft", "args": [123456789, 32]}
+{"fn": "rotateLeft", "args": [123456789, 33]}
+{"fn": "rotateLeft", "args": [123456789, -1]}
+{"fn": "rotateLeft", "args": [123456789, -31]}
+{"fn": "rotateLeft", "args": [-987654321, 0]}
+{"fn": "rotateLeft", "args": [-987654321, 1]}
+{"fn": "rotateLeft", "args": [-987654321, 5]}
+{"fn": "rotateLeft", "args": [-987654321, 31]}
+{"fn": "rotateLeft", "args": [-987654321, 32]}
+{"fn": "rotateLeft", "args": [-987654321, 33]}
+{"fn": "rotateLeft", "args": [-987654321, -1]}
+{"fn": "rotateLeft", "args": [-987654321, -31]}
+{"fn": "rotateLeft", "args": [1431655765, 0]}
+{"fn": "rotateLeft", "args": [1431655765, 1]}
+{"fn": "rotateLeft", "args": [1431655765, 5]}
+{"fn": "rotateLeft", "args": [1431655765, 31]}
+{"fn": "rotateLeft", "args": [1431655765, 32]}
+{"fn": "rotateLeft", "args": [1431655765, 33]}
+{"fn": "rotateLeft", "args": [1431655765, -1]}
+{"fn": "rotateLeft", "args": [1431655765, -31]}
+{"fn": "divideUnsigned", "args": [0, 1]}
+{"fn": "divideUnsigned", "args": [0, -1]}
+{"fn": "divideUnsigned", "args": [0, 3]}
+{"fn": "divideUnsigned", "args": [0, 0]}
+{"fn": "divideUnsigned", "args": [0, -2147483648]}
+{"fn": "divideUnsigned", "args": [1, 1]}
+{"fn": "divideUnsigned", "args": [1, -1]}
+{"fn": "divideUnsigned", "args": [1, 3]}
+{"fn": "divideUnsigned", "args": [1, 0]}
+{"fn": "divideUnsigned", "args": [1, -2147483648]}
+{"fn": "divideUnsigned", "args": [-1, 1]}
+{"fn": "divideUnsigned", "args": [-1, -1]}
+{"fn": "divideUnsigned", "args": [-1, 3]}
+{"fn": "divideUnsigned", "args": [-1, 0]}
+{"fn": "divideUnsigned", "args": [-1, -2147483648]}
+{"fn": "divideUnsigned", "args": [7, 1]}
+{"fn": "divideUnsigned", "args": [7, -1]}
+{"fn": "divideUnsigned", "args": [7, 3]}
+{"fn": "divideUnsigned", "args": [7, 0]}
+{"fn": "divideUnsigned", "args": [7, -2147483648]}
+{"fn": "divideUnsigned", "args": [2147483647, 1]}
+{"fn": "divideUnsigned", "args": [2147483647, -1]}
+{"fn": "divideUnsigned", "args": [2147483647, 3]}
+{"fn": "divideUnsigned", "args": [2147483647, 0]}
+{"fn": "divideUnsigned", "args": [2147483647, -2147483648]}
+{"fn": "divideUnsigned", "args": [-2147483648, 1]}
+{"fn": "divideUnsigned", "args": [-2147483648, -1]}
+{"fn": "divideUnsigned", "args": [-2147483648, 3]}
+{"fn": "divideUnsigned", "args": [-2147483648, 0]}
+{"fn": "divideUnsigned", "args": [-2147483648, -2147483648]}

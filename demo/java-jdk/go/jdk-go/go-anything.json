@@ -1,0 +1,285 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../../original",
+  "unit": "src/main/java/com/example/jdk/",
+  "language": "java",
+  "kind": "cshared",
+  "module_name": "jdk-go",
+  "exports": [
+    {
+      "name": "formEncode",
+      "file": "src/main/java/com/example/jdk/Jdk.java",
+      "line": 14,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "formDecode",
+      "file": "src/main/java/com/example/jdk/Jdk.java",
+      "line": 19,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "toRadix",
+      "file": "src/main/java/com/example/jdk/JdkInts.java",
+      "line": 61,
+      "params": [
+        {
+          "name": "i",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "radix",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parseInt",
+      "file": "src/main/java/com/example/jdk/JdkInts.java",
+      "line": 87,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "radix",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "reverse",
+      "file": "src/main/java/com/example/jdk/JdkInts.java",
+      "line": 131,
+      "params": [
+        {
+          "name": "i",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "reverseBytes",
+      "file": "src/main/java/com/example/jdk/JdkInts.java",
+      "line": 140,
+      "params": [
+        {
+          "name": "i",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "bitCount",
+      "file": "src/main/java/com/example/jdk/JdkInts.java",
+      "line": 147,
+      "params": [
+        {
+          "name": "i",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "numberOfLeadingZeros",
+      "file": "src/main/java/com/example/jdk/JdkInts.java",
+      "line": 157,
+      "params": [
+        {
+          "name": "i",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "numberOfTrailingZeros",
+      "file": "src/main/java/com/example/jdk/JdkInts.java",
+      "line": 169,
+      "params": [
+        {
+          "name": "i",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "highestOneBit",
+      "file": "src/main/java/com/example/jdk/JdkInts.java",
+      "line": 181,
+      "params": [
+        {
+          "name": "i",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "rotateLeft",
+      "file": "src/main/java/com/example/jdk/JdkInts.java",
+      "line": 185,
+      "params": [
+        {
+          "name": "i",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "distance",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "signum",
+      "file": "src/main/java/com/example/jdk/JdkInts.java",
+      "line": 189,
+      "params": [
+        {
+          "name": "i",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "divideUnsigned",
+      "file": "src/main/java/com/example/jdk/JdkInts.java",
+      "line": 194,
+      "params": [
+        {
+          "name": "dividend",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "divisor",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [
+    {
+      "name": "decode",
+      "file": "src/main/java/com/example/jdk/URLDecoder.java",
+      "line": 108,
+      "reason": "overloaded: one name, several signatures"
+    },
+    {
+      "name": "encode",
+      "file": "src/main/java/com/example/jdk/URLEncoder.java",
+      "line": 161,
+      "reason": "overloaded: one name, several signatures"
+    }
+  ],
+  "batches": null,
+  "messages": true
+}

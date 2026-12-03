@@ -1,0 +1,1666 @@
+{"fn":"formEncode","args":["tab\tseparated"],"ok":"tab%09separated","post":true}
+{"fn":"formEncode","args":[""],"ok":"","post":true}
+{"fn":"formEncode","args":["a:b:c"],"ok":"a%3Ab%3Ac","post":true}
+{"fn":"formEncode","args":["./x/**/*.json.leading"],"ok":".%2Fx%2F**%2F*.json.leading","post":true}
+{"fn":"formEncode","args":["aba😀b😀c"],"ok":"aba%F0%9F%98%80b%F0%9F%98%80c","post":true}
+{"fn":"formEncode","args":["./x/**/*.json"],"ok":".%2Fx%2F**%2F*.json","post":true}
+{"fn":"formEncode","args":["abc"],"ok":"abc","post":true}
+{"fn":"formEncode","args":[".leading"],"ok":".leading","post":true}
+{"fn":"formEncode","args":["ünïcödétrailing."],"ok":"%C3%BCn%C3%AFc%C3%B6d%C3%A9trailing.","post":true}
+{"fn":"formEncode","args":["ünïcödé"],"ok":"%C3%BCn%C3%AFc%C3%B6d%C3%A9","post":true}
+{"fn":"formEncode","args":["HELLO"],"ok":"HELLO","post":true}
+{"fn":"formEncode","args":["key_name-1"],"ok":"key_name-1","post":true}
+{"fn":"formEncode","args":["straße./x/**/*.json"],"ok":"stra%C3%9Fe.%2Fx%2F**%2F*.json","post":true}
+{"fn":"formEncode","args":["hello world"],"ok":"hello+world","post":true}
+{"fn":"formEncode","args":["straßestraße"],"ok":"stra%C3%9Festra%C3%9Fe","post":true}
+{"fn":"formEncode","args":["Hello World"],"ok":"Hello+World","post":true}
+{"fn":"formEncode","args":["a.b.c"],"ok":"a.b.c","post":true}
+{"fn":"formEncode","args":["a😀b😀c"],"ok":"a%F0%9F%98%80b%F0%9F%98%80c","post":true}
+{"fn":"formEncode","args":["İstanbul"],"ok":"%C4%B0stanbul","post":true}
+{"fn":"formEncode","args":["é"],"ok":"e%CC%81","post":true}
+{"fn":"formEncode","args":["{name} has {count} items"],"ok":"%7Bname%7D+has+%7Bcount%7D+items","post":true}
+{"fn":"formEncode","args":["key_name-1.leading"],"ok":"key_name-1.leading","post":true}
+{"fn":"formEncode","args":["hello"],"ok":"hello","post":true}
+{"fn":"formEncode","args":["a"],"ok":"a","post":true}
+{"fn":"formEncode","args":[":"],"ok":"%3A","post":true}
+{"fn":"formEncode","args":["straßeHELLO"],"ok":"stra%C3%9FeHELLO","post":true}
+{"fn":"formEncode","args":["trailing."],"ok":"trailing.","post":true}
+{"fn":"formEncode","args":["straße😀"],"ok":"stra%C3%9Fe%F0%9F%98%80","post":true}
+{"fn":"formEncode","args":["ns:key.path"],"ok":"ns%3Akey.path","post":true}
+{"fn":"formEncode","args":["ΣΊΣΥΦΟΣ"],"ok":"%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3","post":true}
+{"fn":"formEncode","args":["😀"],"ok":"%F0%9F%98%80","post":true}
+{"fn":"formEncode","args":["line1\nline2"],"ok":"line1%0Aline2","post":true}
+{"fn":"formEncode","args":["İstanbulHello World"],"ok":"%C4%B0stanbulHello+World","post":true}
+{"fn":"formEncode","args":["emoji 👍🏽 mix"],"ok":"emoji+%F0%9F%91%8D%F0%9F%8F%BD+mix","post":true}
+{"fn":"formEncode","args":["a..ba.b.c"],"ok":"a..ba.b.c","post":true}
+{"fn":"formEncode","args":["  padded  "],"ok":"++padded++","post":true}
+{"fn":"formEncode","args":["﻿bom"],"ok":"%EF%BB%BFbom","post":true}
+{"fn":"formEncode","args":["src/a/b.tsab"],"ok":"src%2Fa%2Fb.tsab","post":true}
+{"fn":"formEncode","args":["HELLOa:b:c"],"ok":"HELLOa%3Ab%3Ac","post":true}
+{"fn":"formEncode","args":["a..b"],"ok":"a..b","post":true}
+{"fn":"formEncode","args":["日本語のテキスト"],"ok":"%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88","post":true}
+{"fn":"formEncode","args":["straße"],"ok":"stra%C3%9Fe","post":true}
+{"fn":"formEncode","args":["src/a/b.ts"],"ok":"src%2Fa%2Fb.ts","post":true}
+{"fn":"formEncode","args":["日本語のテキストa😀b😀c"],"ok":"%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88a%F0%9F%98%80b%F0%9F%98%80c","post":true}
+{"fn":"formEncode","args":["ünïcödéemoji 👍🏽 mix"],"ok":"%C3%BCn%C3%AFc%C3%B6d%C3%A9emoji+%F0%9F%91%8D%F0%9F%8F%BD+mix","post":true}
+{"fn":"formEncode","args":["hellotrailing."],"ok":"hellotrailing.","post":true}
+{"fn":"formEncode","args":["ab"],"ok":"ab","post":true}
+{"fn":"formEncode","args":["ΣΊΣΥΦΟΣemoji 👍🏽 mix"],"ok":"%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3emoji+%F0%9F%91%8D%F0%9F%8F%BD+mix","post":true}
+{"fn":"formEncode","args":["abhello world"],"ok":"abhello+world","post":true}
+{"fn":"formEncode","args":["ΣΊΣΥΦΟΣhello"],"ok":"%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3hello","post":true}
+{"fn":"formEncode","args":["a:b:chello world"],"ok":"a%3Ab%3Achello+world","post":true}
+{"fn":"formEncode","args":["😀key_name-1"],"ok":"%F0%9F%98%80key_name-1","post":true}
+{"fn":"formEncode","args":["emoji 👍🏽 mix😀"],"ok":"emoji+%F0%9F%91%8D%F0%9F%8F%BD+mix%F0%9F%98%80","post":true}
+{"fn":"formEncode","args":["hello{name} has {count} items"],"ok":"hello%7Bname%7D+has+%7Bcount%7D+items","post":true}
+{"fn":"formEncode","args":[".leadingabc"],"ok":".leadingabc","post":true}
+{"fn":"formEncode","args":["key_name-1a.b.c"],"ok":"key_name-1a.b.c","post":true}
+{"fn":"formEncode","args":["tab\tseparatedstraße"],"ok":"tab%09separatedstra%C3%9Fe","post":true}
+{"fn":"formEncode","args":["😀ΣΊΣΥΦΟΣ"],"ok":"%F0%9F%98%80%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3","post":true}
+{"fn":"formEncode","args":["abc:"],"ok":"abc%3A","post":true}
+{"fn":"formEncode","args":["Hello Worldab"],"ok":"Hello+Worldab","post":true}
+{"fn":"formEncode","args":["  padded  emoji 👍🏽 mix"],"ok":"++padded++emoji+%F0%9F%91%8D%F0%9F%8F%BD+mix","post":true}
+{"fn":"formEncode","args":["ns:key.pathΣΊΣΥΦΟΣ"],"ok":"ns%3Akey.path%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3","post":true}
+{"fn":"formEncode","args":["a..b:"],"ok":"a..b%3A","post":true}
+{"fn":"formEncode","args":["﻿bomünïcödé"],"ok":"%EF%BB%BFbom%C3%BCn%C3%AFc%C3%B6d%C3%A9","post":true}
+{"fn":"formEncode","args":["straßea😀b😀c"],"ok":"stra%C3%9Fea%F0%9F%98%80b%F0%9F%98%80c","post":true}
+{"fn":"formEncode","args":["aba..b"],"ok":"aba..b","post":true}
+{"fn":"formEncode","args":["./x/**/*.jsonsrc/a/b.ts"],"ok":".%2Fx%2F**%2F*.jsonsrc%2Fa%2Fb.ts","post":true}
+{"fn":"formEncode","args":["a.b.c日本語のテキスト"],"ok":"a.b.c%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88","post":true}
+{"fn":"formEncode","args":["  padded  ünïcödé"],"ok":"++padded++%C3%BCn%C3%AFc%C3%B6d%C3%A9","post":true}
+{"fn":"formEncode","args":["./x/**/*.jsona..b"],"ok":".%2Fx%2F**%2F*.jsona..b","post":true}
+{"fn":"formEncode","args":["a.b.cab"],"ok":"a.b.cab","post":true}
+{"fn":"formEncode","args":["a..bstraße"],"ok":"a..bstra%C3%9Fe","post":true}
+{"fn":"formEncode","args":["tab\tseparated./x/**/*.json"],"ok":"tab%09separated.%2Fx%2F**%2F*.json","post":true}
+{"fn":"formEncode","args":["ΣΊΣΥΦΟΣ😀"],"ok":"%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3%F0%9F%98%80","post":true}
+{"fn":"formEncode","args":["ΣΊΣΥΦΟΣa"],"ok":"%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3a","post":true}
+{"fn":"formEncode","args":["emoji 👍🏽 mixns:key.path"],"ok":"emoji+%F0%9F%91%8D%F0%9F%8F%BD+mixns%3Akey.path","post":true}
+{"fn":"formEncode","args":["😀./x/**/*.json"],"ok":"%F0%9F%98%80.%2Fx%2F**%2F*.json","post":true}
+{"fn":"formEncode","args":["HELLO﻿bom"],"ok":"HELLO%EF%BB%BFbom","post":true}
+{"fn":"formEncode","args":["helloİstanbul"],"ok":"hello%C4%B0stanbul","post":true}
+{"fn":"formEncode","args":["tab\tseparateda😀b😀c"],"ok":"tab%09separateda%F0%9F%98%80b%F0%9F%98%80c","post":true}
+{"fn":"formEncode","args":["ünïcödéhello world"],"ok":"%C3%BCn%C3%AFc%C3%B6d%C3%A9hello+world","post":true}
+{"fn":"formEncode","args":["line1\nline2ns:key.path"],"ok":"line1%0Aline2ns%3Akey.path","post":true}
+{"fn":"formEncode","args":["日本語のテキスト.leading"],"ok":"%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88.leading","post":true}
+{"fn":"formEncode","args":["a😀b😀cΣΊΣΥΦΟΣ"],"ok":"a%F0%9F%98%80b%F0%9F%98%80c%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3","post":true}
+{"fn":"formEncode","args":["﻿bomline1\nline2"],"ok":"%EF%BB%BFbomline1%0Aline2","post":true}
+{"fn":"formEncode","args":["ns:key.path./x/**/*.json"],"ok":"ns%3Akey.path.%2Fx%2F**%2F*.json","post":true}
+{"fn":"formEncode","args":["abHello World"],"ok":"abHello+World","post":true}
+{"fn":"formEncode","args":["a😀b😀cstraße"],"ok":"a%F0%9F%98%80b%F0%9F%98%80cstra%C3%9Fe","post":true}
+{"fn":"formEncode","args":["a:b:c:"],"ok":"a%3Ab%3Ac%3A","post":true}
+{"fn":"formEncode","args":["./x/**/*.json﻿bom"],"ok":".%2Fx%2F**%2F*.json%EF%BB%BFbom","post":true}
+{"fn":"formEncode","args":["hello worldkey_name-1"],"ok":"hello+worldkey_name-1","post":true}
+{"fn":"formEncode","args":["  padded  ./x/**/*.json"],"ok":"++padded++.%2Fx%2F**%2F*.json","post":true}
+{"fn":"formEncode","args":["İstanbul😀"],"ok":"%C4%B0stanbul%F0%9F%98%80","post":true}
+{"fn":"formEncode","args":["ünïcödé﻿bom"],"ok":"%C3%BCn%C3%AFc%C3%B6d%C3%A9%EF%BB%BFbom","post":true}
+{"fn":"formEncode","args":["😀HELLO"],"ok":"%F0%9F%98%80HELLO","post":true}
+{"fn":"formEncode","args":["{name} has {count} itemsa.b.c"],"ok":"%7Bname%7D+has+%7Bcount%7D+itemsa.b.c","post":true}
+{"fn":"formEncode","args":["{name} has {count} itemsstraße"],"ok":"%7Bname%7D+has+%7Bcount%7D+itemsstra%C3%9Fe","post":true}
+{"fn":"formEncode","args":["a﻿bom"],"ok":"a%EF%BB%BFbom","post":true}
+{"fn":"formEncode","args":["ünïcödé./x/**/*.json"],"ok":"%C3%BCn%C3%AFc%C3%B6d%C3%A9.%2Fx%2F**%2F*.json","post":true}
+{"fn":"formEncode","args":["aline1\nline2"],"ok":"aline1%0Aline2","post":true}
+{"fn":"formEncode","args":["a😀b😀ca..b"],"ok":"a%F0%9F%98%80b%F0%9F%98%80ca..b","post":true}
+{"fn":"formEncode","args":["trailing.😀"],"ok":"trailing.%F0%9F%98%80","post":true}
+{"fn":"formEncode","args":["{name} has {count} itemsHELLO"],"ok":"%7Bname%7D+has+%7Bcount%7D+itemsHELLO","post":true}
+{"fn":"formEncode","args":[".leadinga😀b😀c"],"ok":".leadinga%F0%9F%98%80b%F0%9F%98%80c","post":true}
+{"fn":"formEncode","args":["ΣΊΣΥΦΟΣa:b:c"],"ok":"%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3a%3Ab%3Ac","post":true}
+{"fn":"formEncode","args":["abhello"],"ok":"abhello","post":true}
+{"fn":"formEncode","args":["hello world:"],"ok":"hello+world%3A","post":true}
+{"fn":"formEncode","args":["{name} has {count} items  padded  "],"ok":"%7Bname%7D+has+%7Bcount%7D+items++padded++","post":true}
+{"fn":"formEncode","args":["ünïcödéab"],"ok":"%C3%BCn%C3%AFc%C3%B6d%C3%A9ab","post":true}
+{"fn":"formEncode","args":["ΣΊΣΥΦΟΣΣΊΣΥΦΟΣ"],"ok":"%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3","post":true}
+{"fn":"formEncode","args":["a..b😀"],"ok":"a..b%F0%9F%98%80","post":true}
+{"fn":"formEncode","args":["emoji 👍🏽 mix﻿bom"],"ok":"emoji+%F0%9F%91%8D%F0%9F%8F%BD+mix%EF%BB%BFbom","post":true}
+{"fn":"formEncode","args":[":HELLO"],"ok":"%3AHELLO","post":true}
+{"fn":"formEncode","args":["a.b.ctab\tseparated"],"ok":"a.b.ctab%09separated","post":true}
+{"fn":"formEncode","args":["hello worldhello world"],"ok":"hello+worldhello+world","post":true}
+{"fn":"formEncode","args":["{name} has {count} itemssrc/a/b.ts"],"ok":"%7Bname%7D+has+%7Bcount%7D+itemssrc%2Fa%2Fb.ts","post":true}
+{"fn":"formEncode","args":["日本語のテキストa..b"],"ok":"%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88a..b","post":true}
+{"fn":"formEncode","args":["a😀b😀cemoji 👍🏽 mix"],"ok":"a%F0%9F%98%80b%F0%9F%98%80cemoji+%F0%9F%91%8D%F0%9F%8F%BD+mix","post":true}
+{"fn":"formEncode","args":["key_name-1emoji 👍🏽 mix"],"ok":"key_name-1emoji+%F0%9F%91%8D%F0%9F%8F%BD+mix","post":true}
+{"fn":"formEncode","args":[":{name} has {count} items"],"ok":"%3A%7Bname%7D+has+%7Bcount%7D+items","post":true}
+{"fn":"formEncode","args":["日本語のテキストline1\nline2"],"ok":"%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88line1%0Aline2","post":true}
+{"fn":"formEncode","args":["akey_name-1"],"ok":"akey_name-1","post":true}
+{"fn":"formEncode","args":[":src/a/b.ts"],"ok":"%3Asrc%2Fa%2Fb.ts","post":true}
+{"fn":"formEncode","args":["a😀b😀ca.b.c"],"ok":"a%F0%9F%98%80b%F0%9F%98%80ca.b.c","post":true}
+{"fn":"formEncode","args":["a..bİstanbul"],"ok":"a..b%C4%B0stanbul","post":true}
+{"fn":"formEncode","args":["trailing.a..b"],"ok":"trailing.a..b","post":true}
+{"fn":"formEncode","args":["﻿bom{name} has {count} items"],"ok":"%EF%BB%BFbom%7Bname%7D+has+%7Bcount%7D+items","post":true}
+{"fn":"formEncode","args":["src/a/b.tsabc"],"ok":"src%2Fa%2Fb.tsabc","post":true}
+{"fn":"formEncode","args":["trailing.İstanbul"],"ok":"trailing.%C4%B0stanbul","post":true}
+{"fn":"formEncode","args":["HELLOİstanbul"],"ok":"HELLO%C4%B0stanbul","post":true}
+{"fn":"formEncode","args":["abc  padded  "],"ok":"abc++padded++","post":true}
+{"fn":"formEncode","args":["ünïcödéHello World"],"ok":"%C3%BCn%C3%AFc%C3%B6d%C3%A9Hello+World","post":true}
+{"fn":"formEncode","args":["aab"],"ok":"aab","post":true}
+{"fn":"formEncode","args":["a..b./x/**/*.json"],"ok":"a..b.%2Fx%2F**%2F*.json","post":true}
+{"fn":"formEncode","args":["trailing.straße"],"ok":"trailing.stra%C3%9Fe","post":true}
+{"fn":"formEncode","args":["Hello World{name} has {count} items"],"ok":"Hello+World%7Bname%7D+has+%7Bcount%7D+items","post":true}
+{"fn":"formEncode","args":["emoji 👍🏽 mixHELLO"],"ok":"emoji+%F0%9F%91%8D%F0%9F%8F%BD+mixHELLO","post":true}
+{"fn":"formEncode","args":["HELLOHello World"],"ok":"HELLOHello+World","post":true}
+{"fn":"formEncode","args":["./x/**/*.jsona"],"ok":".%2Fx%2F**%2F*.jsona","post":true}
+{"fn":"formEncode","args":["straßetab\tseparated"],"ok":"stra%C3%9Fetab%09separated","post":true}
+{"fn":"formEncode","args":["Hello Worldİstanbul"],"ok":"Hello+World%C4%B0stanbul","post":true}
+{"fn":"formEncode","args":["tab\tseparatedline1\nline2"],"ok":"tab%09separatedline1%0Aline2","post":true}
+{"fn":"formEncode","args":["İstanbul:"],"ok":"%C4%B0stanbul%3A","post":true}
+{"fn":"formEncode","args":["abcé"],"ok":"abce%CC%81","post":true}
+{"fn":"formEncode","args":["Hello Worldkey_name-1"],"ok":"Hello+Worldkey_name-1","post":true}
+{"fn":"formEncode","args":["Hello World:"],"ok":"Hello+World%3A","post":true}
+{"fn":"formEncode","args":["a😀b😀cHELLO"],"ok":"a%F0%9F%98%80b%F0%9F%98%80cHELLO","post":true}
+{"fn":"formEncode","args":["emoji 👍🏽 mixé"],"ok":"emoji+%F0%9F%91%8D%F0%9F%8F%BD+mixe%CC%81","post":true}
+{"fn":"formEncode","args":[":İstanbul"],"ok":"%3A%C4%B0stanbul","post":true}
+{"fn":"formEncode","args":["😀straße"],"ok":"%F0%9F%98%80stra%C3%9Fe","post":true}
+{"fn":"formEncode","args":[".leadingHELLO"],"ok":".leadingHELLO","post":true}
+{"fn":"formEncode","args":["ab.leading"],"ok":"ab.leading","post":true}
+{"fn":"formEncode","args":["ab{name} has {count} items"],"ok":"ab%7Bname%7D+has+%7Bcount%7D+items","post":true}
+{"fn":"formEncode","args":["emoji 👍🏽 mixtab\tseparated"],"ok":"emoji+%F0%9F%91%8D%F0%9F%8F%BD+mixtab%09separated","post":true}
+{"fn":"formEncode","args":["hello worldΣΊΣΥΦΟΣ"],"ok":"hello+world%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3","post":true}
+{"fn":"formEncode","args":["a😀b😀chello world"],"ok":"a%F0%9F%98%80b%F0%9F%98%80chello+world","post":true}
+{"fn":"formEncode","args":["trailing.Hello World"],"ok":"trailing.Hello+World","post":true}
+{"fn":"formEncode","args":["İstanbula😀b😀c"],"ok":"%C4%B0stanbula%F0%9F%98%80b%F0%9F%98%80c","post":true}
+{"fn":"formEncode","args":["hellotab\tseparated"],"ok":"hellotab%09separated","post":true}
+{"fn":"formEncode","args":["a.b.cΣΊΣΥΦΟΣ"],"ok":"a.b.c%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3","post":true}
+{"fn":"formEncode","args":["emoji 👍🏽 mixİstanbul"],"ok":"emoji+%F0%9F%91%8D%F0%9F%8F%BD+mix%C4%B0stanbul","post":true}
+{"fn":"formEncode","args":["straßea.b.c"],"ok":"stra%C3%9Fea.b.c","post":true}
+{"fn":"formEncode","args":["éİstanbul"],"ok":"e%CC%81%C4%B0stanbul","post":true}
+{"fn":"formEncode","args":["a😀b😀c﻿bom"],"ok":"a%F0%9F%98%80b%F0%9F%98%80c%EF%BB%BFbom","post":true}
+{"fn":"formEncode","args":["abcünïcödé"],"ok":"abc%C3%BCn%C3%AFc%C3%B6d%C3%A9","post":true}
+{"fn":"formEncode","args":["tab\tseparatedHELLO"],"ok":"tab%09separatedHELLO","post":true}
+{"fn":"formEncode","args":["{name} has {count} itemsab"],"ok":"%7Bname%7D+has+%7Bcount%7D+itemsab","post":true}
+{"fn":"formEncode","args":["a.b.csrc/a/b.ts"],"ok":"a.b.csrc%2Fa%2Fb.ts","post":true}
+{"fn":"formEncode","args":["  padded  straße"],"ok":"++padded++stra%C3%9Fe","post":true}
+{"fn":"formEncode","args":["{name} has {count} itemsΣΊΣΥΦΟΣ"],"ok":"%7Bname%7D+has+%7Bcount%7D+items%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3","post":true}
+{"fn":"formEncode","args":["ns:key.patha"],"ok":"ns%3Akey.patha","post":true}
+{"fn":"formEncode","args":["a😀b😀cİstanbul"],"ok":"a%F0%9F%98%80b%F0%9F%98%80c%C4%B0stanbul","post":true}
+{"fn":"formEncode","args":["  padded  日本語のテキスト"],"ok":"++padded++%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88","post":true}
+{"fn":"formEncode","args":["Hello Worldemoji 👍🏽 mix"],"ok":"Hello+Worldemoji+%F0%9F%91%8D%F0%9F%8F%BD+mix","post":true}
+{"fn":"formEncode","args":[":﻿bom"],"ok":"%3A%EF%BB%BFbom","post":true}
+{"fn":"formEncode","args":["a.b.cé"],"ok":"a.b.ce%CC%81","post":true}
+{"fn":"formEncode","args":["trailing.hello world"],"ok":"trailing.hello+world","post":true}
+{"fn":"formEncode","args":["emoji 👍🏽 mixhello"],"ok":"emoji+%F0%9F%91%8D%F0%9F%8F%BD+mixhello","post":true}
+{"fn":"formEncode","args":["emoji 👍🏽 mixa.b.c"],"ok":"emoji+%F0%9F%91%8D%F0%9F%8F%BD+mixa.b.c","post":true}
+{"fn":"formEncode","args":["hello worldhello"],"ok":"hello+worldhello","post":true}
+{"fn":"formEncode","args":["line1\nline2hello world"],"ok":"line1%0Aline2hello+world","post":true}
+{"fn":"formEncode","args":["😀tab\tseparated"],"ok":"%F0%9F%98%80tab%09separated","post":true}
+{"fn":"formEncode","args":["﻿bomé"],"ok":"%EF%BB%BFbome%CC%81","post":true}
+{"fn":"formEncode","args":["a..babc"],"ok":"a..babc","post":true}
+{"fn":"formEncode","args":["ΣΊΣΥΦΟΣsrc/a/b.ts"],"ok":"%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3src%2Fa%2Fb.ts","post":true}
+{"fn":"formEncode","args":["ΣΊΣΥΦΟΣtrailing."],"ok":"%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3trailing.","post":true}
+{"fn":"formEncode","args":["tab\tseparatedabc"],"ok":"tab%09separatedabc","post":true}
+{"fn":"formEncode","args":[":a😀b😀c"],"ok":"%3Aa%F0%9F%98%80b%F0%9F%98%80c","post":true}
+{"fn":"formEncode","args":["éabc"],"ok":"e%CC%81abc","post":true}
+{"fn":"formEncode","args":["a:b:cΣΊΣΥΦΟΣ"],"ok":"a%3Ab%3Ac%CE%A3%CE%8A%CE%A3%CE%A5%CE%A6%CE%9F%CE%A3","post":true}
+{"fn":"formEncode","args":["hello:"],"ok":"hello%3A","post":true}
+{"fn":"formEncode","args":["ünïcödéa.b.c"],"ok":"%C3%BCn%C3%AFc%C3%B6d%C3%A9a.b.c","post":true}
+{"fn":"formEncode","args":["ababc"],"ok":"ababc","post":true}
+{"fn":"formEncode","args":[".leadinga.b.c"],"ok":".leadinga.b.c","post":true}
+{"fn":"formEncode","args":["straßeabc"],"ok":"stra%C3%9Feabc","post":true}
+{"fn":"formEncode","args":["{name} has {count} itemsa..b"],"ok":"%7Bname%7D+has+%7Bcount%7D+itemsa..b","post":true}
+{"fn":"formEncode","args":["emoji 👍🏽 mixline1\nline2"],"ok":"emoji+%F0%9F%91%8D%F0%9F%8F%BD+mixline1%0Aline2","post":true}
+{"fn":"formEncode","args":["hello world日本語のテキスト"],"ok":"hello+world%E6%97%A5%E6%9C%AC%E8%AA%9E%E3%81%AE%E3%83%86%E3%82%AD%E3%82%B9%E3%83%88","post":true}
+{"fn":"formEncode","args":[":hello"],"ok":"%3Ahello","post":true}
+{"fn":"formEncode","args":["hellons:key.path"],"ok":"hellons%3Akey.path","post":true}
+{"fn":"formEncode","args":["héllo wörld"],"ok":"h%C3%A9llo+w%C3%B6rld","post":true}
+{"fn":"formEncode","args":["👍🏽 thumbs"],"ok":"%F0%9F%91%8D%F0%9F%8F%BD+thumbs","post":true}
+{"fn":"formEncode","args":["日本語"],"ok":"%E6%97%A5%E6%9C%AC%E8%AA%9E","post":true}
+{"fn":"formEncode","args":["ılık ırmak"],"ok":"%C4%B1l%C4%B1k+%C4%B1rmak","post":true}
+{"fn":"formEncode","args":["👨‍👩‍👧 family"],"ok":"%F0%9F%91%A8%E2%80%8D%F0%9F%91%A9%E2%80%8D%F0%9F%91%A7+family","post":true}
+{"fn":"formEncode","args":["a b"],"ok":"a%C2%A0b","post":true}
+{"fn":"formEncode","args":["a😀b"],"ok":"a%F0%9F%98%80b","post":true}
+{"fn":"formEncode","args":["a²b x½ y①"],"ok":"a%C2%B2b+x%C2%BD+y%E2%91%A0","post":true}
+{"fn":"formEncode","args":["aⅠb Ⅻ"],"ok":"a%E2%85%A0b+%E2%85%AB","post":true}
+{"fn":"formEncode","args":["a𐐀b 𝐀bc"],"ok":"a%F0%90%90%80b+%F0%9D%90%80bc","post":true}
+{"fn":"formEncode","args":["कि ٣٤"],"ok":"%E0%A4%95%E0%A4%BF+%D9%A3%D9%A4","post":true}
+{"fn":"formDecode","args":["a😀b😀c"],"ok":"a😀b😀c","post":true}
+{"fn":"formDecode","args":[":"],"ok":":","post":true}
+{"fn":"formDecode","args":[""],"ok":"","post":true}
+{"fn":"formDecode","args":["emoji 👍🏽 mix"],"ok":"emoji 👍🏽 mix","post":true}
+{"fn":"formDecode","args":["a"],"ok":"a","post":true}
+{"fn":"formDecode","args":["key_name-1"],"ok":"key_name-1","post":true}
+{"fn":"formDecode","args":["  padded  "],"ok":"  padded  ","post":true}
+{"fn":"formDecode","args":["a.b.c"],"ok":"a.b.c","post":true}
+{"fn":"formDecode","args":["line1\nline2"],"ok":"line1\nline2","post":true}
+{"fn":"formDecode","args":["ns:key.pathkey_name-1"],"ok":"ns:key.pathkey_name-1","post":true}
+{"fn":"formDecode","args":["ünïcödé"],"ok":"ünïcödé","post":true}
+{"fn":"formDecode","args":["./x/**/*.json"],"ok":"./x/**/*.json","post":true}
+{"fn":"formDecode","args":["😀"],"ok":"😀","post":true}
+{"fn":"formDecode","args":["ΣΊΣΥΦΟΣ./x/**/*.json"],"ok":"ΣΊΣΥΦΟΣ./x/**/*.json","post":true}
+{"fn":"formDecode","args":["trailing."],"ok":"trailing.","post":true}
+{"fn":"formDecode","args":["ns:key.pathstraße"],"ok":"ns:key.pathstraße","post":true}
+{"fn":"formDecode","args":["é"],"ok":"é","post":true}
+{"fn":"formDecode","args":["  padded  😀"],"ok":"  padded  😀","post":true}
+{"fn":"formDecode","args":["hello worlda😀b😀c"],"ok":"hello worlda😀b😀c","post":true}
+{"fn":"formDecode","args":["a..b"],"ok":"a..b","post":true}
+{"fn":"formDecode","args":["src/a/b.ts"],"ok":"src/a/b.ts","post":true}
+{"fn":"formDecode","args":["{name} has {count} itemsünïcödé"],"ok":"{name} has {count} itemsünïcödé","post":true}
+{"fn":"formDecode","args":["abc"],"ok":"abc","post":true}
+{"fn":"formDecode","args":["ab"],"ok":"ab","post":true}
+{"fn":"formDecode","args":["hello worldünïcödé"],"ok":"hello worldünïcödé","post":true}
+{"fn":"formDecode","args":["HELLO"],"ok":"HELLO","post":true}
+{"fn":"formDecode","args":["Hello World"],"ok":"Hello World","post":true}
+{"fn":"formDecode","args":["hello"],"ok":"hello","post":true}
+{"fn":"formDecode","args":["{name} has {count} items"],"ok":"{name} has {count} items","post":true}
+{"fn":"formDecode","args":["hello world"],"ok":"hello world","post":true}
+{"fn":"formDecode","args":[".leading"],"ok":".leading","post":true}
+{"fn":"formDecode","args":["ns:key.path"],"ok":"ns:key.path","post":true}
+{"fn":"formDecode","args":["a:b:c"],"ok":"a:b:c","post":true}
+{"fn":"formDecode","args":["HELLO{name} has {count} items"],"ok":"HELLO{name} has {count} items","post":true}
+{"fn":"formDecode","args":["aa.b.c"],"ok":"aa.b.c","post":true}
+{"fn":"formDecode","args":["straßea:b:c"],"ok":"straßea:b:c","post":true}
+{"fn":"formDecode","args":[".leadinghello world"],"ok":".leadinghello world","post":true}
+{"fn":"formDecode","args":["src/a/b.tsline1\nline2"],"ok":"src/a/b.tsline1\nline2","post":true}
+{"fn":"formDecode","args":["line1\nline2İstanbul"],"ok":"line1\nline2İstanbul","post":true}
+{"fn":"formDecode","args":["ns:key.path😀"],"ok":"ns:key.path😀","post":true}
+{"fn":"formDecode","args":["éHello World"],"ok":"éHello World","post":true}
+{"fn":"formDecode","args":["Hello Worldhello"],"ok":"Hello Worldhello","post":true}
+{"fn":"formDecode","args":["İstanbul"],"ok":"İstanbul","post":true}
+{"fn":"formDecode","args":["a..bΣΊΣΥΦΟΣ"],"ok":"a..bΣΊΣΥΦΟΣ","post":true}
+{"fn":"formDecode","args":["ΣΊΣΥΦΟΣ"],"ok":"ΣΊΣΥΦΟΣ","post":true}
+{"fn":"formDecode","args":["﻿bom{name} has {count} items"],"ok":"﻿bom{name} has {count} items","post":true}
+{"fn":"formDecode","args":["﻿bom"],"ok":"﻿bom","post":true}
+{"fn":"formDecode","args":["İstanbul﻿bom"],"ok":"İstanbul﻿bom","post":true}
+{"fn":"formDecode","args":["./x/**/*.jsonkey_name-1"],"ok":"./x/**/*.jsonkey_name-1","post":true}
+{"fn":"formDecode","args":["tab\tseparated"],"ok":"tab\tseparated","post":true}
+{"fn":"formDecode","args":["éabc"],"ok":"éabc","post":true}
+{"fn":"formDecode","args":["tab\tseparatedkey_name-1"],"ok":"tab\tseparatedkey_name-1","post":true}
+{"fn":"formDecode","args":["Hello Worldemoji 👍🏽 mix"],"ok":"Hello Worldemoji 👍🏽 mix","post":true}
+{"fn":"formDecode","args":["straße"],"ok":"straße","post":true}
+{"fn":"formDecode","args":["hello日本語のテキスト"],"ok":"hello日本語のテキスト","post":true}
+{"fn":"formDecode","args":["hello world{name} has {count} items"],"ok":"hello world{name} has {count} items","post":true}
+{"fn":"formDecode","args":["ΣΊΣΥΦΟΣa"],"ok":"ΣΊΣΥΦΟΣa","post":true}
+{"fn":"formDecode","args":["emoji 👍🏽 mixtab\tseparated"],"ok":"emoji 👍🏽 mixtab\tseparated","post":true}
+{"fn":"formDecode","args":["src/a/b.ts  padded  "],"ok":"src/a/b.ts  padded  ","post":true}
+{"fn":"formDecode","args":["{name} has {count} itemsé"],"ok":"{name} has {count} itemsé","post":true}
+{"fn":"formDecode","args":["a.b.ctrailing."],"ok":"a.b.ctrailing.","post":true}
+{"fn":"formDecode","args":["  padded  line1\nline2"],"ok":"  padded  line1\nline2","post":true}
+{"fn":"formDecode","args":["tab\tseparatedline1\nline2"],"ok":"tab\tseparatedline1\nline2","post":true}
+{"fn":"formDecode","args":[".leadingsrc/a/b.ts"],"ok":".leadingsrc/a/b.ts","post":true}
+{"fn":"formDecode","args":["a😀b😀cé"],"ok":"a😀b😀cé","post":true}
+{"fn":"formDecode","args":[":src/a/b.ts"],"ok":":src/a/b.ts","post":true}
+{"fn":"formDecode","args":["a:b:cns:key.path"],"ok":"a:b:cns:key.path","post":true}
+{"fn":"formDecode","args":["é{name} has {count} items"],"ok":"é{name} has {count} items","post":true}
+{"fn":"formDecode","args":["日本語のテキスト"],"ok":"日本語のテキスト","post":true}
+{"fn":"formDecode","args":["{name} has {count} itemskey_name-1"],"ok":"{name} has {count} itemskey_name-1","post":true}
+{"fn":"formDecode","args":[":ns:key.path"],"ok":":ns:key.path","post":true}
+{"fn":"formDecode","args":["abchello"],"ok":"abchello","post":true}
+{"fn":"formDecode","args":["./x/**/*.json{name} has {count} items"],"ok":"./x/**/*.json{name} has {count} items","post":true}
+{"fn":"formDecode","args":["😀a😀b😀c"],"ok":"😀a😀b😀c","post":true}
+{"fn":"formDecode","args":["😀emoji 👍🏽 mix"],"ok":"😀emoji 👍🏽 mix","post":true}
+{"fn":"formDecode","args":["日本語のテキストab"],"ok":"日本語のテキストab","post":true}
+{"fn":"formDecode","args":["helloline1\nline2"],"ok":"helloline1\nline2","post":true}
+{"fn":"formDecode","args":["{name} has {count} items日本語のテキスト"],"ok":"{name} has {count} items日本語のテキスト","post":true}
+{"fn":"formDecode","args":["abc﻿bom"],"ok":"abc﻿bom","post":true}
+{"fn":"formDecode","args":["abc.leading"],"ok":"abc.leading","post":true}
+{"fn":"formDecode","args":["ns:key.pathabc"],"ok":"ns:key.pathabc","post":true}
+{"fn":"formDecode","args":[":tab\tseparated"],"ok":":tab\tseparated","post":true}
+{"fn":"formDecode","args":["hello worldns:key.path"],"ok":"hello worldns:key.path","post":true}
+{"fn":"formDecode","args":["a😀b😀c.leading"],"ok":"a😀b😀c.leading","post":true}
+{"fn":"formDecode","args":["ünïcödé:"],"ok":"ünïcödé:","post":true}
+{"fn":"formDecode","args":["src/a/b.tsHello World"],"ok":"src/a/b.tsHello World","post":true}
+{"fn":"formDecode","args":["a..b{name} has {count} items"],"ok":"a..b{name} has {count} items","post":true}
+{"fn":"formDecode","args":["a:b:c:"],"ok":"a:b:c:","post":true}
+{"fn":"formDecode","args":["ΣΊΣΥΦΟΣünïcödé"],"ok":"ΣΊΣΥΦΟΣünïcödé","post":true}
+{"fn":"formDecode","args":["abkey_name-1"],"ok":"abkey_name-1","post":true}
+{"fn":"formDecode","args":["﻿bomns:key.path"],"ok":"﻿bomns:key.path","post":true}
+{"fn":"formDecode","args":["{name} has {count} itemsİstanbul"],"ok":"{name} has {count} itemsİstanbul","post":true}
+{"fn":"formDecode","args":["  padded  hello"],"ok":"  padded  hello","post":true}
+{"fn":"formDecode","args":["ΣΊΣΥΦΟΣkey_name-1"],"ok":"ΣΊΣΥΦΟΣkey_name-1","post":true}
+{"fn":"formDecode","args":["a:b:c﻿bom"],"ok":"a:b:c﻿bom","post":true}
+{"fn":"formDecode","args":["étrailing."],"ok":"étrailing.","post":true}
+{"fn":"formDecode","args":["line1\nline2ab"],"ok":"line1\nline2ab","post":true}
+{"fn":"formDecode","args":["straßeline1\nline2"],"ok":"straßeline1\nline2","post":true}
+{"fn":"formDecode","args":["src/a/b.tshello world"],"ok":"src/a/b.tshello world","post":true}
+{"fn":"formDecode","args":["emoji 👍🏽 mixstraße"],"ok":"emoji 👍🏽 mixstraße","post":true}
+{"fn":"formDecode","args":["{name} has {count} itemsabc"],"ok":"{name} has {count} itemsabc","post":true}
+{"fn":"formDecode","args":["a😀b😀csrc/a/b.ts"],"ok":"a😀b😀csrc/a/b.ts","post":true}
+{"fn":"formDecode","args":["./x/**/*.jsonünïcödé"],"ok":"./x/**/*.jsonünïcödé","post":true}
+{"fn":"formDecode","args":[":key_name-1"],"ok":":key_name-1","post":true}
+{"fn":"formDecode","args":["key_name-1  padded  "],"ok":"key_name-1  padded  ","post":true}
+{"fn":"formDecode","args":["  padded  ns:key.path"],"ok":"  padded  ns:key.path","post":true}
+{"fn":"formDecode","args":["  padded  ab"],"ok":"  padded  ab","post":true}
+{"fn":"formDecode","args":["a..btrailing."],"ok":"a..btrailing.","post":true}
+{"fn":"formDecode","args":["HELLOa:b:c"],"ok":"HELLOa:b:c","post":true}
+{"fn":"formDecode","args":["a.b.c  padded  "],"ok":"a.b.c  padded  ","post":true}
+{"fn":"formDecode","args":["ab﻿bom"],"ok":"ab﻿bom","post":true}
+{"fn":"formDecode","args":["日本語のテキストa:b:c"],"ok":"日本語のテキストa:b:c","post":true}
+{"fn":"formDecode","args":["HELLOa😀b😀c"],"ok":"HELLOa😀b😀c","post":true}
+{"fn":"formDecode","args":["﻿bomΣΊΣΥΦΟΣ"],"ok":"﻿bomΣΊΣΥΦΟΣ","post":true}
+{"fn":"formDecode","args":["emoji 👍🏽 mix{name} has {count} items"],"ok":"emoji 👍🏽 mix{name} has {count} items","post":true}
+{"fn":"formDecode","args":[".leading﻿bom"],"ok":".leading﻿bom","post":true}
+{"fn":"formDecode","args":["Hello Worldé"],"ok":"Hello Worldé","post":true}
+{"fn":"formDecode","args":["trailing.emoji 👍🏽 mix"],"ok":"trailing.emoji 👍🏽 mix","post":true}
+{"fn":"formDecode","args":["éa😀b😀c"],"ok":"éa😀b😀c","post":true}
+{"fn":"formDecode","args":[".leadinga"],"ok":".leadinga","post":true}
+{"fn":"formDecode","args":["ünïcödéİstanbul"],"ok":"ünïcödéİstanbul","post":true}
+{"fn":"formDecode","args":["abchello world"],"ok":"abchello world","post":true}
+{"fn":"formDecode","args":["  padded  straße"],"ok":"  padded  straße","post":true}
+{"fn":"formDecode","args":["abemoji 👍🏽 mix"],"ok":"abemoji 👍🏽 mix","post":true}
+{"fn":"formDecode","args":["line1\nline2abc"],"ok":"line1\nline2abc","post":true}
+{"fn":"formDecode","args":["./x/**/*.json./x/**/*.json"],"ok":"./x/**/*.json./x/**/*.json","post":true}
+{"fn":"formDecode","args":["emoji 👍🏽 mix﻿bom"],"ok":"emoji 👍🏽 mix﻿bom","post":true}
+{"fn":"formDecode","args":["a:b:cHELLO"],"ok":"a:b:cHELLO","post":true}
+{"fn":"formDecode","args":["ΣΊΣΥΦΟΣHello World"],"ok":"ΣΊΣΥΦΟΣHello World","post":true}
+{"fn":"formDecode","args":["line1\nline2﻿bom"],"ok":"line1\nline2﻿bom","post":true}
+{"fn":"formDecode","args":["Hello Worldsrc/a/b.ts"],"ok":"Hello Worldsrc/a/b.ts","post":true}
+{"fn":"formDecode","args":["﻿bom😀"],"ok":"﻿bom😀","post":true}
+{"fn":"formDecode","args":["src/a/b.tsa"],"ok":"src/a/b.tsa","post":true}
+{"fn":"formDecode","args":["HELLO😀"],"ok":"HELLO😀","post":true}
+{"fn":"formDecode","args":["İstanbulHELLO"],"ok":"İstanbulHELLO","post":true}
+{"fn":"formDecode","args":["HELLO日本語のテキスト"],"ok":"HELLO日本語のテキスト","post":true}
+{"fn":"formDecode","args":["emoji 👍🏽 mixİstanbul"],"ok":"emoji 👍🏽 mixİstanbul","post":true}
+{"fn":"formDecode","args":["src/a/b.tsns:key.path"],"ok":"src/a/b.tsns:key.path","post":true}
+{"fn":"formDecode","args":["日本語のテキストns:key.path"],"ok":"日本語のテキストns:key.path","post":true}
+{"fn":"formDecode","args":["a:b:cab"],"ok":"a:b:cab","post":true}
+{"fn":"formDecode","args":["日本語のテキストa"],"ok":"日本語のテキストa","post":true}
+{"fn":"formDecode","args":["ns:key.path:"],"ok":"ns:key.path:","post":true}
+{"fn":"formDecode","args":["tab\tseparatedsrc/a/b.ts"],"ok":"tab\tseparatedsrc/a/b.ts","post":true}
+{"fn":"formDecode","args":["ünïcödéΣΊΣΥΦΟΣ"],"ok":"ünïcödéΣΊΣΥΦΟΣ","post":true}
+{"fn":"formDecode","args":["😀straße"],"ok":"😀straße","post":true}
+{"fn":"formDecode","args":["a:b:cHello World"],"ok":"a:b:cHello World","post":true}
+{"fn":"formDecode","args":["hello worldHello World"],"ok":"hello worldHello World","post":true}
+{"fn":"formDecode","args":["﻿bomtrailing."],"ok":"﻿bomtrailing.","post":true}
+{"fn":"formDecode","args":[":Hello World"],"ok":":Hello World","post":true}
+{"fn":"formDecode","args":["日本語のテキストsrc/a/b.ts"],"ok":"日本語のテキストsrc/a/b.ts","post":true}
+{"fn":"formDecode","args":["﻿boma😀b😀c"],"ok":"﻿boma😀b😀c","post":true}
+{"fn":"formDecode","args":[":trailing."],"ok":":trailing.","post":true}
+{"fn":"formDecode","args":["HELLOa..b"],"ok":"HELLOa..b","post":true}
+{"fn":"formDecode","args":["  padded    padded  "],"ok":"  padded    padded  ","post":true}
+{"fn":"formDecode","args":["ns:key.pathé"],"ok":"ns:key.pathé","post":true}
+{"fn":"formDecode","args":["abca😀b😀c"],"ok":"abca😀b😀c","post":true}
+{"fn":"formDecode","args":["straßeünïcödé"],"ok":"straßeünïcödé","post":true}
+{"fn":"formDecode","args":["日本語のテキストabc"],"ok":"日本語のテキストabc","post":true}
+{"fn":"formDecode","args":["key_name-1😀"],"ok":"key_name-1😀","post":true}
+{"fn":"formDecode","args":["trailing.ünïcödé"],"ok":"trailing.ünïcödé","post":true}
+{"fn":"formDecode","args":["éline1\nline2"],"ok":"éline1\nline2","post":true}
+{"fn":"formDecode","args":["trailing.straße"],"ok":"trailing.straße","post":true}
+{"fn":"formDecode","args":["abline1\nline2"],"ok":"abline1\nline2","post":true}
+{"fn":"formDecode","args":["straßetrailing."],"ok":"straßetrailing.","post":true}
+{"fn":"formDecode","args":["😀{name} has {count} items"],"ok":"😀{name} has {count} items","post":true}
+{"fn":"formDecode","args":["  padded  ΣΊΣΥΦΟΣ"],"ok":"  padded  ΣΊΣΥΦΟΣ","post":true}
+{"fn":"formDecode","args":["abtrailing."],"ok":"abtrailing.","post":true}
+{"fn":"formDecode","args":["emoji 👍🏽 mixabc"],"ok":"emoji 👍🏽 mixabc","post":true}
+{"fn":"formDecode","args":["日本語のテキストstraße"],"ok":"日本語のテキストstraße","post":true}
+{"fn":"formDecode","args":["ünïcödé  padded  "],"ok":"ünïcödé  padded  ","post":true}
+{"fn":"formDecode","args":["a.b.c:"],"ok":"a.b.c:","post":true}
+{"fn":"formDecode","args":["emoji 👍🏽 mixHELLO"],"ok":"emoji 👍🏽 mixHELLO","post":true}
+{"fn":"formDecode","args":["{name} has {count} items😀"],"ok":"{name} has {count} items😀","post":true}
+{"fn":"formDecode","args":[":.leading"],"ok":":.leading","post":true}
+{"fn":"formDecode","args":["İstanbulsrc/a/b.ts"],"ok":"İstanbulsrc/a/b.ts","post":true}
+{"fn":"formDecode","args":["emoji 👍🏽 mixa.b.c"],"ok":"emoji 👍🏽 mixa.b.c","post":true}
+{"fn":"formDecode","args":["tab\tseparated{name} has {count} items"],"ok":"tab\tseparated{name} has {count} items","post":true}
+{"fn":"formDecode","args":["aünïcödé"],"ok":"aünïcödé","post":true}
+{"fn":"formDecode","args":["tab\tseparated﻿bom"],"ok":"tab\tseparated﻿bom","post":true}
+{"fn":"formDecode","args":["HELLOemoji 👍🏽 mix"],"ok":"HELLOemoji 👍🏽 mix","post":true}
+{"fn":"formDecode","args":["abhello"],"ok":"abhello","post":true}
+{"fn":"formDecode","args":[":hello"],"ok":":hello","post":true}
+{"fn":"formDecode","args":["  padded  日本語のテキスト"],"ok":"  padded  日本語のテキスト","post":true}
+{"fn":"formDecode","args":["a:b:cline1\nline2"],"ok":"a:b:cline1\nline2","post":true}
+{"fn":"formDecode","args":["Hello World./x/**/*.json"],"ok":"Hello World./x/**/*.json","post":true}
+{"fn":"formDecode","args":[":😀"],"ok":":😀","post":true}
+{"fn":"formDecode","args":["abc😀"],"ok":"abc😀","post":true}
+{"fn":"formDecode","args":["😀ΣΊΣΥΦΟΣ"],"ok":"😀ΣΊΣΥΦΟΣ","post":true}
+{"fn":"formDecode","args":["a..b  padded  "],"ok":"a..b  padded  ","post":true}
+{"fn":"formDecode","args":["straßeHello World"],"ok":"straßeHello World","post":true}
+{"fn":"formDecode","args":["a:b:cemoji 👍🏽 mix"],"ok":"a:b:cemoji 👍🏽 mix","post":true}
+{"fn":"formDecode","args":["emoji 👍🏽 mix:"],"ok":"emoji 👍🏽 mix:","post":true}
+{"fn":"formDecode","args":["a..b:"],"ok":"a..b:","post":true}
+{"fn":"formDecode","args":["Hello Worlda"],"ok":"Hello Worlda","post":true}
+{"fn":"formDecode","args":["hello worldemoji 👍🏽 mix"],"ok":"hello worldemoji 👍🏽 mix","post":true}
+{"fn":"formDecode","args":["﻿boma..b"],"ok":"﻿boma..b","post":true}
+{"fn":"formDecode","args":["a.b.c﻿bom"],"ok":"a.b.c﻿bom","post":true}
+{"fn":"formDecode","args":["src/a/b.tsünïcödé"],"ok":"src/a/b.tsünïcödé","post":true}
+{"fn":"formDecode","args":["ns:key.pathHELLO"],"ok":"ns:key.pathHELLO","post":true}
+{"fn":"formDecode","args":["hellokey_name-1"],"ok":"hellokey_name-1","post":true}
+{"fn":"formDecode","args":["héllo wörld"],"ok":"héllo wörld","post":true}
+{"fn":"formDecode","args":["👍🏽 thumbs"],"ok":"👍🏽 thumbs","post":true}
+{"fn":"formDecode","args":["日本語"],"ok":"日本語","post":true}
+{"fn":"formDecode","args":["ılık ırmak"],"ok":"ılık ırmak","post":true}
+{"fn":"formDecode","args":["👨‍👩‍👧 family"],"ok":"👨‍👩‍👧 family","post":true}
+{"fn":"formDecode","args":["a b"],"ok":"a b","post":true}
+{"fn":"formDecode","args":["a😀b"],"ok":"a😀b","post":true}
+{"fn":"formDecode","args":["a²b x½ y①"],"ok":"a²b x½ y①","post":true}
+{"fn":"formDecode","args":["aⅠb Ⅻ"],"ok":"aⅠb Ⅻ","post":true}
+{"fn":"formDecode","args":["a𐐀b 𝐀bc"],"ok":"a𐐀b 𝐀bc","post":true}
+{"fn":"formDecode","args":["कि ٣٤"],"ok":"कि ٣٤","post":true}
+{"fn":"toRadix","args":[9223372036854775807,-2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[-1,7],"ok":"-1","post":true}
+{"fn":"toRadix","args":[255,100],"ok":"255","post":true}
+{"fn":"toRadix","args":[2147483647,-1],"ok":"2147483647","post":true}
+{"fn":"toRadix","args":[42,1],"ok":"42","post":true}
+{"fn":"toRadix","args":[9223372036854775807,42],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[-1,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[42,-2147483648],"ok":"42","post":true}
+{"fn":"toRadix","args":[42,255],"ok":"42","post":true}
+{"fn":"toRadix","args":[2,42],"ok":"2","post":true}
+{"fn":"toRadix","args":[255,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[255,-100],"ok":"255","post":true}
+{"fn":"toRadix","args":[7,255],"ok":"7","post":true}
+{"fn":"toRadix","args":[9223372036854775807,-1],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[100,0],"ok":"100","post":true}
+{"fn":"toRadix","args":[-1,1],"ok":"-1","post":true}
+{"fn":"toRadix","args":[255,2],"ok":"11111111","post":true}
+{"fn":"toRadix","args":[2147483647,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[0,255],"ok":"0","post":true}
+{"fn":"toRadix","args":[0,100],"ok":"0","post":true}
+{"fn":"toRadix","args":[-1,2147483647],"ok":"-1","post":true}
+{"fn":"toRadix","args":[100,42],"ok":"100","post":true}
+{"fn":"toRadix","args":[1,0],"ok":"1","post":true}
+{"fn":"toRadix","args":[100,7],"ok":"202","post":true}
+{"fn":"toRadix","args":[2,-100],"ok":"2","post":true}
+{"fn":"toRadix","args":[42,0],"ok":"42","post":true}
+{"fn":"toRadix","args":[-2147483648,42],"ok":"-2147483648","post":true}
+{"fn":"toRadix","args":[1,7],"ok":"1","post":true}
+{"fn":"toRadix","args":[255,42],"ok":"255","post":true}
+{"fn":"toRadix","args":[2147483647,100],"ok":"2147483647","post":true}
+{"fn":"toRadix","args":[2147483647,255],"ok":"2147483647","post":true}
+{"fn":"toRadix","args":[9223372036854775807,1],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[-2147483648,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[-100,1],"ok":"-100","post":true}
+{"fn":"toRadix","args":[2147483647,-100],"ok":"2147483647","post":true}
+{"fn":"toRadix","args":[7,42],"ok":"7","post":true}
+{"fn":"toRadix","args":[7,1],"ok":"7","post":true}
+{"fn":"toRadix","args":[9223372036854775807,2],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[-2147483648,255],"ok":"-2147483648","post":true}
+{"fn":"toRadix","args":[7,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[255,7],"ok":"513","post":true}
+{"fn":"toRadix","args":[42,-1],"ok":"42","post":true}
+{"fn":"toRadix","args":[1,100],"ok":"1","post":true}
+{"fn":"toRadix","args":[100,1],"ok":"100","post":true}
+{"fn":"toRadix","args":[9223372036854775807,-100],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[0,2],"ok":"0","post":true}
+{"fn":"toRadix","args":[2147483647,42],"ok":"2147483647","post":true}
+{"fn":"toRadix","args":[-100,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[-100,2147483647],"ok":"-100","post":true}
+{"fn":"toRadix","args":[9223372036854775807,7],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[42,100],"ok":"42","post":true}
+{"fn":"toRadix","args":[2147483647,2],"ok":"1111111111111111111111111111111","post":true}
+{"fn":"toRadix","args":[-100,2],"ok":"-1100100","post":true}
+{"fn":"toRadix","args":[42,-100],"ok":"42","post":true}
+{"fn":"toRadix","args":[-1,-1],"ok":"-1","post":true}
+{"fn":"toRadix","args":[0,0],"ok":"0","post":true}
+{"fn":"toRadix","args":[100,-100],"ok":"100","post":true}
+{"fn":"toRadix","args":[100,-1],"ok":"100","post":true}
+{"fn":"toRadix","args":[2147483647,1],"ok":"2147483647","post":true}
+{"fn":"toRadix","args":[9223372036854775807,255],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[1,255],"ok":"1","post":true}
+{"fn":"toRadix","args":[100,255],"ok":"100","post":true}
+{"fn":"toRadix","args":[-100,100],"ok":"-100","post":true}
+{"fn":"toRadix","args":[1,-1],"ok":"1","post":true}
+{"fn":"toRadix","args":[-100,0],"ok":"-100","post":true}
+{"fn":"toRadix","args":[0,-1],"ok":"0","post":true}
+{"fn":"toRadix","args":[-2147483648,-2147483648],"ok":"-2147483648","post":true}
+{"fn":"toRadix","args":[7,-2147483648],"ok":"7","post":true}
+{"fn":"toRadix","args":[0,-100],"ok":"0","post":true}
+{"fn":"toRadix","args":[100,2],"ok":"1100100","post":true}
+{"fn":"toRadix","args":[7,0],"ok":"7","post":true}
+{"fn":"toRadix","args":[2,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[2147483647,7],"ok":"104134211161","post":true}
+{"fn":"toRadix","args":[0,2147483647],"ok":"0","post":true}
+{"fn":"toRadix","args":[7,-1],"ok":"7","post":true}
+{"fn":"toRadix","args":[0,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[-2147483648,-1],"ok":"-2147483648","post":true}
+{"fn":"toRadix","args":[100,-2147483648],"ok":"100","post":true}
+{"fn":"toRadix","args":[-100,255],"ok":"-100","post":true}
+{"fn":"toRadix","args":[0,42],"ok":"0","post":true}
+{"fn":"toRadix","args":[255,1],"ok":"255","post":true}
+{"fn":"toRadix","args":[-2147483648,1],"ok":"-2147483648","post":true}
+{"fn":"toRadix","args":[42,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[-2147483648,0],"ok":"-2147483648","post":true}
+{"fn":"toRadix","args":[-100,7],"ok":"-202","post":true}
+{"fn":"toRadix","args":[255,0],"ok":"255","post":true}
+{"fn":"toRadix","args":[2,-1],"ok":"2","post":true}
+{"fn":"toRadix","args":[-2147483648,-100],"ok":"-2147483648","post":true}
+{"fn":"toRadix","args":[1,2147483647],"ok":"1","post":true}
+{"fn":"toRadix","args":[0,1],"ok":"0","post":true}
+{"fn":"toRadix","args":[100,100],"ok":"100","post":true}
+{"fn":"toRadix","args":[2,7],"ok":"2","post":true}
+{"fn":"toRadix","args":[-1,2],"ok":"-1","post":true}
+{"fn":"toRadix","args":[7,2147483647],"ok":"7","post":true}
+{"fn":"toRadix","args":[7,2],"ok":"111","post":true}
+{"fn":"toRadix","args":[2,100],"ok":"2","post":true}
+{"fn":"toRadix","args":[-1,100],"ok":"-1","post":true}
+{"fn":"toRadix","args":[7,-100],"ok":"7","post":true}
+{"fn":"toRadix","args":[255,-1],"ok":"255","post":true}
+{"fn":"toRadix","args":[2,0],"ok":"2","post":true}
+{"fn":"toRadix","args":[1,2],"ok":"1","post":true}
+{"fn":"toRadix","args":[2,255],"ok":"2","post":true}
+{"fn":"toRadix","args":[2,-2147483648],"ok":"2","post":true}
+{"fn":"toRadix","args":[255,255],"ok":"255","post":true}
+{"fn":"toRadix","args":[2147483647,2147483647],"ok":"2147483647","post":true}
+{"fn":"toRadix","args":[100,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[-1,0],"ok":"-1","post":true}
+{"fn":"toRadix","args":[42,2147483647],"ok":"42","post":true}
+{"fn":"toRadix","args":[9223372036854775807,100],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[-2147483648,2147483647],"ok":"-2147483648","post":true}
+{"fn":"toRadix","args":[42,7],"ok":"60","post":true}
+{"fn":"toRadix","args":[2147483647,0],"ok":"2147483647","post":true}
+{"fn":"toRadix","args":[0,7],"ok":"0","post":true}
+{"fn":"toRadix","args":[2,2],"ok":"10","post":true}
+{"fn":"toRadix","args":[-100,42],"ok":"-100","post":true}
+{"fn":"toRadix","args":[-1,42],"ok":"-1","post":true}
+{"fn":"toRadix","args":[-2147483648,100],"ok":"-2147483648","post":true}
+{"fn":"toRadix","args":[100,2147483647],"ok":"100","post":true}
+{"fn":"toRadix","args":[-1,255],"ok":"-1","post":true}
+{"fn":"toRadix","args":[2147483647,-2147483648],"ok":"2147483647","post":true}
+{"fn":"toRadix","args":[-2147483648,2],"ok":"-10000000000000000000000000000000","post":true}
+{"fn":"toRadix","args":[2,2147483647],"ok":"2","post":true}
+{"fn":"toRadix","args":[-100,-1],"ok":"-100","post":true}
+{"fn":"toRadix","args":[-1,-100],"ok":"-1","post":true}
+{"fn":"toRadix","args":[2,1],"ok":"2","post":true}
+{"fn":"toRadix","args":[9223372036854775807,0],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[1,-100],"ok":"1","post":true}
+{"fn":"toRadix","args":[-100,-2147483648],"ok":"-100","post":true}
+{"fn":"toRadix","args":[-100,-100],"ok":"-100","post":true}
+{"fn":"toRadix","args":[0,-2147483648],"ok":"0","post":true}
+{"fn":"toRadix","args":[1,42],"ok":"1","post":true}
+{"fn":"toRadix","args":[1,1],"ok":"1","post":true}
+{"fn":"toRadix","args":[255,-2147483648],"ok":"255","post":true}
+{"fn":"toRadix","args":[42,42],"ok":"42","post":true}
+{"fn":"toRadix","args":[9223372036854775807,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[42,2],"ok":"101010","post":true}
+{"fn":"toRadix","args":[-1,-2147483648],"ok":"-1","post":true}
+{"fn":"toRadix","args":[1,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[-2147483648,7],"ok":"-104134211162","post":true}
+{"fn":"toRadix","args":[7,100],"ok":"7","post":true}
+{"fn":"toRadix","args":[1,-2147483648],"ok":"1","post":true}
+{"fn":"toRadix","args":[9223372036854775807,2147483647],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[255,2147483647],"ok":"255","post":true}
+{"fn":"toRadix","args":[7,7],"ok":"10","post":true}
+{"fn":"toRadix","args":[-7,-2147483648],"ok":"-7","post":true}
+{"fn":"toRadix","args":[2147483648,-2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[-2147483649,-2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[9007199254740993,-2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[-9223372036854775808,-2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[9223372036854775807,-7],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[9223372036854775807,2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[9223372036854775807,-2147483649],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[9223372036854775807,9007199254740993],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"toRadix","args":[9223372036854775807,-9223372036854775808],"error":"TypeError: the arguments do not convert to the parameter types of `toRadix`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["a.b.c",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a:b:c",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":[".leading",7],"error":"For input string: \".leading\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a",2147483647],"error":"radix 2147483647 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ünïcödé",0],"error":"radix 0 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["key_name-1",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["hello",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["ns:key.path",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["é",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["hello world",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["  padded  .leading",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a:b:cline1\nline2",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["tab\tseparated",255],"error":"radix 255 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["HELLO",-100],"error":"radix -100 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["./x/**/*.json",0],"error":"radix 0 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["src/a/b.tsHELLO",0],"error":"radix 0 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["é",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a.b.c",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a:b:c",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["abc",0],"error":"radix 0 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":[":",-100],"error":"radix -100 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ΣΊΣΥΦΟΣ",-100],"error":"radix -100 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["emoji 👍🏽 mix",42],"error":"radix 42 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["emoji 👍🏽 mixab",7],"error":"For input string: \"emoji 👍🏽 mixab\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["  padded  ",-100],"error":"radix -100 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["tab\tseparated",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["ünïcödé",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ns:key.path",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["a.b.c",2],"error":"For input string: \"a.b.c\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["hello world",2147483647],"error":"radix 2147483647 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ünïcödé",255],"error":"radix 255 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["trailing.",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["é",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["﻿bom",0],"error":"radix 0 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ünïcödé",42],"error":"radix 42 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":[":",42],"error":"radix 42 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["tab\tseparated",2],"error":"For input string: \"tab\tseparated\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ab",2],"error":"For input string: \"ab\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["éHELLO",-100],"error":"radix -100 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["hello",-1],"error":"radix -1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["trailing.a:b:c",2],"error":"For input string: \"trailing.a:b:c\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["emoji 👍🏽 mixé",42],"error":"radix 42 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["éHello World",0],"error":"radix 0 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a",-1],"error":"radix -1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["",7],"error":"For input string: \"\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["﻿bom",2],"error":"For input string: \"﻿bom\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ns:key.patha.b.c",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":[":",2147483647],"error":"radix 2147483647 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a..b",42],"error":"radix 42 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ns:key.path",2],"error":"For input string: \"ns:key.path\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["  padded  ",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["",42],"error":"radix 42 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["straße",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["a:b:c",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a",255],"error":"radix 255 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["é",-100],"error":"radix -100 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ab",42],"error":"radix 42 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["HELLOtrailing.",255],"error":"radix 255 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["abc",2],"error":"For input string: \"abc\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":[":",2],"error":"For input string: \":\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["{name} has {count} items",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a..b",-1],"error":"radix -1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a:b:c",-1],"error":"radix -1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ns:key.path",0],"error":"radix 0 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["trailing.",-1],"error":"radix -1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["﻿bomkey_name-1",-1],"error":"radix -1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ΣΊΣΥΦΟΣ",42],"error":"radix 42 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["line1\nline2trailing.",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["İstanbul",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["abemoji 👍🏽 mix",-100],"error":"radix -100 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["straße",255],"error":"radix 255 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["hello",2147483647],"error":"radix 2147483647 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a:b:c",-100],"error":"radix -100 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["İstanbul",7],"error":"For input string: \"İstanbul\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["﻿bom",255],"error":"radix 255 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["./x/**/*.json",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":[".leading",255],"error":"radix 255 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["😀hello",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a..bünïcödé",2],"error":"For input string: \"a..bünïcödé\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ünïcödé",-100],"error":"radix -100 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":[":a:b:c",0],"error":"radix 0 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a😀b😀c",255],"error":"radix 255 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["{name} has {count} itemshello",7],"error":"For input string: \"{name} has {count} itemshello\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ΣΊΣΥΦΟΣ",2147483647],"error":"radix 2147483647 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a..b",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["line1\nline2",255],"error":"radix 255 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["aba..b",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ns:key.path",-1],"error":"radix -1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["hello world",7],"error":"For input string: \"hello world\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["  padded  ",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["日本語のテキスト",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ab",7],"error":"For input string: \"ab\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["./x/**/*.json",255],"error":"radix 255 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a..b",2147483647],"error":"radix 2147483647 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a..bHELLO",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["line1\nline2tab\tseparated",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["line1\nline2",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["  padded  ",7],"error":"For input string: \"  padded  \" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["HELLO",0],"error":"radix 0 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ab  padded  ",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["hello world",-1],"error":"radix -1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["Hello Worldab",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a😀b😀ca.b.c",2],"error":"For input string: \"a😀b😀ca.b.c\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["line1\nline2",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ab",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["hello world",2],"error":"For input string: \"hello world\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["  padded  ",0],"error":"radix 0 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a😀b😀c",42],"error":"radix 42 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["hello world日本語のテキスト",-100],"error":"radix -100 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["tab\tseparated",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["HELLOa.b.c",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":[":tab\tseparated",42],"error":"radix 42 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["src/a/b.ts",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["abc",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["a",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ab",2147483647],"error":"radix 2147483647 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["é",2],"error":"For input string: \"é\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":[".leading",2],"error":"For input string: \".leading\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":[":",7],"error":"For input string: \":\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a.b.c.leading",-1],"error":"radix -1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["aİstanbul",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["Hello World",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["./x/**/*.jsonabc",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["key_name-1",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":[":",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["line1\nline2",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["./x/**/*.jsonkey_name-1",2147483647],"error":"radix 2147483647 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["﻿bomhello world",0],"error":"radix 0 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["abc",-1],"error":"radix -1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ΣΊΣΥΦΟΣabc",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["tab\tseparated",42],"error":"radix 42 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":[":",0],"error":"radix 0 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["﻿bom",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["aa:b:c",2147483647],"error":"radix 2147483647 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["emoji 👍🏽 mixΣΊΣΥΦΟΣ",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["😀",-1],"error":"radix -1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["Hello World:",7],"error":"For input string: \"Hello World:\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["﻿bom﻿bom",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["é",2147483647],"error":"radix 2147483647 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["emoji 👍🏽 mix",2147483647],"error":"radix 2147483647 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["😀trailing.",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["Hello World",7],"error":"For input string: \"Hello World\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ΣΊΣΥΦΟΣ",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":[".leading",2147483647],"error":"radix 2147483647 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["hello",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["😀",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["",-100],"error":"radix -100 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["./x/**/*.json",7],"error":"For input string: \"./x/**/*.json\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["src/a/b.ts",2],"error":"For input string: \"src/a/b.ts\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["./x/**/*.json",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["straße",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["abc",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["src/a/b.tsabc",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["﻿bom",2147483647],"error":"radix 2147483647 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["Hello World",2],"error":"For input string: \"Hello World\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["😀",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["{name} has {count} items",255],"error":"radix 255 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["trailing.",7],"error":"For input string: \"trailing.\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["tab\tseparated{name} has {count} items",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":[":",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ab",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["line1\nline2",0],"error":"radix 0 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["hello",-100],"error":"radix -100 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["HELLO",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["key_name-1",2],"error":"For input string: \"key_name-1\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a.b.chello",2147483647],"error":"radix 2147483647 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["Hello World:",42],"error":"radix 42 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["tab\tseparated",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["é",0],"error":"radix 0 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["src/a/b.ts",-1],"error":"radix -1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["key_name-1",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["Hello Worlda😀b😀c",-100],"error":"radix -100 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["src/a/b.ts",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["hello",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["hellotab\tseparated",7],"error":"For input string: \"hellotab\tseparated\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["emoji 👍🏽 mix",-2147483648],"error":"radix -2147483648 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ΣΊΣΥΦΟΣtab\tseparated",42],"error":"radix 42 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a.b.cİstanbul",7],"error":"For input string: \"a.b.cİstanbul\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["é",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a:b:c",2],"error":"For input string: \"a:b:c\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["HELLO",255],"error":"radix 255 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["line1\nline2",2],"error":"For input string: \"line1\nline2\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["{name} has {count} items",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["trailing.",0],"error":"radix 0 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a..b",-100],"error":"radix -100 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["hello worlda😀b😀c",7],"error":"For input string: \"hello worlda😀b😀c\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a",7],"error":"For input string: \"a\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["日本語のテキスト",255],"error":"radix 255 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":[":",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["straße",7],"error":"For input string: \"straße\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["emoji 👍🏽 mix",-100],"error":"radix -100 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ünïcödé",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["a:b:c",7],"error":"For input string: \"a:b:c\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a",42],"error":"radix 42 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["line1\nline2HELLO",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a..b",7],"error":"For input string: \"a..b\" under radix 7","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["héllo wörld",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["👍🏽 thumbs",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["日本語",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["İstanbul",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ılık ırmak",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["👨‍👩‍👧 family",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a b",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ΣΊΣΥΦΟΣ",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a😀b",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["﻿bom",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a²b x½ y①",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["aⅠb Ⅻ",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a𐐀b 𝐀bc",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["कि ٣٤",100],"error":"radix 100 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a.b.c",-7],"error":"radix -7 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a.b.c",-1],"error":"radix -1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a.b.c",0],"error":"radix 0 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["a.b.c",2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["a.b.c",-2147483649],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["a.b.c",9007199254740993],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["a.b.c",9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"parseInt","args":["a.b.c",-9223372036854775808],"error":"TypeError: the arguments do not convert to the parameter types of `parseInt`","error_type":"TypeError","post":true}
+{"fn":"reverse","args":[42],"ok":1409286144,"post":true}
+{"fn":"reverse","args":[7],"ok":-536870912,"post":true}
+{"fn":"reverse","args":[255],"ok":-16777216,"post":true}
+{"fn":"reverse","args":[2147483647],"ok":-2,"post":true}
+{"fn":"reverse","args":[1],"ok":-2147483648,"post":true}
+{"fn":"reverse","args":[-2147483648],"ok":1,"post":true}
+{"fn":"reverse","args":[9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `reverse`","error_type":"TypeError","post":true}
+{"fn":"reverse","args":[100],"ok":637534208,"post":true}
+{"fn":"reverse","args":[-100],"ok":973078527,"post":true}
+{"fn":"reverse","args":[2],"ok":1073741824,"post":true}
+{"fn":"reverse","args":[-1],"ok":-1,"post":true}
+{"fn":"reverse","args":[0],"ok":0,"post":true}
+{"fn":"reverse","args":[-7],"ok":-1610612737,"post":true}
+{"fn":"reverse","args":[2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `reverse`","error_type":"TypeError","post":true}
+{"fn":"reverse","args":[-2147483649],"error":"TypeError: the arguments do not convert to the parameter types of `reverse`","error_type":"TypeError","post":true}
+{"fn":"reverse","args":[9007199254740993],"error":"TypeError: the arguments do not convert to the parameter types of `reverse`","error_type":"TypeError","post":true}
+{"fn":"reverse","args":[-9223372036854775808],"error":"TypeError: the arguments do not convert to the parameter types of `reverse`","error_type":"TypeError","post":true}
+{"fn":"reverseBytes","args":[42],"ok":704643072,"post":true}
+{"fn":"reverseBytes","args":[100],"ok":1677721600,"post":true}
+{"fn":"reverseBytes","args":[-100],"ok":-1660944385,"post":true}
+{"fn":"reverseBytes","args":[7],"ok":117440512,"post":true}
+{"fn":"reverseBytes","args":[-2147483648],"ok":128,"post":true}
+{"fn":"reverseBytes","args":[255],"ok":-16777216,"post":true}
+{"fn":"reverseBytes","args":[2],"ok":33554432,"post":true}
+{"fn":"reverseBytes","args":[2147483647],"ok":-129,"post":true}
+{"fn":"reverseBytes","args":[-1],"ok":-1,"post":true}
+{"fn":"reverseBytes","args":[9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `reverseBytes`","error_type":"TypeError","post":true}
+{"fn":"reverseBytes","args":[1],"ok":16777216,"post":true}
+{"fn":"reverseBytes","args":[0],"ok":0,"post":true}
+{"fn":"reverseBytes","args":[-7],"ok":-100663297,"post":true}
+{"fn":"reverseBytes","args":[2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `reverseBytes`","error_type":"TypeError","post":true}
+{"fn":"reverseBytes","args":[-2147483649],"error":"TypeError: the arguments do not convert to the parameter types of `reverseBytes`","error_type":"TypeError","post":true}
+{"fn":"reverseBytes","args":[9007199254740993],"error":"TypeError: the arguments do not convert to the parameter types of `reverseBytes`","error_type":"TypeError","post":true}
+{"fn":"reverseBytes","args":[-9223372036854775808],"error":"TypeError: the arguments do not convert to the parameter types of `reverseBytes`","error_type":"TypeError","post":true}
+{"fn":"bitCount","args":[-100],"ok":28,"post":true}
+{"fn":"bitCount","args":[42],"ok":3,"post":true}
+{"fn":"bitCount","args":[7],"ok":3,"post":true}
+{"fn":"bitCount","args":[255],"ok":8,"post":true}
+{"fn":"bitCount","args":[-1],"ok":32,"post":true}
+{"fn":"bitCount","args":[2147483647],"ok":31,"post":true}
+{"fn":"bitCount","args":[1],"ok":1,"post":true}
+{"fn":"bitCount","args":[2],"ok":1,"post":true}
+{"fn":"bitCount","args":[-2147483648],"ok":1,"post":true}
+{"fn":"bitCount","args":[100],"ok":3,"post":true}
+{"fn":"bitCount","args":[0],"ok":0,"post":true}
+{"fn":"bitCount","args":[9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `bitCount`","error_type":"TypeError","post":true}
+{"fn":"bitCount","args":[-7],"ok":30,"post":true}
+{"fn":"bitCount","args":[2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `bitCount`","error_type":"TypeError","post":true}
+{"fn":"bitCount","args":[-2147483649],"error":"TypeError: the arguments do not convert to the parameter types of `bitCount`","error_type":"TypeError","post":true}
+{"fn":"bitCount","args":[9007199254740993],"error":"TypeError: the arguments do not convert to the parameter types of `bitCount`","error_type":"TypeError","post":true}
+{"fn":"bitCount","args":[-9223372036854775808],"error":"TypeError: the arguments do not convert to the parameter types of `bitCount`","error_type":"TypeError","post":true}
+{"fn":"numberOfLeadingZeros","args":[-100],"ok":0,"post":true}
+{"fn":"numberOfLeadingZeros","args":[100],"ok":25,"post":true}
+{"fn":"numberOfLeadingZeros","args":[2],"ok":30,"post":true}
+{"fn":"numberOfLeadingZeros","args":[2147483647],"ok":1,"post":true}
+{"fn":"numberOfLeadingZeros","args":[7],"ok":29,"post":true}
+{"fn":"numberOfLeadingZeros","args":[0],"ok":32,"post":true}
+{"fn":"numberOfLeadingZeros","args":[-2147483648],"ok":0,"post":true}
+{"fn":"numberOfLeadingZeros","args":[42],"ok":26,"post":true}
+{"fn":"numberOfLeadingZeros","args":[9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `numberOfLeadingZeros`","error_type":"TypeError","post":true}
+{"fn":"numberOfLeadingZeros","args":[1],"ok":31,"post":true}
+{"fn":"numberOfLeadingZeros","args":[255],"ok":24,"post":true}
+{"fn":"numberOfLeadingZeros","args":[-1],"ok":0,"post":true}
+{"fn":"numberOfLeadingZeros","args":[-7],"ok":0,"post":true}
+{"fn":"numberOfLeadingZeros","args":[2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `numberOfLeadingZeros`","error_type":"TypeError","post":true}
+{"fn":"numberOfLeadingZeros","args":[-2147483649],"error":"TypeError: the arguments do not convert to the parameter types of `numberOfLeadingZeros`","error_type":"TypeError","post":true}
+{"fn":"numberOfLeadingZeros","args":[9007199254740993],"error":"TypeError: the arguments do not convert to the parameter types of `numberOfLeadingZeros`","error_type":"TypeError","post":true}
+{"fn":"numberOfLeadingZeros","args":[-9223372036854775808],"error":"TypeError: the arguments do not convert to the parameter types of `numberOfLeadingZeros`","error_type":"TypeError","post":true}
+{"fn":"numberOfTrailingZeros","args":[2],"ok":1,"post":true}
+{"fn":"numberOfTrailingZeros","args":[7],"ok":0,"post":true}
+{"fn":"numberOfTrailingZeros","args":[-2147483648],"ok":31,"post":true}
+{"fn":"numberOfTrailingZeros","args":[1],"ok":0,"post":true}
+{"fn":"numberOfTrailingZeros","args":[0],"ok":32,"post":true}
+{"fn":"numberOfTrailingZeros","args":[100],"ok":2,"post":true}
+{"fn":"numberOfTrailingZeros","args":[-100],"ok":2,"post":true}
+{"fn":"numberOfTrailingZeros","args":[9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `numberOfTrailingZeros`","error_type":"TypeError","post":true}
+{"fn":"numberOfTrailingZeros","args":[255],"ok":0,"post":true}
+{"fn":"numberOfTrailingZeros","args":[42],"ok":1,"post":true}
+{"fn":"numberOfTrailingZeros","args":[-1],"ok":0,"post":true}
+{"fn":"numberOfTrailingZeros","args":[2147483647],"ok":0,"post":true}
+{"fn":"numberOfTrailingZeros","args":[-7],"ok":0,"post":true}
+{"fn":"numberOfTrailingZeros","args":[2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `numberOfTrailingZeros`","error_type":"TypeError","post":true}
+{"fn":"numberOfTrailingZeros","args":[-2147483649],"error":"TypeError: the arguments do not convert to the parameter types of `numberOfTrailingZeros`","error_type":"TypeError","post":true}
+{"fn":"numberOfTrailingZeros","args":[9007199254740993],"error":"TypeError: the arguments do not convert to the parameter types of `numberOfTrailingZeros`","error_type":"TypeError","post":true}
+{"fn":"numberOfTrailingZeros","args":[-9223372036854775808],"error":"TypeError: the arguments do not convert to the parameter types of `numberOfTrailingZeros`","error_type":"TypeError","post":true}
+{"fn":"highestOneBit","args":[-100],"ok":-2147483648,"post":true}
+{"fn":"highestOneBit","args":[100],"ok":64,"post":true}
+{"fn":"highestOneBit","args":[2],"ok":2,"post":true}
+{"fn":"highestOneBit","args":[255],"ok":128,"post":true}
+{"fn":"highestOneBit","args":[0],"ok":0,"post":true}
+{"fn":"highestOneBit","args":[1],"ok":1,"post":true}
+{"fn":"highestOneBit","args":[9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `highestOneBit`","error_type":"TypeError","post":true}
+{"fn":"highestOneBit","args":[-1],"ok":-2147483648,"post":true}
+{"fn":"highestOneBit","args":[2147483647],"ok":1073741824,"post":true}
+{"fn":"highestOneBit","args":[-2147483648],"ok":-2147483648,"post":true}
+{"fn":"highestOneBit","args":[42],"ok":32,"post":true}
+{"fn":"highestOneBit","args":[7],"ok":4,"post":true}
+{"fn":"highestOneBit","args":[-7],"ok":-2147483648,"post":true}
+{"fn":"highestOneBit","args":[2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `highestOneBit`","error_type":"TypeError","post":true}
+{"fn":"highestOneBit","args":[-2147483649],"error":"TypeError: the arguments do not convert to the parameter types of `highestOneBit`","error_type":"TypeError","post":true}
+{"fn":"highestOneBit","args":[9007199254740993],"error":"TypeError: the arguments do not convert to the parameter types of `highestOneBit`","error_type":"TypeError","post":true}
+{"fn":"highestOneBit","args":[-9223372036854775808],"error":"TypeError: the arguments do not convert to the parameter types of `highestOneBit`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[9223372036854775807,1],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[100,7],"ok":12800,"post":true}
+{"fn":"rotateLeft","args":[-1,7],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[0,2],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[100,2],"ok":400,"post":true}
+{"fn":"rotateLeft","args":[-1,2147483647],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,2147483647],"ok":1073741824,"post":true}
+{"fn":"rotateLeft","args":[1,42],"ok":1024,"post":true}
+{"fn":"rotateLeft","args":[-100,1],"ok":-199,"post":true}
+{"fn":"rotateLeft","args":[7,255],"ok":-2147483645,"post":true}
+{"fn":"rotateLeft","args":[1,-100],"ok":268435456,"post":true}
+{"fn":"rotateLeft","args":[255,255],"ok":-2147483521,"post":true}
+{"fn":"rotateLeft","args":[1,-1],"ok":-2147483648,"post":true}
+{"fn":"rotateLeft","args":[2,-1],"ok":1,"post":true}
+{"fn":"rotateLeft","args":[-1,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[2147483647,100],"ok":-9,"post":true}
+{"fn":"rotateLeft","args":[2147483647,1],"ok":-2,"post":true}
+{"fn":"rotateLeft","args":[7,42],"ok":7168,"post":true}
+{"fn":"rotateLeft","args":[-1,2],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[42,7],"ok":5376,"post":true}
+{"fn":"rotateLeft","args":[2,42],"ok":2048,"post":true}
+{"fn":"rotateLeft","args":[9223372036854775807,0],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[-100,-2147483648],"ok":-100,"post":true}
+{"fn":"rotateLeft","args":[7,-1],"ok":-2147483645,"post":true}
+{"fn":"rotateLeft","args":[9223372036854775807,42],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[42,-2147483648],"ok":42,"post":true}
+{"fn":"rotateLeft","args":[100,0],"ok":100,"post":true}
+{"fn":"rotateLeft","args":[7,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[-100,0],"ok":-100,"post":true}
+{"fn":"rotateLeft","args":[2,100],"ok":32,"post":true}
+{"fn":"rotateLeft","args":[2147483647,-2147483648],"ok":2147483647,"post":true}
+{"fn":"rotateLeft","args":[42,100],"ok":672,"post":true}
+{"fn":"rotateLeft","args":[42,-100],"ok":-1610612734,"post":true}
+{"fn":"rotateLeft","args":[0,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[9223372036854775807,-2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[255,0],"ok":255,"post":true}
+{"fn":"rotateLeft","args":[-1,-100],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[100,-100],"ok":1073741830,"post":true}
+{"fn":"rotateLeft","args":[2,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[-2147483648,-100],"ok":134217728,"post":true}
+{"fn":"rotateLeft","args":[7,-2147483648],"ok":7,"post":true}
+{"fn":"rotateLeft","args":[2,-100],"ok":536870912,"post":true}
+{"fn":"rotateLeft","args":[0,100],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[2147483647,-100],"ok":-134217729,"post":true}
+{"fn":"rotateLeft","args":[7,-100],"ok":1879048192,"post":true}
+{"fn":"rotateLeft","args":[0,7],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[255,-2147483648],"ok":255,"post":true}
+{"fn":"rotateLeft","args":[7,100],"ok":112,"post":true}
+{"fn":"rotateLeft","args":[255,1],"ok":510,"post":true}
+{"fn":"rotateLeft","args":[9223372036854775807,2147483647],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[2147483647,255],"ok":-1073741825,"post":true}
+{"fn":"rotateLeft","args":[0,-1],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[9223372036854775807,7],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[2,-2147483648],"ok":2,"post":true}
+{"fn":"rotateLeft","args":[255,7],"ok":32640,"post":true}
+{"fn":"rotateLeft","args":[0,-2147483648],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[255,42],"ok":261120,"post":true}
+{"fn":"rotateLeft","args":[0,42],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[-100,2],"ok":-397,"post":true}
+{"fn":"rotateLeft","args":[42,0],"ok":42,"post":true}
+{"fn":"rotateLeft","args":[0,1],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[2,1],"ok":4,"post":true}
+{"fn":"rotateLeft","args":[-100,7],"ok":-12673,"post":true}
+{"fn":"rotateLeft","args":[9223372036854775807,2],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[7,2147483647],"ok":-2147483645,"post":true}
+{"fn":"rotateLeft","args":[-100,255],"ok":2147483598,"post":true}
+{"fn":"rotateLeft","args":[-1,42],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,7],"ok":64,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,1],"ok":1,"post":true}
+{"fn":"rotateLeft","args":[7,0],"ok":7,"post":true}
+{"fn":"rotateLeft","args":[2,7],"ok":256,"post":true}
+{"fn":"rotateLeft","args":[255,2],"ok":1020,"post":true}
+{"fn":"rotateLeft","args":[-1,1],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[9223372036854775807,-100],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[-1,-1],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[1,2],"ok":4,"post":true}
+{"fn":"rotateLeft","args":[1,7],"ok":128,"post":true}
+{"fn":"rotateLeft","args":[100,255],"ok":50,"post":true}
+{"fn":"rotateLeft","args":[42,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[1,0],"ok":1,"post":true}
+{"fn":"rotateLeft","args":[-1,0],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[100,1],"ok":200,"post":true}
+{"fn":"rotateLeft","args":[2,0],"ok":2,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[-100,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[42,255],"ok":21,"post":true}
+{"fn":"rotateLeft","args":[0,2147483647],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,255],"ok":1073741824,"post":true}
+{"fn":"rotateLeft","args":[100,2147483647],"ok":50,"post":true}
+{"fn":"rotateLeft","args":[7,7],"ok":896,"post":true}
+{"fn":"rotateLeft","args":[100,-1],"ok":50,"post":true}
+{"fn":"rotateLeft","args":[9223372036854775807,255],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[0,-100],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[2147483647,-1],"ok":-1073741825,"post":true}
+{"fn":"rotateLeft","args":[2147483647,0],"ok":2147483647,"post":true}
+{"fn":"rotateLeft","args":[1,2147483647],"ok":-2147483648,"post":true}
+{"fn":"rotateLeft","args":[255,-1],"ok":-2147483521,"post":true}
+{"fn":"rotateLeft","args":[0,255],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,-2147483648],"ok":-2147483648,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,2],"ok":2,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,42],"ok":512,"post":true}
+{"fn":"rotateLeft","args":[100,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[-100,42],"ok":-101377,"post":true}
+{"fn":"rotateLeft","args":[1,1],"ok":2,"post":true}
+{"fn":"rotateLeft","args":[-1,255],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[100,100],"ok":1600,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,-1],"ok":1073741824,"post":true}
+{"fn":"rotateLeft","args":[1,255],"ok":-2147483648,"post":true}
+{"fn":"rotateLeft","args":[9223372036854775807,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[7,2],"ok":28,"post":true}
+{"fn":"rotateLeft","args":[255,100],"ok":4080,"post":true}
+{"fn":"rotateLeft","args":[100,-2147483648],"ok":100,"post":true}
+{"fn":"rotateLeft","args":[9223372036854775807,-1],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[255,-100],"ok":-268435441,"post":true}
+{"fn":"rotateLeft","args":[2,2],"ok":8,"post":true}
+{"fn":"rotateLeft","args":[-1,-2147483648],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[1,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[255,2147483647],"ok":-2147483521,"post":true}
+{"fn":"rotateLeft","args":[42,2],"ok":168,"post":true}
+{"fn":"rotateLeft","args":[42,1],"ok":84,"post":true}
+{"fn":"rotateLeft","args":[100,42],"ok":102400,"post":true}
+{"fn":"rotateLeft","args":[-1,100],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[42,42],"ok":43008,"post":true}
+{"fn":"rotateLeft","args":[7,1],"ok":14,"post":true}
+{"fn":"rotateLeft","args":[2147483647,2],"ok":-3,"post":true}
+{"fn":"rotateLeft","args":[-100,-1],"ok":2147483598,"post":true}
+{"fn":"rotateLeft","args":[42,2147483647],"ok":21,"post":true}
+{"fn":"rotateLeft","args":[2147483647,7],"ok":-65,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,100],"ok":8,"post":true}
+{"fn":"rotateLeft","args":[-100,-100],"ok":-805306375,"post":true}
+{"fn":"rotateLeft","args":[1,-2147483648],"ok":1,"post":true}
+{"fn":"rotateLeft","args":[-100,100],"ok":-1585,"post":true}
+{"fn":"rotateLeft","args":[0,0],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[1,100],"ok":16,"post":true}
+{"fn":"rotateLeft","args":[2147483647,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[2,255],"ok":1,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,0],"ok":-2147483648,"post":true}
+{"fn":"rotateLeft","args":[2,2147483647],"ok":1,"post":true}
+{"fn":"rotateLeft","args":[9223372036854775807,100],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[-100,2147483647],"ok":2147483598,"post":true}
+{"fn":"rotateLeft","args":[255,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[42,-1],"ok":21,"post":true}
+{"fn":"rotateLeft","args":[2147483647,2147483647],"ok":-1073741825,"post":true}
+{"fn":"rotateLeft","args":[2147483647,42],"ok":-513,"post":true}
+{"fn":"rotateLeft","args":[-7,1],"ok":-13,"post":true}
+{"fn":"rotateLeft","args":[2147483648,1],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[-2147483649,1],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[9007199254740993,1],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[-9223372036854775808,1],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[9223372036854775807,-7],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[9223372036854775807,2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[9223372036854775807,-2147483649],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[9223372036854775807,9007199254740993],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"rotateLeft","args":[9223372036854775807,-9223372036854775808],"error":"TypeError: the arguments do not convert to the parameter types of `rotateLeft`","error_type":"TypeError","post":true}
+{"fn":"signum","args":[-2147483648],"ok":-1,"post":true}
+{"fn":"signum","args":[-100],"ok":-1,"post":true}
+{"fn":"signum","args":[0],"ok":0,"post":true}
+{"fn":"signum","args":[100],"ok":1,"post":true}
+{"fn":"signum","args":[2147483647],"ok":1,"post":true}
+{"fn":"signum","args":[2],"ok":1,"post":true}
+{"fn":"signum","args":[255],"ok":1,"post":true}
+{"fn":"signum","args":[1],"ok":1,"post":true}
+{"fn":"signum","args":[42],"ok":1,"post":true}
+{"fn":"signum","args":[7],"ok":1,"post":true}
+{"fn":"signum","args":[-1],"ok":-1,"post":true}
+{"fn":"signum","args":[9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `signum`","error_type":"TypeError","post":true}
+{"fn":"signum","args":[-7],"ok":-1,"post":true}
+{"fn":"signum","args":[2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `signum`","error_type":"TypeError","post":true}
+{"fn":"signum","args":[-2147483649],"error":"TypeError: the arguments do not convert to the parameter types of `signum`","error_type":"TypeError","post":true}
+{"fn":"signum","args":[9007199254740993],"error":"TypeError: the arguments do not convert to the parameter types of `signum`","error_type":"TypeError","post":true}
+{"fn":"signum","args":[-9223372036854775808],"error":"TypeError: the arguments do not convert to the parameter types of `signum`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[-1,1],"ok":-1,"post":true}
+{"fn":"divideUnsigned","args":[42,2],"ok":21,"post":true}
+{"fn":"divideUnsigned","args":[-1,-100],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[255,-1],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[255,100],"ok":2,"post":true}
+{"fn":"divideUnsigned","args":[-1,-1],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[2147483647,255],"ok":8421504,"post":true}
+{"fn":"divideUnsigned","args":[100,100],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[0,-2147483648],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[2147483647,-1],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-1,0],"error":"/ by zero","error_type":"ArithmeticException","post":true}
+{"fn":"divideUnsigned","args":[-1,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[42,255],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[9223372036854775807,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[9223372036854775807,2],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[100,-2147483648],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[0,100],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-100,-100],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[7,2147483647],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-2147483648,255],"ok":8421504,"post":true}
+{"fn":"divideUnsigned","args":[1,-2147483648],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[0,-1],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-2147483648,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[100,0],"error":"/ by zero","error_type":"ArithmeticException","post":true}
+{"fn":"divideUnsigned","args":[-100,42],"ok":102261123,"post":true}
+{"fn":"divideUnsigned","args":[42,-2147483648],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-2147483648,7],"ok":306783378,"post":true}
+{"fn":"divideUnsigned","args":[100,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[-1,100],"ok":42949672,"post":true}
+{"fn":"divideUnsigned","args":[0,0],"error":"/ by zero","error_type":"ArithmeticException","post":true}
+{"fn":"divideUnsigned","args":[2,0],"error":"/ by zero","error_type":"ArithmeticException","post":true}
+{"fn":"divideUnsigned","args":[-100,-2147483648],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[7,255],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-2147483648,0],"error":"/ by zero","error_type":"ArithmeticException","post":true}
+{"fn":"divideUnsigned","args":[9223372036854775807,-2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[2,-100],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[2147483647,2147483647],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[42,-100],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[255,0],"error":"/ by zero","error_type":"ArithmeticException","post":true}
+{"fn":"divideUnsigned","args":[100,42],"ok":2,"post":true}
+{"fn":"divideUnsigned","args":[1,-1],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[255,42],"ok":6,"post":true}
+{"fn":"divideUnsigned","args":[0,7],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-1,7],"ok":613566756,"post":true}
+{"fn":"divideUnsigned","args":[-100,255],"ok":16843008,"post":true}
+{"fn":"divideUnsigned","args":[7,0],"error":"/ by zero","error_type":"ArithmeticException","post":true}
+{"fn":"divideUnsigned","args":[7,1],"ok":7,"post":true}
+{"fn":"divideUnsigned","args":[1,1],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[255,2],"ok":127,"post":true}
+{"fn":"divideUnsigned","args":[2,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[0,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[2,-2147483648],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[2,-1],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[255,2147483647],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[0,1],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[100,255],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-100,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[9223372036854775807,0],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[1,42],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[2,2147483647],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[9223372036854775807,42],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[9223372036854775807,7],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[0,2],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-2147483648,-100],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[100,7],"ok":14,"post":true}
+{"fn":"divideUnsigned","args":[2147483647,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[42,100],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[100,-100],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[42,1],"ok":42,"post":true}
+{"fn":"divideUnsigned","args":[7,42],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[1,255],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[2147483647,-2147483648],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-100,-1],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[7,100],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[2,100],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[2147483647,7],"ok":306783378,"post":true}
+{"fn":"divideUnsigned","args":[1,2],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[255,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[-100,100],"ok":42949671,"post":true}
+{"fn":"divideUnsigned","args":[2147483647,100],"ok":21474836,"post":true}
+{"fn":"divideUnsigned","args":[42,2147483647],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[9223372036854775807,-1],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[100,2],"ok":50,"post":true}
+{"fn":"divideUnsigned","args":[7,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[2147483647,-100],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[7,-2147483648],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-1,42],"ok":102261126,"post":true}
+{"fn":"divideUnsigned","args":[2,1],"ok":2,"post":true}
+{"fn":"divideUnsigned","args":[9223372036854775807,2147483647],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[-2147483648,-2147483648],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[-100,7],"ok":613566742,"post":true}
+{"fn":"divideUnsigned","args":[-2147483648,100],"ok":21474836,"post":true}
+{"fn":"divideUnsigned","args":[255,-100],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[2147483647,42],"ok":51130563,"post":true}
+{"fn":"divideUnsigned","args":[-2147483648,1],"ok":-2147483648,"post":true}
+{"fn":"divideUnsigned","args":[2,42],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-100,1],"ok":-100,"post":true}
+{"fn":"divideUnsigned","args":[1,7],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[7,-100],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[100,-1],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[2147483647,1],"ok":2147483647,"post":true}
+{"fn":"divideUnsigned","args":[255,1],"ok":255,"post":true}
+{"fn":"divideUnsigned","args":[42,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[2147483647,2],"ok":1073741823,"post":true}
+{"fn":"divideUnsigned","args":[-2147483648,-1],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[1,9223372036854775807],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[255,-2147483648],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[1,2147483647],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[1,100],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[9223372036854775807,1],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[7,2],"ok":3,"post":true}
+{"fn":"divideUnsigned","args":[42,-1],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[0,255],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-100,2147483647],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[100,2147483647],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[2147483647,0],"error":"/ by zero","error_type":"ArithmeticException","post":true}
+{"fn":"divideUnsigned","args":[-1,-2147483648],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[-1,2],"ok":2147483647,"post":true}
+{"fn":"divideUnsigned","args":[0,42],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-2147483648,2147483647],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[9223372036854775807,-100],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[255,7],"ok":36,"post":true}
+{"fn":"divideUnsigned","args":[9223372036854775807,100],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[-1,255],"ok":16843009,"post":true}
+{"fn":"divideUnsigned","args":[-2147483648,2],"ok":1073741824,"post":true}
+{"fn":"divideUnsigned","args":[0,-100],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[100,1],"ok":100,"post":true}
+{"fn":"divideUnsigned","args":[-1,2147483647],"ok":2,"post":true}
+{"fn":"divideUnsigned","args":[42,7],"ok":6,"post":true}
+{"fn":"divideUnsigned","args":[2,2],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[42,0],"error":"/ by zero","error_type":"ArithmeticException","post":true}
+{"fn":"divideUnsigned","args":[7,7],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[-100,0],"error":"/ by zero","error_type":"ArithmeticException","post":true}
+{"fn":"divideUnsigned","args":[0,2147483647],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[2,255],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[9223372036854775807,255],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[255,255],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[1,-100],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[42,42],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[-2147483648,42],"ok":51130563,"post":true}
+{"fn":"divideUnsigned","args":[7,-1],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[2,7],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-100,2],"ok":2147483598,"post":true}
+{"fn":"divideUnsigned","args":[1,0],"error":"/ by zero","error_type":"ArithmeticException","post":true}
+{"fn":"divideUnsigned","args":[-7,1],"ok":-7,"post":true}
+{"fn":"divideUnsigned","args":[2147483648,1],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[-2147483649,1],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[9007199254740993,1],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[-9223372036854775808,1],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[-1,-7],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[-1,2147483648],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[-1,-2147483649],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[-1,9007199254740993],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"divideUnsigned","args":[-1,-9223372036854775808],"error":"TypeError: the arguments do not convert to the parameter types of `divideUnsigned`","error_type":"TypeError","post":true}
+{"fn":"formEncode","args":["hello world"],"ok":"hello+world","post":true}
+{"fn":"formEncode","args":["a+b=c&d"],"ok":"a%2Bb%3Dc%26d","post":true}
+{"fn":"formEncode","args":["100% sure"],"ok":"100%25+sure","post":true}
+{"fn":"formEncode","args":["café ünïcödé"],"ok":"caf%C3%A9+%C3%BCn%C3%AFc%C3%B6d%C3%A9","post":true}
+{"fn":"formEncode","args":["日本語"],"ok":"%E6%97%A5%E6%9C%AC%E8%AA%9E","post":true}
+{"fn":"formEncode","args":["emoji 😀 ok"],"ok":"emoji+%F0%9F%98%80+ok","post":true}
+{"fn":"formEncode","args":["~tilde*star-_."],"ok":"%7Etilde*star-_.","post":true}
+{"fn":"formEncode","args":["line\nbreak"],"ok":"line%0Abreak","post":true}
+{"fn":"formEncode","args":[""],"ok":"","post":true}
+{"fn":"formEncode","args":["/path/to?q=1#frag"],"ok":"%2Fpath%2Fto%3Fq%3D1%23frag","post":true}
+{"fn":"formEncode","args":["a\u0000b"],"ok":"a%00b","post":true}
+{"fn":"formEncode","args":["tab\tsep"],"ok":"tab%09sep","post":true}
+{"fn":"formDecode","args":["hello+world"],"ok":"hello world","post":true}
+{"fn":"formDecode","args":["a%2Bb%3Dc%26d"],"ok":"a+b=c&d","post":true}
+{"fn":"formDecode","args":["100%25"],"ok":"100%","post":true}
+{"fn":"formDecode","args":["caf%C3%A9"],"ok":"café","post":true}
+{"fn":"formDecode","args":["%E6%97%A5"],"ok":"日","post":true}
+{"fn":"formDecode","args":["%"],"error":"URLDecoder: Incomplete trailing escape (%) pattern","error_type":"IllegalArgumentException","post":true}
+{"fn":"formDecode","args":["%2"],"error":"URLDecoder: Incomplete trailing escape (%) pattern","error_type":"IllegalArgumentException","post":true}
+{"fn":"formDecode","args":["%zz"],"error":"URLDecoder: Illegal hex characters in escape (%) pattern - not a hexadecimal digit: \"z\" = 122","error_type":"IllegalArgumentException","post":true}
+{"fn":"formDecode","args":["%41%42"],"ok":"AB","post":true}
+{"fn":"formDecode","args":["plus+and%20space"],"ok":"plus and space","post":true}
+{"fn":"formDecode","args":["%F0%9F%98%80"],"ok":"😀","post":true}
+{"fn":"formDecode","args":["%FF%FE"],"ok":"��","post":true}
+{"fn":"formDecode","args":["%C3"],"ok":"�","post":true}
+{"fn":"formDecode","args":["bad%"],"error":"URLDecoder: Incomplete trailing escape (%) pattern","error_type":"IllegalArgumentException","post":true}
+{"fn":"formDecode","args":["%e2%82%ac"],"ok":"€","post":true}
+{"fn":"toRadix","args":[0,2],"ok":"0","post":true}
+{"fn":"toRadix","args":[0,8],"ok":"0","post":true}
+{"fn":"toRadix","args":[0,10],"ok":"0","post":true}
+{"fn":"toRadix","args":[0,16],"ok":"0","post":true}
+{"fn":"toRadix","args":[0,36],"ok":"0","post":true}
+{"fn":"toRadix","args":[0,1],"ok":"0","post":true}
+{"fn":"toRadix","args":[0,37],"ok":"0","post":true}
+{"fn":"toRadix","args":[0,0],"ok":"0","post":true}
+{"fn":"toRadix","args":[1,2],"ok":"1","post":true}
+{"fn":"toRadix","args":[1,8],"ok":"1","post":true}
+{"fn":"toRadix","args":[1,10],"ok":"1","post":true}
+{"fn":"toRadix","args":[1,16],"ok":"1","post":true}
+{"fn":"toRadix","args":[1,36],"ok":"1","post":true}
+{"fn":"toRadix","args":[1,1],"ok":"1","post":true}
+{"fn":"toRadix","args":[1,37],"ok":"1","post":true}
+{"fn":"toRadix","args":[1,0],"ok":"1","post":true}
+{"fn":"toRadix","args":[-1,2],"ok":"-1","post":true}
+{"fn":"toRadix","args":[-1,8],"ok":"-1","post":true}
+{"fn":"toRadix","args":[-1,10],"ok":"-1","post":true}
+{"fn":"toRadix","args":[-1,16],"ok":"-1","post":true}
+{"fn":"toRadix","args":[-1,36],"ok":"-1","post":true}
+{"fn":"toRadix","args":[-1,1],"ok":"-1","post":true}
+{"fn":"toRadix","args":[-1,37],"ok":"-1","post":true}
+{"fn":"toRadix","args":[-1,0],"ok":"-1","post":true}
+{"fn":"toRadix","args":[7,2],"ok":"111","post":true}
+{"fn":"toRadix","args":[7,8],"ok":"7","post":true}
+{"fn":"toRadix","args":[7,10],"ok":"7","post":true}
+{"fn":"toRadix","args":[7,16],"ok":"7","post":true}
+{"fn":"toRadix","args":[7,36],"ok":"7","post":true}
+{"fn":"toRadix","args":[7,1],"ok":"7","post":true}
+{"fn":"toRadix","args":[7,37],"ok":"7","post":true}
+{"fn":"toRadix","args":[7,0],"ok":"7","post":true}
+{"fn":"toRadix","args":[255,2],"ok":"11111111","post":true}
+{"fn":"toRadix","args":[255,8],"ok":"377","post":true}
+{"fn":"toRadix","args":[255,10],"ok":"255","post":true}
+{"fn":"toRadix","args":[255,16],"ok":"ff","post":true}
+{"fn":"toRadix","args":[255,36],"ok":"73","post":true}
+{"fn":"toRadix","args":[255,1],"ok":"255","post":true}
+{"fn":"toRadix","args":[255,37],"ok":"255","post":true}
+{"fn":"toRadix","args":[255,0],"ok":"255","post":true}
+{"fn":"toRadix","args":[-256,2],"ok":"-100000000","post":true}
+{"fn":"toRadix","args":[-256,8],"ok":"-400","post":true}
+{"fn":"toRadix","args":[-256,10],"ok":"-256","post":true}
+{"fn":"toRadix","args":[-256,16],"ok":"-100","post":true}
+{"fn":"toRadix","args":[-256,36],"ok":"-74","post":true}
+{"fn":"toRadix","args":[-256,1],"ok":"-256","post":true}
+{"fn":"toRadix","args":[-256,37],"ok":"-256","post":true}
+{"fn":"toRadix","args":[-256,0],"ok":"-256","post":true}
+{"fn":"toRadix","args":[65535,2],"ok":"1111111111111111","post":true}
+{"fn":"toRadix","args":[65535,8],"ok":"177777","post":true}
+{"fn":"toRadix","args":[65535,10],"ok":"65535","post":true}
+{"fn":"toRadix","args":[65535,16],"ok":"ffff","post":true}
+{"fn":"toRadix","args":[65535,36],"ok":"1ekf","post":true}
+{"fn":"toRadix","args":[65535,1],"ok":"65535","post":true}
+{"fn":"toRadix","args":[65535,37],"ok":"65535","post":true}
+{"fn":"toRadix","args":[65535,0],"ok":"65535","post":true}
+{"fn":"toRadix","args":[2147483647,2],"ok":"1111111111111111111111111111111","post":true}
+{"fn":"toRadix","args":[2147483647,8],"ok":"17777777777","post":true}
+{"fn":"toRadix","args":[2147483647,10],"ok":"2147483647","post":true}
+{"fn":"toRadix","args":[2147483647,16],"ok":"7fffffff","post":true}
+{"fn":"toRadix","args":[2147483647,36],"ok":"zik0zj","post":true}
+{"fn":"toRadix","args":[2147483647,1],"ok":"2147483647","post":true}
+{"fn":"toRadix","args":[2147483647,37],"ok":"2147483647","post":true}
+{"fn":"toRadix","args":[2147483647,0],"ok":"2147483647","post":true}
+{"fn":"toRadix","args":[-2147483648,2],"ok":"-10000000000000000000000000000000","post":true}
+{"fn":"toRadix","args":[-2147483648,8],"ok":"-20000000000","post":true}
+{"fn":"toRadix","args":[-2147483648,10],"ok":"-2147483648","post":true}
+{"fn":"toRadix","args":[-2147483648,16],"ok":"-80000000","post":true}
+{"fn":"toRadix","args":[-2147483648,36],"ok":"-zik0zk","post":true}
+{"fn":"toRadix","args":[-2147483648,1],"ok":"-2147483648","post":true}
+{"fn":"toRadix","args":[-2147483648,37],"ok":"-2147483648","post":true}
+{"fn":"toRadix","args":[-2147483648,0],"ok":"-2147483648","post":true}
+{"fn":"toRadix","args":[123456789,2],"ok":"111010110111100110100010101","post":true}
+{"fn":"toRadix","args":[123456789,8],"ok":"726746425","post":true}
+{"fn":"toRadix","args":[123456789,10],"ok":"123456789","post":true}
+{"fn":"toRadix","args":[123456789,16],"ok":"75bcd15","post":true}
+{"fn":"toRadix","args":[123456789,36],"ok":"21i3v9","post":true}
+{"fn":"toRadix","args":[123456789,1],"ok":"123456789","post":true}
+{"fn":"toRadix","args":[123456789,37],"ok":"123456789","post":true}
+{"fn":"toRadix","args":[123456789,0],"ok":"123456789","post":true}
+{"fn":"toRadix","args":[-987654321,2],"ok":"-111010110111100110100010110001","post":true}
+{"fn":"toRadix","args":[-987654321,8],"ok":"-7267464261","post":true}
+{"fn":"toRadix","args":[-987654321,10],"ok":"-987654321","post":true}
+{"fn":"toRadix","args":[-987654321,16],"ok":"-3ade68b1","post":true}
+{"fn":"toRadix","args":[-987654321,36],"ok":"-gc0uy9","post":true}
+{"fn":"toRadix","args":[-987654321,1],"ok":"-987654321","post":true}
+{"fn":"toRadix","args":[-987654321,37],"ok":"-987654321","post":true}
+{"fn":"toRadix","args":[-987654321,0],"ok":"-987654321","post":true}
+{"fn":"toRadix","args":[1431655765,2],"ok":"1010101010101010101010101010101","post":true}
+{"fn":"toRadix","args":[1431655765,8],"ok":"12525252525","post":true}
+{"fn":"toRadix","args":[1431655765,10],"ok":"1431655765","post":true}
+{"fn":"toRadix","args":[1431655765,16],"ok":"55555555","post":true}
+{"fn":"toRadix","args":[1431655765,36],"ok":"nodcnp","post":true}
+{"fn":"toRadix","args":[1431655765,1],"ok":"1431655765","post":true}
+{"fn":"toRadix","args":[1431655765,37],"ok":"1431655765","post":true}
+{"fn":"toRadix","args":[1431655765,0],"ok":"1431655765","post":true}
+{"fn":"parseInt","args":["0",10],"ok":0,"post":true}
+{"fn":"parseInt","args":["0",16],"ok":0,"post":true}
+{"fn":"parseInt","args":["0",36],"ok":0,"post":true}
+{"fn":"parseInt","args":["0",2],"ok":0,"post":true}
+{"fn":"parseInt","args":["0",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["0",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-0",10],"ok":0,"post":true}
+{"fn":"parseInt","args":["-0",16],"ok":0,"post":true}
+{"fn":"parseInt","args":["-0",36],"ok":0,"post":true}
+{"fn":"parseInt","args":["-0",2],"ok":0,"post":true}
+{"fn":"parseInt","args":["-0",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-0",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["+5",10],"ok":5,"post":true}
+{"fn":"parseInt","args":["+5",16],"ok":5,"post":true}
+{"fn":"parseInt","args":["+5",36],"ok":5,"post":true}
+{"fn":"parseInt","args":["+5",2],"error":"For input string: \"+5\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["+5",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["+5",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-",10],"error":"For input string: \"-\"","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-",16],"error":"For input string: \"-\" under radix 16","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-",36],"error":"For input string: \"-\" under radix 36","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-",2],"error":"For input string: \"-\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["+",10],"error":"For input string: \"+\"","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["+",16],"error":"For input string: \"+\" under radix 16","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["+",36],"error":"For input string: \"+\" under radix 36","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["+",2],"error":"For input string: \"+\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["+",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["+",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ff",10],"error":"For input string: \"ff\"","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ff",16],"ok":255,"post":true}
+{"fn":"parseInt","args":["ff",36],"ok":555,"post":true}
+{"fn":"parseInt","args":["ff",2],"error":"For input string: \"ff\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ff",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["ff",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["FF",10],"error":"For input string: \"FF\"","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["FF",16],"ok":255,"post":true}
+{"fn":"parseInt","args":["FF",36],"ok":555,"post":true}
+{"fn":"parseInt","args":["FF",2],"error":"For input string: \"FF\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["FF",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["FF",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-80000000",10],"ok":-80000000,"post":true}
+{"fn":"parseInt","args":["-80000000",16],"ok":-2147483648,"post":true}
+{"fn":"parseInt","args":["-80000000",36],"error":"For input string: \"-80000000\" under radix 36","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-80000000",2],"error":"For input string: \"-80000000\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-80000000",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-80000000",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["7fffffff",10],"error":"For input string: \"7fffffff\"","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["7fffffff",16],"ok":2147483647,"post":true}
+{"fn":"parseInt","args":["7fffffff",36],"error":"For input string: \"7fffffff\" under radix 36","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["7fffffff",2],"error":"For input string: \"7fffffff\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["7fffffff",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["7fffffff",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["80000000",10],"ok":80000000,"post":true}
+{"fn":"parseInt","args":["80000000",16],"error":"For input string: \"80000000\" under radix 16","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["80000000",36],"error":"For input string: \"80000000\" under radix 36","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["80000000",2],"error":"For input string: \"80000000\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["80000000",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["80000000",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["zz",10],"error":"For input string: \"zz\"","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["zz",16],"error":"For input string: \"zz\" under radix 16","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["zz",36],"ok":1295,"post":true}
+{"fn":"parseInt","args":["zz",2],"error":"For input string: \"zz\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["zz",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["zz",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["١٢",10],"ok":12,"post":true}
+{"fn":"parseInt","args":["١٢",16],"ok":18,"post":true}
+{"fn":"parseInt","args":["١٢",36],"ok":38,"post":true}
+{"fn":"parseInt","args":["١٢",2],"error":"For input string: \"١٢\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["١٢",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["١٢",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["１２",10],"ok":12,"post":true}
+{"fn":"parseInt","args":["１２",16],"ok":18,"post":true}
+{"fn":"parseInt","args":["１２",36],"ok":38,"post":true}
+{"fn":"parseInt","args":["１２",2],"error":"For input string: \"１２\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["１２",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["１２",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["1_0",10],"error":"For input string: \"1_0\"","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["1_0",16],"error":"For input string: \"1_0\" under radix 16","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["1_0",36],"error":"For input string: \"1_0\" under radix 36","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["1_0",2],"error":"For input string: \"1_0\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["1_0",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["1_0",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["2147483648",10],"error":"For input string: \"2147483648\"","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["2147483648",16],"error":"For input string: \"2147483648\" under radix 16","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["2147483648",36],"error":"For input string: \"2147483648\" under radix 36","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["2147483648",2],"error":"For input string: \"2147483648\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["2147483648",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["2147483648",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-2147483649",10],"error":"For input string: \"-2147483649\"","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-2147483649",16],"error":"For input string: \"-2147483649\" under radix 16","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-2147483649",36],"error":"For input string: \"-2147483649\" under radix 36","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-2147483649",2],"error":"For input string: \"-2147483649\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-2147483649",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["-2147483649",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":[" 1",10],"error":"For input string: \" 1\"","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":[" 1",16],"error":"For input string: \" 1\" under radix 16","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":[" 1",36],"error":"For input string: \" 1\" under radix 36","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":[" 1",2],"error":"For input string: \" 1\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":[" 1",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":[" 1",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["",10],"error":"For input string: \"\"","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["",16],"error":"For input string: \"\" under radix 16","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["",36],"error":"For input string: \"\" under radix 36","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["",2],"error":"For input string: \"\" under radix 2","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["",1],"error":"radix 1 less than Character.MIN_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"parseInt","args":["",37],"error":"radix 37 greater than Character.MAX_RADIX","error_type":"NumberFormatException","post":true}
+{"fn":"reverse","args":[0],"ok":0,"post":true}
+{"fn":"reverse","args":[1],"ok":-2147483648,"post":true}
+{"fn":"reverse","args":[-1],"ok":-1,"post":true}
+{"fn":"reverse","args":[7],"ok":-536870912,"post":true}
+{"fn":"reverse","args":[255],"ok":-16777216,"post":true}
+{"fn":"reverse","args":[-256],"ok":16777215,"post":true}
+{"fn":"reverse","args":[65535],"ok":-65536,"post":true}
+{"fn":"reverse","args":[2147483647],"ok":-2,"post":true}
+{"fn":"reverse","args":[-2147483648],"ok":1,"post":true}
+{"fn":"reverse","args":[123456789],"ok":-1464608032,"post":true}
+{"fn":"reverse","args":[-987654321],"ok":-219577181,"post":true}
+{"fn":"reverse","args":[1431655765],"ok":-1431655766,"post":true}
+{"fn":"reverseBytes","args":[0],"ok":0,"post":true}
+{"fn":"reverseBytes","args":[1],"ok":16777216,"post":true}
+{"fn":"reverseBytes","args":[-1],"ok":-1,"post":true}
+{"fn":"reverseBytes","args":[7],"ok":117440512,"post":true}
+{"fn":"reverseBytes","args":[255],"ok":-16777216,"post":true}
+{"fn":"reverseBytes","args":[-256],"ok":16777215,"post":true}
+{"fn":"reverseBytes","args":[65535],"ok":-65536,"post":true}
+{"fn":"reverseBytes","args":[2147483647],"ok":-129,"post":true}
+{"fn":"reverseBytes","args":[-2147483648],"ok":128,"post":true}
+{"fn":"reverseBytes","args":[123456789],"ok":365779719,"post":true}
+{"fn":"reverseBytes","args":[-987654321],"ok":1335304645,"post":true}
+{"fn":"reverseBytes","args":[1431655765],"ok":1431655765,"post":true}
+{"fn":"bitCount","args":[0],"ok":0,"post":true}
+{"fn":"bitCount","args":[1],"ok":1,"post":true}
+{"fn":"bitCount","args":[-1],"ok":32,"post":true}
+{"fn":"bitCount","args":[7],"ok":3,"post":true}
+{"fn":"bitCount","args":[255],"ok":8,"post":true}
+{"fn":"bitCount","args":[-256],"ok":24,"post":true}
+{"fn":"bitCount","args":[65535],"ok":16,"post":true}
+{"fn":"bitCount","args":[2147483647],"ok":31,"post":true}
+{"fn":"bitCount","args":[-2147483648],"ok":1,"post":true}
+{"fn":"bitCount","args":[123456789],"ok":16,"post":true}
+{"fn":"bitCount","args":[-987654321],"ok":16,"post":true}
+{"fn":"bitCount","args":[1431655765],"ok":16,"post":true}
+{"fn":"numberOfLeadingZeros","args":[0],"ok":32,"post":true}
+{"fn":"numberOfLeadingZeros","args":[1],"ok":31,"post":true}
+{"fn":"numberOfLeadingZeros","args":[-1],"ok":0,"post":true}
+{"fn":"numberOfLeadingZeros","args":[7],"ok":29,"post":true}
+{"fn":"numberOfLeadingZeros","args":[255],"ok":24,"post":true}
+{"fn":"numberOfLeadingZeros","args":[-256],"ok":0,"post":true}
+{"fn":"numberOfLeadingZeros","args":[65535],"ok":16,"post":true}
+{"fn":"numberOfLeadingZeros","args":[2147483647],"ok":1,"post":true}
+{"fn":"numberOfLeadingZeros","args":[-2147483648],"ok":0,"post":true}
+{"fn":"numberOfLeadingZeros","args":[123456789],"ok":5,"post":true}
+{"fn":"numberOfLeadingZeros","args":[-987654321],"ok":0,"post":true}
+{"fn":"numberOfLeadingZeros","args":[1431655765],"ok":1,"post":true}
+{"fn":"numberOfTrailingZeros","args":[0],"ok":32,"post":true}
+{"fn":"numberOfTrailingZeros","args":[1],"ok":0,"post":true}
+{"fn":"numberOfTrailingZeros","args":[-1],"ok":0,"post":true}
+{"fn":"numberOfTrailingZeros","args":[7],"ok":0,"post":true}
+{"fn":"numberOfTrailingZeros","args":[255],"ok":0,"post":true}
+{"fn":"numberOfTrailingZeros","args":[-256],"ok":8,"post":true}
+{"fn":"numberOfTrailingZeros","args":[65535],"ok":0,"post":true}
+{"fn":"numberOfTrailingZeros","args":[2147483647],"ok":0,"post":true}
+{"fn":"numberOfTrailingZeros","args":[-2147483648],"ok":31,"post":true}
+{"fn":"numberOfTrailingZeros","args":[123456789],"ok":0,"post":true}
+{"fn":"numberOfTrailingZeros","args":[-987654321],"ok":0,"post":true}
+{"fn":"numberOfTrailingZeros","args":[1431655765],"ok":0,"post":true}
+{"fn":"highestOneBit","args":[0],"ok":0,"post":true}
+{"fn":"highestOneBit","args":[1],"ok":1,"post":true}
+{"fn":"highestOneBit","args":[-1],"ok":-2147483648,"post":true}
+{"fn":"highestOneBit","args":[7],"ok":4,"post":true}
+{"fn":"highestOneBit","args":[255],"ok":128,"post":true}
+{"fn":"highestOneBit","args":[-256],"ok":-2147483648,"post":true}
+{"fn":"highestOneBit","args":[65535],"ok":32768,"post":true}
+{"fn":"highestOneBit","args":[2147483647],"ok":1073741824,"post":true}
+{"fn":"highestOneBit","args":[-2147483648],"ok":-2147483648,"post":true}
+{"fn":"highestOneBit","args":[123456789],"ok":67108864,"post":true}
+{"fn":"highestOneBit","args":[-987654321],"ok":-2147483648,"post":true}
+{"fn":"highestOneBit","args":[1431655765],"ok":1073741824,"post":true}
+{"fn":"signum","args":[0],"ok":0,"post":true}
+{"fn":"signum","args":[1],"ok":1,"post":true}
+{"fn":"signum","args":[-1],"ok":-1,"post":true}
+{"fn":"signum","args":[7],"ok":1,"post":true}
+{"fn":"signum","args":[255],"ok":1,"post":true}
+{"fn":"signum","args":[-256],"ok":-1,"post":true}
+{"fn":"signum","args":[65535],"ok":1,"post":true}
+{"fn":"signum","args":[2147483647],"ok":1,"post":true}
+{"fn":"signum","args":[-2147483648],"ok":-1,"post":true}
+{"fn":"signum","args":[123456789],"ok":1,"post":true}
+{"fn":"signum","args":[-987654321],"ok":-1,"post":true}
+{"fn":"signum","args":[1431655765],"ok":1,"post":true}
+{"fn":"rotateLeft","args":[0,0],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[0,1],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[0,5],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[0,31],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[0,32],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[0,33],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[0,-1],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[0,-31],"ok":0,"post":true}
+{"fn":"rotateLeft","args":[1,0],"ok":1,"post":true}
+{"fn":"rotateLeft","args":[1,1],"ok":2,"post":true}
+{"fn":"rotateLeft","args":[1,5],"ok":32,"post":true}
+{"fn":"rotateLeft","args":[1,31],"ok":-2147483648,"post":true}
+{"fn":"rotateLeft","args":[1,32],"ok":1,"post":true}
+{"fn":"rotateLeft","args":[1,33],"ok":2,"post":true}
+{"fn":"rotateLeft","args":[1,-1],"ok":-2147483648,"post":true}
+{"fn":"rotateLeft","args":[1,-31],"ok":2,"post":true}
+{"fn":"rotateLeft","args":[-1,0],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[-1,1],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[-1,5],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[-1,31],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[-1,32],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[-1,33],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[-1,-1],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[-1,-31],"ok":-1,"post":true}
+{"fn":"rotateLeft","args":[7,0],"ok":7,"post":true}
+{"fn":"rotateLeft","args":[7,1],"ok":14,"post":true}
+{"fn":"rotateLeft","args":[7,5],"ok":224,"post":true}
+{"fn":"rotateLeft","args":[7,31],"ok":-2147483645,"post":true}
+{"fn":"rotateLeft","args":[7,32],"ok":7,"post":true}
+{"fn":"rotateLeft","args":[7,33],"ok":14,"post":true}
+{"fn":"rotateLeft","args":[7,-1],"ok":-2147483645,"post":true}
+{"fn":"rotateLeft","args":[7,-31],"ok":14,"post":true}
+{"fn":"rotateLeft","args":[255,0],"ok":255,"post":true}
+{"fn":"rotateLeft","args":[255,1],"ok":510,"post":true}
+{"fn":"rotateLeft","args":[255,5],"ok":8160,"post":true}
+{"fn":"rotateLeft","args":[255,31],"ok":-2147483521,"post":true}
+{"fn":"rotateLeft","args":[255,32],"ok":255,"post":true}
+{"fn":"rotateLeft","args":[255,33],"ok":510,"post":true}
+{"fn":"rotateLeft","args":[255,-1],"ok":-2147483521,"post":true}
+{"fn":"rotateLeft","args":[255,-31],"ok":510,"post":true}
+{"fn":"rotateLeft","args":[-256,0],"ok":-256,"post":true}
+{"fn":"rotateLeft","args":[-256,1],"ok":-511,"post":true}
+{"fn":"rotateLeft","args":[-256,5],"ok":-8161,"post":true}
+{"fn":"rotateLeft","args":[-256,31],"ok":2147483520,"post":true}
+{"fn":"rotateLeft","args":[-256,32],"ok":-256,"post":true}
+{"fn":"rotateLeft","args":[-256,33],"ok":-511,"post":true}
+{"fn":"rotateLeft","args":[-256,-1],"ok":2147483520,"post":true}
+{"fn":"rotateLeft","args":[-256,-31],"ok":-511,"post":true}
+{"fn":"rotateLeft","args":[65535,0],"ok":65535,"post":true}
+{"fn":"rotateLeft","args":[65535,1],"ok":131070,"post":true}
+{"fn":"rotateLeft","args":[65535,5],"ok":2097120,"post":true}
+{"fn":"rotateLeft","args":[65535,31],"ok":-2147450881,"post":true}
+{"fn":"rotateLeft","args":[65535,32],"ok":65535,"post":true}
+{"fn":"rotateLeft","args":[65535,33],"ok":131070,"post":true}
+{"fn":"rotateLeft","args":[65535,-1],"ok":-2147450881,"post":true}
+{"fn":"rotateLeft","args":[65535,-31],"ok":131070,"post":true}
+{"fn":"rotateLeft","args":[2147483647,0],"ok":2147483647,"post":true}
+{"fn":"rotateLeft","args":[2147483647,1],"ok":-2,"post":true}
+{"fn":"rotateLeft","args":[2147483647,5],"ok":-17,"post":true}
+{"fn":"rotateLeft","args":[2147483647,31],"ok":-1073741825,"post":true}
+{"fn":"rotateLeft","args":[2147483647,32],"ok":2147483647,"post":true}
+{"fn":"rotateLeft","args":[2147483647,33],"ok":-2,"post":true}
+{"fn":"rotateLeft","args":[2147483647,-1],"ok":-1073741825,"post":true}
+{"fn":"rotateLeft","args":[2147483647,-31],"ok":-2,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,0],"ok":-2147483648,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,1],"ok":1,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,5],"ok":16,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,31],"ok":1073741824,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,32],"ok":-2147483648,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,33],"ok":1,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,-1],"ok":1073741824,"post":true}
+{"fn":"rotateLeft","args":[-2147483648,-31],"ok":1,"post":true}
+{"fn":"rotateLeft","args":[123456789,0],"ok":123456789,"post":true}
+{"fn":"rotateLeft","args":[123456789,1],"ok":246913578,"post":true}
+{"fn":"rotateLeft","args":[123456789,5],"ok":-344350048,"post":true}
+{"fn":"rotateLeft","args":[123456789,31],"ok":-2085755254,"post":true}
+{"fn":"rotateLeft","args":[123456789,32],"ok":123456789,"post":true}
+{"fn":"rotateLeft","args":[123456789,33],"ok":246913578,"post":true}
+{"fn":"rotateLeft","args":[123456789,-1],"ok":-2085755254,"post":true}
+{"fn":"rotateLeft","args":[123456789,-31],"ok":246913578,"post":true}
+{"fn":"rotateLeft","args":[-987654321,0],"ok":-987654321,"post":true}
+{"fn":"rotateLeft","args":[-987654321,1],"ok":-1975308641,"post":true}
+{"fn":"rotateLeft","args":[-987654321,5],"ok":-1540167176,"post":true}
+{"fn":"rotateLeft","args":[-987654321,31],"ok":-493827161,"post":true}
+{"fn":"rotateLeft","args":[-987654321,32],"ok":-987654321,"post":true}
+{"fn":"rotateLeft","args":[-987654321,33],"ok":-1975308641,"post":true}
+{"fn":"rotateLeft","args":[-987654321,-1],"ok":-493827161,"post":true}
+{"fn":"rotateLeft","args":[-987654321,-31],"ok":-1975308641,"post":true}
+{"fn":"rotateLeft","args":[1431655765,0],"ok":1431655765,"post":true}
+{"fn":"rotateLeft","args":[1431655765,1],"ok":-1431655766,"post":true}
+{"fn":"rotateLeft","args":[1431655765,5],"ok":-1431655766,"post":true}
+{"fn":"rotateLeft","args":[1431655765,31],"ok":-1431655766,"post":true}
+{"fn":"rotateLeft","args":[1431655765,32],"ok":1431655765,"post":true}
+{"fn":"rotateLeft","args":[1431655765,33],"ok":-1431655766,"post":true}
+{"fn":"rotateLeft","args":[1431655765,-1],"ok":-1431655766,"post":true}
+{"fn":"rotateLeft","args":[1431655765,-31],"ok":-1431655766,"post":true}
+{"fn":"divideUnsigned","args":[0,1],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[0,-1],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[0,3],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[0,0],"error":"/ by zero","error_type":"ArithmeticException","post":true}
+{"fn":"divideUnsigned","args":[0,-2147483648],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[1,1],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[1,-1],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[1,3],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[1,0],"error":"/ by zero","error_type":"ArithmeticException","post":true}
+{"fn":"divideUnsigned","args":[1,-2147483648],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-1,1],"ok":-1,"post":true}
+{"fn":"divideUnsigned","args":[-1,-1],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[-1,3],"ok":1431655765,"post":true}
+{"fn":"divideUnsigned","args":[-1,0],"error":"/ by zero","error_type":"ArithmeticException","post":true}
+{"fn":"divideUnsigned","args":[-1,-2147483648],"ok":1,"post":true}
+{"fn":"divideUnsigned","args":[7,1],"ok":7,"post":true}
+{"fn":"divideUnsigned","args":[7,-1],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[7,3],"ok":2,"post":true}
+{"fn":"divideUnsigned","args":[7,0],"error":"/ by zero","error_type":"ArithmeticException","post":true}
+{"fn":"divideUnsigned","args":[7,-2147483648],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[2147483647,1],"ok":2147483647,"post":true}
+{"fn":"divideUnsigned","args":[2147483647,-1],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[2147483647,3],"ok":715827882,"post":true}
+{"fn":"divideUnsigned","args":[2147483647,0],"error":"/ by zero","error_type":"ArithmeticException","post":true}
+{"fn":"divideUnsigned","args":[2147483647,-2147483648],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-2147483648,1],"ok":-2147483648,"post":true}
+{"fn":"divideUnsigned","args":[-2147483648,-1],"ok":0,"post":true}
+{"fn":"divideUnsigned","args":[-2147483648,3],"ok":715827882,"post":true}
+{"fn":"divideUnsigned","args":[-2147483648,0],"error":"/ by zero","error_type":"ArithmeticException","post":true}
+{"fn":"divideUnsigned","args":[-2147483648,-2147483648],"ok":1,"post":true}
