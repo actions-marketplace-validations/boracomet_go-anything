@@ -203,7 +203,28 @@ func (c *ctx) runsAtLoad(call *sitter.Node) bool {
 	return owner == "" || c.moduleCalls[owner]
 }
 
-func (c *ctx) moduleAssignment(name string) *sitter.Node { return nil }
+// moduleAssignment is the value assigned once at module level to `name` (F4's routes.rs has the
+// real one: it also refuses names assigned twice or in a branch).
+func (c *ctx) moduleAssignment(name string) *sitter.Node {
+	var found *sitter.Node
+	n := 0
+	for _, st := range syntax.NamedChildren(c.root) {
+		for _, a := range syntax.NamedChildren(st) {
+			if a.Kind() != "assignment" {
+				continue
+			}
+			l, r := a.ChildByFieldName("left"), a.ChildByFieldName("right")
+			if l != nil && r != nil && l.Kind() == "identifier" && c.text(l) == name {
+				found = r
+				n++
+			}
+		}
+	}
+	if n == 1 {
+		return found
+	}
+	return nil
+}
 
 func constructed(q string, call int) (variable, bool) {
 	switch [2]string{head(q), last(q)} {
@@ -368,7 +389,7 @@ func (c *ctx) visit(n *sitter.Node) {
 	case "class_definition":
 		c.clickClass(n)
 	case "identifier", "attribute":
-		if q := c.qualify(n); q == "sys.argv" && (n.Kind() != "identifier" || isReference(n)) {
+		if q := c.qualify(n); q == "sys.argv" && (n.Kind() != "identifier" || (isReference(n) && !c.isParameter(n))) {
 			c.argvReference(n)
 		}
 	}
