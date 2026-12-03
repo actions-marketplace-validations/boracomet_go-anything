@@ -148,12 +148,12 @@ func TestParitySelftestCatchesWhatItClaimsAndNamesWhatItDoesNot(t *testing.T) {
 	}
 
 	// What did not run is listed with the reason, never skipped silently. Rust has a built-in
-	// original now; Java, which has no plugin yet, stands in as the language that did not run.
+	// original now, and Java too; C, which has none, stands in as the language that did not run.
 	var reasons []string
 	for _, n := range report.NotRun {
 		reasons = append(reasons, n.Reason)
 	}
-	if !slices.ContainsFunc(reasons, func(r string) bool { return strings.Contains(r, "Java") }) {
+	if !slices.ContainsFunc(reasons, func(r string) bool { return strings.Contains(r, "for C") }) {
 		t.Errorf("not run: %v", reasons)
 	}
 	if report.Scratch != "" {
@@ -301,13 +301,13 @@ func TestParitySelftestAnUnknownBugOrALanguageWithoutAnOriginalIsAnError(t *test
 		}
 	})
 
-	// Nothing ran is a failure that says why, not an empty pass: Java has no built-in original
-	// yet (Rust, the example here before, has one now).
-	out, errText, status = pxRun(t, bin, nil, "selftest", "--lang", "java")
+	// Nothing ran is a failure that says why, not an empty pass: C has no built-in original
+	// (Rust and Java, the examples here before, have one now).
+	out, errText, status = pxRun(t, bin, nil, "selftest", "--lang", "c")
 	if status == 0 {
 		t.Errorf("a language without an original exited 0:\n%s", out)
 	}
-	if !strings.Contains(errText, "nothing ran") || !strings.Contains(errText, "no built-in original for Java") {
+	if !strings.Contains(errText, "nothing ran") || !strings.Contains(errText, "no built-in original for C") {
 		t.Errorf("the error does not say nothing ran and why: %s", errText)
 	}
 	t.Run("exit status 2 for a language without an original", func(t *testing.T) {

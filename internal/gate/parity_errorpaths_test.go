@@ -160,9 +160,9 @@ func TestParityEveryRaiseSiteIsListedAndTheFirstIsWhatIsKept(t *testing.T) {
 	}
 	_, mod := newPort(t)
 	m := mustManifest(t, mod)
-	m.Language = core.LangJava
+	m.Language = core.Lang("fortran") // a language no plugin reads
 	if _, err := (SourceOriginal{}).RaiseSites(m, mod); !errors.Is(err, ErrUnsupported) {
-		t.Errorf("a Java original: %v", err)
+		t.Errorf("a fortran original: %v", err)
 	}
 }
 
