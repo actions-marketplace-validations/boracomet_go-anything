@@ -740,10 +740,10 @@ export function other(s: string) {
 func TestALanguageWithoutAReaderFailsErrorCasesAndNamesIt(t *testing.T) {
 	_, mod := newPort(t)
 	m, _ := core.ReadManifest(mod)
-	m.Language = core.LangJava
+	m.Language = core.Lang("fortran") // a language no plugin reads
 	_, err := SourceOriginal{}.RaiseSites(m, mod)
 	c := errorCasesCheck(nil, err, m.Language, nil)
-	if c.Status != Fail || !strings.Contains(c.Detail, "Java") || !strings.Contains(c.Detail, "cannot be read yet") {
+	if c.Status != Fail || !strings.Contains(c.Detail, "fortran") || !strings.Contains(c.Detail, "cannot be read yet") {
 		t.Errorf("%+v", c)
 	}
 }

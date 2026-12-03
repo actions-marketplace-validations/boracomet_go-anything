@@ -1,0 +1,14 @@
+{
+  "unit": "src/main/java/com/example/jdk/",
+  "files": 4,
+  "fingerprint": "7047c4ddde454178",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true
+  },
+  "cases": 1666,
+  "cases_hash": "2fe746f155b202a4",
+  "generated": 1666,
+  "dropped": 0
+}

@@ -74,7 +74,6 @@ func TestNoWorkloadIsSaid(t *testing.T) {
 func TestLanguagesNotProfiledNameTheProfilerToUse(t *testing.T) {
 	for lang, want := range map[core.Lang]string{
 		core.LangPHP:        "`profile` does not run PHP workloads yet; use SPX",
-		core.LangJava:       "`profile` does not run Java workloads yet; use JFR",
 		core.LangC:          "for C, use `perf record -g`",
 		core.LangSwift:      "Instruments' Time Profiler",
 		core.LangCSharp:     "dotnet-trace",
