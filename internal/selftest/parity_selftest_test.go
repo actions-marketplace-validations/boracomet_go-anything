@@ -147,13 +147,13 @@ func TestParitySelftestCatchesWhatItClaimsAndNamesWhatItDoesNot(t *testing.T) {
 		t.Run(language, func(t *testing.T) { checkTable(t, language, rows) })
 	}
 
-	// What did not run is listed with the reason, never skipped silently. (Where rust-anything
-	// lists Go, go-anything lists Rust: the last source language.)
+	// What did not run is listed with the reason, never skipped silently. Rust has a built-in
+	// original now; Java, which has no plugin yet, stands in as the language that did not run.
 	var reasons []string
 	for _, n := range report.NotRun {
 		reasons = append(reasons, n.Reason)
 	}
-	if !slices.ContainsFunc(reasons, func(r string) bool { return strings.Contains(r, "Rust") }) {
+	if !slices.ContainsFunc(reasons, func(r string) bool { return strings.Contains(r, "Java") }) {
 		t.Errorf("not run: %v", reasons)
 	}
 	if report.Scratch != "" {
