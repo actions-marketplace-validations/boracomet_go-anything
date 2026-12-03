@@ -111,7 +111,6 @@ func KotlinRuntime(m *core.Manifest, decls map[string]kotlin.Decl) string {
 		"__KILL__", kill, "__MODE__", core.EnvMode).Replace(kotlinRuntimeText)
 }
 
-
 // KotlinWrapperFiles are the wrapper files by path in the port module.
 func KotlinWrapperFiles(m *core.Manifest, root string) (map[string][]byte, error) {
 	funcs, err := Plan(m)
