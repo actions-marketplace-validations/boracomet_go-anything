@@ -191,12 +191,20 @@ func lift(repo string, opts Options) (*Outcome, error) {
 		if opts.Version != "" {
 			gopts.Version = opts.Version
 		}
-		g, err := gate.Run(contextBackground(), u.dir, gopts, gate.DefaultDeps())
-		if err != nil {
-			return nil, err
+		// A unit `bridge` made is gated; one written by hand (no manifest) gets what can be
+		// checked without a recording: gofmt, vet, its tests and no stub left.
+		var failed []string
+		if _, err := os.Stat(filepath.Join(u.dir, core.ManifestFile)); err == nil {
+			g, err := gate.Run(contextBackground(), u.dir, gopts, gate.DefaultDeps())
+			if err != nil {
+				return nil, err
+			}
+			failed = g.Failed
+		} else {
+			failed = gate.UnitChecksFailed(contextBackground(), u.dir)
 		}
-		if !g.Passed {
-			blockers = append(blockers, fmt.Sprintf("%s: gate fails (%s): run `%s gate %s`", u.unit.Module, strings.Join(g.Failed, ", "), core.Name, u.dir))
+		if len(failed) > 0 {
+			blockers = append(blockers, fmt.Sprintf("%s: gate fails (%s): run `%s gate %s`", u.unit.Module, strings.Join(failed, ", "), core.Name, u.dir))
 		}
 	}
 	blockers = append(blockers, obligationBlockers(repo, opts.Repo)...)

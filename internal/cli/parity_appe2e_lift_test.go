@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -105,14 +104,11 @@ func paeWrite(t *testing.T, path, text string) {
 }
 
 // paeWriteUnit writes a port module by hand, as the reference writes a crate: go/<name>-go with
-// module <name>_go and its port in port/port.go. go-anything's wire takes a folder with a
-// go-anything.json only, so it gets the smallest manifest.
+// module <name>_go and its port in port/port.go, and no go-anything.json.
 func paeWriteUnit(t *testing.T, repo, name, port string) {
 	t.Helper()
 	dir := filepath.Join(repo, core.GoDir, name+core.ModuleSuffix)
 	paeWrite(t, filepath.Join(dir, "go.mod"), "module "+name+"_go\n\ngo 1.25\n")
-	paeWrite(t, filepath.Join(dir, core.ManifestFile), fmt.Sprintf(`{"schema": %q, "root": "../..", "unit": %q, "language": "python", "kind": "cshared", "module_name": %q, "exports": [], "classes": [], "kept": []}`+"\n",
-		core.ManifestSchema, name, name+core.ModuleSuffix))
 	paeWrite(t, filepath.Join(dir, "port", "port.go"), port)
 }
 
@@ -391,21 +387,32 @@ func paeDecideObligations(t *testing.T, repo string) {
 	for _, u := range s.Blocking.Uncovered {
 		ids = append(ids, u.ID)
 	}
+	for _, w := range s.Blocking.Wildcards {
+		ids = append(ids, w.ID)
+	}
+	for _, f := range s.Blocking.Fallbacks {
+		ids = append(ids, f.ID)
+	}
 	if len(ids) > 0 {
-		if _, err := standing.Waive(repo, ids, "the CLI's own entry point, which every recorded case runs"); err != nil {
+		if _, err := standing.Waive(repo, ids, "fixture: its cases are the recorded examples"); err != nil {
 			t.Fatal(err)
 		}
 	}
 	var families []obligations.Family
-	for _, f := range []string{"command", "flag", "route", "env", "error-path"} {
-		fam, err := obligations.ParseFamily(f)
-		if err != nil {
+	for _, f := range s.Blocking.Families {
+		families = append(families, f.Family)
+	}
+	if len(families) > 0 {
+		if _, err := standing.Attest(repo, families, "fixture: nobody reads more than its detectors list"); err != nil {
 			t.Fatal(err)
 		}
-		families = append(families, fam)
 	}
-	if _, err := standing.Attest(repo, families, "tcli has six commands and no flags, routes or environment; read by hand"); err != nil {
+	after, err := standing.Check(repo)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if after.Blocks() {
+		t.Fatalf("the obligations still block after they were decided: %+v", after.Blocking)
 	}
 }
 
