@@ -515,6 +515,9 @@ func replayCases(opts ReplayOptions) (*ReplayOutcome, error) {
 	if err != nil {
 		return nil, err
 	}
+	if config == nil && opts.HTTP {
+		return nil, fmt.Errorf("no %s in %s: run `%s app record --http` first", ConfigFile, dir, core.Name)
+	}
 	var command []string
 	switch {
 	case opts.Build != "":
@@ -530,9 +533,6 @@ func replayCases(opts ReplayOptions) (*ReplayOutcome, error) {
 	}
 	if len(command) == 0 {
 		return nil, errors.New("the build command is empty")
-	}
-	if config == nil && opts.HTTP {
-		return nil, fmt.Errorf("no %s in %s: run `%s app record --http` first", ConfigFile, dir, core.Name)
 	}
 	if config == nil {
 		config = NewConfig("app")

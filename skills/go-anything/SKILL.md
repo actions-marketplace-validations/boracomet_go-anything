@@ -38,11 +38,13 @@ needed only for the language you port. When a step fails because a tool is missi
 
 `go-anything mcp` serves the steps below as MCP tools of the same names: `analyze`, `bridge`,
 `refresh`, `record`, `build`, `diff`, `profile`, `go`, `enable`, `disable`, `report`, `bench`,
-`fuzz`, `shadow`, `gate`, `selftest`, `map`, `log` and `rules`. A tool's arguments are the CLI's
+`fuzz`, `shadow`, `gate`, `selftest`, `map`, `log` and `rules`, and for a whole app `app_record` and
+`app_replay`. A tool's arguments are the CLI's
 flags with underscores (`float_tolerance` for `--float-tolerance`). The path argument of a
 per-module tool is called `module`; it is `root` for `analyze`, `bridge`, `rules`, `profile` and
 `go` (`bridge` also takes `unit`; `profile` and `go` take the workload as `command`, the words after
-`--`), and `repo` for `map` and `log`. The verdict tools, `gate` and `diff`, answer with an error result when
+`--`), and `repo` for `map`, `log`, `app_record` and `app_replay` (`app_record` takes the original's
+command as `run`). The verdict tools, `gate`, `diff` and `app_replay`, answer with an error result when
 the verdict says no. `go-anything setup` registers the server and this skill with Claude Code,
 Codex, Cursor, Gemini CLI and OpenCode; restart the agent afterwards. If the MCP tools are not
 available, use the CLI.
@@ -333,3 +335,24 @@ Then report to the user, and **wait for their go-ahead before the next unit**:
   a tiny built-in original in a scratch folder, and requires `diff` or `gate` to refuse each one
   and to pass a correct port. It is not part of a port; run it when you change the checks, not for
   every unit. A bug it lists as a known gap is not a failure of the run.
+
+## A whole app
+
+`app record` and `app replay` check a whole program from the outside, for a rewrite of the app
+rather than a port of one function.
+
+- `go-anything app record <repo> -- python3 cli.py` runs a CLI on the `$ tool ...` examples in its
+  docs, `--inputs` and the semantic traps, twice each, and writes the cases to `go/app-cases/`.
+- With `--http`, `go-anything app record <repo> -- python3 server.py` does the same for a server: it starts
+  the server with its port in `PORT` (or `{port}` in the command, or `--port`), sends the `curl`
+  lines of its docs, `--inputs` requests and the traps, and writes `go/app-cases/http/<case>.toml`
+  (the request, the status, the headers) and `<case>.body`. `--ready "GET /health"` waits for a
+  route to answer 2xx; `--arg` and `--fresh` are given to every start and saved.
+- What differs between the two runs becomes a `[..]` wildcard, listed as noise: show it to the
+  user. `--normalize timestamps`, `uuids` or `key-order` says what changes on purpose (a time in a
+  body, keys in another order); record with it rather than accept the noise.
+- With `--http`, `go-anything app replay <repo> -- ./new-server` starts the build once, sends every
+  recorded request in order and names each difference by status, header and body; it writes
+  `go/app-cases/replay-report.md` and exits 1 when a case differs. `--case` replays one case.
+- Side effects (outbound HTTP, mail, a database) are not recorded yet: an app whose answers depend
+  on them is not checked by these cases.

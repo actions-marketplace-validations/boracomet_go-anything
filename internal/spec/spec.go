@@ -123,8 +123,6 @@ type Pending struct {
 // yet. [Tools] and NotOffered together name all 31 of them.
 var NotOffered = []Pending{
 	{"package", "package", "M6", "src/package.rs"},
-	{"app_record", "app record", "M4", "src/app.rs"},
-	{"app_replay", "app replay", "M4", "src/app.rs"},
 	{"app_front_door", "app front-door", "M4", "src/front_door.rs"},
 	{"app_wire", "app wire", "M4", "src/wire.rs"},
 	{"obligations", "obligations", "M4", "src/obligations/"},
@@ -473,6 +471,84 @@ func Tools() []Tool {
 					Description: "Fail on a documented known gap too, not only on a bug that should have been caught."},
 				{Name: "only", Kind: Strings, Flag: "only",
 					Description: "Run only the planted bugs with these ids (`hard-coded-table`, `delete-cases`, ...); all of them when omitted."},
+			},
+		},
+		{
+			Name: "app_record", Title: "Record whole app", Command: []string{"app", "record"}, JSON: true,
+			Hints: Hints{OpenWorld: true},
+			Description: "Record a whole CLI or server's behavior: run the original on its own documented examples, an " +
+				"inputs file and semantic traps (non-ASCII and emoji, negative division, overflow, float extremes, map " +
+				"order), twice each. What differs between runs is reported by kind in `noise`: values (now [..] " +
+				"wildcards), order (lines compared in any order) and lines (a ... that matches anything): show every one " +
+				"to the user. Cases are trycmd files in `<repo>/go/app-cases/` for CLIs (argv, stdin, env, files in; " +
+				"stdout, stderr, exit code, files out) or HTTP cases in `<repo>/go/app-cases/http/` for servers " +
+				"(request; status, headers, body).",
+			Params: append([]Param{
+				{Name: "repo", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
+				{Name: "run", Kind: Strings, Rest: true,
+					Description: `Command that runs the original, paths relative to repo: ["python3", "cli.py"]. Optional after the first record.`},
+				{Name: "inputs", Kind: String, Flag: "inputs",
+					Description: `JSONL of extra cases: {"name", "args": [...], "stdin", "env": {...}, "files": {path: text}, "remove": [paths]}; ` +
+						"`remove` deletes paths from the `fresh` copy before the case runs. For a server: " +
+						`{"name", "method", "path", "headers", "body" | "body_base64" | "body_file"}.`},
+				{Name: "normalize", Kind: Strings, Flag: "normalize",
+					Description: "Normalizers: timestamps, uuids, key-order, or name=regex; saved with the cases."},
+				{Name: "name", Kind: String, Flag: "name", Description: "Name the app is invoked by in its docs."},
+				{Name: "timeout", Kind: Integer, Flag: "timeout", Min: 1, Description: "Seconds before a run is killed (default 30)."},
+				{Name: "traps", Kind: Boolean, Flag: "traps", Negatable: true, Description: "Add semantic-trap cases (default true)."},
+				{Name: "http", Kind: Boolean, Flag: "http", Negatable: true,
+					Description: "The app is a server: `run` starts it (it takes its port from PORT or {port}); cases are requests " +
+						"from curl lines in its docs, `inputs` and traps. Pass `false` to drop a saved server recording and " +
+						"record as a CLI again."},
+				{Name: "port", Kind: Integer, Flag: "port",
+					Description: "A port the server always listens on (implies http); 0 removes a saved fixed port."},
+				{Name: "args", Kind: Strings, Flag: "arg",
+					Description: `Servers: arguments every start gets after its command, the original's and every build's (["db.json"]). ` +
+						"Implies http; saved. `app record --no-args` on the command line clears them."},
+				{Name: "fresh", Kind: Strings, Flag: "fresh",
+					Description: "Repository files or folders the app reads or writes (a project tree, a database file), snapshotted " +
+						"and copied into a fresh working directory before every case (CLIs) or start (servers); a CLI's removed " +
+						"files are compared too. Saved. `app record --no-fresh` on the command line clears them."},
+				{Name: "pace", Kind: Integer, Flag: "pace",
+					Description: "Servers: milliseconds to wait after each response, for work the server does after answering " +
+						"(a file watcher). Implies http; saved and used by replay; 0 removes it."},
+				{Name: "ready_timeout", Kind: Integer, Flag: "ready-timeout",
+					Description: "Servers: seconds to wait for the port before giving up (default 60). Implies http; saved with " +
+						"the cases and used by replay; 0 restores the default."},
+				{Name: "ready", Kind: String, Flag: "ready",
+					Description: `Servers: a request that says the app is ready once it answers 2xx, e.g. "GET /health", for a ` +
+						"framework that opens its port before its routes work. Implies http; saved with the cases and used by replay."},
+			}, append(withTolerance(
+				"Numeric output: numbers match when they differ by at most this times the larger magnitude (absolute below 1), "+
+					"e.g. 1e-9. Saved with the cases; 0 removes it. Above 1e-6 needs allow_large_tolerance: it forgives "+
+					"differences that are not rounding.",
+			),
+				Param{Name: "float_file", Kind: Strings, Flag: "float-file",
+					Description: "Written files of raw floats, compared value by value within float_tolerance: `PATH=f32le` or `PATH=f64le`. Saved with the cases."},
+			)...),
+		},
+		{
+			Name: "app_replay", Title: "Replay app cases", Command: []string{"app", "replay"}, JSON: true,
+			Hints: Hints{Idempotent: true, OpenWorld: true},
+			Description: "Replay `<repo>/go/app-cases/` against a build (the original, the final binary): passed/total, " +
+				"fallback rate when the build reports it, and a report with a diff per failing case " +
+				"(go/app-cases/replay-report.md). For a server, each difference is named by status, header and body; " +
+				"a case that differs sets isError and `verdict: \"fail\"`.",
+			Params: []Param{
+				{Name: "repo", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
+				{Name: "command", Kind: Strings, Rest: true,
+					Description: `The build as words, instead of build: ["python3", "server.py"].`},
+				{Name: "build", Kind: String, Flag: "build", Description: "Command line of the build to test; the original when omitted."},
+				{Name: "http", Kind: Boolean, Flag: "http",
+					Description: "The recording must be a server's: fails instead of replaying a CLI recording."},
+				{Name: "port", Kind: Integer, Flag: "port",
+					Description: "Servers: the port the build always listens on; otherwise it gets a free one through PORT and {port}."},
+				{Name: "timeout", Kind: Integer, Flag: "timeout", Min: 1,
+					Description: "Seconds before a run is killed (default: the one saved by `app record`, 30 seconds unless it was changed)."},
+				{Name: "case", Kind: String, Flag: "case",
+					Description: "Replay only this case, by the name the report gives it: the fast loop for fixing one mismatch."},
+				{Name: "redact", Kind: Boolean, Flag: "redact",
+					Description: "Write the report and return mismatches as shapes only (no outputs, arguments or request paths)."},
 			},
 		},
 	}
