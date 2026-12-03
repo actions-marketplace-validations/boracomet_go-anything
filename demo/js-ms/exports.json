@@ -1,0 +1,23 @@
+{
+  "files": [
+    "ms.js"
+  ],
+  "exports": [
+    {
+      "name": "ms",
+      "file": "ms.js",
+      "line": 5,
+      "params": [
+        {"name": "val", "ts_type": "unknown", "optional": false, "rest": false},
+        {"name": "options", "ts_type": "unknown", "optional": true, "rest": false}
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": []
+}
