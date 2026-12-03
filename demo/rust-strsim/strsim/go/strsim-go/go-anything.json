@@ -1,0 +1,170 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/lib.rs",
+  "language": "rust",
+  "kind": "cshared",
+  "module_name": "strsim-go",
+  "exports": [
+    {
+      "name": "jaro",
+      "file": "src/lib.rs",
+      "line": 186,
+      "params": [
+        {
+          "name": "a",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "jaro_winkler",
+      "file": "src/lib.rs",
+      "line": 221,
+      "params": [
+        {
+          "name": "a",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "levenshtein",
+      "file": "src/lib.rs",
+      "line": 269,
+      "params": [
+        {
+          "name": "a",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "normalized_levenshtein",
+      "file": "src/lib.rs",
+      "line": 285,
+      "params": [
+        {
+          "name": "a",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [
+    {
+      "name": "osa_distance",
+      "file": "src/lib.rs",
+      "line": 300,
+      "reason": "not ported in this demo"
+    },
+    {
+      "name": "damerau_levenshtein",
+      "file": "src/lib.rs",
+      "line": 677,
+      "reason": "not ported in this demo"
+    },
+    {
+      "name": "normalized_damerau_levenshtein",
+      "file": "src/lib.rs",
+      "line": 693,
+      "reason": "not ported in this demo"
+    },
+    {
+      "name": "sorensen_dice",
+      "file": "src/lib.rs",
+      "line": 721,
+      "reason": "not ported in this demo"
+    },
+    {
+      "name": "generic_hamming",
+      "file": "src/lib.rs",
+      "line": 53,
+      "reason": "is generic: the bridge needs one concrete signature"
+    },
+    {
+      "name": "hamming",
+      "file": "src/lib.rs",
+      "line": 84,
+      "reason": "uses `HammingResult`, a type that does not cross the bridge (a struct, tuple, array or trait of the crate stays in Rust)"
+    },
+    {
+      "name": "generic_jaro",
+      "file": "src/lib.rs",
+      "line": 90,
+      "reason": "is generic: the bridge needs one concrete signature"
+    },
+    {
+      "name": "generic_jaro_winkler",
+      "file": "src/lib.rs",
+      "line": 191,
+      "reason": "is generic: the bridge needs one concrete signature"
+    },
+    {
+      "name": "generic_levenshtein",
+      "file": "src/lib.rs",
+      "line": 233,
+      "reason": "is generic: the bridge needs one concrete signature"
+    },
+    {
+      "name": "generic_damerau_levenshtein",
+      "file": "src/lib.rs",
+      "line": 353,
+      "reason": "is generic: the bridge needs one concrete signature"
+    }
+  ],
+  "batches": null
+}

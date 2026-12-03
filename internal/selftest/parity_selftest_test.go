@@ -301,13 +301,13 @@ func TestParitySelftestAnUnknownBugOrALanguageWithoutAnOriginalIsAnError(t *test
 		}
 	})
 
-	// Nothing ran is a failure that says why, not an empty pass. Where rust-anything has Go as a
-	// source language, go-anything has Rust: no built-in original for it either.
-	out, errText, status = pxRun(t, bin, nil, "selftest", "--lang", "rust")
+	// Nothing ran is a failure that says why, not an empty pass: Java has no built-in original
+	// yet (Rust, the example here before, has one now).
+	out, errText, status = pxRun(t, bin, nil, "selftest", "--lang", "java")
 	if status == 0 {
 		t.Errorf("a language without an original exited 0:\n%s", out)
 	}
-	if !strings.Contains(errText, "nothing ran") || !strings.Contains(errText, "no built-in original for Rust") {
+	if !strings.Contains(errText, "nothing ran") || !strings.Contains(errText, "no built-in original for Java") {
 		t.Errorf("the error does not say nothing ran and why: %s", errText)
 	}
 	t.Run("exit status 2 for a language without an original", func(t *testing.T) {

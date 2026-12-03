@@ -97,8 +97,8 @@ func TestAnUnknownBugOrALanguageWithoutAnOriginalIsAnError(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "no planted bug named `no-such-bug`") || !strings.Contains(err.Error(), "hard-coded-table") {
 		t.Errorf("%v", err)
 	}
-	_, err = Run(context.Background(), Options{Langs: []core.Lang{core.LangRust}})
-	if err == nil || !strings.Contains(err.Error(), "nothing ran") || !strings.Contains(err.Error(), "no built-in original for Rust") {
+	_, err = Run(context.Background(), Options{Langs: []core.Lang{core.LangJava}})
+	if err == nil || !strings.Contains(err.Error(), "nothing ran") || !strings.Contains(err.Error(), "no built-in original for Java") {
 		t.Errorf("%v", err)
 	}
 }

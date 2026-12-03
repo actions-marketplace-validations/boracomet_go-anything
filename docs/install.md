@@ -54,6 +54,9 @@ when a required item is missing. Its output on the machine in STATUS, on 2026-12
 - **node, for a TypeScript or JavaScript original.** `doctor` expects 22.6 or newer. Optional in the same
   way. The TypeScript demo's `enable` block needs Node 22.3 or newer, as its README says.
 - **ruby, for a Ruby original.** `doctor` expects 3 or newer (Fiddle ships with it); macOS's system Ruby is 2.6. Optional in the same way.
+- **cargo, for a Rust original.** `doctor` expects 1.77 or newer. Optional in the same way: cargo builds
+  the driver that records a Rust original and the wrapper crate its callers load; rustc comes with it
+  (install both with rustup).
 - **staticcheck and govulncheck, optional.** `gate` runs each of them when it is installed; a govulncheck
   finding only warns. Both come from `go install`, which `doctor` prints for each.
 
