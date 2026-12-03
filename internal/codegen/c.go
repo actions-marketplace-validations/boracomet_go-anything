@@ -44,12 +44,39 @@ func CUnit(m *core.Manifest) string { return strings.TrimSuffix(LibName(m), "_go
 // CHeader is the header a C caller includes: the original's prototypes.
 func CHeader(m *core.Manifest) string { return CUnit(m) + ".h" }
 
-// Files: nothing in the module itself; build writes CBridge's files into build/.
+// Files: nothing in the module itself; build writes CBridge's files into build/. It refuses a
+// manifest whose types no longer say what the original's prototypes say: `refresh` reads a Go
+// pointer to a scalar as an optional value (true in Python and JS), which in C is an `out`
+// argument, and the C bridge would then stop writing it back.
 func (cWrapper) Files(m *core.Manifest, root string, _ bool) (map[string][]byte, error) {
-	if _, err := clang.ProtoMap(root, m); err != nil {
+	if len(m.Batches) > 0 {
+		// rust-anything's ensure_batch_support: a C caller has no class to hold the items.
+		return nil, fmt.Errorf("`--batch` is not available for C units yet")
+	}
+	protos, err := clang.ProtoMap(root, m)
+	if err != nil {
 		return nil, err
 	}
+	for _, e := range m.Exports {
+		want := clang.Export(protos[e.Name])
+		if !sameExport(e, want) {
+			return nil, fmt.Errorf("`%s`: the manifest says %s, the C original says %s: the C bridge takes its types from the original, so run `%s bridge --force` (it keeps %s) instead of refresh",
+				e.Name, describeExport(e), describeExport(want), core.Name, core.PortFile)
+		}
+	}
 	return map[string][]byte{}, nil
+}
+
+func sameExport(a, b core.Export) bool {
+	return describeExport(a) == describeExport(b)
+}
+
+func describeExport(e core.Export) string {
+	var params []string
+	for _, p := range e.Params {
+		params = append(params, p.Name+" "+p.TSType)
+	}
+	return "(" + strings.Join(params, ", ") + ") " + e.Returns + ", changes [" + strings.Join(e.Mutates, ", ") + "]"
 }
 
 // CBridge is the C library's header and bridge source, by file name.

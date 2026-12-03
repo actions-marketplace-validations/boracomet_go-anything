@@ -85,6 +85,15 @@ func TestCEndToEnd(t *testing.T) {
 		t.Errorf("no header beside the C library: %v", err)
 	}
 	expectAllMatch(t, diff(t, dir))
+	// refresh reads a Go pointer to a scalar as an optional value; in C it is an out argument,
+	// so the C wrapper refuses and the manifest stays as bridge wrote it.
+	before, _ := os.ReadFile(filepath.Join(dir, core.ManifestFile))
+	if _, err := bridge.Refresh(dir); err == nil || !strings.Contains(err.Error(), "bridge --force") {
+		t.Errorf("refresh of a C module with out arguments: %v", err)
+	}
+	if after, _ := os.ReadFile(filepath.Join(dir, core.ManifestFile)); string(after) != string(before) {
+		t.Error("a refused refresh changed the manifest")
+	}
 
 	plantC := func(name, src, fn, channel, kind string) {
 		t.Run(name, func(t *testing.T) { plant(t, dir, src, fn, channel, kind) })
