@@ -2,7 +2,7 @@
 import { countPrimes } from './primes.ts'
 
 let total = 0
-for (let round = 0; round < 8; round++) {
-  for (let i = 0; i < 40; i++) total += countPrimes(15000 + 97 * i)
+for (let round = 0; round < 2; round++) {
+  for (let i = 0; i < 40; i++) total += countPrimes(150000 + 97 * i)
 }
 console.log(total)

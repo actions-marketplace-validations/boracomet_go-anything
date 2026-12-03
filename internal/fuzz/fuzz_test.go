@@ -217,7 +217,8 @@ for i in range(n):
 		t.Errorf("the generator was not given the seed: %s", args)
 	}
 	// Rounds count the seed up from --seed, so a time budget gives new inputs each round.
-	rounds := time.Second
+	// Long enough for two rounds on a busy machine, where one round can take seconds.
+	rounds := 6 * time.Second
 	multi := run(t, fuzz.Options{ModuleDir: mod, Cases: 2, Seed: seedOf(100), Generator: gen, Time: &rounds})
 	if multi.Rounds < 2 || multi.Cases != 2*multi.Rounds {
 		t.Errorf("--time ran %d rounds and %d cases", multi.Rounds, multi.Cases)
@@ -317,10 +318,11 @@ print(json.dumps({"fn": "shout", "args": ["`+canary+`"]}))
 // --time keeps starting rounds, seeds counting up.
 func TestTimeStartsNewRoundsWithCountingSeeds(t *testing.T) {
 	_, mod := bridged(t)
-	d := 1500 * time.Millisecond
+	// Long enough for two rounds on a busy machine, where one round can take seconds.
+	d := 6 * time.Second
 	out := run(t, fuzz.Options{ModuleDir: mod, Cases: 20, Seed: seedOf(50), Time: &d})
 	if out.Rounds < 2 {
-		t.Errorf("%d rounds in 1.5s", out.Rounds)
+		t.Errorf("%d rounds in %s", out.Rounds, d)
 	}
 	zero := time.Duration(0)
 	if one := run(t, fuzz.Options{ModuleDir: mod, Cases: 20, Seed: seedOf(50), Time: &zero}); one.Rounds != 1 {

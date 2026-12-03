@@ -9,8 +9,8 @@ import (
 // CountPrimes is the port of `countPrimes` (primes.ts:4): a sieve, which counts what trial
 // division counts.
 func CountPrimes(limit float64) (float64, error) {
-	if limit != math.Trunc(limit) || math.IsInf(limit, 0) || !(limit >= 0 && limit <= 20000) {
-		return 0, errors.New("RangeError: limit must be a whole number from 0 to 20000")
+	if limit != math.Trunc(limit) || math.IsInf(limit, 0) || !(limit >= 0 && limit <= 200000) {
+		return 0, errors.New("RangeError: limit must be a whole number from 0 to 200000")
 	}
 	n := int(limit)
 	if n < 3 {

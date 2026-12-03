@@ -38,7 +38,15 @@ func TestJavaWorkloadIsSampled(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Hot) == 0 || r.Hot[0].Name != "busy" || r.Hot[0].File != "src/work/Work.java" || r.Hot[0].Line != 4 {
+	// main calls busy, so their totals are within a sample of each other and either can sort
+	// first; the work itself is busy's own time.
+	var top *Hot
+	for i := range r.Hot {
+		if top == nil || r.Hot[i].SelfMs > top.SelfMs {
+			top = &r.Hot[i]
+		}
+	}
+	if top == nil || top.Name != "busy" || top.File != "src/work/Work.java" || top.Line != 4 {
 		t.Fatalf("%+v", r.Hot)
 	}
 }
