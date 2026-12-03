@@ -556,6 +556,25 @@ func Tools() []Tool {
 				{Name: "ready", Kind: String, Flag: "ready",
 					Description: `Servers: a request that says the app is ready once it answers 2xx, e.g. "GET /health", for a ` +
 						"framework that opens its port before its routes work. Implies http; saved with the cases and used by replay."},
+				{Name: "effects", Kind: Strings, Flag: "effects",
+					Description: `Record what leaves the process: "http" (a local sink set as HTTP_PROXY, http_proxy and ` +
+						`GO_ANYTHING_HTTP_SINK), "smtp" (a local mail server, SMTP_HOST and SMTP_PORT, recording decoded headers ` +
+						`and MIME parts) and "smtp-raw" (raw MIME DATA). Each case stores what reached them, in order, in ` +
+						"`<case>.effects`, and replay compares it. Saved with the cases."},
+				{Name: "effect_env", Kind: Strings, Flag: "effect-env",
+					Description: "Point the app's own settings at a sink: VAR=http-url, VAR=smtp-host, VAR=smtp-port or VAR=smtp-url."},
+				{Name: "effect_response", Kind: Strings, Flag: "effect-response",
+					Description: `Canned responses for the HTTP effect sink: "METHOD /path=STATUS [BODY|@FILE]" (e.g. ` +
+						`"POST /v1/charges=201 @fixtures/charge.json", "POST /hooks/*=500"). Matched in order with ` + "`*`" +
+						` wildcards, falling back to ` + "`200 {}`" + `. Enables the outbound HTTP effect; saved for replay.`},
+				{Name: "db_reset", Kind: String, Flag: "db-reset",
+					Description: "Shell command that resets the database before each case (each start for servers), run in the " +
+						"folder the case runs in; a script it names by a relative path with a script extension (.py, .sh, .js, " +
+						".ts, .rb, .php, .pl, .ps1, .bat, .cmd, .sql and similar) is the repository's, other relative paths " +
+						"are the case folder's. Cases then run one at a time."},
+				{Name: "db_dump", Kind: String, Flag: "db-dump",
+					Description: "Shell command that prints the database's state (e.g. `sqlite3 app.db .dump`), run after each " +
+						"case or request in the folder the case runs in, and recorded with the effects."},
 			}, append(withTolerance(
 				"Numeric output: numbers match when they differ by at most this times the larger magnitude (absolute below 1), "+
 					"e.g. 1e-9. Saved with the cases; 0 removes it. Above 1e-6 needs allow_large_tolerance: it forgives "+

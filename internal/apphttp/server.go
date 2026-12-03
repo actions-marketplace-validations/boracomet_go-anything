@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/boracomet/go-anything/internal/effects"
 	"io"
 	"net"
 	"net/http"
@@ -237,6 +238,7 @@ type launch struct {
 	pace         time.Duration
 	ready        time.Duration
 	readyRequest string
+	effects      *effects.Config // the --effects sinks and database commands, nil for none
 }
 
 // running is a started server; stop it with stop.
@@ -246,6 +248,10 @@ type running struct {
 	dir  string
 	log  string
 	done chan struct{}
+	// sinks record what the server sends out; cwd is where it runs, for --db-dump.
+	sinks *effects.Sinks
+	cwd   string
+	repo  string
 }
 
 // start starts command on port and waits until it listens (and answers the ready request).
@@ -274,6 +280,23 @@ func start(command []string, l launch, repo string, port int) (*running, error) 
 			return nil, err
 		}
 	}
+	var sinks *effects.Sinks
+	if l.effects != nil {
+		if sinks, err = effects.Start(l.effects); err != nil {
+			os.RemoveAll(dir)
+			return nil, err
+		}
+		if err := sinks.Reset(cwd, repo); err != nil {
+			sinks.Close()
+			os.RemoveAll(dir)
+			return nil, err
+		}
+	}
+	closeSinks := func() {
+		if sinks != nil {
+			sinks.Close()
+		}
+	}
 	args := append([]string{}, words[1:]...)
 	for _, a := range l.args {
 		args = append(args, strings.ReplaceAll(a, "{port}", p))
@@ -282,21 +305,30 @@ func start(command []string, l launch, repo string, port int) (*running, error) 
 	cmd := exec.Command(words[0], args...)
 	cmd.Dir = cwd
 	env := os.Environ()[:0:0]
+	var sinkVars map[string]bool
+	if sinks != nil {
+		sinkVars = sinks.Vars()
+	}
 	for _, kv := range os.Environ() {
 		k, _, _ := strings.Cut(kv, "=")
-		if k != app.JournalEnv && k != app.FallbackEnv && k != "PORT" {
+		if k != app.JournalEnv && k != app.FallbackEnv && k != "PORT" && !sinkVars[k] {
 			env = append(env, kv)
 		}
+	}
+	if sinks != nil {
+		env = append(env, sinks.Env()...)
 	}
 	cmd.Env = append(env, "PORT="+p, app.FallbackEnv+"="+log)
 	stdout, err := os.Create(filepath.Join(dir, "stdout"))
 	if err != nil {
+		closeSinks()
 		os.RemoveAll(dir)
 		return nil, err
 	}
 	defer stdout.Close()
 	stderr, err := os.Create(filepath.Join(dir, "stderr"))
 	if err != nil {
+		closeSinks()
 		os.RemoveAll(dir)
 		return nil, err
 	}
@@ -304,10 +336,11 @@ func start(command []string, l launch, repo string, port int) (*running, error) 
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	ownGroup(cmd)
 	if err := cmd.Start(); err != nil {
+		closeSinks()
 		os.RemoveAll(dir)
 		return nil, fmt.Errorf("starting `%s`: %w", strings.Join(command, " "), err)
 	}
-	r := &running{cmd: cmd, dir: dir, log: log, done: make(chan struct{})}
+	r := &running{cmd: cmd, dir: dir, log: log, done: make(chan struct{}), sinks: sinks, cwd: cwd, repo: repo}
 	go func() { cmd.Wait(); close(r.done) }()
 	deadline := time.Now().Add(l.ready)
 	fail := func(why string) error {
@@ -356,6 +389,8 @@ func start(command []string, l launch, repo string, port int) (*running, error) 
 			return nil, err
 		}
 	}
+	// What the server sent while starting (and the ready probe) belongs to no case.
+	r.takeEffects()
 	return r, nil
 }
 
@@ -404,7 +439,19 @@ func (r *running) stop() {
 	}
 	signalGroup(pid, true)
 	<-r.done
+	if r.sinks != nil {
+		r.sinks.Close()
+	}
 	os.RemoveAll(r.dir)
+}
+
+// takeEffects is what reached the sinks since the last call, with the --db-dump; nil without
+// sinks.
+func (r *running) takeEffects() []byte {
+	if r.sinks == nil {
+		return nil
+	}
+	return r.sinks.Take(r.cwd, r.repo)
 }
 
 // startEphemeral starts on a free port, again when another process takes it meanwhile.
@@ -428,6 +475,7 @@ type answer struct {
 	resp     *resp
 	err      error
 	fellBack *bool
+	effects  []byte
 }
 
 // runAll starts the server once and sends every request in order.
@@ -455,7 +503,7 @@ func runAll(command []string, l launch, repo string, fixedPort *int, reqs []*Req
 			v := after > max(before, 0)
 			fell = &v
 		}
-		out = append(out, answer{res, err, fell})
+		out = append(out, answer{res, err, fell, r.takeEffects()})
 	}
 	return out, nil
 }

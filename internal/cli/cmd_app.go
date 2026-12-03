@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	fx "github.com/boracomet/go-anything/internal/effects"
 	"io"
 	"strings"
 
@@ -114,7 +115,9 @@ wildcard (or ` + "`...`" + ` for a different number of lines); --normalize names
 				opts.Tolerance = &tolerance
 			}
 			opts.FloatFiles = floatFiles
-			opts.Effects = len(effects) > 0 || len(effectEnv) > 0 || len(effectResponse) > 0 || dbReset != "" || dbDump != ""
+			if opts.Effects, err = fx.FromArgs(effects, effectEnv, effectResponse, repo, dbReset, dbDump); err != nil {
+				return err
+			}
 			if sandbox {
 				return errors.New("`app record --sandbox` is not built yet: run the original without it")
 			}
@@ -207,18 +210,16 @@ wildcard (or ` + "`...`" + ` for a different number of lines); --normalize names
 	f.Float64Var(&tolerance, "float-tolerance", 0, "numbers in the output match when they differ by at most this times the larger magnitude, e.g. 1e-9; saved with the cases; 0 removes it")
 	f.BoolVar(&allowLarge, "allow-large-tolerance", false, "allow a --float-tolerance above 1e-6, which forgives differences that are not rounding")
 	f.StringArrayVar(&floatFiles, "float-file", nil, "a written file of raw floats, compared value by value within --float-tolerance: PATH=f32le or PATH=f64le; repeatable; saved with the cases")
-	f.StringArrayVar(&effects, "effects", nil, "record what leaves the process too: http, smtp, smtp-raw (not built yet)")
-	f.StringArrayVar(&effectEnv, "effect-env", nil, "point one of the app's own settings at a sink: VAR=http-url, ... (not built yet)")
-	f.StringArrayVar(&effectResponse, "effect-response", nil, "canned response for the HTTP effect sink (not built yet)")
-	f.StringVar(&dbReset, "db-reset", "", "a shell command that resets the database before each case (not built yet)")
-	f.StringVar(&dbDump, "db-dump", "", "a shell command that prints the database's state after each case (not built yet)")
+	f.StringArrayVar(&effects, "effects", nil, "record what leaves the process too, per case: http (a local HTTP sink set as the proxy), smtp (a local mail server at SMTP_HOST/SMTP_PORT), smtp-raw (mail as raw DATA); comma-separated or repeated; saved with the cases")
+	f.StringArrayVar(&effectEnv, "effect-env", nil, "point one of the app's own settings at a sink: VAR=http-url, VAR=smtp-host, VAR=smtp-port or VAR=smtp-url; repeatable")
+	f.StringArrayVar(&effectResponse, "effect-response", nil, "make the HTTP sink answer matching requests: 'METHOD /path=STATUS [BODY|@FILE]', `*` a wildcard; repeatable, replaces the saved rules")
+	f.StringVar(&dbReset, "db-reset", "", "a shell command that puts the database in a known state before each case (each server start), run where the case runs")
+	f.StringVar(&dbDump, "db-dump", "", "a shell command that prints the database's state after each case (each request, for servers), recorded with the effects, e.g. \"sqlite3 app.db .dump\"")
 	f.BoolVar(&sandbox, "sandbox", false, "run the original with no network and the repository read-only (not built yet for app record)")
 	f.BoolVar(&asJSON, "json", false, "print the machine-readable outcome as JSON")
-	// Side effects and the sandbox are a later step of M4: the options parse, so the message
-	// says so, but they are not offered.
-	for _, name := range []string{"effects", "effect-env", "effect-response", "db-reset", "db-dump", "sandbox"} {
-		f.MarkHidden(name)
-	}
+	// The sandbox is a later step of M4: the option parses, so the message says so, but it is
+	// not offered.
+	f.MarkHidden("sandbox")
 	cmd.MarkFlagsMutuallyExclusive("http", "no-http")
 	cmd.MarkFlagsMutuallyExclusive("traps", "no-traps")
 	cmd.MarkFlagsMutuallyExclusive("fresh", "no-fresh")

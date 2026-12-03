@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/boracomet/go-anything/internal/effects"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -46,8 +47,8 @@ const (
 	// FreshDir is the snapshot of the `--fresh` paths, inside the cases folder.
 	FreshDir   = "files"
 	removedExt = "removed"
-	// EffectsExt is the file a case's side effects are stored in (`--effects`, not built yet).
-	EffectsExt     = "effects"
+	// EffectsExt is the file a case's side effects are stored in (`--effects`).
+	EffectsExt     = effects.Ext
 	maxInputFile   = 1 << 20
 	defaultTimeout = 30
 )
@@ -76,8 +77,8 @@ type Config struct {
 	Unordered map[string][]string `json:"unordered,omitempty"`
 	// AcrossLines names, per case, the outputs in which a saved normalizer matched a line break.
 	AcrossLines map[string][]string `json:"across_lines,omitempty"`
-	// Effects are the side-effect sinks (`--effects`); kept as written, not built yet.
-	Effects json.RawMessage `json:"effects,omitempty"`
+	// Effects are the side-effect sinks and database commands (`--effects`, `--db-dump`, ...).
+	Effects *effects.Config `json:"effects,omitempty"`
 	// Fresh are repository paths copied (from the snapshot in `files/`) into the working
 	// directory before every case; a path ending in `/` gives its contents.
 	Fresh []string `json:"fresh,omitempty"`

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/boracomet/go-anything/internal/effects"
 	"os"
 	"path/filepath"
 	"slices"
@@ -30,6 +31,8 @@ type spec struct {
 	body     []byte
 	hasBody  bool
 	binary   bool
+	// effects is the recorded `<case>.effects`; nil when the case has none.
+	effects []byte
 }
 
 func stringsOf(v any) map[string]string {
@@ -116,6 +119,9 @@ func loadSpec(dir, path string) (*spec, error) {
 		}
 	}
 	s.binary, _ = response["binary"].(bool)
+	if fx, err := os.ReadFile(filepath.Join(dir, name+"."+effects.Ext)); err == nil {
+		s.effects = fx
+	}
 	if body, err := os.ReadFile(filepath.Join(dir, name+".body")); err == nil {
 		s.body, s.hasBody = body, true
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -189,7 +195,7 @@ func (server) Replay(ctx context.Context, r app.ServerReplay) (*app.ReplayOutcom
 			return nil, fmt.Errorf("no %s: record again to snapshot the fresh files", files)
 		}
 	}
-	l := launch{args: hc.Args, files: files, ready: hc.ready()}
+	l := launch{args: hc.Args, files: files, ready: hc.ready(), effects: r.Config.Effects}
 	if hc.PaceMS != nil {
 		l.pace = time.Duration(*hc.PaceMS) * time.Millisecond
 	}
@@ -223,6 +229,7 @@ func (server) Replay(ctx context.Context, r app.ServerReplay) (*app.ReplayOutcom
 		} else {
 			problems = compareResponse(n, r.Config, s, a.resp)
 		}
+		problems = append(problems, compareEffects(n, s, a.effects)...)
 		if len(problems) == 0 {
 			out.Passed++
 		} else {
@@ -286,6 +293,22 @@ func compareResponse(n *app.Normalizers, config *app.Config, s *spec, got *resp)
 	if s.hasBody {
 		if detail := app.Compare(n, s.body, got.body, s.binary, unordered); detail != "" {
 			problems = append(problems, app.NewProblem("body", detail, app.Locate(n, s.body, got.body, s.binary, unordered)))
+		}
+	}
+	return problems
+}
+
+// compareEffects lists how what reached the sinks (and the --db-dump) after a request differs
+// from the recording.
+func compareEffects(n *app.Normalizers, s *spec, got []byte) []app.Problem {
+	var problems []app.Problem
+	if failure := effects.DumpFailure(got); failure != "" {
+		problems = append(problems, app.NewProblem(effects.Ext, failure+": the database state was not compared\n", mismatch.At{Kind: "db dump failed"}))
+	}
+	if s.effects != nil {
+		unordered := n.IsUnordered(s.name, effects.Ext)
+		if detail := app.Compare(n, s.effects, got, false, unordered); detail != "" {
+			problems = append(problems, app.NewProblem(effects.Ext, detail, app.Locate(n, s.effects, got, false, unordered)))
 		}
 	}
 	return problems
