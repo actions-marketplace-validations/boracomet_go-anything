@@ -13,6 +13,7 @@ require (
 )
 
 require (
+	github.com/alex-pinkus/tree-sitter-swift v0.0.0-20261004031734-82bb3a533e08 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/mattn/go-pointer v0.0.1 // indirect
 	github.com/spf13/pflag v1.0.9 // indirect
