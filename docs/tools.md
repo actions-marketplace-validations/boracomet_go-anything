@@ -104,7 +104,7 @@ Tool `profile` · CLI `go-anything profile`
 
 Run a real workload (a command: a node or python3 script) under the language's profiler and rank the repository's hot functions by inclusive time, with their callers, call counts and advice: what to port together, which loops to batch, what is already compiled, and the time spent waiting on child processes, which porting does not shorten. Profile before porting: leaf functions called one at a time are slower in Go once each call crosses the bridge.
 
-Read-only, runs the original's code or commands.
+Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -118,7 +118,7 @@ Tool `go` · CLI `go-anything go`
 
 The hot-path loop in one call: profile the workload, pick the top portable function (the outermost loop), bridge it into `<root>/go/<function>-go`, record generated cases plus the calls the workload makes, write TASK.md, hand the port to `agent` (claude, codex, or a command reading the prompt on stdin), then build, diff and gate, and switch the unit on with `enable` only when every case matches, gate passes and `bench` shows it is not slower as its callers call it. Without `agent` it stops at `waiting_for_port`: port port/port.go as TASK.md says and call go again; finished steps are kept. Returns the stage (waiting_for_port, thin, mismatch, gate_failed, slower, on, passed), where `thin` means too few recorded cases to trust a port against and cases accepted through known-diffs.jsonl stop it at mismatch, the speedup, the pick, the steps and what to do next. TASK.md includes the repository's port rules (`rules`).
 
-Runs the original's code or commands.
+May overwrite files, runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |

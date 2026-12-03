@@ -1,6 +1,6 @@
 ---
 name: go-anything
-description: Port or migrate Python and TypeScript/JavaScript code to Go with the go-anything CLI or MCP tools, one unit at a time, from a single function or class up to a whole library - analyze, bridge one unit, record the original's behavior, write the Go port, build, diff, bench, fuzz, shadow, enable and gate it. Use when asked to rewrite, port or migrate Python or TypeScript/JavaScript code to Go, to plan such a migration, to check that a Go port behaves the same as the original, or to switch a ported unit on for the original's callers.
+description: Port or migrate TypeScript/JavaScript, Python, C, Ruby, PHP, Swift or Rust code to Go with the go-anything CLI or MCP tools, one unit at a time, from a single function or class up to a whole library - analyze, bridge one unit, record the original's behavior, write the Go port, build, diff, bench, fuzz, shadow, enable and gate it. Use when asked to rewrite, port or migrate such code to Go, to plan such a migration, to check that a Go port behaves the same as the original, or to switch a ported unit on for the original's callers.
 ---
 
 # Migration to Go with go-anything
@@ -9,9 +9,9 @@ go-anything gives you ground truth; you write the Go. Port one unit at a time, a
 port done only when `gate` passes. A recording of the original's behavior is the proof, not your
 tests.
 
-Whole apps (the `app` commands and `obligations`) and the other source languages arrive
-in later milestones. This skill covers the unit loop for Python and
-TypeScript/JavaScript functions and classes, and the commands that surround it.
+This skill covers the unit loop, with Python and TypeScript/JavaScript in its examples (each other
+source language has its file under `languages/`), the commands that surround it, and whole apps
+(the `app` commands and `obligations`, at the end).
 
 **A new app in Go** (nothing to port: the user wants a new command-line tool): read
 [new-app.md](new-app.md) and follow it. The user's approved cases stand in for the original:
@@ -70,6 +70,9 @@ When the user wants a program faster rather than a whole migration, start from a
 go-anything profile <repo> -- python3 app.py          # hot functions, their callers, loops to batch
 go-anything go <repo> --agent claude -- python3 app.py
 ```
+
+`profile` runs a real workload under the language's own profiler, for Python, TypeScript/JavaScript
+and Ruby; it refuses C, Rust, PHP and Swift workloads before running them.
 
 `go` profiles the workload, bridges the outermost portable hot function into
 `<repo>/go/<function>-go`, records it with the calls the workload makes, writes `TASK.md`, hands the
@@ -275,7 +278,14 @@ whether to ship. A small function called once per item is slower through the bri
 crosses as JSON, and on `demo/py-textkit` the port was about 15 times slower than the original per
 call. Follow the verdict: port a bigger unit (the function together with its callers), keep the
 slower functions in the source language, and do not ship a port that makes callers slower without
-saying so. Batches and the binary wire, which are the remedy, are not built yet.
+saying so. A batch is the remedy for a function called once per item:
+
+- `go-anything bridge <repo> <unit> --batch function:param` (or `go-anything refresh <module> --batch
+  function:param`) gives the wrapper a `<Function>Batch` class: the items stay in Go, `run` maps them
+  on all cores and `rank` orders them; `gate`'s `batch` check requires it to answer what one call per
+  item answers.
+- Items and other arguments: `param` names the argument that takes the items; the others are passed
+  once per `run`. `--batch` is not available for C units yet.
 
 `fuzz` runs fresh inputs from a new seed through both sides and reports where they differ: what the
 recorded cases did not cover. It prints the seed, so a failure can be replayed with `--seed`;
@@ -295,7 +305,9 @@ go-anything disable <module>               # take it out again
 `shadow` writes a module with the original's names (Python: `shadow/<name>_shadow.py`, TS/JS:
 `shadow/<name>.shadow.ts`). Import it where the app imported the original. With
 `GO_ANYTHING_MODE=shadow` (the default) every call returns the original's result and the Go result
-is compared and mismatches are reported; `new` runs Go only, `old` the original only.
+is compared and mismatches are reported; `new` runs Go only, `old` the original only. There is no
+shadow module for PHP, Swift or Rust: skip `shadow` for them and, once `diff` passes, load the
+wrapper `bridge` wrote in place of the original.
 
 `enable` switches a unit on in place instead: one marked block in each original source file loads
 the built module and rebinds the ported functions, so no import changes. It builds and diffs first
@@ -418,3 +430,23 @@ rather than a port of one function.
   or attesting an obligation is the user's decision, never yours.
 - Side effects (outbound HTTP, mail, a database) are not recorded yet: an app whose answers depend
   on them is not checked by these cases.
+
+### Rules for a whole app
+
+1. Never declare the port finished, propose the switch-over or write a final report while
+   `go-anything obligations <repo> --check` lists a blocker or fails. The report gives the exact
+   count of blockers and the list of what a decision closed instead of a case: the items waived,
+   the families attested and the obligations bound by hand (the `obligations_check` tool returns
+   them as `waived`, `attested` and `closed_by_binding`).
+2. Never run `go-anything obligations waive` or `obligations attest` on your own initiative, and
+   never write a binding on your own either: waiving an obligation, attesting a family and binding
+   cases to an obligation are the user's decisions, and the reason is theirs. Present each item to
+   the user; the user decides item by item.
+3. Never delete or hand-edit `go/obligations-decisions.toml`, `go/obligations-fallbacks.jsonl` or the
+   ADRs that `waive` and `attest` wrote in `go/DECISIONS.md`. A binding is one `[[bind]]` table in
+   `go/obligations-bindings.toml` with three keys, all required: `obligation` (an id from the
+   ledger, bound once), `cases` (case references: `cli:<name>`, `http:<name>` or
+   `unit:<module>:<line>`, of cases that exist and are not skipped) and `reason` (why the cases
+   exercise the obligation). It is the user's call, written only on their yes and never to a case
+   that fails or does not reach the obligation.
+4. Never change a recorded case to make a port match; changing one needs the user's approval.

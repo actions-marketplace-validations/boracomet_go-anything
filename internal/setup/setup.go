@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/core"
@@ -128,6 +129,8 @@ type Options struct {
 	DryRun  bool
 	// Backup saves `<file>.go-anything.bak` before an existing file is changed.
 	Backup bool
+	// Version is this binary's version: a copy run by npx is set up to start `go-anything@<Version>`.
+	Version string
 }
 
 // Change is one change: which agent, which file, and what happened.
@@ -150,15 +153,30 @@ type Report struct {
 	DryRun  bool     `json:"dry_run"`
 }
 
-// Launcher is the command and arguments an agent runs to start the server. A copy run through
-// npx will need its own form when the npm wrapper exists (milestone M6).
+// Launcher is the command and arguments an agent runs to start the server.
 type Launcher struct {
 	Command string
 	Args    []string
 }
 
-// LauncherFor is how an agent starts the server of the executable at exe.
-func LauncherFor(exe string) Launcher { return Launcher{Command: exe, Args: []string{"mcp"}} }
+// NPXPackage is the npm package and version `npx` starts: `go-anything@<version>`.
+func NPXPackage(version string) string { return Name + "@" + version }
+
+// LauncherFor is how an agent starts the server of the executable at exe. A copy that npx runs
+// lives in npm's `_npx` cache, which npm may clear, so the agents start it through npx with the
+// version of this binary instead of by its path (rust-anything's `launcher`, setup.rs).
+func LauncherFor(exe, version string) Launcher {
+	for _, part := range strings.FieldsFunc(exe, func(r rune) bool { return r == '/' || r == '\\' }) {
+		if part == "_npx" {
+			args := []string{"-y", NPXPackage(version), "mcp"}
+			if runtime.GOOS == "windows" {
+				return Launcher{Command: "cmd", Args: append([]string{"/c", "npx"}, args...)}
+			}
+			return Launcher{Command: "npx", Args: args}
+		}
+	}
+	return Launcher{Command: exe, Args: []string{"mcp"}}
+}
 
 // Home is the home directory: HOME, or USERPROFILE on Windows.
 func Home() (string, error) {
@@ -194,7 +212,7 @@ func Setup(opts Options) (*Report, error) {
 		return nil, fmt.Errorf("no coding agent found (looked for ~/.claude, ~/.codex, ~/.cursor, ~/.gemini, ~/.config/opencode and their commands); " +
 			"name one with --agent claude|codex|cursor|gemini|opencode")
 	}
-	run := LauncherFor(opts.Command)
+	run := LauncherFor(opts.Command, opts.Version)
 	var changes []Change
 	for _, a := range agents {
 		config := a.ConfigFile(opts.Home)

@@ -487,7 +487,7 @@ func TestPromptsAndSkillResources(t *testing.T) {
 		req(9, "resources/read", `{"uri":"skill://go-anything/languages/python.md"}`),
 		req(10, "resources/read", `{"uri":"skill://go-anything/nope.md"}`))
 	prompts := resultOf(t, got["1"])["prompts"].([]any)
-	if len(prompts) != 1 || prompts[0].(map[string]any)["name"] != "port_unit" {
+	if len(prompts) != 2 || prompts[0].(map[string]any)["name"] != "port_unit" || prompts[1].(map[string]any)["name"] != "port_whole_app" {
 		t.Fatalf("%v", prompts)
 	}
 	text := resultOf(t, got["2"])["messages"].([]any)[0].(map[string]any)["content"].(map[string]any)["text"].(string)
@@ -496,7 +496,7 @@ func TestPromptsAndSkillResources(t *testing.T) {
 		t.Fatalf("%s", text)
 	}
 	if got["3"]["error"].(map[string]any)["code"].(float64) != -32602 ||
-		got["4"]["error"].(map[string]any)["message"] != "unknown prompt `port_unti`: the prompts are `port_unit`" ||
+		got["4"]["error"].(map[string]any)["message"] != "unknown prompt `port_unti`: the prompts are `port_unit` and `port_whole_app`" ||
 		got["5"]["error"].(map[string]any)["code"].(float64) != -32602 {
 		t.Fatalf("%v %v %v", got["3"], got["4"], got["5"])
 	}
