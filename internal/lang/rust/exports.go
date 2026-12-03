@@ -172,7 +172,7 @@ func readCargo(dir, text string) *Crate {
 	return c
 }
 
-// ModulePath is the path code outside the crate calls a file's functions by: `` for the
+// ModulePath is the path code outside the crate calls a file's functions by: “ for the
 // library's root file, `a::b` for `src/a/b.rs` (or `src/a/b/mod.rs`). It fails when the crate
 // has no library, the file is not the library's, or a module on the way is not `pub`.
 func (c *Crate) ModulePath(file string) (string, error) {
