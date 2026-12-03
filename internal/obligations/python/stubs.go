@@ -11,9 +11,6 @@ type (
 	libsState     struct{}
 	clickState    struct{}
 	typerState    struct{}
-	routeAlias    struct{}
-	mountsState   struct{}
-	configState   struct{}
 	settingsClass struct{}
 	scopes        struct{}
 )
