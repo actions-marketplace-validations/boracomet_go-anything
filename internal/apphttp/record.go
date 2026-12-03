@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/boracomet/go-anything/internal/effects"
 	"os"
 	"path/filepath"
 	"sort"
@@ -195,7 +196,7 @@ func (server) Record(ctx context.Context, sr app.ServerRecord) (*app.RecordOutco
 		reqs[i] = p.req
 	}
 	timeout := time.Duration(config.TimeoutSecs) * time.Second
-	l := launch{args: hc.Args, files: snapshot.Path(), ready: hc.ready()}
+	l := launch{args: hc.Args, files: snapshot.Path(), ready: hc.ready(), effects: config.Effects}
 	if hc.PaceMS != nil {
 		l.pace = time.Duration(*hc.PaceMS) * time.Millisecond
 	}
@@ -226,6 +227,8 @@ func (server) Record(ctx context.Context, sr app.ServerRecord) (*app.RecordOutco
 		headers     map[string]string
 		headerNoisy bool
 		optional    []string
+		effects     []byte // nil without --effects or --db-dump
+		fxNoise     app.NoiseKind
 	}
 	var done []settled
 	var literal, leaked []string
@@ -234,6 +237,19 @@ func (server) Record(ctx context.Context, sr app.ServerRecord) (*app.RecordOutco
 		if a.err != nil || b.err != nil {
 			out.TimedOut = append(out.TimedOut, p.name)
 			continue
+		}
+		for _, fx := range [][]byte{a.effects, b.effects} {
+			if failure := effects.DumpFailure(fx); failure != "" {
+				return nil, fmt.Errorf("case %s: --db-dump failed while recording (%s): fix the command, since a failed dump would be recorded as the database state to match", p.name, effects.DumpFailureReason(failure))
+			}
+		}
+		var fx []byte
+		var fxNoise app.NoiseKind
+		if a.effects != nil && b.effects != nil {
+			fx, fxNoise, _ = app.SettleText(n, a.effects, b.effects)
+			if fxNoise != "" && fxNoise != app.NoiseOrder && (app.HasWildcardText(string(a.effects)) || app.HasWildcardText(string(b.effects))) {
+				literal = append(literal, p.name+" ("+effects.Ext+")")
+			}
 		}
 		body, bodyNoise, binary := app.SettleText(n, a.resp.body, b.resp.body)
 		headers, headerNoisy, optional := settleHeaders(n, a.resp.headers, b.resp.headers)
@@ -252,7 +268,7 @@ func (server) Record(ctx context.Context, sr app.ServerRecord) (*app.RecordOutco
 				break
 			}
 		}
-		texts := [][]byte{body, []byte(p.req.Path)}
+		texts := [][]byte{body, []byte(p.req.Path), fx}
 		if rb, _, err := p.req.bodyBytes(); err == nil {
 			texts = append(texts, rb)
 		}
@@ -266,7 +282,7 @@ func (server) Record(ctx context.Context, sr app.ServerRecord) (*app.RecordOutco
 			leaked = append(leaked, fmt.Sprintf("%s ($%s)", p.name, v))
 		}
 		done = append(done, settled{p.name, p.req, a.resp.status, a.resp.status != b.resp.status || (binary && bodyNoise != ""),
-			body, bodyNoise, binary, headers, headerNoisy, optional})
+			body, bodyNoise, binary, headers, headerNoisy, optional, fx, fxNoise})
 	}
 	if len(literal) > 0 {
 		return nil, fmt.Errorf("the original prints `[..]` or a `...` line itself in %s, and its two runs also differ there: the recording would read that text as a wildcard. Make the runs agree (`--normalize name=regex` for the part that changes) and record again", strings.Join(literal, ", "))
@@ -281,10 +297,16 @@ func (server) Record(ctx context.Context, sr app.ServerRecord) (*app.RecordOutco
 		if err := writeCase(dir, s.name, s.req, s.status, s.headers, s.optional, s.body, s.binary); err != nil {
 			return nil, err
 		}
-		os.Remove(filepath.Join(dir, s.name+"."+app.EffectsExt))
+		fxFile := filepath.Join(dir, s.name+"."+app.EffectsExt)
+		os.Remove(fxFile)
+		if s.effects != nil {
+			if err := os.WriteFile(fxFile, s.effects, 0o644); err != nil {
+				return nil, err
+			}
+		}
 		out.Cases++
 		out.Recorded = append(out.Recorded, s.name)
-		if s.bodyNoise != "" || s.headerNoisy {
+		if s.bodyNoise != "" || s.headerNoisy || s.fxNoise != "" {
 			out.Noisy = append(out.Noisy, s.name)
 		}
 		if s.bodyNoise != "" {
@@ -292,6 +314,9 @@ func (server) Record(ctx context.Context, sr app.ServerRecord) (*app.RecordOutco
 		}
 		if s.headerNoisy {
 			out.Noise = append(out.Noise, app.Noise{Case: s.name, Field: "headers", Kind: app.NoiseValues})
+		}
+		if s.fxNoise != "" {
+			out.Noise = append(out.Noise, app.Noise{Case: s.name, Field: effects.Ext, Kind: s.fxNoise})
 		}
 		if s.unstable {
 			out.Unstable = append(out.Unstable, s.name)
