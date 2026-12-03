@@ -34,6 +34,7 @@ func TestTheFixturesPublicFunctionsCrossWithTheirTypes(t *testing.T) {
 		"checked_sum": "(a: int, b: int) -> int",
 		"mean":        "(xs: number[]) -> number",
 		"parse_level": "(s: string) -> int",
+		"divide":      "(a: int, b: int) -> int",
 	} {
 		if got[name] != want {
 			t.Errorf("%s: %q, want %q", name, got[name], want)

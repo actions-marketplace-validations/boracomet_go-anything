@@ -17,16 +17,18 @@ func init() { Languages.Register(core.LangRust, rustLanguage{}) }
 type rustLanguage struct{}
 
 // RaiseKind is the macro call a `panic!` is; IsRaise reads Rust's other error paths, which no
-// single node kind names.
+// single node kind names, inside the `function_item`s FunctionKinds names.
 func (rustLanguage) RaiseKind() string { return "macro_invocation" }
 
 // rustPanics are the macros that panic.
 var rustPanics = map[string]bool{"panic": true, "unreachable": true, "todo": true, "unimplemented": true,
 	"assert": true, "assert_eq": true, "assert_ne": true}
 
+// FunctionKinds: a Rust function is a `function_item`.
+func (rustLanguage) FunctionKinds() []string { return []string{"function_item"} }
+
 // IsRaise: an `Err(...)` (returned or not), a `?` that passes an error on, a macro that panics,
-// and `.unwrap()` or `.expect(...)`. gate's function finder does not read Rust's
-// `function_item` yet, so no Rust function is asked about until it does.
+// and `.unwrap()` or `.expect(...)`.
 func (rustLanguage) IsRaise(n *sitter.Node, src []byte) bool {
 	switch n.Kind() {
 	case "try_expression":

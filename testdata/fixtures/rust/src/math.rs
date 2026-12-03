@@ -22,6 +22,14 @@ pub fn parse_level(s: &str) -> Result<u8, String> {
     Ok(level)
 }
 
+/// a / b, rounded toward zero: panics on a zero divisor, and on i64::MIN / -1 (overflow).
+pub fn divide(a: i64, b: i64) -> i64 {
+    if b == 0 {
+        panic!("division by zero");
+    }
+    a / b
+}
+
 /// Kept in Rust: generic.
 pub fn largest<T: PartialOrd + Copy>(xs: &[T]) -> Option<T> {
     xs.iter().copied().fold(None, |m, x| match m {

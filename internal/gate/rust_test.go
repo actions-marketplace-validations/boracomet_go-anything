@@ -1,8 +1,10 @@
 package gate
 
 import (
+	"path/filepath"
 	"testing"
 
+	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/syntax"
 )
 
@@ -36,5 +38,36 @@ func TestRustRaiseSites(t *testing.T) {
 	}
 	if (rustLanguage{}).CodeLines("// c\n/// doc\nfn f() {}\n\n") != 1 {
 		t.Error("code lines")
+	}
+}
+
+// The fixture's raise sites, as gate's `error cases` reads them: the Err returns of mean and
+// parse_level, the `?` of parse_level and the panic! of divide; checked_sum's overflow is not a
+// raise site in the source.
+func TestTheRustFixturesRaiseSites(t *testing.T) {
+	mod := t.TempDir()
+	fixture, err := filepath.Abs("../../testdata/fixtures/rust")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel, err := filepath.Rel(mod, fixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var exports []core.Export
+	for name, line := range map[string]int{"checked_sum": 4, "mean": 9, "parse_level": 17, "divide": 26} {
+		exports = append(exports, core.Export{Name: name, File: "src/math.rs", Line: line})
+	}
+	m := &core.Manifest{Root: rel, Unit: "src/math.rs", Language: core.LangRust, Exports: exports}
+	sites, err := SourceOriginal{}.RaiseSites(m, mod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	by := map[string]int{}
+	for _, s := range sites {
+		by[s.Export]++
+	}
+	if by["checked_sum"] != 0 || by["mean"] != 1 || by["parse_level"] != 2 || by["divide"] != 1 {
+		t.Errorf("raise sites by export %v: %+v", by, sites)
 	}
 }

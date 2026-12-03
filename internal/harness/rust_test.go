@@ -70,7 +70,7 @@ func TestRustEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Language != core.LangRust || len(m.Exports) != 3 || len(m.Kept) != 1 {
+	if m.Language != core.LangRust || len(m.Exports) != 4 || len(m.Kept) != 1 {
 		t.Fatalf("manifest: %+v", m)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "rust", "src", "lib.rs")); err != nil {
@@ -80,7 +80,7 @@ func TestRustEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rec.Cases < 3*40 || rec.Errors == 0 {
+	if rec.Cases < 4*40 || rec.Errors == 0 {
 		t.Fatalf("recorded %+v", rec)
 	}
 	cases := readFile(t, filepath.Join(dir, core.CasesFile))
