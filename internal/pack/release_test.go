@@ -14,7 +14,7 @@ const releaseYML = "../../.github/workflows/release.yml"
 func rubyYAML(t *testing.T, script string, args ...string) string {
 	t.Helper()
 	need(t, "ruby")
-	return run(t, "", nil, "ruby", append([]string{"-ryaml", "-e", script}, args...)...)
+	return run(t, "", nil, "ruby", append([]string{"-ryaml", "-rjson", "-e", script}, args...)...)
 }
 
 // The release workflow runs on tags only, builds each platform on a runner of its own, publishes to
@@ -22,15 +22,16 @@ func rubyYAML(t *testing.T, script string, args ...string) string {
 func TestReleaseWorkflowShape(t *testing.T) {
 	got := rubyYAML(t, `doc = YAML.safe_load(File.read(ARGV[0]), aliases: false)
 on = doc['on'] || doc[true]
-puts on.keys.inspect, on['push'].keys.inspect, on['push']['tags'].inspect
-puts doc['permissions'].inspect
-puts doc['jobs'].keys.inspect
+puts on.keys.to_json, on['push'].keys.to_json, on['push']['tags'].to_json
+puts doc['permissions'].to_json
+puts doc['jobs'].keys.to_json
 puts doc['jobs']['build']['strategy']['matrix']['include'].map { |m| m['key'] + '=' + m['os'] }.join(' ')
-puts doc['jobs'].select { |_, j| j['permissions'] }.map { |k, j| k + ':' + j['permissions'].inspect }.join(' ')`, releaseYML)
+puts doc['jobs'].select { |_, j| j['permissions'] }.map { |k, j| k + ':' + j['permissions'].to_json }.join(' ')`, releaseYML)
 	want := []string{
-		`["push"]`, `["tags"]`, `["v*"]`, `{"contents" => "read"}`, `["check", "build", "github"]`,
+		// JSON, not Ruby's inspect, which writes a hash differently from one Ruby version to the next.
+		`["push"]`, `["tags"]`, `["v*"]`, `{"contents":"read"}`, `["check","build","github"]`,
 		"linux-x64=ubuntu-22.04 linux-arm64=ubuntu-22.04-arm darwin-arm64=macos-latest darwin-x64=macos-15-intel win32-x64=windows-latest",
-		`github:{"contents" => "write"}`,
+		`github:{"contents":"write"}`,
 	}
 	if strings.Join(strings.Split(got, "\n"), "|") != strings.Join(want, "|") {
 		t.Errorf("release.yml:\n%s\nwant\n%s", got, strings.Join(want, "\n"))

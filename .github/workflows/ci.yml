@@ -45,7 +45,9 @@ jobs:
         run: go vet ./...
 
       - name: go test
-        run: go test ./...
+        # The suite records and replays real servers and toolchains; on a hosted runner one package
+        # can take longer than go test's default of ten minutes.
+        run: go test -timeout 30m ./...
 
   demos:
     # The two ports under demo/ taken through build, diff, gate and their unchanged callers.
