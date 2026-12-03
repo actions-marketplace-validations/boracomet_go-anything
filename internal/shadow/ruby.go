@@ -19,7 +19,9 @@ func init() { Shadowers.Register(core.LangRuby, rubyShadower{}) }
 // and reports a difference (rust-anything's `codegen_ruby::shadow`).
 type rubyShadower struct{}
 
-func (rubyShadower) File(stem string) string { return strings.ReplaceAll(stem, "-", "_") + "_shadow.rb" }
+func (rubyShadower) File(stem string) string {
+	return strings.ReplaceAll(stem, "-", "_") + "_shadow.rb"
+}
 
 func (rubyShadower) Code(dir, root string, m *core.Manifest, shadowDir string) (string, error) {
 	recv, err := codegen.RubyReceivers(m, root)
