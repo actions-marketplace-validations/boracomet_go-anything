@@ -95,7 +95,8 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 	}
 	// Two runs on one module do not overlap: `--keep` reads the recording and writes it back, so
 	// a second run in between would lose the first one's cases.
-	unlock, err := takeRecordingLock(ctx, moduleDir)
+	// The context carries the lock, so what the run calls (the harness) does not wait for it.
+	ctx, unlock, err := recording.LockRecording(ctx, moduleDir)
 	if err != nil {
 		return nil, err
 	}

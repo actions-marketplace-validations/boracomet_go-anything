@@ -76,7 +76,7 @@ func TestParityLoopAPortLocalTypeOfAParameterRefreshesAndBuilds(t *testing.T) {
 	}
 	writePort(t, dir, "package port\n\nimport \"textkit_go/goany\"\n\n// Settings is the port's own name for the limits.\ntype Settings = goany.Value\n\nfunc Clipped(text string, limits *Settings) (string, error) {\n\t_ = limits\n\treturn text, nil\n}\n")
 	if _, err := bridge.Refresh(dir); err != nil {
-		t.Skipf("PENDING (bridge): refresh refuses a parameter whose type is a port-local alias of goany.Value (`type Settings = goany.Value`, `limits *Settings`): %v; the reference's refresh binds `Option<Settings>` with `pub type Settings = serde_json::Value` and the crate compiles; rust-anything tests/loop.rs:1048", err)
+		t.Fatalf("refresh of a port-local alias of goany.Value: %v", err)
 	}
 	mustBuild(t, dir)
 }

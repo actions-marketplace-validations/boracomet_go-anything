@@ -156,6 +156,8 @@ func TestBenchTimesBothSidesAndMarksFunctionsThatDoNotMatch(t *testing.T) {
 	if _, err := bridge.Refresh(dir); err != nil {
 		t.Fatal(err)
 	}
+	// Refresh writes the generated files again: the library is built from them.
+	mustBuild(t, dir)
 	b, err := core.TheBencher()
 	if err != nil {
 		t.Fatal(err)

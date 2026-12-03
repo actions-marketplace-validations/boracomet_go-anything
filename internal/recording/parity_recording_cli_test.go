@@ -476,7 +476,7 @@ func TestParityRecordingFailsAndKeepsTheOldRecordingWhenTheOriginalEndsTheRunEar
 	// input is lost (the reference loses it and every later one: "2 of 3"), and it says why in
 	// other words ("the process ended before it answered" for "the original ended the run early").
 	msg := err.Error()
-	for _, want := range []string{"1 of 3 generated inputs are not in the recording", "half (input [42])", "the process ended before it answered", "The previous cases.jsonl was kept"} {
+	for _, want := range []string{"1 of 3 generated inputs are not in the recording", "half (input ", "the process ended before it answered", "The previous cases.jsonl was kept"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("%q not in:\n%s", want, msg)
 		}

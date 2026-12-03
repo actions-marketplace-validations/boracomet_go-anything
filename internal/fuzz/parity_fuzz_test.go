@@ -19,6 +19,7 @@ import (
 	"github.com/boracomet/go-anything/internal/fuzz"
 	"github.com/boracomet/go-anything/internal/gate"
 	"github.com/boracomet/go-anything/internal/harness"
+	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/pin"
 
 	_ "github.com/boracomet/go-anything/internal/lang/ts"
@@ -339,7 +340,12 @@ func TestParityRecordVariesADateInsideABase64urlJSONArgument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if missed := pfzMissedDates(pfzAsMaps(t, d.Mismatches)); d.Failed == 0 || len(missed) == 0 {
+	// harness.Shown has no JSON names of its own: its Value is the {fn, args, expected, ...} form.
+	var shown []jsonv.Value
+	for _, m := range d.Mismatches {
+		shown = append(shown, m.Value())
+	}
+	if missed := pfzMissedDates(pfzAsMaps(t, shown)); d.Failed == 0 || len(missed) == 0 {
 		t.Skipf("PENDING (internal/recording): `record --inputs` keeps a base64url JSON payload as given and draws no other date inside it (%d of %d cases differ), so the recording never holds a shape the ISO-only port gets wrong; tests/fuzz.rs:1034-1062", d.Failed, d.Total)
 	}
 }

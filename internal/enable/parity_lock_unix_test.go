@@ -18,7 +18,7 @@ import (
 
 // switch.rs: the_mcp_enable_tool_waits_for_the_recording_lock. The MCP `enable` tool runs the
 // `enable` command (enable.Run); while another run holds the recording lock
-// (<module>/.go-anything/recording.lock, the lock fuzz's recovery reads), the switch-on must wait
+// (<module>/.go-anything/recording.lock, recording.LockFile), the switch-on must wait
 // for it rather than read a recording that is being written.
 func TestParityEnableWaitsForTheRecordingLock(t *testing.T) {
 	u := enabletest.New(t, core.LangPython)
@@ -49,12 +49,7 @@ func TestParityEnableWaitsForTheRecordingLock(t *testing.T) {
 	}()
 	select {
 	case err := <-done:
-		if err != nil {
-			t.Fatal(err)
-		}
-		release()
-		_, _ = enable.Disable(u.Module)
-		t.Skip("PENDING (fuzz/harness): `enable` ran while another run held the recording lock; the lock is fuzz's and unexported, so enable.Run (which the MCP `enable` tool runs) cannot take it; rust-anything's MCP enable takes RecordingLock::take_recovered (mcp.rs:1386, the lock of fuzz.rs:243, also taken by harness.rs:638 and 829)")
+		t.Fatalf("enable ran while another run held the recording lock (%v)", err)
 	case <-time.After(20 * time.Second):
 	}
 	release()

@@ -99,7 +99,9 @@ func rtype(t codegen.Type) codegen.Type {
 func paramType(p core.Param) codegen.Type {
 	base := rtype(codegen.ParseType(p.TSType))
 	if p.Rest && base.Kind != codegen.Slice {
-		base = codegen.Type{Kind: codegen.Slice, Elem: &base}
+		// A copy: &base itself would make the slice its own element, a type without end.
+		elem := base
+		base = codegen.Type{Kind: codegen.Slice, Elem: &elem}
 	}
 	if p.Optional && base.Kind != codegen.Opt {
 		return codegen.Type{Kind: codegen.Opt, Elem: &base}
@@ -219,7 +221,7 @@ func value(t codegen.Type, rng *Rng) jsonv.Value {
 }
 
 // shaped is a value that fits a TS shape (rust-anything's `shaped`); recursion stops at a depth.
-func shaped(s Shape, rng *Rng, depth int) jsonv.Value {
+func shaped(s Shape, types []LocalType, rng *Rng, depth int) jsonv.Value {
 	switch s.Kind {
 	case ShStr:
 		return value(codegen.Type{Kind: codegen.Str}, rng)
@@ -245,21 +247,21 @@ func shaped(s Shape, rng *Rng, depth int) jsonv.Value {
 		return jsonv.BoolValue(s.Bool)
 	case ShUnion:
 		if len(s.Items) > 0 {
-			return shaped(s.Items[rng.Below(len(s.Items))], rng, depth)
+			return shaped(s.Items[rng.Below(len(s.Items))], types, rng, depth)
 		}
 	case ShArray:
 		if depth < 6 {
 			n := rng.Below(4)
 			items := make([]jsonv.Value, 0, n)
 			for i := 0; i < n; i++ {
-				items = append(items, shaped(*s.Elem, rng, depth+1))
+				items = append(items, shaped(*s.Elem, types, rng, depth+1))
 			}
 			return jsonv.ArrayValue(items...)
 		}
 	case ShTuple:
 		items := make([]jsonv.Value, 0, len(s.Items))
 		for _, item := range s.Items {
-			items = append(items, shaped(item, rng, depth+1))
+			items = append(items, shaped(item, types, rng, depth+1))
 		}
 		return jsonv.ArrayValue(items...)
 	case ShObject:
@@ -278,20 +280,20 @@ func shaped(s Shape, rng *Rng, depth int) jsonv.Value {
 				if p.Optional && rng.Below(4) == 0 {
 					continue
 				}
-				insert(p.Name, shaped(p.Shape, rng, depth+1))
+				insert(p.Name, shaped(p.Shape, types, rng, depth+1))
 			}
 			if s.Index != nil {
 				n := rng.Below(4)
 				for i := 0; i < n; i++ {
 					k := keys[rng.Below(len(keys))]
-					insert(k, shaped(*s.Index, rng, depth+1))
+					insert(k, shaped(*s.Index, types, rng, depth+1))
 				}
 			}
 			return jsonv.ObjectValue(members...)
 		}
 	case ShRef:
 		if depth < 6 {
-			return shaped(ResolveShape(s.Str, s.Items), rng, depth+1)
+			return shaped(resolveShape(s.Str, s.Items, types), types, rng, depth+1)
 		}
 	case ShAny:
 		return value(codegen.Type{Kind: codegen.JSON}, rng)
@@ -300,7 +302,7 @@ func shaped(s Shape, rng *Rng, depth int) jsonv.Value {
 }
 
 // argsFor is one argument list: values that fit, edge cases, and sometimes omitted optionals.
-func argsFor(params []core.Param, rng *Rng) []jsonv.Value {
+func argsFor(params []core.Param, types []LocalType, rng *Rng) []jsonv.Value {
 	var args []jsonv.Value
 	required := 0
 	for _, p := range params {
@@ -309,7 +311,7 @@ func argsFor(params []core.Param, rng *Rng) []jsonv.Value {
 			if rng.Below(100) < 15 {
 				return value(codegen.Type{Kind: codegen.JSON}, rng)
 			}
-			return shaped(ParseShape(p.TSType), rng, 0)
+			return shaped(ParseShape(p.TSType), types, rng, 0)
 		}
 		switch {
 		case p.Rest:
@@ -383,11 +385,17 @@ var fullUpper = map[rune]string{'ß': "SS", 'ŉ': "ʼN", 'ǰ': "J̌", 'ΐ': "Ϊ�
 // Generate is `count` argument lists for one function, all different (rust-anything's
 // `generate_salted`; salt 0 gives the recorded inputs, any other value fresh ones).
 func Generate(params []core.Param, name string, count int, salt uint64) [][]jsonv.Value {
+	return GenerateTyped(params, name, count, salt, nil)
+}
+
+// GenerateTyped is Generate with the types the function's file can name (LocalType): a
+// parameter typed as one of them gets values of its shape, a Python `@dataclass` an instance.
+func GenerateTyped(params []core.Param, name string, count int, salt uint64, types []LocalType) [][]jsonv.Value {
 	rng := NewRng(seed(name, 0x9E3779B97F4A7C15) ^ salt)
 	seen := map[string]bool{}
 	var out [][]jsonv.Value
 	for attempts := 0; len(out) < count && attempts < count*20; attempts++ {
-		args := argsFor(params, rng)
+		args := argsFor(params, types, rng)
 		key := jsonv.ArrayValue(args...).String()
 		if !seen[key] {
 			seen[key] = true
@@ -405,7 +413,7 @@ func Scenarios(c core.Class, count int, salt uint64) []Input {
 	rng := NewRng(seed(c.Name, 0x2545F4914F6CDD1D) ^ salt)
 	out := make([]Input, 0, count)
 	for range count {
-		ctor := argsFor(c.Constructor, rng)
+		ctor := argsFor(c.Constructor, nil, rng)
 		if ctor == nil {
 			ctor = []jsonv.Value{}
 		}
@@ -422,7 +430,7 @@ func Scenarios(c core.Class, count int, salt uint64) []Input {
 		calls := make([]jsonv.Value, 0, steps)
 		for range steps {
 			m := c.Methods[rng.Below(len(c.Methods))]
-			args := argsFor(m.Params, rng)
+			args := argsFor(m.Params, nil, rng)
 			for i, a := range args {
 				if a.Kind() != jsonv.String {
 					continue

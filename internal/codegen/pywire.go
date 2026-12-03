@@ -568,8 +568,21 @@ def _results_str(b):
 // is wired, else (and whenever the arguments do not fit it) through the JSON wire.
 func pyFuncBody(b *strings.Builder, m *core.Manifest, f Func, wiredIndex map[string]int, args, changed string) string {
 	body := ""
+	for _, p := range f.Params {
+		path, optional := p.Type.Kind == Path, false
+		if p.Type.Kind == Opt && p.Type.Elem.Kind == Path {
+			path, optional = true, true
+		}
+		if path && !p.Rest {
+			pyOptional := "False"
+			if optional || p.Optional {
+				pyOptional = "True"
+			}
+			body += fmt.Sprintf("    _need_path(%s, %s, %s)\n", p.Name, pyStr(p.Name), pyOptional)
+		}
+	}
 	if i, ok := wiredIndex[f.Export.Name]; ok {
-		body = pyWired(b, f, i, args)
+		body += pyWired(b, f, i, args)
 	}
 	return body + fmt.Sprintf("    return _call(%s, (%s), (%s))\n", pyStr(f.Export.Name), args, changed)
 }

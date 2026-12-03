@@ -425,3 +425,13 @@ func TestParityOptionalObjectParamsTakeNil(t *testing.T) {
 		}
 	}
 }
+
+// matches_js_indexing (bridge.rs, the reference's UTF16_RS helper module): a port of TS/JS code
+// gets helpers that index strings in UTF-16 code units as JS does.
+func TestParityAPortOfJSCodeGetsJSStringIndexing(t *testing.T) {
+	for _, helper := range []string{"func Units(", "func IndexOf(", "func LastIndexOf(", "func SliceUnits("} {
+		if !strings.Contains(string(Runtime), helper) {
+			t.Skip("PENDING (codegen, goany runtime): no JS string-indexing helpers (units, indexOf, lastIndexOf, slice by UTF-16 code units) in the goany runtime a TS/JS port gets; bridge.rs:2778 (UTF16_RS). Adding them changes the goany/goany.go every committed port module embeds")
+		}
+	}
+}

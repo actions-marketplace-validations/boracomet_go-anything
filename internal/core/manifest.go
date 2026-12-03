@@ -182,7 +182,25 @@ func (m *Manifest) Write(moduleDir string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(moduleDir, ManifestFile), append(data, '\n'), 0o644)
+	// A new file renamed over the old one: a reader of the old file still reads all of it, and a
+	// crash leaves one manifest or the other, never half of one (rust-anything's `write_atomic`).
+	tmp, err := os.CreateTemp(moduleDir, "."+ManifestFile+".*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.Write(append(data, '\n')); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Chmod(0o644); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), filepath.Join(moduleDir, ManifestFile))
 }
 
 // OriginalRoot is the original's repository as an absolute path.

@@ -132,7 +132,7 @@ func TestGeneratedGoIsFormattedAndHoldsTheContract(t *testing.T) {
 		`ans := goany.Return(goany.Undefined(), err)`,
 		`ans.After("xs", goany.EncSlice(goany.EncFloat)(arg0))`,
 		"err := port.Noop()",
-		"goany.EncMap(goany.EncFloat)(out)",
+		"plainObject(goany.EncMap(goany.EncFloat)(m))",
 	} {
 		if !strings.Contains(string(wire), want) {
 			t.Errorf("wire.go lacks %q:\n%s", want, wire)

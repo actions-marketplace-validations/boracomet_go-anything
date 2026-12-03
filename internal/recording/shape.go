@@ -61,7 +61,11 @@ func ParseShape(text string) Shape {
 
 // ResolveShape is the shape a named type stands for. Without the original's own types (the
 // language plugins hold those), a name this module does not know is Any.
-func ResolveShape(name string, args []Shape) Shape {
+func ResolveShape(name string, args []Shape) Shape { return resolveShape(name, args, nil) }
+
+// resolveShape is ResolveShape that also knows the types a file declares (rust-anything's
+// `shape::resolve`): an alias stands for its text, an interface for its body.
+func resolveShape(name string, args []Shape, types []LocalType) Shape {
 	switch {
 	case (name == "Array" || name == "ReadonlyArray" || name == "Set" || name == "ReadonlySet") && len(args) == 1:
 		return Shape{Kind: ShArray, Elem: &args[0]}
@@ -85,6 +89,18 @@ func ResolveShape(name string, args []Shape) Shape {
 		return Shape{Kind: ShBytes}
 	case name == "pypath" && len(args) == 0:
 		return Shape{Kind: ShPath}
+	}
+	for _, t := range types {
+		if t.Name != name {
+			continue
+		}
+		if t.Alias {
+			return ParseShape(t.Text)
+		}
+		if i := strings.IndexByte(t.Text, '{'); i >= 0 {
+			return ParseShape(t.Text[i:])
+		}
+		return Shape{Kind: ShAny}
 	}
 	return Shape{Kind: ShAny}
 }

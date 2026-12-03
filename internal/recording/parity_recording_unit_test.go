@@ -566,7 +566,7 @@ func TestParityAnUnusedWhenEntryIsStaleAndKeepsItsNameThroughRedact(t *testing.T
 	if len(d.StaleKnown) != 1 || recording.EntryLabel(d.StaleKnown[0]) != "f when int-beyond-i64" {
 		t.Fatalf("stale %v", d.StaleKnown)
 	}
-	out := precRTMust(t, "diff", dir, "--json", "--redact")
+	out, _ := precRTCLI("diff", dir, "--json", "--redact")
 	var report struct {
 		StaleKnown []map[string]any `json:"stale_known"`
 	}

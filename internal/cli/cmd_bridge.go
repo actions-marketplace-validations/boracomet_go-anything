@@ -212,6 +212,9 @@ every later run (pinned.json), and writes pinned/pinned.go for the port to read 
 				opts.PinClock = &pinClock
 			}
 			if cmd.Flags().Changed("float-tolerance") {
+				if err := mismatch.CheckTolerance(tolerance); err != nil {
+					return err
+				}
 				opts.FloatTolerance = &tolerance
 			}
 			if cmd.Flags().Changed("count") && !cmd.Flags().Changed("cases") {

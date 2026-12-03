@@ -9,6 +9,7 @@
 package fuzz
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -120,4 +121,16 @@ func copyFile(src, dst string) error {
 		return err
 	}
 	return os.Rename(tmp, dst)
+}
+
+// tryRecordingLock takes the recording lock without waiting (recording.TryLockRecording): locked
+// is false when another run holds it, and a live round is not interrupted.
+func tryRecordingLock(moduleDir string) (unlock func(), locked bool, err error) {
+	return recording.TryLockRecording(moduleDir)
+}
+
+// takeRecordingLock waits for the recording lock (recording.LockRecording).
+func takeRecordingLock(ctx context.Context, moduleDir string) (unlock func(), err error) {
+	_, unlock, err = recording.LockRecording(ctx, moduleDir)
+	return unlock, err
 }

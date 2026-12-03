@@ -21,6 +21,7 @@ import (
 
 	sitter "github.com/tree-sitter/go-tree-sitter"
 
+	"github.com/boracomet/go-anything/internal/analyze"
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/recording"
@@ -109,6 +110,11 @@ func Bridge(opts Options) (*Outcome, error) {
 		}
 		return nil, err
 	}
+	if !opts.Force {
+		if err := checkPlanned(root, opts); err != nil {
+			return nil, err
+		}
+	}
 	ux, err := plugin.Exports(root, strings.TrimPrefix(opts.Unit, "./"))
 	if err != nil {
 		return nil, fmt.Errorf("reading the exports of %s: %w", opts.Unit, err)
@@ -128,6 +134,38 @@ func Bridge(opts Options) (*Outcome, error) {
 		out.Notes = append(out.Notes, fmt.Sprintf("this unit has %s, so the exports above are only the ones that were read: functions after the error may be missing", count(broken, "parse error")))
 	}
 	return out, nil
+}
+
+// checkPlanned refuses a unit the plan marks blocked or keep, or a file of such a unit, unless
+// forced (rust-anything's bridge.rs, `unit ... is blocked: <why>. Pass --force`). A unit the
+// plan does not list is left to the plugin.
+func checkPlanned(root string, opts Options) error {
+	rep, err := analyze.Run(root, analyze.Options{Lang: opts.Lang})
+	if err != nil {
+		return nil
+	}
+	wanted := strings.TrimPrefix(filepath.ToSlash(opts.Unit), "./")
+	var unit *analyze.UnitReport
+	for i := range rep.Units {
+		if u := &rep.Units[i]; u.ID == wanted || strings.TrimSuffix(u.ID, "/") == strings.TrimSuffix(wanted, "/") {
+			unit = u
+		}
+	}
+	for i := range rep.Units {
+		if unit == nil && slices.Contains(rep.Units[i].Files, wanted) {
+			unit = &rep.Units[i]
+		}
+	}
+	if unit == nil || unit.Status != analyze.Blocked && unit.Status != analyze.Keep {
+		return nil
+	}
+	why := ""
+	if len(unit.Reasons) > 0 {
+		why = unit.Reasons[0]
+	} else if len(unit.Notes) > 0 {
+		why = unit.Notes[0]
+	}
+	return fmt.Errorf("unit `%s` is %s: %s. Pass --force to bridge it anyway", wanted, unit.Status, why)
 }
 
 // Detect picks the language of a unit: the plugin that scores the repository highest, else the
@@ -448,7 +486,8 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 		return nil, err
 	}
 	if _, err := os.Stat(filepath.Join(out, core.ManifestFile)); err == nil && !opts.Force {
-		return nil, fmt.Errorf("%s is bridged already: pass --force to write its generated files again (%s is kept)", out, core.PortFile)
+		return nil, fmt.Errorf("%s already exists and is not empty; %s never overwrites a port in progress. Run `%s refresh %s` to regenerate the generated files, pass --out or --name for a new module, pass --force to write its generated files again (%s is kept), or remove the folder to start over",
+			out, core.Name, core.Name, out, core.PortFile)
 	}
 
 	files, err := codegen.GeneratedGoFiles(m)

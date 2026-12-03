@@ -39,6 +39,14 @@ func Run(ctx context.Context, moduleDir string, opts RunOptions) (*Switched, err
 	if err := Supported(r.m); err != nil {
 		return nil, err
 	}
+	// The recording is read (and diffed) as a whole: wait for a run that is writing it (rust-
+	// anything's MCP `enable`, RecordingLock::take_recovered). The context carries the lock to the
+	// diff below, which then does not wait for it.
+	ctx, unlock, err := recording.LockRecording(ctx, r.dir)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	whole := !opts.Partial && len(opts.Only) == 0
 	notes, err := Guard(r.dir, r.m, opts.Force, whole)
 	if err != nil {
@@ -122,6 +130,11 @@ func Run(ctx context.Context, moduleDir string, opts RunOptions) (*Switched, err
 
 // DisableAndLog is the `disable` command.
 func DisableAndLog(moduleDir string) (*Switched, error) {
+	_, unlock, err := recording.LockRecording(context.Background(), moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	off, err := Disable(moduleDir)
 	if err != nil {
 		return nil, err

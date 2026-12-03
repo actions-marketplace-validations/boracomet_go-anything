@@ -169,6 +169,12 @@ func Record(ctx context.Context, moduleDir string, opts RecordOptions) (*RecordO
 	if err != nil {
 		return nil, err
 	}
+	// A tolerance out of range is refused before anything is read, as a bad flag is.
+	if t := opts.FloatTolerance; t != nil {
+		if err := mismatch.CheckTolerance(*t); err != nil {
+			return nil, err
+		}
+	}
 	m, err := core.ReadManifest(moduleDir)
 	if err != nil {
 		return nil, err
