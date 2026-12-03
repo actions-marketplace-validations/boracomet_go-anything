@@ -449,21 +449,32 @@ if __name__ == "__main__":
 }
 
 func TestAFamilyWithoutADetectorIsUnknownNotEmpty(t *testing.T) {
-	for _, c := range []struct {
-		root string
-		lang core.Lang
-	}{{fixture("ts"), core.LangTS}, {fixture("python"), core.LangPython}} {
-		l := build(t, c.root, c.lang)
-		for _, f := range []obligations.Family{obligations.Command, obligations.Flag, obligations.Route} {
-			r := family(l, f)
-			if r.Completeness != obligations.Unknown || r.Count != 0 || r.Reason == nil || !strings.Contains(*r.Reason, "no "+f.Noun()+" detector for") || len(r.Detectors) != 0 {
-				t.Errorf("%s/%s: %+v", c.lang, f, r)
-			}
+	// Python has only its environment detector for now: the other surface families are unknown.
+	l := build(t, fixture("python"), core.LangPython)
+	for _, f := range []obligations.Family{obligations.Command, obligations.Flag, obligations.Route} {
+		r := family(l, f)
+		if r.Completeness != obligations.Unknown || r.Count != 0 || r.Reason == nil || !strings.Contains(*r.Reason, "no "+f.Noun()+" detector for") || len(r.Detectors) != 0 {
+			t.Errorf("python/%s: %+v", f, r)
+		}
+	}
+	// With the TS detector covering the four families, a repository with no entry point reads
+	// none-found and says why; the same repository without the detector reads unknown.
+	l = build(t, fixture("ts"), core.LangTS)
+	for _, f := range []obligations.Family{obligations.Command, obligations.Flag, obligations.Route} {
+		if r := family(l, f); r.Completeness != obligations.NoneFound || r.Reason == nil || !strings.Contains(*r.Reason, "entry point") {
+			t.Errorf("ts/%s: %+v", f, r)
+		}
+	}
+	withoutDetectors(t, core.LangTS)
+	l = build(t, fixture("ts"), core.LangTS)
+	for _, f := range []obligations.Family{obligations.Command, obligations.Flag, obligations.Route, obligations.Env} {
+		if r := family(l, f); r.Completeness != obligations.Unknown || len(r.Detectors) != 0 {
+			t.Errorf("ts without a detector, %s: %+v", f, r)
 		}
 	}
 	// Even the environment variables, when their detector is not there.
 	withoutDetectors(t, core.LangPython)
-	l := build(t, fixture("python"), core.LangPython)
+	l = build(t, fixture("python"), core.LangPython)
 	if r := family(l, obligations.Env); r.Completeness != obligations.Unknown {
 		t.Errorf("env without a detector: %+v", r)
 	}

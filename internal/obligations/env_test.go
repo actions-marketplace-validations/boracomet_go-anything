@@ -128,11 +128,11 @@ func TestAnEnvironmentDetectorListsItsNameAndTheLibraryItSaw(t *testing.T) {
 		t.Errorf("python: %v", got)
 	}
 	l = build(t, fixture("ts"), core.LangTS)
-	if got := family(l, obligations.Env).Detectors; strings.Join(got, ",") != "ts-env,process.env" {
+	if got := family(l, obligations.Env).Detectors; strings.Join(got, ",") != "ts-surface,process.env" {
 		t.Errorf("ts: %v", got)
 	}
 	none := build(t, tsRepo(t, map[string]string{"src/a.ts": "export const a = 1\n"}), core.LangTS)
-	if got := family(none, obligations.Env).Detectors; strings.Join(got, ",") != "ts-env" {
+	if got := family(none, obligations.Env).Detectors; strings.Join(got, ",") != "ts-surface" {
 		t.Errorf("a repository that reads nothing: %v", got)
 	}
 }

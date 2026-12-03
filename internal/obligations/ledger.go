@@ -244,7 +244,7 @@ func Build(root string, opts Options) (*Ledger, error) {
 	if err != nil {
 		return nil, fmt.Errorf("listing the obligations: %w", err)
 	}
-	report, err := analyze.Run(root, analyze.Options{Lang: opts.Lang})
+	report, err := analyze.Run(root, analyze.Options{Lang: opts.Lang, WholeApp: true})
 	if err != nil {
 		return nil, err
 	}
@@ -431,18 +431,27 @@ func Build(root string, opts Options) (*Ledger, error) {
 			inv.site(f, file, line, g.Reason)
 		}
 	}
-	hasCLI := false
+	// The shape and the entry points are what `analyze --whole-app` says; a manifest that
+	// declares an executable counts too.
+	hasCLI, hasServer := false, false
+	shape := "library"
+	if w := report.WholeApp; w != nil {
+		shape = w.Shape
+		for _, e := range w.EntryPoints {
+			hasCLI = hasCLI || e.Kind == "cli"
+			hasServer = hasServer || e.Kind == "server"
+		}
+	}
 	switch l {
 	case core.LangTS:
-		hasCLI = declaresBin(root, ws)
+		hasCLI = hasCLI || declaresBin(root, ws)
 	case core.LangPython:
-		hasCLI = pythonDeclaresCLI(root, rf.Files)
+		hasCLI = hasCLI || pythonDeclaresCLI(root, rf.Files)
 	}
-	shape := "library"
-	if hasCLI {
+	if hasCLI && shape == "library" {
 		shape = "cli"
 	}
-	return assemble(inv, &app{lang: l, shape: shape, detectors: detectors, hasCLI: hasCLI}), nil
+	return assemble(inv, &app{lang: l, shape: shape, detectors: detectors, hasCLI: hasCLI, hasServer: hasServer}), nil
 }
 
 func uniq(in []string) []string {
