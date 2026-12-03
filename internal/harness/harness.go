@@ -169,15 +169,18 @@ func Record(ctx context.Context, moduleDir string, opts RecordOptions) (*RecordO
 	if err != nil {
 		return nil, err
 	}
-	// A tolerance out of range is refused before anything is read, as a bad flag is.
+	// Refused as bad flags, before the folder is read, in the reference's order (main.rs:1380-1387):
+	// `--cases 0` first, then the tolerance (its range, then whether a large one was asked for).
+	if opts.Cases == 0 && opts.Inputs == "" {
+		return nil, fmt.Errorf("`--cases 0` records nothing: pass --cases 1 or more, or give cases with --inputs or --from-tests")
+	}
 	if t := opts.FloatTolerance; t != nil {
 		if err := mismatch.CheckTolerance(*t); err != nil {
 			return nil, err
 		}
-	}
-	if opts.Cases == 0 && opts.Inputs == "" {
-		// As a bad flag: before the folder is read (recording.Plan says the same later).
-		return nil, fmt.Errorf("`--cases 0` records nothing: pass --cases 1 or more, or give cases with --inputs or --from-tests")
+		if *t > mismatch.LargeTolerance && !opts.AllowLargeTolerance {
+			return nil, fmt.Errorf("--float-tolerance %v is above %v, which forgives differences that are not rounding (every verdict then counts them as matches); use a smaller one such as 1e-9, or pass --allow-large-tolerance if you mean it", *t, mismatch.LargeTolerance)
+		}
 	}
 	// Another run (fuzz, enable, a diff) reads or writes the recording: wait for it.
 	ctx, unlock, err := recording.LockRecording(ctx, moduleDir)
@@ -222,12 +225,6 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 		return nil, err
 	}
 	if t := opts.FloatTolerance; t != nil {
-		if err := mismatch.CheckTolerance(*t); err != nil {
-			return nil, err
-		}
-		if *t > mismatch.LargeTolerance && !opts.AllowLargeTolerance {
-			return nil, fmt.Errorf("--float-tolerance %v is above %v, which forgives differences that are not rounding (every verdict then counts them as matches); use a smaller one such as 1e-9, or pass --allow-large-tolerance if you mean it", *t, mismatch.LargeTolerance)
-		}
 		m.FloatTolerance = *t
 	}
 	if opts.IgnoreKeyOrder != nil {

@@ -95,7 +95,8 @@ func TestParityAToleranceAlsoForgivesFloatsWrittenAsMarkers(t *testing.T) {
 // tolerance.rs `a_large_tolerance_needs_to_be_asked_for`: a tolerance above mismatch.LargeTolerance
 // (1e-6) forgives differences that are not rounding, so it must be asked for by name; the range
 // check still comes first, with its own message. Asked through `record`'s and `diff`'s own entry
-// points, which is where the reference's `check_bounded` is called.
+// points, which is where the reference's `check_bounded` is called. A real case count is given:
+// the reference refuses `--count 0` before it checks the tolerance (main.rs:1380-1387).
 func TestParityALargeToleranceNeedsToBeAskedFor(t *testing.T) {
 	if mismatch.LargeTolerance != 1e-6 {
 		t.Errorf("the largest tolerance that needs no permission is %v, the reference's is 1e-6", mismatch.LargeTolerance)
@@ -112,11 +113,11 @@ func TestParityALargeToleranceNeedsToBeAskedFor(t *testing.T) {
 
 	mod := filepath.Join(parityFixtureCopy(t), "go", "textkit-go")
 	half, two := 0.5, 2.0
-	_, err = harness.Record(context.Background(), mod, harness.RecordOptions{FloatTolerance: &half})
+	_, err = harness.Record(context.Background(), mod, harness.RecordOptions{Cases: 1, FloatTolerance: &half})
 	if err == nil || !strings.Contains(err.Error(), "--allow-large-tolerance") {
 		t.Errorf("record --float-tolerance 0.5: %v", err)
 	}
-	_, err = harness.Record(context.Background(), mod, harness.RecordOptions{FloatTolerance: &two, AllowLargeTolerance: true})
+	_, err = harness.Record(context.Background(), mod, harness.RecordOptions{Cases: 1, FloatTolerance: &two, AllowLargeTolerance: true})
 	if err == nil || !strings.Contains(err.Error(), "at least 0 and below 1") {
 		t.Errorf("record --float-tolerance 2 --allow-large-tolerance: %v", err)
 	}
