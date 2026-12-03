@@ -92,8 +92,8 @@ function and the port ports the real function behind it:
 
 The wrappers include libavutil's headers by their path from the wrapper
 (`../../ffmpeg/libavutil/...`), so go-anything follows them: a change to libavutil makes the
-wrapper's recording stale, and `gate`'s size check measures the port against the libavutil code
-it ports, not against the wrapper's few lines.
+wrapper's recording stale, and `gate`'s size check measures the port against libavutil rather
+than against the wrapper's few lines (more of libavutil than the port covers: see below).
 
 ## Found along the way
 
@@ -112,6 +112,29 @@ it ports, not against the wrapper's few lines.
   separator that is NUL as a `char` steps past the end of the string (two cases, listed in
   `go/avstring-go/known-diffs.jsonl`); `av_find_info_tag` with `arg_size` 0 writes its NUL one
   byte past `arg` (the port writes nothing there, and the recorded buffer agrees).
+
+## Found in go-anything (not fixed here: this demo edits nothing under `internal/`)
+
+- The C bridge does not resolve a typedef declared inside a header's include guard
+  (`typedefs` in `internal/lang/c/c.go` reads only top-level declarations): `av_adler32_update`
+  is kept with "uses `AVAdler`, which is not a C scalar the bridge knows".
+- The array-and-length heuristic reads `int *dst_den, int64_t num` as one: `av_reduce` is kept
+  with "passes an array (`int*`) and its length (`num`) as separate parameters".
+- No `AVRational` (structs of scalars by value), no `char **` into a string argument, no
+  returned pointer into an argument: rust-anything's bridge carries these since its second ffmpeg
+  round. Here the wrappers above stand in for them.
+- `record` honors `CFLAGS` but does not save them: `gate`'s held-out step compiles the original
+  again and fails ("cc (the original's sources) failed: ... 'libavutil/adler32.h' file not
+  found") unless it is run with the same `CFLAGS`. `check.sh` passes them.
+- `gate`'s size check measures a unit against what its quoted includes resolve to, beside the
+  file or from the root. With the wrappers' first `#include "libavutil/rational.h"` that was the
+  wrapper's 53 lines alone, and `rational-wrap-go` failed at 280 lines of Go; with the path
+  spelled from the wrapper it is the whole header closure of libavutil (4,754 lines), which no
+  port of this size can fail. rust-anything counts the project functions the ported functions call.
+- `gate`'s literal check does not see that `rational.c` spells `0xFFC00000` and `0x7F800000`; it
+  passes `rational-wrap-go` with a note.
+- `diff --json` lists at most 20 mismatches, so writing many `known-diffs.jsonl` entries takes
+  one run per 20.
 
 ## What stays in C, and why
 
