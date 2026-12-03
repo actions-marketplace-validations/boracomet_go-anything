@@ -36,6 +36,9 @@ func language(g Grammar) (*sitter.Language, error) {
 	case TSX:
 		return sitter.NewLanguage(typescript.LanguageTSX()), nil
 	}
+	if lang, ok := registeredLanguage(g); ok {
+		return lang, nil
+	}
 	return nil, fmt.Errorf("syntax: no grammar %q", g)
 }
 
