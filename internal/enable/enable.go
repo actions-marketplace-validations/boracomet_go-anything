@@ -98,6 +98,20 @@ type Switch interface {
 	Probe(ctx context.Context, r *resolved, names []string) (*exec.Cmd, string)
 }
 
+// placer is a Switch whose block goes at a place of its own in the file: PowerShell's after the
+// last function, before the script's own code runs.
+type placer interface {
+	// Place is the byte offset, at the start of a line or the end of base, where the block goes.
+	Place(base string) int
+}
+
+// wholeFile is a Switch that switches on every export of a file or none (a PowerShell block
+// dot-sources a wrapper that rebinds them all): Partial is why `--only` and `--partial` are
+// refused.
+type wholeFile interface {
+	Partial() string
+}
+
 // Switches are the registered languages' Switch parts.
 var Switches = core.NewRegistry[Switch](core.StepEnable, func(l core.Lang, have []core.Lang) string {
 	return notInPlace(l, core.BridgeCShared, have)
@@ -207,6 +221,9 @@ func Enable(moduleDir string, opts Options) (*Switched, error) {
 			return nil, fmt.Errorf("unknown %s in %s: %s (exports: %s)", noun, m.ModuleName, strings.Join(unknown, ", "), strings.Join(exportNames(m), ", "))
 		}
 	}
+	if wf, ok := sw.(wholeFile); ok && selected != nil && len(selected) < len(m.Exports) {
+		return nil, errors.New(wf.Partial())
+	}
 	byFile := map[string][]string{}
 	for _, e := range m.Exports {
 		byFile[e.File] = append(byFile[e.File], e.Name)
@@ -262,7 +279,12 @@ func Enable(moduleDir string, opts Options) (*Switched, error) {
 			return nil, err
 		}
 		blk, lang := sw.Block(r, dir, file, base, swap)
-		edited := block.Insert(base, blk, lang)
+		var edited string
+		if p, ok := sw.(placer); ok {
+			edited = block.InsertAt(base, blk, p.Place(base))
+		} else {
+			edited = block.Insert(base, blk, lang)
+		}
 		if edited != text {
 			edits = append(edits, edit{path, text, edited})
 			out.Files = append(out.Files, path)

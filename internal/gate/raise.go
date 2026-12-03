@@ -37,6 +37,12 @@ type FunctionFinder interface {
 	FunctionKinds() []string
 }
 
+// FunctionNamer is a FunctionFinder whose function nodes hold their name in a child node of its
+// own kind rather than a `name` field (PowerShell's `function_name`).
+type FunctionNamer interface {
+	FunctionName(n *sitter.Node) *sitter.Node
+}
+
 // functionNodesFor are the named functions of a file: the kinds every grammar shares, and the
 // language's own when its Language is a FunctionFinder.
 func functionNodesFor(lang Language, tree *syntax.Tree) []funcNode {
@@ -49,9 +55,14 @@ func functionNodesFor(lang Language, tree *syntax.Tree) []funcNode {
 	for _, k := range f.FunctionKinds() {
 		kinds[k] = true
 	}
+	namer, _ := lang.(FunctionNamer)
 	walk(tree.Root(), func(n *sitter.Node) bool {
 		if kinds[n.Kind()] {
-			if name := n.ChildByFieldName("name"); name != nil {
+			name := n.ChildByFieldName("name")
+			if name == nil && namer != nil {
+				name = namer.FunctionName(n)
+			}
+			if name != nil {
 				out = append(out, funcNode{tree.Text(name), n, int(n.StartPosition().Row)})
 			}
 		}

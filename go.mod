@@ -19,6 +19,7 @@ require (
 )
 
 require github.com/tree-sitter/tree-sitter-java v0.23.5 // indirect
+require github.com/airbus-cert/tree-sitter-powershell v0.26.6 // indirect
 
 require (
 	github.com/alex-pinkus/tree-sitter-swift v0.0.0-20261004031734-82bb3a533e08 // indirect

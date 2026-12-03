@@ -1,0 +1,118 @@
+package harness_test
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/boracomet/go-anything/internal/bridge"
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/enable"
+	"github.com/boracomet/go-anything/internal/harness"
+	_ "github.com/boracomet/go-anything/internal/languages"
+)
+
+// powerShellPort is the fixture's port (translated from rust-anything's tests/powershell.rs),
+// with a wrong comparison planted when equal is "a == b".
+func powerShellPort(equal string) string {
+	return strings.NewReplacer("{{IDOT}}", " || c == 0x130", "{{EQUAL}}", equal).Replace(readFixture("powershell.port.go.tmpl"))
+}
+
+// rust-anything's a_module_records_diffs_gates_and_switches_on, with real pwsh.
+func TestPowerShellModuleRecordsDiffsAndSwitchesOn(t *testing.T) {
+	need(t, "pwsh", "go")
+	repo := t.TempDir()
+	original, err := os.ReadFile(filepath.Join("..", "..", "testdata", "fixtures", "powershell", "TextTools.psm1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "TextTools.psm1"), original, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := bridge.Bridge(bridge.Options{Root: repo, Unit: "TextTools.psm1", Lang: core.LangPowerShell, Name: "texttools-go"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := out.ModuleDir
+	if len(out.Manifest.Exports) != 6 || len(out.Manifest.Kept) != 3 {
+		t.Fatalf("exports %+v kept %+v", out.Manifest.Exports, out.Manifest.Kept)
+	}
+	rec, err := harness.Record(context.Background(), dir, harness.RecordOptions{Cases: 30, Inputs: filepath.Join("..", "..", "testdata", "fixtures", "port", "powershell", "inputs.jsonl")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases, _ := os.ReadFile(filepath.Join(dir, "cases.jsonl"))
+	for _, line := range []string{
+		`{"fn":"Get-WordCount","args":["to be or TO be"],"ok":{"to":2,"be":2,"or":1}`,
+		`{"fn":"Measure-Mean","args":[[]],"error":"mean of nothing","error_type":"System.ArgumentException"`,
+		`{"fn":"Get-Initials","args":[["ann","bob"],true],"ok":["A","B"]`,
+		`{"fn":"Get-Initials","args":[["ann"],false],"ok":"a"`,
+		`{"fn":"ConvertTo-Slug","args":["Hello, World",{"$undefined":true},8],"ok":"hello-wo"`,
+	} {
+		if !strings.Contains(string(cases), line) {
+			t.Errorf("not recorded: %s", line)
+		}
+	}
+	right := powerShellPort("mapRunes(a, upper) == mapRunes(b, upper)")
+	writePort(t, dir, right)
+	mustBuild(t, dir)
+	d := diff(t, dir)
+	expectAllMatch(t, d)
+	if d.Total != rec.Cases {
+		t.Fatalf("%d cases diffed, %d recorded", d.Total, rec.Cases)
+	}
+	t.Run("a case-sensitive comparison is refused", func(t *testing.T) {
+		plant(t, dir, powerShellPort("a == b"), "Test-Equal", "return", "value")
+	})
+	t.Run("a wrong exception type is refused", func(t *testing.T) {
+		plant(t, dir, strings.Replace(right, "System.ArgumentException: mean", "System.InvalidOperationException: mean", 1), "Measure-Mean", "throw", "error class")
+	})
+	t.Run("a panic is refused", func(t *testing.T) {
+		plant(t, dir, strings.Replace(right, "return sum / float64(len(xs)), nil", `panic("not ported")`, 1), "Measure-Mean", "return vs throw", "type")
+	})
+	writePort(t, dir, right)
+	mustBuild(t, dir)
+
+	check := "Import-Module '" + filepath.Join(repo, "TextTools.psm1") + "' -Force -DisableNameChecking; " +
+		"[string]((Get-Command ConvertTo-Slug).Definition -match 'GoAnythingCodec'); " +
+		"ConvertTo-Slug -Text 'Hello World' -MaxLength 8; (Get-Initials -Names 'ann', 'bob' -Upper) -join ','"
+	run := func(env ...string) string {
+		cmd := exec.Command("pwsh", "-NoProfile", "-NonInteractive", "-Command", check)
+		cmd.Env = append(os.Environ(), env...)
+		b, err := cmd.Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.ReplaceAll(string(b), "\r\n", "\n")
+	}
+	if _, err := enable.Enable(dir, enable.Options{Only: []string{"Test-Equal"}}); err == nil || !strings.Contains(err.Error(), "partial enable") {
+		t.Fatalf("a partial enable: %v", err)
+	}
+	sw, err := enable.Enable(dir, enable.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(sw.Functions) != 6 {
+		t.Fatalf("%+v", sw)
+	}
+	enabled, _ := os.ReadFile(filepath.Join(repo, "TextTools.psm1"))
+	at := strings.Index(string(enabled), ">>> go-anything: texttools-go is on")
+	if at < strings.Index(string(enabled), "function Invoke-Twice") || at > strings.Index(string(enabled), "Export-ModuleMember") {
+		t.Fatalf("block misplaced:\n%s", enabled)
+	}
+	if got := run(); got != "True\nhello-wo\nA,B\n" {
+		t.Fatalf("enabled: %q", got)
+	}
+	if got := run("GO_ANYTHING_UNIT_TEXTTOOLS=original"); got != "False\nhello-wo\nA,B\n" {
+		t.Fatalf("kill switch: %q", got)
+	}
+	if _, err := enable.Disable(dir); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := os.ReadFile(filepath.Join(repo, "TextTools.psm1")); string(after) != string(original) {
+		t.Fatal("disable did not give the file back byte for byte")
+	}
+}

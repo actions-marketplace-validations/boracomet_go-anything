@@ -1,0 +1,20 @@
+{"fn": "Convert-DbVersionToSqlVersion", "args": ["869"]}
+{"fn": "Convert-DbVersionToSqlVersion", "args": ["661"]}
+{"fn": "Convert-DbVersionToSqlVersion", "args": ["408"]}
+{"fn": "Convert-DbVersionToSqlVersion", "args": ["0869"]}
+{"fn": "Convert-DbVersionToSqlVersion", "args": [" 869"]}
+{"fn": "Convert-DbVersionToSqlVersion", "args": ["957"]}
+{"fn": "Convert-DbVersionToSqlVersion", "args": [""]}
+{"fn": "Convert-ByteToHexString", "args": [[1, 100, 23, 54]]}
+{"fn": "Convert-ByteToHexString", "args": [[0, 255, 16]]}
+{"fn": "Convert-ByteToHexString", "args": [[]]}
+{"fn": "Convert-ByteToHexString", "args": [null]}
+{"fn": "Convert-ByteToHexString", "args": [[256]]}
+{"fn": "Convert-ByteToHexString", "args": [[-1]]}
+{"fn": "Convert-DbaTimelineStatusColor", "args": ["Failed"]}
+{"fn": "Convert-DbaTimelineStatusColor", "args": ["succeeded"]}
+{"fn": "Convert-DbaTimelineStatusColor", "args": ["IN PROGRESS"]}
+{"fn": "Convert-DbaTimelineStatusColor", "args": ["Canceled"]}
+{"fn": "Convert-DbaTimelineStatusColor", "args": ["Retry"]}
+{"fn": "Convert-DbaTimelineStatusColor", "args": ["Unknown"]}
+{"fn": "Convert-DbaTimelineStatusColor", "args": [""]}

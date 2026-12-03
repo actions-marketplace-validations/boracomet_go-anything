@@ -1,0 +1,68 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "functions/",
+  "language": "powershell",
+  "kind": "cshared",
+  "module_name": "dbatools-strings-go",
+  "exports": [
+    {
+      "name": "Convert-ByteToHexString",
+      "file": "functions/Convert-ByteToHexString.ps1",
+      "line": 1,
+      "params": [
+        {
+          "name": "InputObject",
+          "ts_type": "int[]",
+          "optional": true,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "Convert-DbVersionToSqlVersion",
+      "file": "functions/Convert-DbVersionToSqlVersion.ps1",
+      "line": 1,
+      "params": [
+        {
+          "name": "dbversion",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "Convert-DbaTimelineStatusColor",
+      "file": "functions/Convert-DbaTimelineStatusColor.ps1",
+      "line": 1,
+      "params": [
+        {
+          "name": "Status",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [],
+  "batches": null,
+  "messages": true
+}

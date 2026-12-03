@@ -1,0 +1,14 @@
+{
+  "unit": "functions/",
+  "files": 3,
+  "fingerprint": "c2d0d93b328e36c6",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true
+  },
+  "cases": 166,
+  "cases_hash": "fefa009fe038ec74",
+  "generated": 166,
+  "dropped": 0
+}
