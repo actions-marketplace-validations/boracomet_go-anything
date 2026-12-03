@@ -39,10 +39,17 @@ func dumpAnalysis(program *ast.Node, sm *ScopeManager) any {
 	var nodes []*ast.Node
 	nodeIdx := map[*ast.Node]int{}
 	var walk func(n *ast.Node)
+	var parent *ast.Node
 	walk = func(n *ast.Node) {
-		nodeIdx[n] = len(nodes)
+		// A specifier's shared identifier takes the index of its visit as `local`, as in the dump.
+		if _, seen := nodeIdx[n]; !seen || (parent != nil && parent.Type == "ImportSpecifier" && parent.Local == n) {
+			nodeIdx[n] = len(nodes)
+		}
 		nodes = append(nodes, n)
+		saved := parent
+		parent = n
 		n.EachChild(walk)
+		parent = saved
 	}
 	walk(program)
 	nid := func(n *ast.Node) any {
