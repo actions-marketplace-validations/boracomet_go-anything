@@ -149,6 +149,12 @@ func (Plugin) Scan(path, text string) *lang.FileFacts {
 				}
 				facts.Imports = append(facts.Imports, lang.Import{Specifier: spec})
 			}
+		case "binary_expression":
+			if op := n.ChildByFieldName("operator"); op != nil && (op.Kind() == "/" || op.Kind() == "%") {
+				facts.AddRisk(risks.DivisionSemantics, syntax.Line(n))
+			}
+		case "for_statement", "while_statement", "do_statement":
+			facts.Loops++
 		case "pointer_expression", "pointer_declarator":
 			facts.AddRisk(risks.Pointers, syntax.Line(n))
 		case "call_expression":
@@ -391,9 +397,6 @@ func classify(params []CParam) ([]CParam, string) {
 	free := func(j int) bool { return !done[j] && isInteger(params[j].CType) }
 	for i := range params {
 		if base, isConst, ok := pointee(params[i].CType); ok && isConst && base == "char" {
-			if lengthFollows(i) {
-				return nil, fmt.Sprintf("passes a string (`%s`) and its length (`%s`) as separate parameters", params[i].CType, params[i+1].Name)
-			}
 			params[i].Kind, done[i] = Str, true
 		}
 	}
@@ -423,6 +426,14 @@ func classify(params []CParam) ([]CParam, string) {
 		if partner >= 0 {
 			params[i].Kind, params[i].Of, done[i] = Buffer, partner, true
 			params[partner].Kind, params[partner].Of, params[partner].Scalar, done[partner] = Len, i, spelling(params[partner].CType), true
+		}
+	}
+	// A string and its length (`const char *s, size_t len`), the length not a buffer's: the
+	// original reads `len` bytes, which need not end at the NUL, and an independent random length
+	// reads past the literal.
+	for i := range params {
+		if params[i].Kind == Str && lengthFollows(i) && !done[i+1] {
+			return nil, fmt.Sprintf("passes a string (`%s`) and its length (`%s`) as separate parameters", params[i].CType, params[i+1].Name)
 		}
 	}
 	for i := range params {
