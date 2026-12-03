@@ -1,0 +1,40 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "wrappers/base64/",
+  "language": "c",
+  "kind": "cshared",
+  "module_name": "base64-wrap-go",
+  "exports": [
+    {
+      "name": "goany_base64_encode",
+      "file": "wrappers/base64/base64_wrap.c",
+      "line": 10,
+      "params": [
+        {
+          "name": "out",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "in",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "out"
+      ]
+    }
+  ],
+  "classes": [],
+  "kept": [],
+  "batches": null
+}

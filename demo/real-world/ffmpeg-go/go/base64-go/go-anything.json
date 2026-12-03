@@ -1,0 +1,47 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "ffmpeg/libavutil/base64.c",
+  "language": "c",
+  "kind": "cshared",
+  "module_name": "base64-go",
+  "exports": [
+    {
+      "name": "av_base64_decode",
+      "file": "ffmpeg/libavutil/base64.c",
+      "line": 86,
+      "params": [
+        {
+          "name": "out",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "in_str",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "out"
+      ]
+    }
+  ],
+  "classes": [],
+  "kept": [
+    {
+      "name": "av_base64_encode",
+      "file": "ffmpeg/libavutil/base64.c",
+      "line": 152,
+      "reason": "returns a pointer (`char*`): who frees it must be designed"
+    }
+  ],
+  "batches": null
+}

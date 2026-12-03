@@ -1,0 +1,183 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "ffmpeg/libavutil/mathematics.c",
+  "language": "c",
+  "kind": "cshared",
+  "module_name": "mathematics-go",
+  "exports": [
+    {
+      "name": "av_gcd",
+      "file": "ffmpeg/libavutil/mathematics.c",
+      "line": 37,
+      "params": [
+        {
+          "name": "a",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "av_rescale_rnd",
+      "file": "ffmpeg/libavutil/mathematics.c",
+      "line": 58,
+      "params": [
+        {
+          "name": "a",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "c",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "rnd",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "av_rescale",
+      "file": "ffmpeg/libavutil/mathematics.c",
+      "line": 129,
+      "params": [
+        {
+          "name": "a",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "c",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "av_compare_mod",
+      "file": "ffmpeg/libavutil/mathematics.c",
+      "line": 160,
+      "params": [
+        {
+          "name": "a",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "mod",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "av_bessel_i0",
+      "file": "ffmpeg/libavutil/mathematics.c",
+      "line": 257,
+      "params": [
+        {
+          "name": "x",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [
+    {
+      "name": "av_rescale_q_rnd",
+      "file": "ffmpeg/libavutil/mathematics.c",
+      "line": 134,
+      "reason": "uses `AVRational`, which is not a C scalar the bridge knows"
+    },
+    {
+      "name": "av_rescale_q",
+      "file": "ffmpeg/libavutil/mathematics.c",
+      "line": 142,
+      "reason": "uses `AVRational`, which is not a C scalar the bridge knows"
+    },
+    {
+      "name": "av_compare_ts",
+      "file": "ffmpeg/libavutil/mathematics.c",
+      "line": 147,
+      "reason": "uses `AVRational`, which is not a C scalar the bridge knows"
+    },
+    {
+      "name": "av_rescale_delta",
+      "file": "ffmpeg/libavutil/mathematics.c",
+      "line": 168,
+      "reason": "uses `AVRational`, which is not a C scalar the bridge knows"
+    },
+    {
+      "name": "av_add_stable",
+      "file": "ffmpeg/libavutil/mathematics.c",
+      "line": 191,
+      "reason": "uses `AVRational`, which is not a C scalar the bridge knows"
+    }
+  ],
+  "batches": null,
+  "float_tolerance": 1e-15
+}

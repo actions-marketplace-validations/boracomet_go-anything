@@ -1,0 +1,14 @@
+{
+  "unit": "ffmpeg/libavutil/parseutils.c",
+  "files": 45,
+  "fingerprint": "08692d75582e0f90",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 968,
+  "cases_hash": "390c9a6444a0e262",
+  "generated": 968,
+  "dropped": 0
+}

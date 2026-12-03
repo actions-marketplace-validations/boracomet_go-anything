@@ -1,0 +1,14 @@
+{
+  "unit": "wrappers/md5/",
+  "files": 34,
+  "fingerprint": "bffae36a816b1335",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 612,
+  "cases_hash": "1113baa54f92d137",
+  "generated": 612,
+  "dropped": 0
+}

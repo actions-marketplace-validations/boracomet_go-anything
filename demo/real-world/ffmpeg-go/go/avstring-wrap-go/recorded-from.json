@@ -1,0 +1,14 @@
+{
+  "unit": "wrappers/avstring/",
+  "files": 32,
+  "fingerprint": "f17b3f97fd58c197",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 3997,
+  "cases_hash": "6ab38736e4c85d15",
+  "generated": 3997,
+  "dropped": 0
+}

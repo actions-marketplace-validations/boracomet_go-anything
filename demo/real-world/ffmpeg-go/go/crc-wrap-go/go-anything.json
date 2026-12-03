@@ -1,0 +1,91 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "wrappers/crc/",
+  "language": "c",
+  "kind": "cshared",
+  "module_name": "crc-wrap-go",
+  "exports": [
+    {
+      "name": "oneshot_crc",
+      "file": "wrappers/crc/crc_wrap.c",
+      "line": 11,
+      "params": [
+        {
+          "name": "id",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "crc",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "buf",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "oneshot_crc_custom",
+      "file": "wrappers/crc/crc_wrap.c",
+      "line": 19,
+      "params": [
+        {
+          "name": "le",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "bits",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "poly",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "table_size",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "crc",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "buf",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [],
+  "batches": null
+}

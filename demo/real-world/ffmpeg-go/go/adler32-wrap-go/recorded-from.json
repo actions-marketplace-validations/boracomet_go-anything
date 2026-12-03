@@ -1,0 +1,14 @@
+{
+  "unit": "wrappers/adler32/",
+  "files": 7,
+  "fingerprint": "7ac44f8520d0858a",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 447,
+  "cases_hash": "12222684fcaab598",
+  "generated": 447,
+  "dropped": 0
+}

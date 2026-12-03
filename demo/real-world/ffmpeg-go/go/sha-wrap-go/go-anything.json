@@ -1,0 +1,52 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "wrappers/sha/",
+  "language": "c",
+  "kind": "cshared",
+  "module_name": "sha-wrap-go",
+  "exports": [
+    {
+      "name": "oneshot_sha",
+      "file": "wrappers/sha/sha_wrap.c",
+      "line": 13,
+      "params": [
+        {
+          "name": "dst",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "bits",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "src",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "chunk",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "dst"
+      ]
+    }
+  ],
+  "classes": [],
+  "kept": [],
+  "batches": null
+}
