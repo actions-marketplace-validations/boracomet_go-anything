@@ -142,21 +142,6 @@ func decode(v goany.Value) jval {
 	return jval{k: jObject, obj: out, raw: v}
 }
 
-// typeof is JavaScript's `typeof x` for these values. Every non-null object is "object".
-func (v jval) typeof() string {
-	switch v.k {
-	case jUndefined:
-		return "undefined"
-	case jBool:
-		return "boolean"
-	case jNumber:
-		return "number"
-	case jString:
-		return "string"
-	}
-	return "object"
-}
-
 // truthy is JavaScript's ToBoolean.
 func (v jval) truthy() bool {
 	switch v.k {

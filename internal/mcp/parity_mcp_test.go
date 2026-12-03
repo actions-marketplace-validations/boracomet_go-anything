@@ -122,11 +122,16 @@ func TestParityInitializeInstructionsNameEveryLanguage(t *testing.T) {
 	}
 	_, skip, _ := strings.Cut(text, "shadow (skip for ")
 	skip, _, _ = strings.Cut(skip, ")")
+	// Whole names: "C" is not in a list that names "C#".
+	skipped := map[string]bool{}
+	for _, part := range strings.Split(strings.ReplaceAll(skip, " and ", ", "), ", ") {
+		skipped[strings.TrimSpace(part)] = true
+	}
 	for _, l := range recorded {
-		if !shadow.Shadowers.Has(l) && !strings.Contains(skip, l.DisplayName()) {
+		if !shadow.Shadowers.Has(l) && !skipped[l.DisplayName()] {
 			t.Errorf("the shadow step does not say to skip it for %s: %s", l.DisplayName(), text)
 		}
-		if shadow.Shadowers.Has(l) && strings.Contains(skip, l.DisplayName()) {
+		if shadow.Shadowers.Has(l) && skipped[l.DisplayName()] {
 			t.Errorf("the shadow step skips %s, which has a shadow module", l.DisplayName())
 		}
 	}
