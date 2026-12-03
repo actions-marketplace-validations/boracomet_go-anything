@@ -189,7 +189,7 @@ into the repository and a connection to this machine are both refused).
 ## Real-world ports
 
 What has been ported of real applications, as [PLAN.md](../PLAN.md) lists them. No speed or
-memory figure is claimed for any of them yet.
+memory figure is claimed for them, except prettier-go's benchmark below.
 
 [demo/real-world/json-server-go](../demo/real-world/json-server-go/README.md): the four pure
 units of json-server at commit `89a34a4`. On 2026-12-03, on macOS (arm64) with Go 1.27.4 and
@@ -215,6 +215,16 @@ What it showed about the tool, still open:
 
 Not run yet: `service`, `app`, the lifted binary and the benchmark, which wait for M4; Prettier
 after that.
+
+[demo/real-world/prettier-go](../demo/real-world/prettier-go/README.md): Prettier 3.10.1 behind a
+Go front door (JavaScript, TypeScript, JSON, CSS, SCSS, Less, Markdown, YAML and GraphQL ported).
+On 2026-12-04 (macOS arm64, Apple M2 Pro, Go 1.27.4, Node 26.8.1) `check.sh --bench` ran:
+`print-doc-go` 2,300/2,300 and `format-go` 107/107 with `gate` passed (`size` by ADR-007),
+`app replay` 413/413 at 16.5% fallback (syntax-error traps and 6 real files stay on Prettier),
+and the benchmark on the 59 JS/TS files of ms, Fuse.js and json-server, one process per file:
+59/59 identical, Prettier 5,568 ms, Go 641 ms (8.7x; 14.8x on the 56 files that need no
+fallback; measured on a machine loaded by other sessions). `app lift`
+was not run (fallback is not zero).
 
 ## Not yet
 
