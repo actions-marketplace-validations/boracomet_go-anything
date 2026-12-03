@@ -53,6 +53,9 @@ nested object. Private, protected and internal functions are not exported.
   neither.
 - **Whitespace**: `trim()` and `isWhitespace` include the Unicode spaces, NBSP too;
   `Regex("\\s")` is ASCII whitespace only.
+- **Floating point**: the JVM rounds every `*` before the `+` that follows; on arm64 Go fuses
+  `a + b*c` into one multiply-add, which can differ in the last bit. Write
+  `a + float64(b*c)`: the explicit conversion forbids the fusion.
 - **Collections**: `HashMap` and `HashSet` iterate in hash order; `mutableMapOf` and
   `LinkedHashMap` in insertion order (a `goany.Map` keeps it).
 

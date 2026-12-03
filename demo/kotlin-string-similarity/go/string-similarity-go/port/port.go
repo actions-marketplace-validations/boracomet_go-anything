@@ -267,7 +267,11 @@ func JaroWinkler(first string, second string) (float64, error) {
 	sum := m/float32(len(f)) + m/float32(len(s)) + (m-t)/m
 	sj := float64(sum) / 3.0
 	if sj > 0.7 {
-		return sj + scaling*float64(prefix)*(1-sj), nil
+		// The JVM rounds the product before the sum; on arm64 Go would fuse `a + b*c` into one
+		// multiply-add with one rounding, which can differ in the last bit. The explicit
+		// conversion keeps the two roundings (the Go spec: it forbids fusing across it).
+		bonus := float64(scaling * float64(prefix) * (1 - sj))
+		return sj + bonus, nil
 	}
 	return sj, nil
 }
