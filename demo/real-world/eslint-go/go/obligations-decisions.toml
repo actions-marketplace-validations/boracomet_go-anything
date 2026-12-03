@@ -1,0 +1,6 @@
+[[size]]
+adr = "ADR-001"
+date = "2026-12-03"
+reason = "the original leans on JavaScript's in operator and prototypes, V8's sort, + and the relational operators, and Node's util.styleText and stripVTControlCharacters, which the port carries"
+unit = "lib/go/report.ts"
+max = 5

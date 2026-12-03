@@ -1,0 +1,92 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "lib/go/report.ts",
+  "language": "ts",
+  "kind": "cshared",
+  "module_name": "report-go",
+  "exports": [
+    {
+      "name": "interpolate",
+      "file": "lib/go/report.ts",
+      "line": 16,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "data",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "applyFixes",
+      "file": "lib/go/report.ts",
+      "line": 21,
+      "params": [
+        {
+          "name": "sourceText",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "messages",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "shouldFix",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "formatStylish",
+      "file": "lib/go/report.ts",
+      "line": 26,
+      "params": [
+        {
+          "name": "results",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "data",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [],
+  "batches": null,
+  "messages": true
+}

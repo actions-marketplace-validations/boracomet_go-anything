@@ -1,0 +1,14 @@
+{
+  "unit": "src/go/print-doc.ts",
+  "files": 2,
+  "fingerprint": "1cd61c46be341999",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true
+  },
+  "cases": 2300,
+  "cases_hash": "ef7a5cd3bac4009b",
+  "generated": 2300,
+  "dropped": 0
+}

@@ -1,0 +1,14 @@
+{
+  "unit": "lib/go/report.ts",
+  "files": 5,
+  "fingerprint": "95dcbd41ae31f962",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true
+  },
+  "cases": 2073,
+  "cases_hash": "b74bfaced935244f",
+  "generated": 2073,
+  "dropped": 0
+}
