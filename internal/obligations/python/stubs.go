@@ -15,5 +15,4 @@ type (
 	mountsState   struct{}
 	configState   struct{}
 	settingsClass struct{}
-	scopes        struct{}
 )
