@@ -1,0 +1,7 @@
+{
+    "name": "go-anything/php-xml-util",
+    "description": "A facade of functions over PEAR's XML_Util, ported to Go by go-anything.",
+    "require": {
+        "php": ">=8.1"
+    }
+}
