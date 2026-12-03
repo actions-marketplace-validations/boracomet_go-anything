@@ -279,3 +279,92 @@ func TestAnExtensionlessScriptWithAPythonShebangIsRead(t *testing.T) {
 		t.Errorf("env %v", got)
 	}
 }
+
+func fixtureLedger(t *testing.T, name string) *obligations.Ledger {
+	t.Helper()
+	l, err := obligations.Build(filepath.Join("..", "..", "..", "testdata", "fixtures", "analyze", filepath.FromSlash(name)), obligations.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+func familySites(l *obligations.Ledger, f obligations.Family) [][2]string {
+	out := [][2]string{}
+	for _, u := range l.Unresolved {
+		if u.Family == f {
+			out = append(out, [2]string{u.Site, u.Reason})
+		}
+	}
+	return out
+}
+
+func TestTheHandWrittenPythonCLIIsNotSilentlyEmpty(t *testing.T) {
+	l := fixtureLedger(t, "cli/python")
+	if l.Shape != "cli" {
+		t.Errorf("shape %s", l.Shape)
+	}
+	for _, f := range []obligations.Family{obligations.Command, obligations.Flag} {
+		if got := idsOf(l, f); len(got) != 0 {
+			t.Errorf("%s: %v", f, got)
+		}
+		if c := l.Family(f).Completeness; c != obligations.Unknown {
+			t.Errorf("%s is %s", f, c)
+		}
+		equal(t, string(f)+" sites", familySites(l, f), [][2]string{{"tcli.py:52", "sys.argv is read directly"}})
+	}
+}
+
+func TestTheHandWrittenPythonServerReadsPort(t *testing.T) {
+	l := fixtureLedger(t, "http/python")
+	equal(t, "env", idsOf(l, obligations.Env), []string{"env:PORT"})
+	for _, o := range l.Of(obligations.Env) {
+		if o.Detail == nil || *o.Detail != `default "8080"` {
+			t.Errorf("detail %v", o.Detail)
+		}
+	}
+	if c := l.Family(obligations.Env).Completeness; c != obligations.Enumerated {
+		t.Errorf("env is %s", c)
+	}
+}
+
+func TestChainedAssignmentsMatchBlocksAndTypeAliasesAreExports(t *testing.T) {
+	l := ledgerOf(t, repo(t, map[string]string{
+		"pyproject.toml":  "[project]\nname = \"pkg\"\n",
+		"pkg/__init__.py": "",
+		"pkg/mod.py":      "import sys\napplication = app = object()\nclass C:\n    X = Y = 1\nif sys.version_info > (3,):\n    P = Q = 1\nmatch sys.platform:\n    case \"linux\":\n        def md(): pass\ntype J = int\ntype K[T] = list[T]\ni: int\n",
+	}))
+	got := map[string]bool{}
+	for _, id := range idsOf(l, obligations.Export) {
+		got[id] = true
+	}
+	for _, name := range []string{"application", "app", "C.X", "C.Y", "P", "Q", "md", "J", "K"} {
+		if !got["export:pkg/mod.py#"+name] {
+			t.Errorf("export:pkg/mod.py#%s is not an export: %v", name, idsOf(l, obligations.Export))
+		}
+	}
+	if got["export:pkg/mod.py#i"] {
+		t.Error("a bare annotation is not an export")
+	}
+	if c := l.Family(obligations.Export).Completeness; c != obligations.Complete {
+		t.Errorf("exports are %s", c)
+	}
+}
+
+func TestExecAtTheModuleLevelLeavesTheExportsIncomplete(t *testing.T) {
+	l := ledgerOf(t, repo(t, map[string]string{
+		"pyproject.toml":  "[project]\nname = \"pkg\"\n",
+		"pkg/__init__.py": "",
+		"pkg/mod.py":      "exec(\"dyn = 1\")\n",
+	}))
+	if c := l.Family(obligations.Export).Completeness; c == obligations.Complete {
+		t.Errorf("exports are %s", c)
+	}
+	found := false
+	for _, s := range familySites(l, obligations.Export) {
+		found = found || strings.Contains(s[1], "`exec`")
+	}
+	if !found {
+		t.Errorf("no `exec` site: %v", l.Unresolved)
+	}
+}
