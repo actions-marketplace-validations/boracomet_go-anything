@@ -8,8 +8,7 @@
 // which side is missing.
 //
 // rust-anything's own `spec.rs` is the "new app, spec first" workflow (`new`, `spec approve`,
-// `spec check`). It needs whole-app replay, which is milestone M4, and is not ported here:
-// its `new` and `spec_check` tools are in [NotOffered].
+// `spec check`); it is internal/newapp here, and its `new` and `spec_check` tools are in [Tools].
 package spec
 
 // Kind is the JSON type of one tool argument.
@@ -126,8 +125,6 @@ type Pending struct {
 // yet. [Tools] and NotOffered together name all 31 of them.
 var NotOffered = []Pending{
 	{"app_lift", "app lift", "M4", "src/lift.rs"},
-	{"new", "new", "M4", "src/spec.rs"},
-	{"spec_check", "spec check", "M4", "src/spec.rs"},
 }
 
 // NoTool lists the commands that have no tool on purpose, as in rust-anything: a tool that sets
@@ -700,6 +697,33 @@ func Tools() []Tool {
 					Description: `Servers: routes the unit answers: "GET /users/{id}", "/path" for any method, "*" for everything else; kept from the last wire when omitted.`},
 				{Name: "skip_gate", Kind: Boolean, Flag: "skip-gate", Description: "Do not run gate on the unit first."},
 				{Name: "check", Kind: Boolean, Flag: "check", Negatable: true, Description: "Build and replay (default true)."},
+			},
+		},
+		{
+			Name: "new", Title: "Start a new app", Command: []string{"new"}, JSON: true,
+			Description: "Start a new app in Go, spec first: makes a Go module in an empty or missing folder with spec/SPEC.md " +
+				"(what it does, out of scope, open questions), spec/RULES.md, spec/cases/ (cases in the app-cases format: " +
+				"<name>.toml with args, stdin and exit code, <name>.stdout and <name>.stderr beside it; `hello` is an example " +
+				"to replace) and a main that fails every case until the app is written. Write SPEC.md and the cases with the " +
+				"user, then ask the user to approve them in a terminal with `go-anything spec approve <dir>`: there is no tool " +
+				"for that step.",
+			Params: []Param{
+				{Name: "dir", Kind: String, Required: true, Pos: 1, Description: "Folder for the app: empty or not there yet."},
+				{Name: "name", Kind: String, Flag: "name", Description: "Module and binary name; defaults to the folder's name."},
+			},
+		},
+		{
+			Name: "spec_check", Title: "Check app against spec", Command: []string{"spec", "check"}, JSON: true,
+			Hints: Hints{Idempotent: true, OpenWorld: true},
+			Description: "The verdict for an app made by `new`: builds it, runs every case in spec/cases against the binary, " +
+				"runs gofmt, go vet, go test and a panic(\"TODO\") scan, and says whether it is done (`done`): every case " +
+				"approved by the user and passing, none changed or removed since its approval, no open question (`- [ ]`) " +
+				"in spec/SPEC.md. Otherwise `next` names the step. A failing approved case means the code is wrong: never " +
+				"edit an approved case to make it pass. `trend.stalled` means the last changes to the app's Go files gained " +
+				"nothing: stop and ask the user.",
+			Params: []Param{
+				{Name: "dir", Kind: String, Required: true, Pos: 1, Description: "The app's folder."},
+				{Name: "case", Kind: String, Flag: "case", Description: "Run only this case."},
 			},
 		},
 	}
