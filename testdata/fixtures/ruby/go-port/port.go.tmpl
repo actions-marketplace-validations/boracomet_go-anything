@@ -1,0 +1,253 @@
+// Package port is a correct Go port of the Ruby fixture `lib/textkit/` (go-anything's tests).
+package port
+
+import (
+	"errors"
+	"math"
+	"sort"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"{{lib}}/goany"
+)
+
+// rubyUpper is Ruby's `upcase`: full case mapping (`ß` is `SS`).
+func rubyUpper(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch r {
+		case 'ß':
+			b.WriteString("SS")
+		case 'ﬁ':
+			b.WriteString("FI")
+		case 'ﬂ':
+			b.WriteString("FL")
+		case 'ﬀ':
+			b.WriteString("FF")
+		default:
+			b.WriteRune(unicode.ToUpper(r))
+		}
+	}
+	return b.String()
+}
+
+// rubyLower is Ruby's `downcase`: each character alone (no final sigma), `İ` is `i̇`.
+func rubyLower(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r == 'İ' {
+			b.WriteString("i̇")
+			continue
+		}
+		b.WriteRune(unicode.ToLower(r))
+	}
+	return b.String()
+}
+
+// rubyCapitalize is Ruby's `capitalize`: the first character in title case, the rest lowered.
+func rubyCapitalize(s string) string {
+	r, n := utf8.DecodeRuneInString(s)
+	if n == 0 {
+		return s
+	}
+	first := string(unicode.ToTitle(r))
+	switch r {
+	case 'ß':
+		first = "Ss"
+	case 'ﬁ':
+		first = "Fi"
+	case 'ﬂ':
+		first = "Fl"
+	case 'ﬀ':
+		first = "Ff"
+	case 'İ':
+		first = "İ"
+	}
+	return first + rubyLower(s[n:])
+}
+
+func rubySpace(r rune) bool { return r == ' ' || r >= '\t' && r <= '\r' }
+
+// Exclaim is the port of `exclaim`.
+func Exclaim(s *string) (int64, error) {
+	*s += "!"
+	return int64(utf8.RuneCountInString(*s)), nil
+}
+
+// SortAndSum is the port of `sort_and_sum`.
+func SortAndSum(xs *[]int64) (int64, error) {
+	sort.Slice(*xs, func(i, j int) bool { return (*xs)[i] < (*xs)[j] })
+	var sum int64
+	for _, x := range *xs {
+		sum += x
+	}
+	return sum, nil
+}
+
+// Shout is the port of `shout`.
+func Shout(text string, stdout *strings.Builder) (string, error) {
+	up := rubyUpper(text)
+	stdout.WriteString(up + "\n")
+	return up, nil
+}
+
+// PageCount is the port of `page_count`: `-(-total / per_page)` with Ruby's floor division.
+func PageCount(total int64, perPage int64) (int64, error) {
+	if perPage <= 0 {
+		return 0, errors.New("ArgumentError: per_page must be positive")
+	}
+	n := -total
+	q := n / perPage
+	if (n%perPage != 0) && ((n < 0) != (perPage < 0)) {
+		q--
+	}
+	return -q, nil
+}
+
+// Mean is the port of `mean`: `values.sum / values.size`, Ruby's Array#sum (Integers summed
+// exactly, Floats with Kahan-Babuska compensation) and Integer or Float division.
+func Mean(values goany.Value) (goany.Value, error) {
+	items := values.Items()
+	if len(items) == 0 {
+		return goany.Null(), nil
+	}
+	var n int64
+	i := 0
+	for ; i < len(items); i++ {
+		lit := items[i].Literal()
+		if items[i].Kind() != goany.KindNumber || strings.ContainsAny(lit, ".eE") {
+			break
+		}
+		x, _ := items[i].AsInt()
+		n += x
+	}
+	if i == len(items) {
+		size := int64(len(items))
+		q := n / size
+		if n%size != 0 && n < 0 {
+			q--
+		}
+		return goany.Int(q), nil
+	}
+	f, c := float64(n), 0.0
+	for ; i < len(items); i++ {
+		x, err := goany.Float64(items[i])
+		if err != nil {
+			return goany.Null(), errors.New("TypeError: " + err.Error())
+		}
+		switch {
+		case math.IsNaN(f):
+			continue
+		case math.IsNaN(x):
+			f = x
+			continue
+		case math.IsInf(x, 0):
+			if math.IsInf(f, 0) && math.Signbit(x) != math.Signbit(f) {
+				f = math.NaN()
+			} else {
+				f = x
+			}
+			continue
+		case math.IsInf(f, 0):
+			continue
+		}
+		t := f + x
+		if math.Abs(f) >= math.Abs(x) {
+			c += (f - t) + x
+		} else {
+			c += (x - t) + f
+		}
+		f = t
+	}
+	f += c
+	return goany.Float(f / float64(len(items))), nil
+}
+
+// Clamp is the port of `clamp`: Integer#clamp.
+func Clamp(value int64, low int64, high int64) (int64, error) {
+	if low > high {
+		return 0, errors.New("ArgumentError: min argument must be less than or equal to max argument")
+	}
+	return min(max(value, low), high), nil
+}
+
+// Digit is the port of `digit`.
+func Digit(text string) (int64, error) {
+	if len(text) != 1 || text[0] < '0' || text[0] > '9' {
+		return 0, errors.New("Textkit::ParseError: not a digit")
+	}
+	return int64(text[0] - '0'), nil
+}
+
+// alnum is Onigmo's [[:alnum:]] in a UTF-8 string: Alphabetic or a decimal digit.
+func alnum(r rune) bool {
+	return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.Is(unicode.Nl, r) || unicode.Is(unicode.Other_Alphabetic, r)
+}
+
+// Slugify is the port of `slugify`.
+func Slugify(text string, sep string, max_ *int64) (string, error) {
+	var words []string
+	var cur []rune
+	for _, r := range rubyLower(text) {
+		if alnum(r) {
+			cur = append(cur, r)
+			continue
+		}
+		if len(cur) > 0 {
+			words = append(words, string(cur))
+			cur = nil
+		}
+	}
+	if len(cur) > 0 {
+		words = append(words, string(cur))
+	}
+	slug := strings.Join(words, sep)
+	if max_ == nil {
+		return slug, nil
+	}
+	if *max_ < 0 {
+		return "", errors.New("NoMethodError: undefined method 'chomp' for nil")
+	}
+	rs := []rune(slug)
+	if int64(len(rs)) > *max_ {
+		rs = rs[:*max_]
+	}
+	cut := string(rs)
+	if sep != "" {
+		cut = strings.TrimSuffix(cut, sep)
+	}
+	return cut, nil
+}
+
+// WordCount is the port of `word_count`: split on ASCII whitespace, downcase, tally in order.
+func WordCount(text string) (*goany.Map[int64], error) {
+	out := goany.NewMap[int64]()
+	for _, w := range strings.FieldsFunc(text, rubySpace) {
+		w = rubyLower(w)
+		n, _ := out.Get(w)
+		out.Set(w, n+1)
+	}
+	return out, nil
+}
+
+// Titleize is the port of `titleize`: `split(/(\s+)/)` keeps the runs of whitespace, each part
+// capitalized, trailing empty parts dropped.
+func Titleize(text string) (string, error) {
+	var b strings.Builder
+	start := 0
+	rs := []rune(text)
+	for i := 0; i <= len(rs); i++ {
+		if i < len(rs) && !rubySpace(rs[i]) {
+			continue
+		}
+		b.WriteString(rubyCapitalize(string(rs[start:i])))
+		j := i
+		for j < len(rs) && rubySpace(rs[j]) {
+			j++
+		}
+		b.WriteString(string(rs[i:j]))
+		start, i = j, j
+	}
+	return b.String(), nil
+}
