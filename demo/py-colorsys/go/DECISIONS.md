@@ -11,7 +11,7 @@ the wrong types answer with Python's own `TypeError` and `ZeroDivisionError` tex
 `record --messages` compares. Go's type system has no counterpart for any of that, so the port
 carries it: a Python value model (int, float, bool, str, list, dict, None), its arithmetic and
 comparisons with Python's messages, CPython's floored float `%`, and unbounded ints. The port is
-937 lines (7.7x), over the 3x plus 50 that `gate` allows without a decision.
+946 lines (7.8x), over the 3x plus 50 that `gate` allows without a decision.
 
 Decision: `gate` passes the `size` check for `colorsys.py` up to 8x the original's lines plus 50.
 
