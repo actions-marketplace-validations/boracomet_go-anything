@@ -55,7 +55,7 @@ func generateIndent(ind *indentation, cmd indentCmd, o *Options) *indentation {
 	var queue []indentCmd
 	if cmd.kind == indentCmdDedent {
 		if len(ind.queue) > 0 {
-			queue = ind.queue[:len(ind.queue)-1:len(ind.queue)-1]
+			queue = ind.queue[: len(ind.queue)-1 : len(ind.queue)-1]
 		}
 	} else {
 		queue = make([]indentCmd, len(ind.queue)+1)
