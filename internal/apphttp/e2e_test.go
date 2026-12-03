@@ -454,7 +454,10 @@ func alive(t *testing.T, pid string) bool {
 		}
 	}
 	stat := strings.TrimSpace(string(out))
-	return stat != "" && !strings.HasPrefix(stat, "Z")
+	// Z is a zombie; E is macOS's "exiting": the process was killed and is being torn down, and
+	// the kernel's kill(-pgid, 0), which `stop` waits on, already skips it. Under load a test can
+	// look between the two.
+	return stat != "" && !strings.HasPrefix(stat, "Z") && !strings.HasPrefix(stat, "E")
 }
 
 func pidOf(t *testing.T, repo string) string {
