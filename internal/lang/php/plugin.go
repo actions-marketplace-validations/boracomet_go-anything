@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 
 	sitter "github.com/tree-sitter/go-tree-sitter"
 
@@ -81,6 +82,29 @@ type composerDoc struct {
 	Autoload   struct {
 		PSR4 map[string]json.RawMessage `json:"psr-4"`
 	} `json:"autoload"`
+	AutoloadDev struct {
+		PSR4 map[string]json.RawMessage `json:"psr-4"`
+	} `json:"autoload-dev"`
+}
+
+// ownNamespaces are the PSR-4 namespaces of `autoload` and `autoload-dev` of each package, keyed by
+// the package's name and folder: lang.Package has no field for them, and an import of the
+// project's own namespace that no file answers is unresolved, not a dependency to port.
+var ownNamespaces sync.Map
+
+func namespaceKey(p lang.Package) string { return p.Name + "|" + p.Dir }
+
+func psr4Namespaces(doc composerDoc) []string {
+	var out []string
+	for _, m := range []map[string]json.RawMessage{doc.Autoload.PSR4, doc.AutoloadDev.PSR4} {
+		for ns := range m {
+			if ns = strings.Trim(ns, "\\"); ns != "" {
+				out = append(out, ns)
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 func names(m map[string]json.RawMessage) []string {
@@ -151,7 +175,9 @@ func discover(root string) (*lang.Workspace, error) {
 			if s := srcRoot(doc.Autoload.PSR4); s != "" {
 				src = lang.Join(dir, s)
 			}
-			packages = append(packages, lang.Package{Name: pkgName, Dir: dir, SrcRoot: src, Deps: names(doc.Require), DevDeps: names(doc.RequireDev)})
+			pkg := lang.Package{Name: pkgName, Dir: dir, SrcRoot: src, Deps: names(doc.Require), DevDeps: names(doc.RequireDev)}
+			ownNamespaces.Store(namespaceKey(pkg), psr4Namespaces(doc))
+			packages = append(packages, pkg)
 		case strings.HasSuffix(name, ".php"):
 			kind := lang.Source
 			isTest := strings.HasSuffix(name, "Test.php") || strings.HasSuffix(name, "_test.php")
@@ -472,6 +498,16 @@ func (Plugin) Resolve(from, spec string, ix *lang.Index) lang.Resolution {
 			candidate := lang.Join(p.SrcRoot, strings.Join(parts[skip:], "/")+".php")
 			if i, ok := ix.Files[candidate]; ok {
 				return lang.Resolution{Kind: lang.ToFile, File: i}
+			}
+		}
+	}
+	bare := strings.TrimPrefix(spec, "\\")
+	for _, p := range ix.Workspace.Packages {
+		if v, ok := ownNamespaces.Load(namespaceKey(p)); ok {
+			for _, ns := range v.([]string) {
+				if bare == ns || strings.HasPrefix(bare, ns+"\\") {
+					return lang.Resolution{Kind: lang.Unresolved}
+				}
 			}
 		}
 	}

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/lang"
 )
 
 func TestPHPTypesMapIntoTheDialect(t *testing.T) {
@@ -135,5 +136,33 @@ func TestScanFindsRisksAndImports(t *testing.T) {
 	}
 	if len(facts.Risks) == 0 {
 		t.Error("no risks")
+	}
+}
+
+func TestAnImportOfTheProjectsOwnNamespaceIsUnresolvedAndAnotherIsExternal(t *testing.T) {
+	root := t.TempDir()
+	os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"name":"acme/demo","autoload":{"psr-4":{"Acme\\Textkit\\":"src/"}},"autoload-dev":{"psr-4":{"Acme\\Tests\\":"tests/"}}}`), 0o644)
+	os.MkdirAll(filepath.Join(root, "src", "Util"), 0o755)
+	os.WriteFile(filepath.Join(root, "src", "Util", "Ascii.php"), []byte("<?php\nnamespace Acme\\Textkit\\Util;\nfinal class Ascii {}\n"), 0o644)
+	ws, err := discover(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ix := lang.NewIndex(ws)
+	p := Plugin{}
+	if r := p.Resolve("src/a.php", `Acme\Textkit\Util\Ascii`, ix); r.Kind != lang.ToFile {
+		t.Errorf("a file of the project: %+v", r)
+	}
+	if r := p.Resolve("src/a.php", `Acme\Textkit\Missing\Thing`, ix); r.Kind != lang.Unresolved {
+		t.Errorf("the project's own namespace with no file: %+v", r)
+	}
+	if r := p.Resolve("src/a.php", `GuzzleHttp\Client`, ix); r.Kind != lang.ToExternal || r.Name != "guzzlehttp/guzzle" {
+		t.Errorf("a dependency: %+v", r)
+	}
+	if r := p.Resolve("src/a.php", `Symfony\Component\HttpFoundation\Request`, ix); r.Name != "symfony/http-foundation" {
+		t.Errorf("a Symfony component: %+v", r)
+	}
+	if r := p.Resolve("src/a.php", `Exception`, ix); r.Kind != lang.ToPlatform {
+		t.Errorf("a global name: %+v", r)
 	}
 }
