@@ -73,7 +73,10 @@ func JaroWinkler(a string, b string) (float64, error) {
 		for prefix < 4 && prefix < len(ar) && prefix < len(br) && ar[prefix] == br[prefix] {
 			prefix++
 		}
-		return sim + 0.1*float64(prefix)*(1.0-sim), nil
+		// The explicit conversion rounds the product before the sum, as Rust does: without it Go
+		// may fuse the multiply and the add into one FMA on arm64, which differs in the last digit.
+		boost := float64(0.1 * float64(prefix) * (1.0 - sim))
+		return sim + boost, nil
 	}
 	return sim, nil
 }

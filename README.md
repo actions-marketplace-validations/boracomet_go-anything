@@ -78,15 +78,15 @@ go-anything doctor            # checks the runtimes your original needs, with th
 | --- | --- | --- |
 | TypeScript/JavaScript | Tested | this repository's fixtures; [ts-textkit](demo/ts-textkit/README.md) (2,379/2,379 cases) |
 | Python | Tested | this repository's fixtures; [py-textkit](demo/py-textkit/README.md) (2,416/2,416 cases) |
-| Rust | Planned | nothing yet |
-| Ruby | Planned | nothing yet |
+| Rust | Tested | this repository's fixtures; [strsim](demo/rust-strsim/README.md) (944/944 cases) |
+| Ruby | Tested | this repository's fixtures; [shellwords](demo/ruby-shellwords/README.md) (671/671 cases) |
 | Java | Planned | nothing yet |
-| C | Planned | nothing yet |
+| C | Tested | this repository's fixtures; four functions of [musl](demo/c-musl/README.md) (1,310/1,310 cases) |
 | C# | Planned | nothing yet |
-| PHP | Planned | nothing yet |
+| PHP | Tested | this repository's fixtures; [XML_Util](demo/php-xml-util/README.md) (2,244/2,244 cases) |
 | Kotlin | Planned | nothing yet |
 | PowerShell | Planned | nothing yet |
-| Swift | Planned | nothing yet |
+| Swift | Tested | this repository's fixtures; [argparse strings](demo/swift-argparse-strings/README.md) (759/759 cases) |
 
 **Verified** means ported end to end on real code someone else wrote; **Tested** means covered by this repository's tests on fixtures. No language is verified yet. Every run, with dates and how it was checked: [docs/STATUS.md](docs/STATUS.md).
 

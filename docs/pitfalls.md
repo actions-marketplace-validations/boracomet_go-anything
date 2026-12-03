@@ -226,6 +226,22 @@ Each source language has its own rule (JavaScript's `Number.prototype.toString`,
 Java's `Double.toString`). Write the formatter for the language being ported, and record cases
 that cross its thresholds.
 
+## A multiply and an add can be fused
+
+The Go spec lets a compiler fuse `x*y + z` into one fused multiply-add, which rounds once where the
+source language rounds twice. On arm64 it does: the last digit of a float can differ from the
+original. An explicit conversion makes Go round the product first:
+
+```go
+func fused(sim, p float64) float64   { return sim + 0.1*p*(1.0-sim) }          // may be one FMA
+func rounded(sim, p float64) float64 { return sim + float64(0.1*p*(1.0-sim)) } // rounds as Rust, Python and JS do
+```
+
+On an Apple M2 (arm64) with Go 1.27, `fused` and `rounded` gave different results for 2,784 of
+100,000 values of `sim` between 0.7 and 0.95 with `p = 3`, the first being `0.7900280000000001`
+against `0.790028`. The Rust demo `demo/rust-strsim` met this in `jaro_winkler`: every recorded
+case matched, and `gate`'s fresh inputs found the one that did not.
+
 ## Nil: typed nil in an interface, and nil maps
 
 A typed nil pointer stored in an interface is not `nil`. There is no counterpart in Rust. A

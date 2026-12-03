@@ -174,6 +174,12 @@ Known and not fixed yet, found by the parity tests and by running the demos:
 - A `cases.jsonl` that is a link out of the module is read through the link.
 - `gate` does not call `fuzz`'s recovery of a recording a killed `fuzz` left behind.
 
+On 2026-12-03, with the five new source languages merged, each demo's `check.sh` exited 0 on this
+machine (macOS arm64): `demo/ruby-shellwords` 671/671 cases, `demo/c-musl` 1,310/1,310,
+`demo/php-xml-util` 2,244/2,244, `demo/swift-argparse-strings` 759/759, `demo/rust-strsim` 944/944,
+each with `gate` passed. `rust-strsim`'s `gate` first failed on one fresh input of `jaro_winkler`, a
+fused multiply-add on arm64 (see [pitfalls](pitfalls.md)); the port now rounds the product first.
+
 Not checked yet: `go` with a real coding agent; `setup` against a real home folder; a port of a
 library someone uses in production. The Linux sandbox has run in CI only (one test: a write
 into the repository and a connection to this machine are both refused).
