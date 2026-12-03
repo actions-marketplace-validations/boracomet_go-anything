@@ -173,6 +173,10 @@ func Tools() []Tool {
 				{Name: "root", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
 				{Name: "lang", Kind: String, Flag: "lang", Enum: []string{"python", "ts"},
 					Description: "Source language; detected from the repository when omitted."},
+				{Name: "whole_app", Kind: Boolean, Flag: "whole-app",
+					Description: "Plan a whole-app port: entry points and shape (cli, server, library), every dependency " +
+						"(imported or declared) with its Go fit, pieces in port order (units that import each other move " +
+						"together), and numbered decisions for the user, each with a recommended answer."},
 			},
 		},
 		{

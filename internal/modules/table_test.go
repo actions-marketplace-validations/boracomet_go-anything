@@ -12,7 +12,9 @@ func TestAGoodFitDoesNotHedgeAndNoRowNamesADeprecatedModule(t *testing.T) {
 		"gopkg.in/yaml.v2", "gopkg.in/yaml.v3", "github.com/pkg/errors", "github.com/dgrijalva/jwt-go",
 		"github.com/golang/protobuf", "github.com/satori/go.uuid", "github.com/pmezard/go-difflib",
 		"github.com/AlecAivazis/survey", "github.com/nhooyr/websocket", "github.com/go-gota/gota",
-		"github.com/sergi/go-diff", "github.com/disintegration/imaging", "github.com/gobwas/glob",
+		"github.com/jung-kurt/gofpdf", "github.com/mitchellh/mapstructure", "github.com/patrickmn/go-cache",
+		"github.com/xeipuuv/gojsonschema", "github.com/jinzhu/gorm", "github.com/gorilla/context",
+		"github.com/disintegration/imaging", "github.com/gobwas/glob",
 		"github.com/sabhiram/go-gitignore", "github.com/reactivex/rxgo", "github.com/go-redis/redis",
 		"github.com/mongodb/mongo-go-driver", "go.mongodb.org/mongo-driver/mongo",
 	}
@@ -204,5 +206,97 @@ func TestParserSubset(t *testing.T) {
 		if _, err := parse(bad); err == nil {
 			t.Errorf("%q parsed", bad)
 		}
+	}
+}
+
+// A row that says there is no fit says so in the same words, so `analyze --whole-app` can print
+// "no known fit: write it or keep the unit in the original" and a reader finds the row by them.
+// Tooling rows ("Tooling, not runtime.") ask nothing of the port and are exempt.
+func TestANoneRowSaysNoKnownFit(t *testing.T) {
+	for lang, entries := range table() {
+		for row, e := range entries {
+			if e.match.Fit != None || e.match.Tooling {
+				continue
+			}
+			if !strings.HasPrefix(e.match.Note, "no known fit:") {
+				t.Errorf("%s row %d %v: a none row's note starts with `no known fit:`, got %q", lang, row, e.names, e.match.Note)
+			}
+		}
+	}
+}
+
+// Every `go` value names the standard library or a module path that a toolchain can resolve:
+// import-path shaped, never a sentence and never a bare word that is neither.
+func TestGoValuesAreImportPaths(t *testing.T) {
+	for lang, entries := range table() {
+		for row, e := range entries {
+			if e.match.Go == "" || e.match.Go == "the standard library" {
+				continue
+			}
+			for _, g := range strings.Split(e.match.Go, ",") {
+				g = strings.TrimSpace(g)
+				first := strings.SplitN(g, "/", 2)[0]
+				if g == "" || strings.ContainsAny(g, " \t\"") {
+					t.Errorf("%s row %d %v: %q is not an import path", lang, row, e.names, g)
+					continue
+				}
+				// A standard library path has no dot in its first element and is lower case;
+				// anything else is a module path with a host.
+				if !strings.Contains(first, ".") && first != strings.ToLower(first) {
+					t.Errorf("%s row %d %v: %q is neither standard library nor a module", lang, row, e.names, g)
+				}
+			}
+		}
+	}
+}
+
+func TestTheSecondRoundCoversTheCommonPackages(t *testing.T) {
+	for _, c := range []struct {
+		lang, name string
+		fit        Fit
+		tooling    bool
+	}{
+		{"ts", "@nestjs/core", None, false},
+		{"ts", "got", Good, false},
+		{"ts", "@aws-sdk/client-sqs", Good, false},
+		{"ts", "@azure/storage-blob", Good, false},
+		{"ts", "@google-cloud/firestore", Good, false},
+		{"ts", "lodash.zip", Partial, false},
+		{"ts", "core-js", Good, false},
+		{"ts", "@mui/material", None, false},
+		{"ts", "cypress", None, true},
+		{"ts", "webpack-cli", None, true},
+		{"ts", "nock", Good, true},
+		{"ts", "stripe", Partial, false},
+		{"ts", "rate-limiter-flexible", Partial, false},
+		{"ts", "stream-json", Good, false},
+		{"python", "bottle", None, false},
+		{"python", "werkzeug", None, false},
+		{"python", "azure-storage-blob", Partial, false},
+		{"python", "google-cloud-firestore", Good, false},
+		{"python", "opentelemetry-sdk", Partial, false},
+		{"python", "freezegun", None, true},
+		{"python", "ipython", None, true},
+		{"python", "pypdf", Partial, false},
+		{"python", "sqlglot", Partial, false},
+		{"python", "yt-dlp", None, false},
+		{"python", "ruamel.yaml", Partial, false},
+		{"python", "ruamel-yaml", Partial, false},
+	} {
+		m, ok := Find(c.lang, c.name)
+		if !ok {
+			t.Errorf("%s %q is not in the table", c.lang, c.name)
+			continue
+		}
+		if m.Fit != c.fit || m.Tooling != c.tooling {
+			t.Errorf("%s %q: fit %q tooling %v, want %q %v", c.lang, c.name, m.Fit, m.Tooling, c.fit, c.tooling)
+		}
+	}
+}
+
+func TestTheTableIsMuchLargerThanTheReferences(t *testing.T) {
+	// 62 ts and 40 python entries in the reference; the table has several times as many.
+	if Count("ts") < 240 || Count("python") < 150 {
+		t.Errorf("counts ts=%d python=%d", Count("ts"), Count("python"))
 	}
 }

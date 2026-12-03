@@ -77,6 +77,7 @@ user asked for this one function, and the plan below for anything larger.
 ```sh
 go-anything analyze <repo> -o plan.md      # for people
 go-anything analyze <repo> --json          # for you: schema go-anything/analyze@1
+go-anything analyze <repo> --whole-app     # a whole app: entry points, every dependency, pieces, decisions
 ```
 
 To see everything the original offers (not only what the unit you port exports), run
@@ -89,6 +90,10 @@ and environment variables are what the detectors recognised, and a family no det
 - Call out units marked `keep` (UI code: it stays in the source language), `blocked` units and
   their reason, and dependencies whose Go fit is `none`, `partial` or `unknown`. Do not hand-roll a
   missing library silently: flag it.
+- `--whole-app` adds the `whole_app` section: the app's shape and entry points, every dependency
+  (imported or declared) with its Go fit, the pieces in port order (units that import each other
+  are one piece) and numbered decisions, each with a recommended answer. Put the decisions to the
+  user before porting; do not answer them yourself.
 - `analyze` may name a WASI module as a unit's bridge. Only the C shared library bridge is built:
   wasm is planned, so bridge such a unit as a C shared library.
 - `record` compares what a function returns or throws, the arguments after the call and what it
