@@ -1,0 +1,1 @@
+{"time":"2026-12-03T13:44:15Z","command":"gate","change":"gate","unit":"src/go/relevance.ts","module":"relevance-go","module_dir":"go/relevance-go","cases":{"matched":3422,"total":3422},"gate":{"passed":true,"checks_passed":21,"checks":21},"version":"0.0.0-dev","commit":"f726603f7bac6966043b271fe19a382830d66655"}

@@ -1,0 +1,14 @@
+{
+  "unit": "src/go/relevance.ts",
+  "files": 14,
+  "fingerprint": "ab947fc56ba2cd1e",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true
+  },
+  "cases": 3422,
+  "cases_hash": "99ff547c4ae42b66",
+  "generated": 3422,
+  "dropped": 0
+}
