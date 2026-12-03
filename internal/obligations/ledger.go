@@ -468,10 +468,19 @@ func Build(root string, opts Options) (*Ledger, error) {
 		hasCLI = hasCLI || pythonDeclaresCLI(root, rf.Files)
 	}
 	shape := "library"
-	if hasCLI {
+	hasServer := false
+	if report.WholeApp != nil {
+		// The shape and the entry points are those of `analyze --whole-app`.
+		shape = report.WholeApp.Shape
+		for _, e := range report.WholeApp.EntryPoints {
+			hasCLI = hasCLI || e.Kind == "cli"
+			hasServer = hasServer || e.Kind == "server"
+		}
+	}
+	if hasCLI && shape == "library" {
 		shape = "cli"
 	}
-	return assemble(inv, &app{lang: l, shape: shape, detectors: detectors, hasCLI: hasCLI}), nil
+	return assemble(inv, &app{lang: l, shape: shape, detectors: detectors, hasCLI: hasCLI, hasServer: hasServer}), nil
 }
 
 func uniq(in []string) []string {

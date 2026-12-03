@@ -449,6 +449,9 @@ if __name__ == "__main__":
 }
 
 func TestAFamilyWithoutADetectorIsUnknownNotEmpty(t *testing.T) {
+	// The TS surface detectors read the environment only; the Python one reads every family, so
+	// its families are checked with the detector taken out.
+	withoutDetectors(t, core.LangPython)
 	for _, c := range []struct {
 		root string
 		lang core.Lang
