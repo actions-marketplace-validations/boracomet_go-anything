@@ -16,6 +16,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/boracomet/go-anything/internal/app"
 	"github.com/boracomet/go-anything/internal/core"
 )
 
@@ -49,7 +50,12 @@ func RepoOf(path string) string {
 
 // File is the rules file of the repository root or port module stands for.
 func File(root string) string {
-	return filepath.Join(RepoOf(root), filepath.FromSlash(core.RulesFile))
+	repo := RepoOf(root)
+	if app.IsNewApp(repo) {
+		// A new app keeps its rules with its spec.
+		return filepath.Join(repo, "spec", "RULES.md")
+	}
+	return filepath.Join(repo, filepath.FromSlash(core.RulesFile))
 }
 
 // Parse reads the rules out of a rules file. A rule is a `- ` or `* ` bullet; the indented lines

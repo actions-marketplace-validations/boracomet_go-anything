@@ -13,6 +13,11 @@ Whole apps (the `app` commands and `obligations`) and the other source languages
 in later milestones. This skill covers the unit loop for Python and
 TypeScript/JavaScript functions and classes, and the commands that surround it.
 
+**A new app in Go** (nothing to port: the user wants a new command-line tool): read
+[new-app.md](new-app.md) and follow it. The user's approved cases stand in for the original:
+`go-anything new` starts the app with a spec, the user approves its cases, and `spec check`
+decides when it is done.
+
 **Check the status first.** Read `docs/STATUS.md` in the go-anything repository before you rely on a
 command or a check. Something it does not list as working is not built yet: say so to the user,
 and never write that a command works or that a check passed unless you ran it in this session.
@@ -39,12 +44,13 @@ needed only for the language you port. When a step fails because a tool is missi
 `go-anything mcp` serves the steps below as MCP tools of the same names: `analyze`, `bridge`,
 `refresh`, `record`, `build`, `diff`, `profile`, `go`, `enable`, `disable`, `report`, `bench`,
 `fuzz`, `shadow`, `package`, `gate`, `selftest`, `map`, `log`, `obligations`, `obligations_check`, `obligations_fallbacks` and `rules`, and for a whole app
-`app_record`, `app_replay`, `app_drift`, `app_front_door`, `app_wire` and `app_lift`. A tool's arguments are the CLI's
+`app_record`, `app_replay`, `app_drift`, `app_front_door`, `app_wire` and `app_lift`, and for a new app `new` and
+`spec_check` (they take the app's folder as `dir`). A tool's arguments are the CLI's
 flags with underscores (`float_tolerance` for `--float-tolerance`). The path argument of a
 per-module tool is called `module`; it is `root` for `analyze`, `bridge`, `rules`, `profile` and
 `go` (`bridge` also takes `unit`; `profile` and `go` take the workload as `command`, the words after
 `--`), and `repo` for `map`, `log`, `obligations`, `obligations_check`, `obligations_fallbacks`, `app_record`, `app_replay`, `app_drift`, `app_front_door`, `app_wire` and `app_lift` (`app_record` takes the original's
-command as `run`, `app_wire` takes `unit`). The verdict tools, `gate`, `diff` and `app_replay`, answer with an error result when
+command as `run`, `app_wire` takes `unit`). The verdict tools, `gate`, `diff`, `app_replay` and `spec_check`, answer with an error result when
 the verdict says no. `go-anything setup` registers the server and this skill with Claude Code,
 Codex, Cursor, Gemini CLI and OpenCode; restart the agent afterwards. If the MCP tools are not
 available, use the CLI.

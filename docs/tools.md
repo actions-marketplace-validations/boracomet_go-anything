@@ -448,11 +448,33 @@ Runs the original's code or commands.
 | `skip_gate` | boolean |  | Do not run gate on the unit first. |
 | `check` | boolean |  | Build and replay (default true). |
 
+## Start a new app
+
+Tool `new` · CLI `go-anything new`
+
+Start a new app in Go, spec first: makes a Go module in an empty or missing folder with spec/SPEC.md (what it does, out of scope, open questions), spec/RULES.md, spec/cases/ (cases in the app-cases format: <name>.toml with args, stdin and exit code, <name>.stdout and <name>.stderr beside it; `hello` is an example to replace) and a main that fails every case until the app is written. Write SPEC.md and the cases with the user, then ask the user to approve them in a terminal with `go-anything spec approve <dir>`: there is no tool for that step.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `dir` | string | yes | Folder for the app: empty or not there yet. |
+| `name` | string |  | Module and binary name; defaults to the folder's name. |
+
+## Check app against spec
+
+Tool `spec_check` · CLI `go-anything spec check`
+
+The verdict for an app made by `new`: builds it, runs every case in spec/cases against the binary, runs gofmt, go vet, go test and a panic("TODO") scan, and says whether it is done (`done`): every case approved by the user and passing, none changed or removed since its approval, no open question (`- [ ]`) in spec/SPEC.md. Otherwise `next` names the step. A failing approved case means the code is wrong: never edit an approved case to make it pass. `trend.stalled` means the last changes to the app's Go files gained nothing: stop and ask the user.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `dir` | string | yes | The app's folder. |
+| `case` | string |  | Run only this case. |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.
 
 | Reference tool | Command | Milestone |
 | --- | --- | --- |
-| `new` | `go-anything new` | M4 |
-| `spec_check` | `go-anything spec check` | M4 |
