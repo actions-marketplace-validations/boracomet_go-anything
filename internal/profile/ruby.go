@@ -52,7 +52,9 @@ func (rubyProfiler) Note() string {
 // SpawnCalls: the Ruby profiler does not tell waits apart, as rust-anything's does not.
 func (rubyProfiler) SpawnCalls(string, string) []spawnCall { return nil }
 
-func (rubyProfiler) Functions(file string, data []byte) []lang.Fn { return ruby.FileExports(file, data) }
+func (rubyProfiler) Functions(file string, data []byte) []lang.Fn {
+	return ruby.FileExports(file, data)
+}
 
 func (rubyProfiler) Compiled(string) []Compiled { return nil }
 
