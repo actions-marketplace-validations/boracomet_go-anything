@@ -184,9 +184,11 @@ func Discover(root string) (*lang.Workspace, error) {
 }
 
 var (
-	gradleDep   = regexp.MustCompile(`(?m)^\s*(implementation|api|compileOnly|runtimeOnly|kapt|ksp|testImplementation|testRuntimeOnly|testCompileOnly|androidTestImplementation|debugImplementation)\s*\(?\s*["']([^"':]+):([^"':]+)(?::[^"']*)?["']`)
-	mavenDep    = regexp.MustCompile(`(?s)<dependency>(.*?)</dependency>`)
-	mavenTag    = func(tag string) *regexp.Regexp { return regexp.MustCompile(`<` + tag + `>\s*([^<\s]+)\s*</` + tag + `>`) }
+	gradleDep = regexp.MustCompile(`(?m)^\s*(implementation|api|compileOnly|runtimeOnly|kapt|ksp|testImplementation|testRuntimeOnly|testCompileOnly|androidTestImplementation|debugImplementation)\s*\(?\s*["']([^"':]+):([^"':]+)(?::[^"']*)?["']`)
+	mavenDep  = regexp.MustCompile(`(?s)<dependency>(.*?)</dependency>`)
+	mavenTag  = func(tag string) *regexp.Regexp {
+		return regexp.MustCompile(`<` + tag + `>\s*([^<\s]+)\s*</` + tag + `>`)
+	}
 	mavenGroup  = mavenTag("groupId")
 	mavenArtID  = mavenTag("artifactId")
 	mavenScope  = mavenTag("scope")
