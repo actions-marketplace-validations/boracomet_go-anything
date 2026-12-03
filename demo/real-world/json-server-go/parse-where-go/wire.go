@@ -21,3 +21,25 @@ func callParseWhere(a *goany.Args) goany.Answer {
 	ans := goany.Return(goany.EncJSON(out), err)
 	return ans
 }
+
+// wireParseWhere is `parseWhere` over the binary wire.
+func wireParseWhere(r *goany.Reader, w *goany.Writer) error {
+	arg0 := r.String()
+	if r.Finish() != nil {
+		return goany.ErrFallback
+	}
+	out, err := port.ParseWhere(arg0)
+	if err != nil {
+		return err
+	}
+	w.Value(out)
+	return nil
+}
+
+// wireTable is what GoAnythingWire answers: the functions that cross the binary wire, by
+// index, and the batch classes.
+var wireTable = &goany.WireTable{
+	Funcs:   []goany.WireFunc{wireParseWhere},
+	Names:   []string{"parseWhere"},
+	Batches: []goany.BatchClass{},
+}

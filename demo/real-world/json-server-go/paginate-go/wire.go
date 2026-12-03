@@ -29,3 +29,27 @@ func callPaginate(a *goany.Args) goany.Answer {
 	ans := goany.Return(goany.EncJSON(out), err)
 	return ans
 }
+
+// wirePaginate is `paginate` over the binary wire.
+func wirePaginate(r *goany.Reader, w *goany.Writer) error {
+	arg0 := r.Value()
+	arg1 := r.Float()
+	arg2 := r.Float()
+	if r.Finish() != nil {
+		return goany.ErrFallback
+	}
+	out, err := port.Paginate(arg0, arg1, arg2)
+	if err != nil {
+		return err
+	}
+	w.Value(out)
+	return nil
+}
+
+// wireTable is what GoAnythingWire answers: the functions that cross the binary wire, by
+// index, and the batch classes.
+var wireTable = &goany.WireTable{
+	Funcs:   []goany.WireFunc{wirePaginate},
+	Names:   []string{"paginate"},
+	Batches: []goany.BatchClass{},
+}

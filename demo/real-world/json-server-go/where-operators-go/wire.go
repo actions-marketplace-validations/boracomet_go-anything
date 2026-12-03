@@ -21,3 +21,25 @@ func callIsWhereOperator(a *goany.Args) goany.Answer {
 	ans := goany.Return(goany.EncBool(out), err)
 	return ans
 }
+
+// wireIsWhereOperator is `isWhereOperator` over the binary wire.
+func wireIsWhereOperator(r *goany.Reader, w *goany.Writer) error {
+	arg0 := r.String()
+	if r.Finish() != nil {
+		return goany.ErrFallback
+	}
+	out, err := port.IsWhereOperator(arg0)
+	if err != nil {
+		return err
+	}
+	w.Bool(out)
+	return nil
+}
+
+// wireTable is what GoAnythingWire answers: the functions that cross the binary wire, by
+// index, and the batch classes.
+var wireTable = &goany.WireTable{
+	Funcs:   []goany.WireFunc{wireIsWhereOperator},
+	Names:   []string{"isWhereOperator"},
+	Batches: []goany.BatchClass{},
+}

@@ -25,3 +25,26 @@ func callMatchesWhere(a *goany.Args) goany.Answer {
 	ans := goany.Return(goany.EncBool(out), err)
 	return ans
 }
+
+// wireMatchesWhere is `matchesWhere` over the binary wire.
+func wireMatchesWhere(r *goany.Reader, w *goany.Writer) error {
+	arg0 := r.Value()
+	arg1 := r.Value()
+	if r.Finish() != nil {
+		return goany.ErrFallback
+	}
+	out, err := port.MatchesWhere(arg0, arg1)
+	if err != nil {
+		return err
+	}
+	w.Bool(out)
+	return nil
+}
+
+// wireTable is what GoAnythingWire answers: the functions that cross the binary wire, by
+// index, and the batch classes.
+var wireTable = &goany.WireTable{
+	Funcs:   []goany.WireFunc{wireMatchesWhere},
+	Names:   []string{"matchesWhere"},
+	Batches: []goany.BatchClass{},
+}

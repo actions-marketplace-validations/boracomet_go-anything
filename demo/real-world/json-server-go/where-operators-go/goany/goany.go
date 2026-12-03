@@ -563,7 +563,7 @@ func Int64(v Value) (int64, error) {
 		return 0, fmt.Errorf("integer %s does not fit int64", text)
 	}
 	f, ferr := strconv.ParseFloat(text, 64)
-	if ferr == nil && f == math.Trunc(f) && math.Abs(f) < 1<<63 {
+	if ferr == nil && f == math.Trunc(f) && f >= -(1<<63) && f < 1<<63 {
 		return int64(f), nil
 	}
 	return 0, fmt.Errorf("expected an integer, got %s", text)
