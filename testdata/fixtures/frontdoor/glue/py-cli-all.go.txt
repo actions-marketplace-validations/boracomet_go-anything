@@ -1,0 +1,46 @@
+// Package textops is the glue from the front door to `textops_go`, for every command: exclaim
+// and reverse through the port, stats, the usage line and an unknown command as cli.py answers
+// them.
+package textops
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"unicode/utf8"
+
+	"textops/cli"
+	"textops_go/port"
+)
+
+// Run answers command.
+func Run(command string, matches *cli.Matches) int {
+	args := matches.Args
+	if command == cli.Root {
+		if len(args) == 0 {
+			fmt.Fprintln(os.Stderr, "usage: textops <exclaim|reverse|stats> TEXT...")
+			return 2
+		}
+		fmt.Fprintf(os.Stderr, "unknown command: %s\n", args[0])
+		return 2
+	}
+	text := strings.Join(args, " ")
+	var (
+		out string
+		err error
+	)
+	switch command {
+	case "exclaim":
+		out, err = port.Exclaim(text)
+	case "reverse":
+		out, err = port.ReverseWords(text)
+	default:
+		out = fmt.Sprintf("%d characters, %d words", utf8.RuneCountInString(text), len(args))
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	fmt.Println(out)
+	return 0
+}

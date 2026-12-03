@@ -279,7 +279,12 @@ func TestEveryCommandAndOptionTheSkillNamesExists(t *testing.T) {
 					problems = append(problems, fmt.Sprintf("%s: go-anything %s", filepath.Base(file), words[i+1]))
 					continue
 				}
-				cmd, _, _ := root.Find(words[i+1 : i+2])
+				// The deepest command the words name: `go-anything spec check --case` is `spec check`'s.
+				end := i + 1
+				for end < len(words) && word.MatchString(words[end]) {
+					end++
+				}
+				cmd, _, _ := root.Find(words[i+1 : end])
 				for _, flag := range words[i+2:] {
 					if flag == "--" {
 						break

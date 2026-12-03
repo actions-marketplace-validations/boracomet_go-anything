@@ -1,0 +1,240 @@
+# Port a whole app
+
+Port a whole CLI, server or library, unit by unit, until it is pure Go. Back to the
+[README](../README.md). What each command does today and what was run to check it is in
+[STATUS](STATUS.md); the unit loop is in [How it works](how-it-works.md). Every command and flag
+below was read from `--help` in this tree; `go-anything app <command> --help` shows the same text.
+
+## Check a rewrite in any language
+
+`app record` and `app replay` only run programs: the recording is what the original did from the
+outside (arguments, stdin, files, HTTP, what left the process), and `app replay --build
+"<command>"` runs any build against it. A rewrite in Go, or by hand, is checked the same way:
+
+```sh
+go-anything app record . -- java -jar app.jar    # what the original does
+go-anything app replay . --build "./app-go"      # does the rewrite do the same?
+```
+
+The app is a black box: `app record` needs the command that runs the original, not its source.
+
+## Record and replay a CLI
+
+```sh
+go-anything app record . -- python3 cli.py       # record what the original does
+go-anything app replay .                          # the original must pass 100%
+go-anything app replay . --build "./mybin"        # and so must the rewrite
+```
+
+- `app record` runs the original on the examples in its own docs (`$ tool ...` lines in its
+  Markdown and shell files), the `--inputs` JSONL lines and the semantic traps, twice each, and
+  stores what each run did as trycmd files in `go/app-cases/`: the exit code, stdout, stderr, the
+  files it wrote and removed. What differs between the two runs becomes a `[..]` wildcard (or `...`
+  for a different number of lines); `--normalize` names what changes on purpose.
+- `--inputs FILE` reads extra cases as JSONL: `{"name", "args": [...], "stdin", "env": {...},
+  "files": {path: text}, "remove": [paths]}`. `remove` deletes paths from the `--fresh` copy before
+  the case runs. `--no-traps` leaves out the semantic-trap cases (non-ASCII, negative division,
+  overflow, float extremes, map order, by default on).
+- `--fresh PATH` (repeatable) snapshots a file or folder of the repository into `files/` and copies
+  it into a fresh working directory before every case, so a case that writes `data/x.json` starts
+  from the snapshot, not from the previous case's leftovers. `--no-fresh` clears the list and
+  removes the saved snapshot.
+- `--normalize timestamps|uuids|key-order` or `--normalize name=regex` adds normalizers, saved with
+  the cases. `--timeout SECONDS` (30 by default) is how long a run may take.
+- A case is `<case>.toml` (argv, env, exit code, files), with `.stdin`, `.stdout`, `.stderr`,
+  `.in/` (files in), `.out/` (files written), `.removed` (paths the case deleted) and `.effects`
+  (what reached the `--effects` sinks) beside it.
+- `go/app-cases/go-anything.cases.json` is what `app record` wrote for each case: a digest of the
+  case's files, the fields whose `[..]` and `...` lines are the recording's own wildcards, and the
+  runtime the original ran as. `go/app-cases/go-anything.json` holds how to run the original and how
+  its output is compared, and is read by `app replay` on every run.
+- `app replay` runs any build against the cases, prints `passed/total`, writes
+  `go/app-cases/replay-report.md` with a diff per failing case, and exits 1 on any mismatch. The
+  report has no timings or temporary paths: two replays of the same build write the same file.
+- `app replay --case NAME` reruns one case by the name the report gives it, the fast repeatable
+  loop for fixing a mismatch. `--redact` writes the report and prints mismatches as shapes only (no
+  outputs or arguments), for a report you can share. `--build` names the command line of the build
+  to test (the original when omitted); `--timeout` overrides the saved one.
+
+## Side effects: email, webhooks and databases
+
+A rewrite can answer with the same JSON and still send an email twice or write different rows.
+`app record` can record what leaves the process too, per case, and `app replay` compares it:
+
+```sh
+go-anything app record . --effects http,smtp --effect-env WEBHOOK_URL=http-url \
+  --db-reset "sh scripts/reset-db.sh" --db-dump "sqlite3 app.db .dump" -- python3 app.py
+```
+
+- **`--effects http`** runs a local HTTP sink and records each request as method, URL, content type
+  and body. **`--effects smtp`** runs a local mail server and records sender, recipients and the
+  message; **`--effects smtp-raw`** records the raw, unparsed MIME `DATA` instead. Pass both
+  (`--effects smtp,smtp-raw`) to store each case both ways. The flags are comma-separated or
+  repeated and are saved with the cases.
+- **`--effect-env VAR=KIND`** points one of the app's own settings at a sink: `http-url`,
+  `smtp-host`, `smtp-port` or `smtp-url`. Repeatable.
+- **`--effect-response 'METHOD /path=STATUS [BODY|@FILE]'`** (repeatable) makes the HTTP sink answer
+  matching requests with that status and body instead of its default; the first rule that matches
+  wins, `*` is a wildcard, and giving the flag again replaces the saved rules.
+- **`--db-reset` and `--db-dump`** are shell commands: reset puts the database in a known state
+  before each case (each server start), and dump prints its state after each case (each request,
+  for servers), recorded with the effects. A `--db-dump` that fails makes `app record` fail.
+- What reached the sinks is stored as `<case>.effects` next to the case and compared like stdout:
+  the count and order of effects matter, values that differed between the original's two runs
+  become wildcards, and effects the original sends in varying order are compared in any order.
+  The settings are saved with the cases, so replay starts the same sinks for every build.
+
+## Servers
+
+`--http` says the command starts a server; it takes its port from `PORT` or `{port}` in the
+command (`--port` for one that always listens on the same port):
+
+```sh
+go-anything app record . --http -- node server.js
+go-anything app replay .
+go-anything app replay . --http --build "./server-go"
+go-anything app front-door .
+go-anything app wire . api --route 'GET /users/{id}' --route '*'
+```
+
+- Requests come from `curl` lines in the app's docs, from `--inputs` and from traps. Each run
+  starts the server fresh and sends the requests in name order, so state between requests is kept.
+- A server that keeps state in files gets a fresh copy for every start: `--fresh db.json` (a file
+  or folder, repeatable) is snapshotted and copied into a new working directory each time the
+  original, the front door or a build starts; `--arg db.json` is an argument every start gets after
+  its command, so the Go binary is started as the original is. `--no-args` clears the saved server
+  arguments.
+- `--pace MS` waits that many milliseconds after each response, for work a server does after
+  answering. `--ready-timeout SECONDS` gives a slow start longer, and `--ready "GET /health"` makes
+  record and replay send that request until it answers 2xx, for a framework that opens its port
+  before its routes work (both imply `--http`). `--port` fixes the port.
+- Cases are `go/app-cases/http/<case>.toml` (the request, the status and the headers that matter)
+  and `<case>.body` (the response body, with `[..]` where two runs differed).
+- `app replay --http` says the recording is a server's: the build is started once and sent every
+  request; `--port` fixes its port.
+- `--no-http` drops a saved server recording and records as a CLI again.
+
+## Move the entry point to Go
+
+```sh
+go-anything app front-door .                            # go/app: every command runs the original
+go-anything app wire . textkit --command upper          # after textkit-go passes gate
+# write the glue in go/app/units/textkit/textkit.go, then:
+go-anything app wire . textkit                          # 100% again, lower fallback rate
+```
+
+- `app front-door` scaffolds `go/app` from the cases `app record` saved. For a CLI it is a Go
+  program with a parser for the recorded commands and flags, where every command runs the original
+  with the same argv, stdin and environment and passes its output and exit code through. For a
+  server it starts the original on a port of its own and proxies every request no unit answers.
+  Each fallback is counted (`GO_ANYTHING_FALLBACK_LOG`) and journaled
+  (`GO_ANYTHING_FALLBACK_JOURNAL`), so replaying the fresh front door gives 100% passed at 100%
+  fallback. It builds and replays to show it; `--no-check` only writes the files. It never
+  overwrites `go/app`: the code is yours from then on. `--command` names the subcommands when it
+  cannot infer them.
+- `app wire <repo> <unit>` runs `gate` on the unit's port module (`--skip-gate` if it just passed),
+  makes `go/app` require it, writes `units/<unit>/<unit>.go` once for you or your agent to fill in
+  (read the arguments or the request, call the port, answer what the original answers), routes the
+  commands (`--command`) or a server's routes (`--route 'GET /users/{id}'`, `/path` for any method,
+  `*` for everything else) to it, then builds and replays. `GO_ANYTHING_UNIT_<NAME>=original` sends a
+  wired unit back to the original. Wire the app's own name as a command for argv that names no
+  command (no arguments, unknown commands, usage errors).
+
+## Keep up with the original
+
+The original keeps changing after the port starts. `app drift` checks both sides at once:
+
+```sh
+go-anything app drift .                                # the build is go/app, built with go build
+go-anything app drift . --build ./mybin                # or any build
+```
+
+- It replays the original against `go/app-cases`: a case the original no longer matches changed
+  upstream (record again, then port what changed).
+- It lists the examples in the original's docs (shell lines for a CLI, curl lines for a server)
+  that no case records yet (`app record` adds them).
+- It replays the build (`--build`, `-- <command>`, or `go/app` built with `go build` when it has a
+  `go.mod`): a case it no longer matches while the original still does is a port regression.
+
+It writes `go/app-cases/drift-report.md`, leaves `replay-report.md` as it was, and exits 1 on any
+change. After a change upstream: `app record` again, then port what changed until `app replay`
+passes.
+
+## Obligations: what the original offers
+
+`obligations` lists what the original offers, read from its source: exports, commands, flags,
+routes, environment variables and the places where it fails on purpose. A family that could not be
+listed in full says so, and only exports are ever called complete: commands, flags, routes and
+environment variables list what the detectors recognise, for a person to attest; a family no
+detector reads is unknown, never none-found. Inventory only: the exit status is 0, except with
+`--check`. `--write` writes the ledger to `go/OBLIGATIONS.json`; `--json` prints it (schema
+`go-anything/obligations@1`); `--lang` picks the source language (`python`, `ts`), detected when
+omitted.
+
+- `--evidence` links each obligation to the recorded cases that exercise it and lists the ones with
+  no case, each with a candidate input (`--json`: schema `go-anything/evidence@1`; `--write` also
+  writes `go/OBLIGATIONS.evidence.json`). Only recorded files are read and nothing runs.
+- `--check` says what blocks `app lift` and how to unblock it, and exits 1 when anything does: an
+  obligation no recorded case exercises that nobody waived, a family that is not complete and that
+  nobody attested (or whose attestation no longer matches the ledger), an expected output file with
+  a `...` line that matches any number of lines or that cannot be opened, and an entry of
+  `go/obligations-fallbacks.jsonl` that no recorded case, no registry entry and no waiver covers. It
+  is an error when `go/obligations-bindings.toml` or `go/obligations-decisions.toml` is invalid.
+  With `--json` it prints the standing (schema `go-anything/standing@1`).
+- `obligations waive <id>... --reason <why>` records that an obligation needs no recorded case, in
+  an ADR in `go/DECISIONS.md` and an entry in `go/obligations-decisions.toml`. An item is an exact
+  id or a pattern with `*`, expanded now into the ids that block today. It refuses (and writes
+  nothing) an item that is not blocking, that is already waived, or that names a file that could not
+  be opened, and a reason that is empty or on several lines.
+- `obligations attest <family>... --reason <why>` attests a family the ledger cannot prove complete
+  (export, command, flag, route, env or error-path). It writes an ADR and an entry that holds the
+  state and a fingerprint of the family, so it stops holding when the ledger of that family changes.
+  It refuses a family that is complete, one already attested with the current ledger, and an empty
+  reason.
+- `obligations fallbacks <journal>...` reads the fallback journals a front door wrote (run it with
+  `GO_ANYTHING_FALLBACK_JOURNAL` set to a file) and sorts each distinct command line or request:
+  refused by the original, already recorded, explained by the registry, or outside the registry.
+  `--write` stores the entries outside the registry in `go/obligations-fallbacks.jsonl`; `--inputs
+  FILE` writes the lines `app record --inputs` reads.
+
+`obligations waive` and `obligations attest` record decisions that are a person's to make.
+
+## Package
+
+Once a port passes `gate`, `go-anything package <module>` lays it out the way the original's users
+install code: an npm package for a TypeScript/JavaScript port, a wheel for a Python port. It writes
+the files, builds the wheel for this machine when the module is built, and replays the recorded
+cases through what it wrote; it never builds for another platform and never publishes. The flags
+and the layout are in [Ship a port as a package](packaging.md).
+
+## Saved settings (`go/app-cases/go-anything.json`)
+
+`app record` saves its configuration in `go/app-cases/go-anything.json`, and `app replay` reads it
+on every run. Editing the file by hand is supported, for example to remove a sticky setting.
+
+| Flag | On re-record |
+| --- | --- |
+| `--name` | Replaces if passed; keeps saved otherwise |
+| `-- <cmd>` | Replaces if passed; keeps saved otherwise |
+| `--timeout` | Replaces if passed; keeps saved (30 by default) otherwise |
+| `--normalize NAME` | Merges (appends new built-in normalizer names) |
+| `--normalize NAME=REGEX` | Merges (inserts or updates by `NAME`) |
+| `--http`, `--port`, `--arg`, `--pace`, `--ready-timeout`, `--ready` | Sticky once set; `--no-http` drops it and records as a CLI again |
+| `--fresh` | Replaces if passed; `--no-fresh` clears it and removes the saved snapshot; keeps saved otherwise |
+| `--effects`, `--effect-env`, `--effect-response`, `--db-reset`, `--db-dump` | Merges with saved sink and database settings; `--effect-response` replaces the saved rules |
+| `--float-tolerance` | Replaces if passed; above `1e-6` needs `--allow-large-tolerance`; `0` clears it |
+| `--float-file` | Replaces if passed; keeps saved otherwise |
+
+`app record` also writes `unordered` and `across_lines` (what the original's own two runs disagreed
+on, which `replay` compares in any order or skips), and `recorded` (the generated case names, so the
+next `app record` can remove stale cases).
+
+## Not built yet
+
+- **`app lift`**: `app --help` lists no `lift`; `obligations --check` already says what would block
+  it. `internal/lift` exists, but no command is registered.
+- **`app shadow`** (live traffic through a proxy): not a command. `app --help` lists `drift`,
+  `front-door`, `record`, `replay` and `wire` only.
+- **Library front doors**: `app front-door --library` says "not built yet".
+- **`analyze --whole-app`**: `analyze --help` has no `--whole-app` flag.
+- **A CLI front door in `package`**: `package` covers a port module, not a whole app.

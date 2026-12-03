@@ -23,7 +23,8 @@ analyze ──> bridge ──> record ──> port/port.go ──> build ──>
 
 The steps before `gate` are the loop each unit goes through, one unit at a time. Speed (`profile`,
 `bench`), switching callers over (`enable`, `disable`) and the reports (`report`, `map`, `log`) come
-after a port passes. Whole programs (`app`) and the one-command loop (`go`) are not built yet.
+after a port passes. Whole programs (`app record`/`replay`, the front door, `wire`, `drift`,
+`obligations`) are in [whole apps](whole-apps.md), and the one-command loop is `go`.
 
 ## The loop
 
@@ -360,13 +361,9 @@ Some flags make a green result weaker than an exact match. None is silent: the f
 
 Named here so nobody looks for them in the commands above:
 
-- **Batches** (`bridge --batch`, a class that keeps many values in Go): `bridge --help` has no `--batch`.
-- **The binary wire** for structured values: the port crosses JSON, with the markers described in
-  [wire](wire.md).
-- **Whole apps**: no `app` command, no `obligations`, no front door, no `lift`.
-- **The one-command loop**: no `go` command.
-- **Whole-app analysis**: `analyze` has no `--whole-app` flag.
-- **Nine source languages**: `analyze --lang` takes `python` and `ts` only. Ruby, Java, C, PHP, C#,
-  Kotlin, PowerShell, Swift and Rust are planned.
+- **`app lift` and `app shadow`**: `app --help` lists `drift`, `front-door`, `record`, `replay` and
+  `wire` only. See [whole apps](whole-apps.md#not-built-yet).
+- **Library front doors**: `app front-door --library` says "not built yet".
 - **Android and WebAssembly bridges**: `bridge` has no option for either.
-- **Packaging and release builds**: no `package` command.
+- **Four source languages**: Java, C#, Kotlin and PowerShell have no plugin. The others are in
+  [languages](languages.md).

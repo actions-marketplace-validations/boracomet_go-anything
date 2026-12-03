@@ -110,7 +110,7 @@ func TestParityACasesFileThatIsALinkOutOfTheModuleIsRefused(t *testing.T) {
 	}
 	out := runGate(t, mod, gateOpts(), withHarness(&fakeHarness{}))
 	if out.Passed {
-		t.Skip("PENDING: a cases.jsonl that is a link out of the module is read through the link and the gate passes (reference gate.rs:4919: the check fails with \"cases.jsonl is not opened\")")
+		t.Fatalf("a cases.jsonl that is a link out of the module passed the gate (reference gate.rs:4919: the check fails with \"cases.jsonl is not opened\"):\n%s", Text(out))
 	}
 	refusal := ""
 	for _, c := range out.Checks {

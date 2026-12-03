@@ -98,7 +98,11 @@ func LoadState(repo string) (*State, error) {
 }
 
 func (s *State) save(repo string) error {
-	path := filepath.Join(repo, filepath.FromSlash(AppDir), StateFile)
+	return s.saveIn(filepath.Join(repo, filepath.FromSlash(AppDir)))
+}
+
+func (s *State) saveIn(appDir string) error {
+	path := filepath.Join(appDir, StateFile)
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return err
