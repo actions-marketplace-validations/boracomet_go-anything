@@ -1,0 +1,6 @@
+[[size]]
+adr = "ADR-001"
+date = "2026-12-03"
+reason = "colorsys has no type hints: Python's int/float identity, sequence types, floored float modulo, unbounded ints and Python 3.14's exact TypeError and ZeroDivisionError texts have no Go standard library counterpart; the port carries them"
+unit = "colorsys.py"
+max = 8
