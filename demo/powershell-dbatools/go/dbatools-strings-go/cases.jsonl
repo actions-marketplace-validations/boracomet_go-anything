@@ -1,0 +1,166 @@
+{"fn":"Convert-ByteToHexString","args":[[]],"ok":"0x","post":true}
+{"fn":"Convert-ByteToHexString","args":[[9223372036854775807,1,-1]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"9223372036854775807\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[-100,7,9223372036854775807]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-100\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[{"$undefined":true}],"ok":"0x00","post":true}
+{"fn":"Convert-ByteToHexString","args":[[255,2147483647]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"2147483647\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[42]],"ok":"0x2A","post":true}
+{"fn":"Convert-ByteToHexString","args":[],"ok":"0x00","post":true}
+{"fn":"Convert-ByteToHexString","args":[[2,1,-100]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-100\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[-100]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-100\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[9223372036854775807]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"9223372036854775807\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[-1]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-1\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[1]],"ok":"0x01","post":true}
+{"fn":"Convert-ByteToHexString","args":[[-2147483648,9223372036854775807]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-2147483648\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[-1,-2147483648,1]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-1\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[2]],"ok":"0x02","post":true}
+{"fn":"Convert-ByteToHexString","args":[[1,42,-100]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-100\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[-2147483648,100]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-2147483648\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[2147483647,0,42]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"2147483647\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[-2147483648,-1]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-2147483648\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[255]],"ok":"0xFF","post":true}
+{"fn":"Convert-ByteToHexString","args":[[-100,255]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-100\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[-100,0,1]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-100\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[1,2147483647,9223372036854775807]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"2147483647\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[-100,9223372036854775807]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-100\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[7,-1,-1]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-1\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[-2147483648,7]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-2147483648\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[0,100,1]],"ok":"0x006401","post":true}
+{"fn":"Convert-ByteToHexString","args":[[2,-2147483648,-100]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-2147483648\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[0,-100]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-100\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[2147483647,255]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"2147483647\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[7,-2147483648,100]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-2147483648\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[0]],"ok":"0x00","post":true}
+{"fn":"Convert-ByteToHexString","args":[[100,42]],"ok":"0x642A","post":true}
+{"fn":"Convert-ByteToHexString","args":[[255,255,100]],"ok":"0xFFFF64","post":true}
+{"fn":"Convert-ByteToHexString","args":[[255,-2147483648,-1]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-2147483648\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[7,255]],"ok":"0x07FF","post":true}
+{"fn":"Convert-ByteToHexString","args":[[2,-2147483648,0]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-2147483648\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[9223372036854775807,255,255]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"9223372036854775807\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[42,2147483647]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"2147483647\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[1,-1,100]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-1\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[-7,3,0,9223372036854775807,-1]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-7\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["./x/**/*.json"],"ok":"./x/**/*.json","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["src/a/b.ts"],"ok":"src/a/b.ts","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["日本語のテキスト"],"ok":"日本語のテキスト","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["ab"],"ok":"ab","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["src/a/b.ts:"],"ok":"src/a/b.ts:","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["﻿bom"],"ok":"﻿bom","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["hello"],"ok":"hello","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["a.b.c"],"ok":"a.b.c","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["ünïcödé"],"ok":"ünïcödé","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["straße"],"ok":"straße","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["😀"],"ok":"😀","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["a:b:c"],"ok":"a:b:c","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["日本語のテキスト./x/**/*.json"],"ok":"日本語のテキスト./x/**/*.json","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["tab\tseparated"],"ok":"tab\tseparated","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":[".leadingİstanbul"],"ok":".leadingİstanbul","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["line1\nline2"],"ok":"line1\nline2","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":[".leading"],"ok":".leading","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["./x/**/*.jsonΣΊΣΥΦΟΣ"],"ok":"./x/**/*.jsonΣΊΣΥΦΟΣ","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["İstanbul"],"ok":"İstanbul","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":[":"],"ok":":","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["absrc/a/b.ts"],"ok":"absrc/a/b.ts","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["hello world"],"ok":"hello world","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["  padded  {name} has {count} items"],"ok":"  padded  {name} has {count} items","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":[""],"ok":"","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["ns:key.path"],"ok":"ns:key.path","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["straße日本語のテキスト"],"ok":"straße日本語のテキスト","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["Hello World"],"ok":"Hello World","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["İstanbulstraße"],"ok":"İstanbulstraße","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["emoji 👍🏽 mix  padded  "],"ok":"emoji 👍🏽 mix  padded  ","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["trailing."],"ok":"trailing.","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["{name} has {count} items"],"ok":"{name} has {count} items","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["  padded  "],"ok":"  padded  ","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["a"],"ok":"a","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["abHello World"],"ok":"abHello World","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["ΣΊΣΥΦΟΣ"],"ok":"ΣΊΣΥΦΟΣ","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["abcHello World"],"ok":"abcHello World","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["HELLO"],"ok":"HELLO","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["abc"],"ok":"abc","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["./x/**/*.json{name} has {count} items"],"ok":"./x/**/*.json{name} has {count} items","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["key_name-1line1\nline2"],"ok":"key_name-1line1\nline2","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["héllo wörld"],"ok":"héllo wörld","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["👍🏽 thumbs"],"ok":"👍🏽 thumbs","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["日本語"],"ok":"日本語","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["é"],"ok":"é","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["ılık ırmak"],"ok":"ılık ırmak","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["👨‍👩‍👧 family"],"ok":"👨‍👩‍👧 family","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["a b"],"ok":"a b","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["a😀b"],"ok":"a😀b","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["a²b x½ y①"],"ok":"a²b x½ y①","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["aⅠb Ⅻ"],"ok":"aⅠb Ⅻ","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["a𐐀b 𝐀bc"],"ok":"a𐐀b 𝐀bc","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["कि ٣٤"],"ok":"कि ٣٤","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["a"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["Hello World"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["İstanbul"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["日本語のテキスト"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["﻿bom"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["a..b"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["abc"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["HELLOünïcödé"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["key_name-1"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["./x/**/*.json"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["hello world"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["é{name} has {count} items"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["a😀b😀c"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["  padded  "],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["straßeünïcödé"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["﻿bom日本語のテキスト"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["ab"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["hello"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["trailing."],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["tab\tseparated"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["é"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["src/a/b.tsa😀b😀c"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":[".leading"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["  padded  key_name-1"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["  padded  abc"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["HELLO"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["tab\tseparatedİstanbul"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["a..bkey_name-1"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["{name} has {count} items"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["a:b:c"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["hello worldkey_name-1"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":[":"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["😀"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["ΣΊΣΥΦΟΣ"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["ns:key.path"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["ünïcödé"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["ns:key.pathkey_name-1"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["src/a/b.ts"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["a  padded  "],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["﻿bomΣΊΣΥΦΟΣ"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["héllo wörld"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["👍🏽 thumbs"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["日本語"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":[""],"error":"Cannot bind argument to parameter 'Status' because it is an empty string.","error_type":"System.Management.Automation.ParameterBindingValidationException","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["straße"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["ılık ırmak"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["👨‍👩‍👧 family"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["a b"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["a😀b"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["a²b x½ y①"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["aⅠb Ⅻ"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["a𐐀b 𝐀bc"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["कि ٣٤"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["869"],"ok":"SQL Server 2017","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["661"],"ok":"SQL Server 2008 R2","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["408"],"ok":"SQL Server 6.5","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["0869"],"ok":"0869","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":[" 869"],"ok":" 869","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":["957"],"ok":"957","post":true}
+{"fn":"Convert-DbVersionToSqlVersion","args":[""],"ok":"","post":true}
+{"fn":"Convert-ByteToHexString","args":[[1,100,23,54]],"ok":"0x01641736","post":true}
+{"fn":"Convert-ByteToHexString","args":[[0,255,16]],"ok":"0x00FF10","post":true}
+{"fn":"Convert-ByteToHexString","args":[[]],"ok":"0x","post":true}
+{"fn":"Convert-ByteToHexString","args":[null],"ok":"0x00","post":true}
+{"fn":"Convert-ByteToHexString","args":[[256]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"256\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-ByteToHexString","args":[[-1]],"error":"Cannot process argument transformation on parameter 'InputObject'. Cannot convert value \"-1\" to type \"System.Byte\". Error: \"Value was either too large or too small for an unsigned byte.\"","error_type":"System.Management.Automation.ParameterBindingArgumentTransformationException","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["Failed"],"ok":"#FF3D3D","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["succeeded"],"ok":"#36B300","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["IN PROGRESS"],"ok":"#00CCFF","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["Canceled"],"ok":"#C2C2C2","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["Retry"],"ok":"#FFFF00","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":["Unknown"],"ok":"#FF00CC","post":true}
+{"fn":"Convert-DbaTimelineStatusColor","args":[""],"error":"Cannot bind argument to parameter 'Status' because it is an empty string.","error_type":"System.Management.Automation.ParameterBindingValidationException","post":true}
