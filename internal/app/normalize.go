@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"regexp/syntax"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -319,8 +320,24 @@ func compareFloats(expected, actual []byte, width int, tol *float64) string {
 		rel = math.Max(rel, d/math.Max(math.Max(math.Abs(e[i]), math.Abs(a[i])), math.SmallestNonzeroFloat64))
 	}
 	first := off[0]
-	return fmt.Sprintf("%d of %d values differ beyond the tolerance (%v); first at index %d: %v expected, %v got; max abs diff %e, max rel diff %e\n",
-		len(off), len(e), t, first, e[first], a[first], abs, rel)
+	return fmt.Sprintf("%d of %d values differ beyond the tolerance (%v); first at index %d: %v expected, %v got; max abs diff %s, max rel diff %s\n",
+		len(off), len(e), t, first, e[first], a[first], lowerExp(abs), lowerExp(rel))
+}
+
+// lowerExp is Rust's `{:e}`: the shortest mantissa, and an exponent with no sign or zero
+// padding of its own (`5e-1`, `1e300`).
+func lowerExp(x float64) string {
+	switch {
+	case math.IsNaN(x):
+		return "NaN"
+	case math.IsInf(x, 1):
+		return "inf"
+	case math.IsInf(x, -1):
+		return "-inf"
+	}
+	mant, exp, _ := strings.Cut(strconv.FormatFloat(x, 'e', -1, 64), "e")
+	n, _ := strconv.Atoi(exp)
+	return mant + "e" + strconv.Itoa(n)
 }
 
 // compareWith compares an expected output with an actual one; "" when they match, else the
