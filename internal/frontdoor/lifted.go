@@ -38,6 +38,12 @@ func GeneratedMain(s *State) string {
 	return string(out)
 }
 
+// IsGeneratedMain says main.go is still the one `app front-door` wrote, whatever its spacing.
+func IsGeneratedMain(code string, s *State) bool {
+	squash := func(s string) string { return strings.Join(strings.Fields(s), "") }
+	return squash(code) == squash(GeneratedMain(s))
+}
+
 const liftedCLIMainGo = `// The app, in Go: lifted by ` + "`" + core.Name + " app lift`" + ` from its front door.
 package main
 
@@ -160,7 +166,7 @@ func LiftApp(appDir string, s *State) error {
 	if err != nil {
 		return err
 	}
-	if string(current) == GeneratedMain(s) {
+	if IsGeneratedMain(string(current), s) {
 		lifted := liftedCLIMainGo
 		if s.isHTTP() {
 			lifted = liftedHTTPMainGo
