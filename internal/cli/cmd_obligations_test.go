@@ -13,26 +13,27 @@ const obligationsFixtures = "../../testdata/fixtures/obligations"
 func TestObligationsPrintsTheLedgerForAPythonAndATSRepository(t *testing.T) {
 	for _, c := range []struct {
 		dir, lang, export, env string
+		// command is what the CLI families say: Python has no detector yet; the TS/JS one finds no
+		// entry point in the library fixture.
+		command []string
 	}{
-		{"python", "Python", "export      complete", "PKG"},
-		{"ts", "TypeScript/JavaScript", "export      complete", "KIT"},
+		{"python", "Python", "export      complete", "PKG", []string{"command     unknown", "no command detector for Python yet"}},
+		{"ts", "TypeScript/JavaScript", "export      complete", "KIT", []string{"command     none-found", "detectors: ts-surface"}},
 	} {
 		t.Run(c.dir, func(t *testing.T) {
 			out, err := switchRun("obligations", filepath.Join(obligationsFixtures, c.dir))
 			if err != nil {
 				t.Fatalf("%v\n%s", err, out)
 			}
-			for _, want := range []string{
+			for _, want := range append([]string{
 				"Obligations of the original (" + c.lang + ", shape library)",
 				c.export,
-				"command     unknown",
-				"no command detector for " + c.lang + " yet",
 				"env         partial",
 				"error-path  partial",
 				"Not enumerated:",
 				"environment variable name is not a string literal",
 				"families are not fully enumerated",
-			} {
+			}, c.command...) {
 				if !strings.Contains(out, want) {
 					t.Errorf("the text lacks %q:\n%s", want, out)
 				}
