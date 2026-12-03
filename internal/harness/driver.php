@@ -8,9 +8,10 @@ namespace {
     //   php driver.php <inputs.json> original <targets.json> <classes.json|-> -
     //   php driver.php <inputs.json> port     <targets.json> <classes.json|-> <wrapper.php>
     \ini_set('display_errors', 'stderr');
-    [, $inputsPath, $mode, $targetsPath, $classmapPath, $wrapper] = \array_pad($argv, 6, '-');
+    [, $inputsPath, $mode, $targetsPath, $classmapPath, $wrapper, $minMs] = \array_pad($argv, 7, '-');
 
-    $out = \fopen('php://fd/3', 'w');
+    // The child process of `bench` times the port and answers on standard output.
+    $out = $mode === 'bench-port' ? \STDOUT : \fopen('php://fd/3', 'w');
     function go_anything_emit(array $line): void
     {
         global $out;
@@ -33,11 +34,7 @@ namespace {
     }
     $inputs = \json_decode(\file_get_contents($inputsPath), true, Codec::DEPTH, \JSON_THROW_ON_ERROR);
     $targets = \json_decode(\file_get_contents($targetsPath), true, Codec::DEPTH, \JSON_THROW_ON_ERROR);
-    if ($mode === 'bench') {
-        \fwrite(\STDERR, "go-anything: bench does not run PHP yet\n");
-        exit(2);
-    }
-    if ($mode === 'port') {
+    if ($mode === 'port' || $mode === 'bench-port') {
         require_once $wrapper;
     }
 
@@ -100,6 +97,79 @@ namespace {
         }
         $result['now'] = ['args_after' => $after];
         return $result;
+    }
+
+    // Times whole passes over each function's recorded arguments (decoded once: only the calls are
+    // timed) until $minMs milliseconds have passed; errors count as calls. Returns ns per call.
+    function go_anything_time(array $targets, array $inputs, int $minMs): array
+    {
+        $groups = [];
+        foreach ($inputs['cases'] as $c) {
+            if (isset($c['fn']) && \is_callable($targets[$c['fn']] ?? null)) {
+                $groups[$c['fn']][] = go_anything_args($targets[$c['fn']], $c);
+            }
+        }
+        $result = [];
+        foreach ($groups as $name => $prepared) {
+            $target = $targets[$name];
+            $once = function () use ($target, $prepared) {
+                \ob_start();
+                foreach ($prepared as $args) {
+                    try {
+                        $target(...$args);
+                    } catch (\Throwable $e) {
+                    }
+                }
+                \ob_end_clean();
+            };
+            $once();
+            $passes = 0;
+            $start = \hrtime(true);
+            while (true) {
+                $once();
+                $passes++;
+                $elapsed = \hrtime(true) - $start;
+                if ($elapsed / 1e6 >= $minMs) {
+                    $result[$name] = ['cases' => \count($prepared), 'ns' => $elapsed / ($passes * \count($prepared))];
+                    break;
+                }
+            }
+        }
+        return $result;
+    }
+
+    if ($mode === 'bench-port') {
+        \fwrite($out, \json_encode(go_anything_time($targets, $inputs, (int) $minMs), Codec::FLAGS | \JSON_FORCE_OBJECT));
+        exit(0);
+    }
+    if ($mode === 'bench') {
+        // PHP cannot hold the original and the wrapper (they declare the same functions): the
+        // original is timed here, the port in a child process.
+        foreach ($inputs['cases'] as $c) {
+            if (isset($c['module'])) {
+                require_once $c['module'];
+            }
+        }
+        $original = go_anything_time($targets, $inputs, (int) $minMs);
+        $child = \proc_open(
+            [\PHP_BINARY, '-d', 'memory_limit=-1', '-d', 'display_errors=stderr', '-d', 'ffi.enable=1', $argv[0], $inputsPath, 'bench-port', $targetsPath, $classmapPath, $wrapper, $minMs],
+            [1 => ['pipe', 'w'], 2 => \STDERR],
+            $pipes
+        );
+        $answer = \stream_get_contents($pipes[1]);
+        if (\proc_close($child) !== 0) {
+            \fwrite(\STDERR, "go-anything: the php process that times the port failed\n");
+            exit(2);
+        }
+        $port = \json_decode($answer, true, Codec::DEPTH, \JSON_THROW_ON_ERROR);
+        $rows = [];
+        foreach ($original as $name => $o) {
+            if (isset($port[$name])) {
+                $rows[] = ['fn' => $name, 'cases' => $o['cases'], 'original_ns' => $o['ns'], 'go_ns' => $port[$name]['ns'], 'speedup' => $o['ns'] / $port[$name]['ns']];
+            }
+        }
+        go_anything_emit(['rows' => $rows]);
+        exit(0);
     }
 
     $loaded = [];

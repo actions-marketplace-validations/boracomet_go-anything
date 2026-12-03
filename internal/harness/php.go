@@ -40,7 +40,7 @@ func (phpDriver) Command(r Run) (string, []string) {
 	}
 	classes, wrapper := "-", "-"
 	args := []string{"-d", "memory_limit=-1", "-d", "display_errors=stderr"}
-	if r.Mode == "port" {
+	if r.Mode == "port" || r.Mode == "bench" {
 		// The wrapper loads the library with FFI, which the CLI allows by default and a php.ini
 		// may turn off: the run turns it on, the system's php.ini stays as it is.
 		args = append(args, "-d", "ffi.enable=1")
@@ -53,6 +53,9 @@ func (phpDriver) Command(r Run) (string, []string) {
 		}
 	}
 	args = append(args, r.Script, r.Inputs, r.Mode, targets, classes, wrapper)
+	if r.Mode == "bench" {
+		args = append(args, r.MinMs)
+	}
 	return "php", args
 }
 

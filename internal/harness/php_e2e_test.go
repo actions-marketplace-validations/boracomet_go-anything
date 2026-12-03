@@ -169,6 +169,20 @@ func TestPHPPortedMatchesAndWrongPortsFail(t *testing.T) {
 	mustBuild(t, dir)
 	expectAllMatch(t, diff(t, dir))
 
+	t.Run("bench times the original and the port", func(t *testing.T) {
+		rows, err := harness.Bench(context.Background(), dir, core.BenchOptions{MinMs: 20})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(rows) != 4 {
+			t.Fatalf("%d rows: %+v", len(rows), rows)
+		}
+		for _, r := range rows {
+			if r.OriginalNs <= 0 || r.GoNs <= 0 || r.Cases == 0 {
+				t.Errorf("row %+v", r)
+			}
+		}
+	})
 	t.Run("wrong error class", func(t *testing.T) {
 		plant(t, dir, phpPortWith(map[string]string{"DIVZERO": "ArithmeticError"}), "ratio", "throw", "error class")
 	})

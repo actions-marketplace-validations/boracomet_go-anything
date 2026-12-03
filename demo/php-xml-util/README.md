@@ -71,4 +71,6 @@ server needs `ffi.enable=true`.
 - A parameter that is not a string where the facade says `string` fails with PHP's own
   `TypeError`, in the original and in the wrapper alike, because the wrapper keeps the declared
   parameter types.
-- `bench` does not run PHP yet.
+- `bench` runs, with the port timed in a child `php` (PHP cannot hold the original and the wrapper
+  in one process), and says what the reference says: a call across the bridge costs about 3 µs
+  here, so these small functions are slower in Go than in PHP.
