@@ -3588,3 +3588,483 @@ names = [
 go = "github.com/sony/gobreaker, github.com/cenkalti/backoff/v7, github.com/avast/retry-go/v5"
 fit = "partial"
 note = "Circuit breakers, retries and backoff are covered; jitter, retry counts and error classification must match the original."
+
+# ---------------------------------------------------------------- Ruby (RubyGems)
+# rust-anything's 19 Ruby entries, in its order, judged again for Go. A `require` names the
+# library (`active_support`), a Gemfile the gem (`activesupport`): both spellings are listed.
+
+[[ruby]]
+names = ["rails", "sinatra", "roda", "hanami", "action_controller", "action_view", "action_mailer", "action_cable", "action_dispatch", "active_job", "active_storage", "railties"]
+go = "net/http"
+fit = "none"
+note = "no known fit: a web framework is an application rewrite, not a port. Keep the app in Ruby, or rewrite it on net/http with github.com/go-chi/chi/v5."
+
+[[ruby]]
+names = ["activesupport", "active_support"]
+go = "time, strings, golang.org/x/text"
+fit = "partial"
+note = "Time zones, durations and string helpers exist; inflections (pluralize, camelize) and core extensions are written by hand."
+
+[[ruby]]
+names = ["activerecord", "active_record", "sequel"]
+go = "database/sql, gorm.io/gorm"
+fit = "partial"
+note = "Queries port; callbacks, validations and the migration DSL are rewritten."
+
+[[ruby]]
+names = ["nokogiri"]
+go = "github.com/PuerkitoBio/goquery, encoding/xml"
+fit = "partial"
+note = "HTML selection and XML parsing are covered; XSLT and XPath 1.0 edge cases need checking."
+
+[[ruby]]
+names = ["json", "oj", "multi_json"]
+go = "encoding/json"
+fit = "good"
+note = "Same JSON; a Hash keeps insertion order and a Go map does not, so ordered output keeps its keys in a slice."
+
+[[ruby]]
+names = ["httparty", "faraday", "rest-client", "http"]
+go = "net/http"
+fit = "good"
+note = "The standard HTTP client does the same job."
+
+[[ruby]]
+names = ["thor", "optparse", "slop"]
+go = "flag, github.com/spf13/cobra"
+fit = "good"
+note = "Flags and subcommands; help text is reproduced by hand."
+
+[[ruby]]
+names = ["rspec", "minitest", "test-unit"]
+go = ""
+fit = "none"
+tooling = true
+note = "Test tooling: the port's tests are Go tests (`testing`)."
+
+[[ruby]]
+names = ["rake"]
+go = ""
+fit = "none"
+tooling = true
+note = "Build tooling: tasks become a Makefile or `go run` scripts."
+
+[[ruby]]
+names = ["redis"]
+go = "github.com/redis/go-redis/v9"
+fit = "good"
+note = "The maintained Redis client."
+
+[[ruby]]
+names = ["pg"]
+go = "github.com/jackc/pgx/v5"
+fit = "good"
+note = "The PostgreSQL driver Go code uses."
+
+[[ruby]]
+names = ["sqlite3"]
+go = "modernc.org/sqlite, database/sql"
+fit = "good"
+note = "SQLite without cgo."
+
+[[ruby]]
+names = ["dry-types", "dry-struct"]
+go = "encoding/json, github.com/go-playground/validator/v10"
+fit = "partial"
+note = "Structs and validation tags cover typed attributes; coercion rules are written by hand."
+
+[[ruby]]
+names = ["nanoid"]
+go = "github.com/matoous/go-nanoid/v2"
+fit = "good"
+note = "Same alphabet and length options."
+
+[[ruby]]
+names = ["tzinfo"]
+go = "time"
+fit = "good"
+note = "time.LoadLocation reads the same IANA database."
+
+[[ruby]]
+names = ["i18n"]
+go = "golang.org/x/text, github.com/nicksnyder/go-i18n/v2"
+fit = "partial"
+note = "Message catalogs and plural rules exist; YAML locale files and interpolation syntax are converted."
+
+[[ruby]]
+names = ["kramdown", "redcarpet", "commonmarker"]
+go = "github.com/yuin/goldmark"
+fit = "partial"
+note = "CommonMark and GFM are covered; kramdown's own syntax extensions are not."
+
+[[ruby]]
+names = ["rouge"]
+go = "github.com/alecthomas/chroma/v3"
+fit = "partial"
+note = "Highlighting is covered; lexers and output classes differ."
+
+[[ruby]]
+names = ["zeitwerk", "bootsnap"]
+go = ""
+fit = "none"
+note = "no known fit: autoloading and boot caching have no Go counterpart, and a Go program needs neither."
+
+# ---------------------------------------------------------------- C (system libraries)
+# rust-anything's 25 C entries, in its order, judged again for Go. A name is the header as the
+# `#include` spells it; a prefix covers every header of one library.
+
+[[c]]
+names = ["<zlib.h>"]
+go = "compress/zlib, compress/flate"
+fit = "good"
+note = "The standard library reads and writes zlib and deflate streams."
+
+[[c]]
+prefixes = ["<openssl/"]
+go = "crypto, crypto/tls"
+fit = "partial"
+note = "Hashes, HMAC, ciphers and TLS exist; OpenSSL-specific APIs (engines, BIO chains) are rewritten."
+
+[[c]]
+names = ["<sqlite3.h>"]
+go = "modernc.org/sqlite, database/sql"
+fit = "good"
+note = "SQLite without cgo."
+
+[[c]]
+names = ["<curl/curl.h>"]
+go = "net/http"
+fit = "good"
+note = "The standard HTTP client does the same job."
+
+[[c]]
+names = ["<pcre.h>", "<pcre2.h>", "<regex.h>"]
+go = "regexp, github.com/dlclark/regexp2"
+fit = "partial"
+note = "regexp is RE2 (no backreferences or lookaround); regexp2 covers PCRE syntax with its own semantics."
+
+[[c]]
+names = ["<pthread.h>"]
+go = "sync"
+fit = "good"
+note = "Goroutines, mutexes and condition variables replace threads."
+
+[[c]]
+names = ["<sys/socket.h>", "<netinet/in.h>", "<arpa/inet.h>", "<netdb.h>"]
+go = "net"
+fit = "good"
+note = "Sockets, addresses and name lookup are in the standard library."
+
+[[c]]
+names = ["<unistd.h>", "<fcntl.h>", "<sys/stat.h>", "<sys/types.h>", "<dirent.h>"]
+go = "os, os/exec, golang.org/x/sys/unix"
+fit = "good"
+note = "Files, folders and processes are in os; raw system calls in x/sys/unix."
+
+[[c]]
+names = ["<sys/wait.h>"]
+go = "os/exec"
+fit = "good"
+note = "Starting and waiting for processes."
+
+[[c]]
+names = ["<poll.h>", "<sys/select.h>", "<sys/epoll.h>", "<sys/event.h>"]
+go = "net, golang.org/x/sys/unix"
+fit = "good"
+note = "Go's runtime polls network connections itself; x/sys/unix has the raw calls."
+
+[[c]]
+names = ["<getopt.h>"]
+go = "flag"
+fit = "good"
+note = "Command-line flags; GNU long-option permutation is reproduced by hand."
+
+[[c]]
+names = ["<dlfcn.h>"]
+go = "github.com/ebitengine/purego"
+fit = "partial"
+note = "Loads a shared library and calls its symbols without cgo; calling conventions beyond the C ABI basics need checking."
+
+[[c]]
+names = ["<sys/mman.h>"]
+go = "golang.org/x/sys/unix"
+fit = "good"
+note = "unix.Mmap and unix.Munmap map files and memory."
+
+[[c]]
+names = ["<syslog.h>"]
+go = "log/syslog, log/slog"
+fit = "partial"
+note = "log/syslog exists on Unix only and is frozen; structured logging goes through slog."
+
+[[c]]
+names = ["<iconv.h>"]
+go = "golang.org/x/text/encoding"
+fit = "good"
+note = "Character set conversion."
+
+[[c]]
+names = ["<math.h>", "<string.h>", "<stdlib.h>", "<stdio.h>", "<ctype.h>", "<stdint.h>", "<stdbool.h>", "<stddef.h>", "<limits.h>", "<errno.h>", "<assert.h>"]
+go = "math, strings, bytes, strconv, fmt, os, errors"
+fit = "good"
+note = "The C standard library's counterparts are in Go's standard library."
+
+[[c]]
+prefixes = ["<libavcodec/", "<libavformat/", "<libavutil/", "<libswscale/", "<libswresample/", "<libavfilter/"]
+go = "github.com/asticode/go-astiav"
+fit = "partial"
+note = "Binds FFmpeg (cgo); the bindings follow FFmpeg's C API, so the port keeps the same calls."
+
+[[c]]
+names = ["<opus.h>", "<opus/opus.h>"]
+go = "github.com/hraban/opus"
+fit = "good"
+note = "Binds libopus (cgo)."
+
+[[c]]
+names = ["<lame/lame.h>", "<lame.h>"]
+go = "github.com/hajimehoshi/go-mp3"
+fit = "partial"
+note = "A decoder only: Go has no pure MP3 encoder."
+
+[[c]]
+prefixes = ["<json-c/"]
+go = "encoding/json"
+fit = "good"
+note = "The standard library reads and writes JSON."
+
+[[c]]
+prefixes = ["<libxml/", "<libxslt/"]
+go = "encoding/xml"
+fit = "partial"
+note = "Parsing and writing are covered; XPath, XSLT and validation are not."
+
+[[c]]
+names = ["<png.h>", "<jpeglib.h>"]
+go = "image/png, image/jpeg"
+fit = "good"
+note = "The standard library decodes and encodes PNG and JPEG."
+
+[[c]]
+names = ["<libpq-fe.h>"]
+go = "github.com/jackc/pgx/v5"
+fit = "good"
+note = "The PostgreSQL driver Go code uses."
+
+[[c]]
+prefixes = ["<hiredis/"]
+go = "github.com/redis/go-redis/v9"
+fit = "good"
+note = "The maintained Redis client."
+
+[[c]]
+names = ["<uuid/uuid.h>"]
+go = "github.com/google/uuid"
+fit = "good"
+note = "Generates and parses UUIDs."
+
+# ---------------------------------------------------------------- PHP (Packagist)
+# rust-anything's 24 PHP entries, in its order, judged again for Go.
+
+[[php]]
+names = ["laravel/framework", "slim/slim", "symfony/framework-bundle", "laminas/laminas-mvc", "cakephp/cakephp", "yiisoft/yii2"]
+go = "net/http"
+fit = "none"
+note = "no known fit: a web framework is an application rewrite, not a port. Keep the app in PHP, or rewrite it on net/http with github.com/go-chi/chi/v5."
+
+[[php]]
+names = ["symfony/http-foundation", "psr/http-message", "nyholm/psr7", "guzzlehttp/psr7"]
+go = "net/http"
+fit = "partial"
+note = "Requests and responses map onto net/http; PSR-7's immutable messages and stream semantics are reproduced by hand."
+
+[[php]]
+names = ["symfony/console"]
+go = "github.com/spf13/cobra, flag"
+fit = "good"
+note = "Commands, arguments and options; help text is reproduced by hand."
+
+[[php]]
+names = ["symfony/yaml"]
+go = "github.com/goccy/go-yaml"
+fit = "good"
+note = "Parses and dumps YAML."
+
+[[php]]
+names = ["symfony/process"]
+go = "os/exec"
+fit = "good"
+note = "Starting and waiting for processes."
+
+[[php]]
+names = ["symfony/finder"]
+go = "io/fs, path/filepath"
+fit = "good"
+note = "Walking folders and matching names."
+
+[[php]]
+names = ["symfony/string"]
+go = "strings, golang.org/x/text"
+fit = "partial"
+note = "Byte and rune strings are covered; grapheme clusters and slugging are written by hand."
+
+[[php]]
+names = ["guzzlehttp/guzzle"]
+go = "net/http"
+fit = "good"
+note = "The standard HTTP client does the same job."
+
+[[php]]
+names = ["monolog/monolog", "psr/log"]
+go = "log/slog"
+fit = "good"
+note = "Structured, levelled logging."
+
+[[php]]
+names = ["doctrine/orm", "illuminate/database"]
+go = "database/sql, gorm.io/gorm"
+fit = "partial"
+note = "Queries port; entity mapping, lazy loading and migrations are rewritten."
+
+[[php]]
+names = ["doctrine/dbal"]
+go = "database/sql"
+fit = "good"
+note = "Connections, statements and transactions."
+
+[[php]]
+names = ["nesbot/carbon"]
+go = "time"
+fit = "good"
+note = "Dates, durations and time zones are in the standard library."
+
+[[php]]
+names = ["ramsey/uuid"]
+go = "github.com/google/uuid"
+fit = "good"
+note = "Generates and parses UUIDs."
+
+[[php]]
+names = ["league/commonmark", "erusev/parsedown"]
+go = "github.com/yuin/goldmark"
+fit = "good"
+note = "CommonMark and GFM to HTML."
+
+[[php]]
+names = ["twig/twig"]
+go = "html/template, text/template"
+fit = "partial"
+note = "Templates port to Go's template syntax; filters and inheritance are rewritten."
+
+[[php]]
+names = ["league/csv"]
+go = "encoding/csv"
+fit = "good"
+note = "Reads and writes CSV."
+
+[[php]]
+names = ["league/flysystem"]
+go = "io/fs, os, github.com/aws/aws-sdk-go-v2"
+fit = "partial"
+note = "Local files are in os and io/fs; each cloud adapter is that provider's SDK."
+
+[[php]]
+names = ["vlucas/phpdotenv"]
+go = "github.com/joho/godotenv"
+fit = "good"
+note = "Loads .env files."
+
+[[php]]
+names = ["firebase/php-jwt", "lcobucci/jwt"]
+go = "github.com/golang-jwt/jwt/v5"
+fit = "good"
+note = "Signs and verifies JWTs."
+
+[[php]]
+names = ["predis/predis"]
+go = "github.com/redis/go-redis/v9"
+fit = "good"
+note = "The maintained Redis client."
+
+[[php]]
+names = ["phpunit/phpunit", "pestphp/pest"]
+go = ""
+fit = "none"
+tooling = true
+note = "Test tooling: the port's tests are Go tests (`testing`)."
+
+[[php]]
+names = ["respect/validation"]
+go = "github.com/go-playground/validator/v10"
+fit = "partial"
+note = "Struct tags cover the common rules; chained validators are rewritten."
+
+[[php]]
+names = ["brick/math"]
+go = "math/big"
+fit = "good"
+note = "Arbitrary-precision integers and rationals."
+
+[[php]]
+names = ["composer/composer"]
+go = ""
+fit = "none"
+note = "no known fit: Composer's own API is PHP tooling."
+
+# ---------------------------------------------------------------- Swift (Swift Package Index)
+# rust-anything's 9 Swift entries, in its order, judged again for Go. A name is the package or
+# a product it vends (`import Algorithms`).
+
+[[swift]]
+names = ["swift-argument-parser", "ArgumentParser"]
+go = "flag, github.com/spf13/cobra"
+fit = "good"
+note = "Arguments, options and subcommands; help text is reproduced by hand."
+
+[[swift]]
+names = ["swift-collections", "Collections", "OrderedCollections", "DequeModule"]
+go = "container/list, slices, maps"
+fit = "partial"
+note = "Deques come from container/list or a slice; ordered dictionaries and sets keep a key slice beside a map."
+
+[[swift]]
+names = ["swift-algorithms", "Algorithms"]
+go = "slices, iter"
+fit = "good"
+note = "Chunking, windows, combinations and uniquing are a few lines over slices and iterators."
+
+[[swift]]
+names = ["swift-numerics", "Numerics", "RealModule", "ComplexModule"]
+go = "math, math/cmplx"
+fit = "good"
+note = "Real and complex functions are in the standard library."
+
+[[swift]]
+names = ["swift-log", "Logging"]
+go = "log/slog"
+fit = "good"
+note = "Structured, levelled logging."
+
+[[swift]]
+names = ["swift-crypto", "Crypto"]
+go = "crypto/sha256, crypto/hmac, crypto/aes, crypto/cipher, crypto/ed25519"
+fit = "partial"
+note = "The primitives exist; key formats and sealed-box layouts must match byte for byte."
+
+[[swift]]
+names = ["Yams"]
+go = "github.com/goccy/go-yaml"
+fit = "partial"
+note = "Parsing is covered; YAML 1.1 and 1.2 differ on booleans and octals."
+
+[[swift]]
+names = ["swift-nio", "NIO", "NIOCore", "NIOHTTP1", "Vapor", "Hummingbird"]
+go = "net/http"
+fit = "none"
+note = "no known fit: an event-loop server is an application rewrite. Rewrite it on net/http."
+
+[[swift]]
+names = ["Alamofire"]
+go = "net/http"
+fit = "partial"
+note = "Requests port to net/http; interceptors and response validation are rewritten."

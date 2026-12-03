@@ -42,6 +42,9 @@ type Param struct {
 	Negatable bool
 	// Min is the smallest value of an integer argument; 0 when not set.
 	Min int
+	// Unit is what an integer argument counts ("second"), for the message that refuses a value
+	// below Min: "`timeout` must be an integer of at least 1 second".
+	Unit string
 	// Rest arguments are an array of words that go after `--` on the command line, with the
 	// option named by Flag switched on: the test command of `record --from-tests -- npx jest`.
 	// With no Flag the words are the command's own: the workload of `go [root] -- python3 app.py`.
@@ -262,7 +265,7 @@ func Tools() []Tool {
 		},
 		{
 			Name: "profile", Title: "Profile a workload", Command: []string{"profile"}, JSON: true,
-			Hints: Hints{ReadOnly: true, OpenWorld: true},
+			Hints: Hints{OpenWorld: true},
 			Description: "Run a real workload (a command: a node or python3 script) under the language's profiler and rank " +
 				"the repository's hot functions by inclusive time, with their callers, call counts and advice: what to port " +
 				"together, which loops to batch, what is already compiled, and the time spent waiting on child processes, " +
@@ -278,7 +281,7 @@ func Tools() []Tool {
 		},
 		{
 			Name: "go", Title: "Run the hot-path loop", Command: []string{"go"}, JSON: true,
-			Hints:   Hints{OpenWorld: true},
+			Hints:   Hints{Destructive: true, OpenWorld: true},
 			CLIOnly: []string{"root"},
 			Description: "The hot-path loop in one call: profile the workload, pick the top portable function (the outermost " +
 				"loop), bridge it into `<root>/go/<function>-go`, record generated cases plus the calls the workload makes, " +
@@ -567,7 +570,7 @@ func Tools() []Tool {
 				{Name: "normalize", Kind: Strings, Flag: "normalize",
 					Description: "Normalizers: timestamps, uuids, key-order, or name=regex; saved with the cases."},
 				{Name: "name", Kind: String, Flag: "name", Description: "Name the app is invoked by in its docs."},
-				{Name: "timeout", Kind: Integer, Flag: "timeout", Min: 1, Description: "Seconds before a run is killed (default 30)."},
+				{Name: "timeout", Kind: Integer, Flag: "timeout", Min: 1, Unit: "second", Description: "Seconds before a run is killed (default 30)."},
 				{Name: "traps", Kind: Boolean, Flag: "traps", Negatable: true, Description: "Add semantic-trap cases (default true)."},
 				{Name: "http", Kind: Boolean, Flag: "http", Negatable: true,
 					Description: "The app is a server: `run` starts it (it takes its port from PORT or {port}); cases are requests " +
@@ -635,7 +638,7 @@ func Tools() []Tool {
 					Description: "The recording must be a server's: fails instead of replaying a CLI recording."},
 				{Name: "port", Kind: Integer, Flag: "port",
 					Description: "Servers: the port the build always listens on; otherwise it gets a free one through PORT and {port}."},
-				{Name: "timeout", Kind: Integer, Flag: "timeout", Min: 1,
+				{Name: "timeout", Kind: Integer, Flag: "timeout", Min: 1, Unit: "second",
 					Description: "Seconds before a run is killed (default: the one saved by `app record`, 30 seconds unless it was changed)."},
 				{Name: "case", Kind: String, Flag: "case",
 					Description: "Replay only this case, by the name the report gives it: the fast loop for fixing one mismatch."},
@@ -671,7 +674,7 @@ func Tools() []Tool {
 					Description: `The build as words, instead of build: ["./greet"].`},
 				{Name: "build", Kind: String, Flag: "build",
 					Description: "Build to check; defaults to go/app, built with go build, when it has a go.mod."},
-				{Name: "timeout", Kind: Integer, Flag: "timeout", Min: 1,
+				{Name: "timeout", Kind: Integer, Flag: "timeout", Min: 1, Unit: "second",
 					Description: "Seconds before a run is killed (default: the one saved by `app record`, 30 seconds unless it was changed)."},
 			},
 		},

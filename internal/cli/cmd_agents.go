@@ -100,7 +100,7 @@ the entries out.`,
 				return fmt.Errorf("%s is a temporary build made by `go run`: build it first (go build -o %s ./cmd/go-anything) or install it (go install github.com/boracomet/go-anything/cmd/go-anything@latest) and run setup from there", exe, core.Name)
 			}
 			report, err := setup.Setup(setup.Options{
-				Home: home, Agents: agents, Command: exe, Remove: remove, DryRun: dryRun, Backup: !noBackup,
+				Home: home, Agents: agents, Command: exe, Remove: remove, DryRun: dryRun, Backup: !noBackup, Version: Version,
 			})
 			if err != nil {
 				return err

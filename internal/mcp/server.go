@@ -25,10 +25,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/harness"
+	"github.com/boracomet/go-anything/internal/shadow"
 )
 
 // ProtocolVersion is the newest MCP version this server speaks.
@@ -265,8 +268,9 @@ func progressToken(params json.RawMessage) json.RawMessage {
 	if json.Unmarshal(params, &p) != nil || len(p.Meta.Token) == 0 {
 		return nil
 	}
+	// `null` unmarshals into a string without an error: only a quoted token is a string.
 	var asString string
-	if json.Unmarshal(p.Meta.Token, &asString) == nil {
+	if token := compact(p.Meta.Token); len(token) > 0 && token[0] == '"' && json.Unmarshal(token, &asString) == nil {
 		return p.Meta.Token
 	}
 	var asInt int64
@@ -404,10 +408,39 @@ func (s *Server) initialize(params map[string]json.RawMessage) map[string]any {
 			"resources":  map[string]any{},
 			"extensions": map[string]any{"io.modelcontextprotocol/skills": map[string]any{}},
 		},
-		"serverInfo": map[string]any{"name": core.Name, "version": s.cfg.Version},
-		"instructions": "Port Python or TypeScript/JavaScript apps to Go, one verified piece at a time. Loop per unit: " +
-			"analyze -> bridge -> record -> (port port/port.go) -> build -> diff -> shadow -> gate. Never mark a " +
-			"port done before gate passes. Read go/RULES.md (`rules`) before porting; when the user corrects " +
-			"behavior, add it with `rules`.",
+		"serverInfo":   map[string]any{"name": core.Name, "version": s.cfg.Version},
+		"instructions": instructions(),
 	}
+}
+
+// instructions name every language the binary can record (a driver in the harness), not only
+// Python and TS/JS, and the languages `shadow` refuses, as rust-anything's `initialize` does.
+func instructions() string {
+	recorded := core.InOrder(harness.Drivers.Languages())
+	var noShadow []core.Lang
+	for _, l := range recorded {
+		if !shadow.Shadowers.Has(l) {
+			noShadow = append(noShadow, l)
+		}
+	}
+	step := "shadow"
+	if len(noShadow) > 0 {
+		step = "shadow (skip for " + core.LangList(noShadow) + ")"
+	}
+	return "Port " + orList(recorded) + " apps to Go, one verified piece at a time. Loop per unit: " +
+		"analyze -> bridge -> record -> (port port/port.go) -> build -> diff -> " + step + " -> gate. Never mark a " +
+		"port done before gate passes. Read go/RULES.md (`rules`) before porting; when the user corrects " +
+		"behavior, add it with `rules`."
+}
+
+// orList is languages as "A, B or C".
+func orList(langs []core.Lang) string {
+	names := make([]string, len(langs))
+	for i, l := range langs {
+		names[i] = l.DisplayName()
+	}
+	if len(names) < 2 {
+		return strings.Join(names, "")
+	}
+	return strings.Join(names[:len(names)-1], ", ") + " or " + names[len(names)-1]
 }

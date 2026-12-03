@@ -13,9 +13,12 @@ import (
 )
 
 // The prompts are the skill's playbooks as ready-to-send messages, for agents that load prompts
-// rather than skills. rust-anything has two, `port_unit` and `port_whole_app`; the second needs
-// whole-app replay and its guide, which are milestone M4, so only the first is offered.
-var promptNames = []string{"port_unit"}
+// rather than skills: `port_unit` and `port_whole_app`, as rust-anything has. The whole-app guide
+// is the "A whole app" section of SKILL.md (rust-anything keeps it in a file of its own).
+var promptNames = []string{"port_unit", "port_whole_app"}
+
+// wholeAppSection is the heading of the skill's whole-app guide.
+const wholeAppSection = "## A whole app"
 
 func promptList() map[string]any {
 	names := languageNames()
@@ -32,6 +35,14 @@ func promptList() map[string]any {
 				map[string]any{"name": "path", "description": "Repository root.", "required": true},
 				map[string]any{"name": "unit", "description": "Unit id from analyze; the best first port from `start_here` when omitted.", "required": false},
 				map[string]any{"name": "language", "description": fmt.Sprintf("The unit's language (%s): adds how its constructs map to Go and the traps that make cases differ.", which), "required": false},
+			},
+		},
+		map[string]any{
+			"name":        "port_whole_app",
+			"title":       "Port a whole app to Go",
+			"description": "Rewrite a whole app (CLI or server) as a pure Go app: record the app, front door, port every unit, lift.",
+			"arguments": []any{
+				map[string]any{"name": "path", "description": "Repository root.", "required": true},
 			},
 		},
 	}}
@@ -60,6 +71,9 @@ func promptGet(name string, rawArgs json.RawMessage) (map[string]any, error) {
 	if path == "" {
 		return nil, fmt.Errorf("prompt `%s` needs the `path` argument", name)
 	}
+	if name == "port_whole_app" {
+		return promptMessage("Port a whole app to Go", wholeAppText(path), path), nil
+	}
 	var target string
 	if unit := arg("unit"); unit != "" {
 		target = fmt.Sprintf("Port the unit `%s` of the repository at %s to Go with %s.", unit, path, core.Name)
@@ -75,15 +89,39 @@ func promptGet(name string, rawArgs json.RawMessage) (map[string]any, error) {
 		language = "\n\n" + strings.TrimSpace(text)
 	}
 	text := fmt.Sprintf("%s Call the port done only when gate passes.\n\nFollow this guide:\n\n%s%s", target, body(skills.Skill()), language)
+	return promptMessage("Port one unit to Go", text, path), nil
+}
+
+// promptMessage is a prompts/get result: the text, with the repository's project rules last.
+func promptMessage(description, text, path string) map[string]any {
 	if section := rulesSection(path); section != "" {
 		text += "\n\n" + strings.TrimRight(section, "\n")
 	}
 	return map[string]any{
-		"description": "Port one unit to Go",
+		"description": description,
 		"messages": []any{map[string]any{
 			"role": "user", "content": map[string]any{"type": "text", "text": text},
 		}},
-	}, nil
+	}
+}
+
+// wholeAppText is the port_whole_app message: the opening that says when the port is done and
+// whose decisions the obligations are, the skill's whole-app guide, then the per-unit loop.
+func wholeAppText(path string) string {
+	skill := body(skills.Skill())
+	guide := ""
+	if _, after, ok := strings.Cut(skill, wholeAppSection+"\n"); ok {
+		guide = wholeAppSection + "\n" + after
+		if end := strings.Index(after, "\n## "); end >= 0 {
+			guide = wholeAppSection + "\n" + after[:end]
+		}
+	}
+	return fmt.Sprintf("Rewrite the app at %s as a pure Go app with %s, keeping the original only as reference. "+
+		"The port is done only when `%s obligations %s --check` lists nothing (the obligations_check tool says the "+
+		"same) and `app lift` has passed: passing every recorded case is not enough while an obligation has no "+
+		"case. Waiving an obligation, attesting a family or binding cases to an obligation by hand is the user's "+
+		"decision, never yours.\n\nFollow this guide:\n\n%s\n\nEach unit goes through the per-unit loop:\n\n%s",
+		path, core.Name, core.Name, cliPath(path), strings.TrimSpace(guide), skill)
 }
 
 // rulesSection is the `## Project rules` section of an agent prompt; empty when the repository

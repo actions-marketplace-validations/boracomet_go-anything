@@ -358,6 +358,29 @@ func functionFn(path, ns, class string, node *sitter.Node, s []byte) (lang.Fn, D
 			return true
 		})
 	}
+	// The environment (rust-anything's `effects::environment`): `$_SERVER` and `$_ENV` are seen
+	// inside a string's interpolation too.
+	for _, n := range []string{"getenv(", "$_ENV", "$_SERVER", "getcwd(", "gethostname("} {
+		hay := stripStrings(bodyText)
+		if strings.HasPrefix(n, "$") {
+			hay = bodyText
+		}
+		if strings.Contains(hay, n) {
+			set("reads the environment (`" + strings.TrimSuffix(n, "(") + "`): the recording would hold this machine's value")
+			break
+		}
+	}
+	// A parameter passed by value whose property the body sets (`$o->x = 1`): the caller's object
+	// changes, which the recording does not see.
+	for _, p := range params {
+		if has(byRef, p.Name) {
+			continue
+		}
+		re := regexp.MustCompile(`\$` + regexp.QuoteMeta(p.Name) + `->(\w+)\s*(\[[^\]]*\]\s*)*([.+\-*/]?=)([^=>]|$)`)
+		if m := re.FindStringSubmatch(stripStrings(bodyText)); m != nil {
+			set("mutates its argument `" + p.Name + "` in place (`->" + m[1] + " " + m[3] + "`)")
+		}
+	}
 	fn := lang.Fn{
 		Export: core.Export{
 			Name: name, File: path, Line: syntax.Line(node), Params: params, Returns: returns,
@@ -506,6 +529,7 @@ func Read(path string, source []byte) ([]lang.Fn, []Decl) {
 	defer tree.Close()
 	root := tree.Root()
 	fileReason := fileClassReason(root)
+	importedConsts := importedConstants(root, source)
 	var fns []lang.Fn
 	var decls []Decl
 	namespace := ""
@@ -550,17 +574,27 @@ func Read(path string, source []byte) ([]lang.Fn, []Decl) {
 					reason = classReason(item, class, source)
 				}
 				if reason == "" {
+					reason = defaultReason(item, class, methods, importedConsts, source)
+				}
+				if reason == "" {
 					// One method that cannot cross keeps the whole class: PHP has no partial classes.
 					for _, f := range methods {
-						if f.Blocker != "" {
-							reason = "`" + class + "` has a method that stays in PHP (`" + f.Name + "`: " + f.Blocker + "), so its static methods stay"
+						// What keeps a method: its own blocker, or what bridge keeps any export for
+						// (returning nothing).
+						why := f.Blocker
+						if why == "" {
+							why = lang.KeptReason(&f, nil)
+						}
+						if why != "" {
+							reason = "`" + class + "` has a method that stays in PHP (`" + f.Name + "`: " + why + "), so its static methods stay"
 							break
 						}
 					}
 				}
 				if reason != "" {
 					for i := range methods {
-						if methods[i].Blocker == "" {
+						// A method that returns nothing keeps that reason of its own.
+						if methods[i].Blocker == "" && lang.KeptReason(&methods[i], nil) == "" {
 							methods[i].Blocker = reason
 						}
 					}
@@ -590,6 +624,152 @@ func Read(path string, source []byte) ([]lang.Fn, []Decl) {
 		sortedFns[i], sortedDecls[i] = fns[o], decls[o]
 	}
 	return sortedFns, sortedDecls
+}
+
+// defaultReason says why a default of a public static method keeps its class in PHP: it names a
+// class constant or an imported constant, depends on the file or line, or creates an object. The
+// wrapper copies neither the constant nor the import, is a different file at a different line,
+// and does not carry the class import a `new` needs (rust-anything's checks in `exports`).
+func defaultReason(item *sitter.Node, class string, methods []lang.Fn, imported []string, s []byte) string {
+	q := "`" + class + "` has a default that "
+	for _, f := range methods {
+		for _, p := range f.Params {
+			if p.Default != "" && strings.Contains(stripStrings(p.Default), "::") {
+				return q + "names a class constant (`" + strings.TrimSpace(p.Default) + "`), so its static methods stay in PHP"
+			}
+		}
+	}
+	for _, f := range methods {
+		for _, p := range f.Params {
+			if p.Default == "" {
+				continue
+			}
+			code := stripStrings(p.Default)
+			for _, name := range imported {
+				if mentionsIdentifier(code, name) {
+					return q + "names an imported constant (`" + name + "`), so its static methods stay in PHP"
+				}
+			}
+		}
+	}
+	defaults := publicStaticDefaults(item, s)
+	for _, d := range defaults {
+		found := ""
+		syntax.Walk(d, func(n *sitter.Node) bool {
+			if found == "" && n.Kind() == "name" {
+				for _, name := range []string{"__LINE__", "__FILE__", "__DIR__"} {
+					if strings.EqualFold(syntax.Text(n, s), name) {
+						found = name
+					}
+				}
+			}
+			return true
+		})
+		if found != "" {
+			return q + "depends on the file or line (`" + found + "`), so its static methods stay in PHP"
+		}
+	}
+	for _, d := range defaults {
+		creates := false
+		syntax.Walk(d, func(n *sitter.Node) bool {
+			creates = creates || n.Kind() == "object_creation_expression"
+			return true
+		})
+		if creates {
+			return q + "creates an object (`" + strings.TrimSpace(syntax.Text(d, s)) + "`), so its static methods stay in PHP"
+		}
+	}
+	return ""
+}
+
+// publicStaticDefaults are the default expressions of the class's public static methods.
+func publicStaticDefaults(item *sitter.Node, s []byte) []*sitter.Node {
+	body := syntax.Field(item, "body")
+	if body == nil {
+		return nil
+	}
+	var out []*sitter.Node
+	for _, m := range syntax.NamedChildren(body) {
+		if m.Kind() != "method_declaration" || !isPublicStatic(m, s) {
+			continue
+		}
+		list := syntax.Field(m, "parameters")
+		if list == nil {
+			continue
+		}
+		for _, p := range syntax.NamedChildren(list) {
+			if d := syntax.Field(p, "default_value"); d != nil {
+				out = append(out, d)
+			}
+		}
+	}
+	return out
+}
+
+// mentionsIdentifier is whether code names name as a whole identifier.
+func mentionsIdentifier(code, name string) bool {
+	for _, w := range strings.FieldsFunc(code, func(r rune) bool {
+		return !(r == '_' || r == '\\' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r > 127)
+	}) {
+		if strings.TrimLeft(w, "\\") == name {
+			return true
+		}
+	}
+	return false
+}
+
+// importedConstants are the local names of the constants a file imports with `use const`
+// (`LIMIT` for `use const PHP_INT_MAX as LIMIT`).
+func importedConstants(root *sitter.Node, s []byte) []string {
+	var out []string
+	clauseName := func(clause *sitter.Node) string {
+		if a := syntax.Field(clause, "alias"); a != nil {
+			return syntax.Text(a, s)
+		}
+		kids := syntax.NamedChildren(clause)
+		if len(kids) == 0 {
+			return ""
+		}
+		name := syntax.Text(kids[0], s)
+		return name[strings.LastIndex(name, "\\")+1:]
+	}
+	isConst := func(n *sitter.Node) bool { return n != nil && strings.EqualFold(syntax.Text(n, s), "const") }
+	var collect func(items []*sitter.Node)
+	collect = func(items []*sitter.Node) {
+		for _, item := range items {
+			switch item.Kind() {
+			case "namespace_definition":
+				if body := syntax.Field(item, "body"); body != nil {
+					collect(syntax.NamedChildren(body))
+				}
+			case "namespace_use_declaration":
+				declared := isConst(syntax.Field(item, "type"))
+				clauses := syntax.NamedChildren(item)
+				if group := syntax.Field(item, "body"); group != nil {
+					clauses = syntax.NamedChildren(group)
+				}
+				for _, c := range clauses {
+					if c.Kind() != "namespace_use_clause" {
+						continue
+					}
+					kind := declared
+					if t := syntax.Field(c, "type"); t != nil {
+						kind = isConst(t)
+						if syntax.Field(item, "body") == nil {
+							declared = kind
+						}
+					}
+					if kind {
+						if n := clauseName(c); n != "" {
+							out = append(out, n)
+						}
+					}
+				}
+			}
+		}
+	}
+	collect(syntax.NamedChildren(root))
+	return out
 }
 
 // QualifyClashing names static methods `Class::method` when several exports of a unit share the

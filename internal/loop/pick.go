@@ -15,18 +15,12 @@ type Pick struct {
 	File     string        `json:"file"`
 	Line     int           `json:"line"`
 	TotalPct profile.Float `json:"total_pct"`
-	// Batch is the `function:param` the profile advises batching; `bridge --batch` is not built
-	// in go-anything yet, so the function is bridged alone and the plan says so.
+	// Batch is the `function:param` the profile advises batching, passed to `bridge --batch`.
 	Batch *string `json:"batch,omitempty"`
 	// Caller is the caller that spends the most time in it: its name and `file:line`.
 	Caller *[2]string `json:"caller,omitempty"`
 	Why    string     `json:"why"`
 }
-
-// batchBuilt says whether `bridge` can bridge a batch (`--batch function:param`). It is not built
-// in go-anything yet (rust-anything's codegen_batch); until it is, `go` bridges the function
-// alone and says in its plan what it would have batched.
-const batchBuilt = false
 
 func count(n int, noun string) string {
 	if n == 1 {
@@ -115,11 +109,8 @@ func choose(r *profile.Report, function string) (*Pick, error) {
 		p.Caller = &[2]string{c.Name, fmt.Sprintf("%s:%d", c.File, c.Line)}
 	}
 	switch {
-	case hot.Batch != nil && batchBuilt:
-		p.Why = fmt.Sprintf("%.0f%% of the run; called in a loop by `%s`, so it is bridged with `--batch %s`", float64(hot.TotalPct), callerName(p), *hot.Batch)
 	case hot.Batch != nil:
-		p.Why = fmt.Sprintf("%.0f%% of the run; called in a loop by `%s`, which `profile` would bridge with `--batch %s`: batches are not built in %s yet, so it is bridged alone",
-			float64(hot.TotalPct), callerName(p), *hot.Batch, core.Name)
+		p.Why = fmt.Sprintf("%.0f%% of the run; called in a loop by `%s`, so it is bridged with `--batch %s`", float64(hot.TotalPct), callerName(p), *hot.Batch)
 	default:
 		p.Why = fmt.Sprintf("%.0f%% of the run, the outermost portable function", float64(hot.TotalPct))
 	}

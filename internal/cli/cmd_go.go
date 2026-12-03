@@ -37,7 +37,8 @@ Without --agent it writes TASK.md and stops: port port/port.go as it says and ru
 command again; every finished step is kept.
 
   go-anything go . --agent claude -- python3 app.py
-  go-anything go . -- node bench.mjs`,
+  go-anything go . -- node bench.mjs
+  go-anything go . -- ruby bench.rb`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			at := cmd.ArgsLenAtDash()
 			if at < 0 {
@@ -53,7 +54,7 @@ command again; every finished step is kept.
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if language != "" && !validLang(language) {
-				return fmt.Errorf("invalid value %q for '--lang <LANG>' (supported: ts, python)", language)
+				return fmt.Errorf("invalid value %q for '--lang <LANG>' (supported: ts, python, ruby)", language)
 			}
 			at := cmd.ArgsLenAtDash()
 			root := rootFlag
@@ -103,7 +104,7 @@ command again; every finished step is kept.
 	f.StringVar(&rootFlag, "root", "", "the repository root (the same as the [root] argument)")
 	f.StringVar(&agent, "agent", "", "claude, codex, or any command that reads a prompt on stdin; without it, go writes the port module's TASK.md and stops")
 	f.StringVar(&function, "function", "", "port this function instead of the profile's pick")
-	f.StringVar(&language, "lang", "", "source language: ts or python; detected from the repository when omitted. Any other language stops with the profiler to use")
+	f.StringVar(&language, "lang", "", "source language: ts, python or ruby; detected from the repository when omitted. Any other language stops with the profiler to use")
 	f.IntVar(&count, "count", 200, "generated cases per function, on top of the calls the workload makes")
 	f.IntVar(&rounds, "rounds", loop.DefaultRounds, "agent turns: the port, then one more per failing diff or gate")
 	f.IntVar(&minCases, "min-cases", loop.DefaultMinCases, "recorded cases that did not throw in the original, at least, before the port goes to an agent or is switched on; lower it for a function with few possible inputs")

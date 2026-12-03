@@ -5,9 +5,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/lang"
@@ -83,19 +85,24 @@ func isNode(program string) bool {
 	return strings.TrimSuffix(base, filepath.Ext(base)) == "node"
 }
 
-// cpuProfProbe is the program and arguments that ask a node for its version and whether it
-// allows `--cpu-prof` in `NODE_OPTIONS`. It runs in the workload's directory, where a relative
+// cpuProfProbe is the command that asks a node for its version and whether it allows
+// `--cpu-prof` in `NODE_OPTIONS`. It runs in the workload's directory (root), where a relative
 // path or a version manager's shim finds the node the workload gets, and without `NODE_OPTIONS`,
 // so a preload named there runs once, in the workload.
-func cpuProfProbe(program string) []string {
-	return []string{program, "-p", "process.version + ' ' + process.allowedNodeEnvironmentFlags.has('--cpu-prof')"}
+func cpuProfProbe(ctx context.Context, program, root string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, program, "-p", "process.version + ' ' + process.allowedNodeEnvironmentFlags.has('--cpu-prof')")
+	cmd.Dir = root
+	cmd.Env = envWithout("NODE_OPTIONS")
+	return cmd
 }
 
 // nodeRefusingCPUProfOption is the version of a node that refuses `--cpu-prof` in
 // `NODE_OPTIONS` (22.14 does; 22.23 and 26 do not allow it either), asked of the node itself.
 // Empty when it accepts the flag or could not be asked.
 func nodeRefusingCPUProfOption(program, root string) string {
-	out, err := output(root, envWithout("NODE_OPTIONS"), cpuProfProbe(program)...)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	out, err := output(cpuProfProbe(ctx, program, root))
 	if err != nil {
 		return ""
 	}

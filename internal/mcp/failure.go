@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/lift"
 )
 
 // failureKind is one kind of tool failure: a stable code, whether the same call may succeed
@@ -30,8 +31,22 @@ var failures = []failureKind{
 	{"invalid_arguments", false, func(t string) bool {
 		return strings.HasPrefix(t, "`arguments` must be ") && !strings.Contains(t, "\n")
 	}, ""},
+	// Before the other substantive rules: a refusal of `app_lift` also lists other blockers
+	// (replay, gate) whose text could look like another entry; this one is recognised by the very
+	// sentences `lift` writes for the registry, not by a copy.
+	{"obligations_open", false, func(t string) bool {
+		for _, line := range strings.Split(t, "\n") {
+			if lift.IsObligationBlocker(line) {
+				return true
+			}
+		}
+		return false
+	}, core.Name + " obligations {path} --check"},
 	{"timed_out", true, func(t string) bool { return strings.Contains(t, "still running after") },
 		"retry; if it times out again, restart the MCP server with " + EnvCommandTimeout + " set higher"},
+	{"no_recording", false, func(t string) bool {
+		return (strings.Contains(t, "no recorded cases") || strings.Contains(t, "no cases in")) && strings.Contains(t, "app record")
+	}, core.Name + " app record {path} -- <command that runs the original>"},
 	{"no_recording", false, func(t string) bool {
 		return strings.Contains(t, "no recorded cases") || strings.Contains(t, "holds no recorded case")
 	}, core.Name + " record {path}"},

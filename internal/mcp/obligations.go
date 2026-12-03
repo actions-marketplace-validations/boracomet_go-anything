@@ -35,8 +35,14 @@ func obligationsCheck(repo string) (jsonv.Value, error) {
 	}
 	members := append([]jsonv.Member(nil), value.Members()...)
 	members = append(members,
-		jsonv.Member{Key: "clear", Value: jsonv.BoolValue(!found.Blocks() && len(lines) == 0)},
+		jsonv.Member{Key: "clear", Value: jsonv.BoolValue(isClear(found, lines))},
 		jsonv.Member{Key: "lift_blockers", Value: strs(lines)},
 		jsonv.Member{Key: "closed_by_binding", Value: strs(bound)})
 	return jsonv.ObjectValue(members...), nil
+}
+
+// isClear is the only place that decides `clear`: true only when the standing blocks nothing and
+// `lift_blockers` writes no line. Either one is enough to refuse.
+func isClear(found *standing.Standing, lines []string) bool {
+	return !found.Blocks() && len(lines) == 0
 }

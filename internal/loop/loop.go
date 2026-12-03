@@ -18,6 +18,7 @@ import (
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/bridge"
 	"github.com/boracomet/go-anything/internal/build"
+	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/enable"
 	"github.com/boracomet/go-anything/internal/fromtests"
@@ -174,7 +175,11 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 		if err != nil {
 			return nil, err
 		}
-		out, err := bridge.Bridge(bridge.Options{Root: root, Unit: pick.File, Lang: lang, Out: moduleDir, Name: name, Keep: keep})
+		var batch []string
+		if pick.Batch != nil {
+			batch = []string{*pick.Batch}
+		}
+		out, err := bridge.Bridge(bridge.Options{Root: root, Unit: pick.File, Lang: lang, Out: moduleDir, Name: name, Keep: keep, Batch: batch})
 		if err != nil {
 			return nil, err
 		}
@@ -183,9 +188,6 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 			names = append(names, e.Name)
 		}
 		say(fmt.Sprintf("bridged %s (%s) at %s", strings.Join(names, ", "), out.Manifest.Kind, out.ModuleDir))
-		if pick.Batch != nil && !batchBuilt {
-			say(fmt.Sprintf("would have bridged it with `--batch %s`, as `profile` advises: batches are not built in %s yet", *pick.Batch, core.Name))
-		}
 	}
 	m, err := core.ReadManifest(moduleDir)
 	if err != nil {
@@ -391,11 +393,23 @@ func SlowerAdvice(p *Pick, speedup float64) string {
 	lost := harness.SpeedPhrase(speedup)
 	if p.Batch != nil {
 		return fmt.Sprintf("Every case matches, but called once per item the port is %s than the original, so it stays off. "+
-			"The speed is in the batch (`%s`), which %s does not build yet: port %s with it (`%s go --function <name>`), or keep it in the original.",
-			lost, *p.Batch, core.Name, caller, core.Name)
+			"The speed is in the batch: in %s, build `%sBatch` once over the items and call it per query (the wrapper lists its methods), "+
+			"or port %s with it. Then `%s enable` and `%s report`.",
+			lost, caller, codegen.GoExported(batchFunction(p)), caller, core.Name, core.Name)
 	}
 	return fmt.Sprintf("Every case matches, but the port is %s than the original as %s calls it: each call into Go costs more than its work. "+
 		"It stays off. Port %s with it (`%s go --function <name>`), or keep it in the original.", lost, caller, caller, core.Name)
+}
+
+// batchFunction is the function of the pick's batch spec (`function:param`).
+func batchFunction(p *Pick) string {
+	if p.Batch == nil {
+		return p.Function
+	}
+	if f, _, ok := strings.Cut(*p.Batch, ":"); ok && f != "" {
+		return f
+	}
+	return p.Function
 }
 
 // checkKept refuses a port module of this name that ports another file or lacks the function: a
@@ -452,6 +466,13 @@ type checkResult struct {
 
 // check builds, diffs and gates: the cases, how many match, and what still fails.
 func check(ctx context.Context, moduleDir, version string, say func(string)) (*checkResult, error) {
+	// A batch uses the port's own index once the port defines one: refresh before building.
+	if m, err := core.ReadManifest(moduleDir); err == nil && len(m.Batches) > 0 {
+		if _, err := bridge.Refresh(moduleDir); err != nil {
+			say("refresh failed")
+			return &checkResult{problems: []string{fmt.Sprintf("`%s refresh` fails:\n%s", core.Name, err)}, stage: GateFailed}, nil
+		}
+	}
 	if _, err := build.Build(ctx, moduleDir); err != nil {
 		say("the build failed")
 		return &checkResult{problems: []string{"The build fails:\n" + err.Error()}, stage: GateFailed}, nil

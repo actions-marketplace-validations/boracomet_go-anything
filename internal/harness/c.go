@@ -2,9 +2,11 @@ package harness
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -107,7 +109,19 @@ func hasExportIn(m *core.Manifest, root, dir string) bool {
 	return false
 }
 
+// cForking refuses a C run on Windows: the driver runs each case of the original in a forked
+// process, and Windows has no fork (rust-anything's harness_c `forking`).
+func cForking(windows bool) error {
+	if windows {
+		return fmt.Errorf("recording and diffing a C unit needs Linux or macOS (WSL on Windows): the C driver runs each case in a forked process, and Windows has no fork")
+	}
+	return nil
+}
+
 func (cDriver) Command(r Run) (string, []string) {
+	if err := cForking(runtime.GOOS == "windows"); err != nil {
+		return "sh", []string{"-c", `printf '%s\n' "$1" >&2; exit 2`, "go-anything", err.Error()}
+	}
 	sigs, err := cSignatures(r)
 	if err != nil {
 		return "sh", []string{"-c", `printf '%s\n' "$1" >&2; exit 2`, "go-anything", err.Error()}

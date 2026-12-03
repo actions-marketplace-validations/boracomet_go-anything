@@ -74,23 +74,26 @@ end
 
 inputs_path, side, wrapper, min_ms = ARGV
 inputs = JSON.parse(File.read(inputs_path))
-inputs.fetch("sources", []).uniq.each { |f| require File.expand_path(f) }
+(inputs["sources"] || []).uniq.each { |f| require File.expand_path(f) }
 
 # The module each function is a module function of: the one whose method of that name is defined
 # in the case's file. Found before the wrapper is loaded, which redefines the same methods.
 TARGETS = {}
 def target(name, file)
   TARGETS.fetch([name, file]) do
-    real = File.realpath(file)
     found = nil
-    ObjectSpace.each_object(Module) do |m|
-      next unless m.respond_to?(name)
+    # A recorded function the manifest no longer has comes with no file: it has no target.
+    if file.is_a?(String) && File.exist?(file)
+      real = File.realpath(file)
+      ObjectSpace.each_object(Module) do |m|
+        next unless m.respond_to?(name)
 
-      loc = m.method(name).source_location
-      next unless loc && File.exist?(loc[0]) && File.realpath(loc[0]) == real
+        loc = m.method(name).source_location
+        next unless loc && File.exist?(loc[0]) && File.realpath(loc[0]) == real
 
-      found = m
-      break
+        found = m
+        break
+      end
     end
     TARGETS[[name, file]] = found
   end

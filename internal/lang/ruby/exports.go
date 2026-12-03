@@ -18,7 +18,7 @@ func text(n *sitter.Node, src []byte) string { return n.Utf8Text(src) }
 // scanFile reads the facts `analyze` scores: lines of code, requires, and the risks Ruby shares
 // with the other languages (rust-anything's `scan` for Ruby).
 func scanFile(source string) *lang.FileFacts {
-	facts := &lang.FileFacts{LOC: syntax.CodeLines(source, []string{"#"})}
+	facts := &lang.FileFacts{LOC: syntax.CodeLines(source, []string{"#", "=begin"})}
 	b := []byte(source)
 	tree, err := syntax.Parse(syntax.Ruby, b)
 	if err != nil {
@@ -27,6 +27,22 @@ func scanFile(source string) *lang.FileFacts {
 	defer tree.Close()
 	if tree.HasError() {
 		facts.ParseErrors = 1
+	}
+	// The environment and the clock, by the names Ruby reads them with (rust-anything's
+	// `effects::scan_risks`), outside comments.
+	for i, l := range strings.Split(source, "\n") {
+		code := codeBeforeComment(l)
+		for _, list := range []struct {
+			needles []string
+			risk    risks.Risk
+		}{{envReads, risks.SharedState}, {clock, risks.ClockAndRandom}} {
+			for _, n := range list.needles {
+				if strings.Contains(code, n) {
+					facts.AddRisk(list.risk, i+1)
+					break
+				}
+			}
+		}
 	}
 	syntax.Walk(tree.Root(), func(n *sitter.Node) bool {
 		line := syntax.Line(n)
@@ -52,10 +68,24 @@ func scanFile(source string) *lang.FileFacts {
 				}
 			case "eval", "instance_eval", "instance_exec", "class_eval":
 				facts.AddRisk(risks.DynamicCode, line)
+			case "new":
+				// A pattern built at runtime (rust-anything's `Regexp.new` rule).
+				if r := syntax.Field(n, "receiver"); r != nil && text(r, b) == "Regexp" {
+					facts.AddRisk(risks.DynamicRegex, line)
+				}
 			case "send", "public_send", "is_a?", "respond_to?":
 				facts.AddRisk(risks.Reflection, line)
 			case "define_method", "method_missing", "alias_method":
 				facts.AddRisk(risks.Monkeypatching, line)
+			}
+		case "binary", "operator_assignment":
+			if op := syntax.Field(n, "operator"); op != nil {
+				switch text(op, b) {
+				case "/", "%", "/=", "%=":
+					facts.AddRisk(risks.DivisionSemantics, line)
+				case "**", "<<", "**=", "<<=":
+					facts.AddRisk(risks.IntegerSemantics, line)
+				}
 			}
 		case "regex":
 			facts.AddRisk(risks.RegexSyntax, line)
@@ -194,7 +224,7 @@ func reason(params []string, body string) string {
 	}
 	for _, p := range envReads {
 		if strings.Contains(body, p) {
-			return lang.ReadsAppState("`" + strings.TrimSuffix(p, "[") + "`")
+			return "reads the environment (`" + strings.TrimRight(p, "[.") + "`): the recording would hold this machine's value"
 		}
 	}
 	return ""
@@ -477,12 +507,18 @@ func namespaceInto(path string, node *sitter.Node, src []byte, lines []string, s
 		}
 	}
 	moduleFunction, private := false, false
-	var found []lang.Fn
+	// found keeps source order: a nested module's functions come where the module is.
+	type entry struct {
+		fn     *lang.Fn
+		nested []lang.Fn
+		recv   map[string]string
+	}
+	var found []entry
 	var instance []*sitter.Node
 	hidden := map[string]bool{}
 	add := func(n *sitter.Node) {
 		if f, ok := methodFn(path, n, src, lines); ok {
-			found = append(found, f)
+			found = append(found, entry{fn: &f})
 		}
 	}
 	for _, item := range body {
@@ -506,6 +542,10 @@ func namespaceInto(path string, node *sitter.Node, src []byte, lines []string, s
 			case "private_class_method", "private", "protected":
 				for _, s := range symbols(t) {
 					hidden[s] = true
+				}
+			case "public", "public_class_method":
+				for _, s := range symbols(t) {
+					delete(hidden, s)
 				}
 			case "module_function":
 				for _, m := range instance {
@@ -538,16 +578,27 @@ func namespaceInto(path string, node *sitter.Node, src []byte, lines []string, s
 				}
 			}
 		case "module", "class":
-			namespaceInto(path, item, src, lines, scope, out, recv)
+			e := entry{recv: map[string]string{}}
+			namespaceInto(path, item, src, lines, scope, &e.nested, e.recv)
+			found = append(found, e)
 		}
 	}
-	for _, f := range found {
-		if hidden[f.Name] {
+	for _, e := range found {
+		if e.fn == nil {
+			*out = append(*out, e.nested...)
+			for k, v := range e.recv {
+				if recv != nil {
+					recv[k] = v
+				}
+			}
 			continue
 		}
-		*out = append(*out, f)
+		if hidden[e.fn.Name] {
+			continue
+		}
+		*out = append(*out, *e.fn)
 		if recv != nil {
-			recv[f.Name] = receiver
+			recv[e.fn.Name] = receiver
 		}
 	}
 }

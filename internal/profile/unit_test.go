@@ -616,7 +616,7 @@ func TestANodeThatRefusesTheOptionIsProfiledThroughArguments(t *testing.T) {
 }
 
 func TestTheNodeIsAskedForItsVersionAndFlags(t *testing.T) {
-	p := cpuProfProbe("./bin/node")
+	p := cpuProfProbe(context.Background(), "./bin/node", "/repo").Args
 	if p[0] != "./bin/node" || p[1] != "-p" || !strings.Contains(p[2], "allowedNodeEnvironmentFlags.has('--cpu-prof')") {
 		t.Fatal(p)
 	}

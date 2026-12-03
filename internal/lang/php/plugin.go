@@ -264,6 +264,29 @@ func scan(source string) *lang.FileFacts {
 	if root.HasError() {
 		facts.ParseErrors = 1
 	}
+	// The environment and the clock, by the names PHP reads them with (rust-anything's
+	// `effects::scan_risks`).
+	for i, l := range strings.Split(source, "\n") {
+		code := stripStrings(l)
+		for _, list := range []struct {
+			needles []string
+			risk    risks.Risk
+		}{
+			{[]string{"getenv(", "$_ENV", "$_SERVER", "getcwd(", "gethostname("}, risks.SharedState},
+			{[]string{"time(", "date(", "rand(", "mt_rand(", "microtime(", "random_int(", "uniqid("}, risks.ClockAndRandom},
+		} {
+			for _, n := range list.needles {
+				hay := code
+				if strings.HasPrefix(n, "$") {
+					hay = l
+				}
+				if callsName(hay, n) {
+					facts.AddRisk(list.risk, i+1)
+					break
+				}
+			}
+		}
+	}
 	add := func(r risks.Risk, n *sitter.Node) { facts.AddRisk(r, syntax.Line(n)) }
 	syntax.Walk(root, func(node *sitter.Node) bool {
 		switch node.Kind() {
@@ -386,6 +409,25 @@ func scan(source string) *lang.FileFacts {
 		return true
 	})
 	return facts
+}
+
+// callsName is whether code holds needle where an identifier starts (`date(`, not `update(`).
+func callsName(code, needle string) bool {
+	for from := 0; ; {
+		i := strings.Index(code[from:], needle)
+		if i < 0 {
+			return false
+		}
+		at := from + i
+		if at == 0 || strings.HasPrefix(needle, "$") {
+			return true
+		}
+		c := code[at-1]
+		if !(c == '_' || c == '$' || c == '>' || c == ':' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') {
+			return true
+		}
+		from = at + 1
+	}
 }
 
 func oneOf(s string, list ...string) bool {

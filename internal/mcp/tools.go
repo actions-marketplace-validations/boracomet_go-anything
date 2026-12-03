@@ -14,6 +14,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/lift"
 	"github.com/boracomet/go-anything/internal/spec"
 )
 
@@ -350,7 +351,7 @@ func encode(p spec.Param, v any) ([]string, error) {
 		// Seeds are unsigned 64-bit: parse as written, not through a float or a signed integer.
 		u, err := strconv.ParseUint(n.String(), 10, 64)
 		if !ok || err != nil || u < uint64(p.Min) {
-			return nil, fmt.Errorf("`%s` must be %s, not %s", p.Name, integerKind(p.Min), abbreviate(show(v)))
+			return nil, fmt.Errorf("`%s` must be %s, not %s", p.Name, integerKind(p.Min, p.Unit), abbreviate(show(v)))
 		}
 		return []string{flag + "=" + n.String()}, nil
 	case spec.Number:
@@ -378,15 +379,21 @@ func encode(p spec.Param, v any) ([]string, error) {
 			}
 		}
 		if p.Required && len(words) == 0 {
-			return nil, fmt.Errorf("`%s` needs at least one item", p.Name)
+			return nil, fmt.Errorf("`%s` must be a non-empty array of strings", p.Name)
 		}
 		return words, nil
 	}
 	return nil, fmt.Errorf("`%s` has a type this server cannot send", p.Name)
 }
 
-func integerKind(min int) string {
+func integerKind(min int, unit string) string {
 	if min > 0 {
+		if unit != "" {
+			if min != 1 {
+				unit += "s"
+			}
+			return fmt.Sprintf("an integer of at least %d %s", min, unit)
+		}
 		return fmt.Sprintf("an integer of at least %d", min)
 	}
 	return "a non-negative integer"
@@ -498,6 +505,9 @@ func shape(tool spec.Tool, res result) (jsonv.Value, error) {
 	if res.exit != 0 {
 		if tool.JSON {
 			if value, err := jsonv.Parse([]byte(res.stdout)); err == nil && value.Kind() == jsonv.Object {
+				if err := liftRefusedForObligations(tool.Name, value); err != nil {
+					return jsonv.Value{}, err
+				}
 				return withVerdict(tool.Name, value, true), nil
 			}
 		}
@@ -515,6 +525,9 @@ func shape(tool spec.Tool, res result) (jsonv.Value, error) {
 		if value.Kind() != jsonv.Object {
 			return jsonv.Value{}, fmt.Errorf("`%s %s` printed JSON that is not an object", core.Name, strings.Join(tool.Command, " "))
 		}
+		if err := liftRefusedForObligations(tool.Name, value); err != nil {
+			return jsonv.Value{}, err
+		}
 		return withVerdict(tool.Name, value, false), nil
 	}
 	members := []jsonv.Member{{Key: "output", Value: jsonv.StringValue(strings.TrimRight(res.stdout, "\n"))}}
@@ -524,6 +537,30 @@ func shape(tool spec.Tool, res result) (jsonv.Value, error) {
 		}
 	}
 	return jsonv.ObjectValue(members...), nil
+}
+
+// liftRefusedForObligations is the error of an `app_lift` refused while a sentence of the
+// obligation registry is among its blockers: an error, so the agent receives the code
+// `obligations_open` and the command that says what to do, instead of a `lifted: false` it can
+// read as one more step. Every blocker stays in the text (rust-anything's `lift_result`).
+func liftRefusedForObligations(name string, value jsonv.Value) error {
+	if name != "app_lift" {
+		return nil
+	}
+	if lifted, ok := value.Get("lifted"); ok && lifted.Kind() == jsonv.Bool && lifted.Bool() {
+		return nil
+	}
+	blockers, _ := value.Get("blockers")
+	var lines []string
+	open := false
+	for _, b := range blockers.Items() {
+		lines = append(lines, b.Str())
+		open = open || lift.IsObligationBlocker(b.Str())
+	}
+	if !open {
+		return nil
+	}
+	return fmt.Errorf("app lift is refused, the obligations are not settled; every blocker:\n%s", strings.Join(lines, "\n"))
 }
 
 // failureText is what a failed command said, without the "go-anything: " the command line puts
@@ -541,24 +578,49 @@ func failureText(tool spec.Tool, res result) string {
 }
 
 // verdictFailed says whether a tool that gives a verdict said no: a failed gate, a diff with
-// failing cases or an untrustworthy recording, a fuzz run that found a difference, a selftest
-// that did not pass. The second result is false for a tool with no verdict.
+// failing cases, a failing batch or an untrustworthy recording, a fuzz run that found a
+// difference, a selftest that did not pass, a replay with failures, a refused lift, drift, a `go`
+// that stopped short of switching on (rust-anything's `verdict_failed`, mcp.rs). The second
+// result is false for a tool with no verdict.
 func verdictFailed(name string, value jsonv.Value) (failed, has bool) {
-	number := func(key string) int64 {
-		v, _ := value.Get(key)
-		n, _ := v.Int()
+	number := func(v jsonv.Value, key string) int64 {
+		field, _ := v.Get(key)
+		n, _ := field.Int()
 		return n
+	}
+	boolean := func(key string, want bool) bool {
+		v, ok := value.Get(key)
+		return ok && v.Kind() == jsonv.Bool && v.Bool() == want
 	}
 	switch name {
 	case "gate", "selftest":
-		v, ok := value.Get("passed")
-		return ok && v.Kind() == jsonv.Bool && !v.Bool(), true
+		return boolean("passed", false), true
 	case "diff":
 		recording, _ := value.Get("recording")
 		problems, _ := recording.Get("problems")
-		return number("failed") > 0 || len(problems.Items()) > 0, true
+		batches, _ := value.Get("batches")
+		for _, b := range batches.Items() {
+			if e, ok := b.Get("error"); ok && e.Kind() == jsonv.String || number(b, "failed") > 0 || number(b, "rank_failed") > 0 {
+				return true, true
+			}
+		}
+		return number(value, "failed") > 0 || len(problems.Items()) > 0, true
 	case "fuzz":
-		return number("failed") > 0, true
+		return number(value, "failed") > 0, true
+	case "app_replay":
+		failures, _ := value.Get("failures")
+		return len(failures.Items()) > 0, true
+	case "app_lift":
+		return boolean("lifted", false), true
+	case "app_drift":
+		return boolean("drifted", true), true
+	case "go":
+		stage, _ := value.Get("stage")
+		switch stage.Str() {
+		case "mismatch", "gate_failed", "slower", "thin":
+			return true, true
+		}
+		return false, true
 	}
 	return false, false
 }
@@ -575,6 +637,9 @@ func withVerdict(name string, value jsonv.Value, exitedNonZero bool) jsonv.Value
 	verdict := "pass"
 	if failed {
 		verdict = "fail"
+	} else if stage, _ := value.Get("stage"); name == "go" && stage.Str() == "waiting_for_port" {
+		// Nothing was checked yet: the port is still to be written.
+		verdict = "pending"
 	}
 	members := append([]jsonv.Member(nil), value.Members()...)
 	members = append(members,
