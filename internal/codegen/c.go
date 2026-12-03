@@ -124,12 +124,17 @@ func cSignature(p clang.Proto) string {
 }
 
 func cDecl(cType, name string) string {
-	stars := strings.Count(cType, "*")
-	base := strings.TrimSpace(strings.TrimRight(cType, "* "))
+	base, pointer := cType, ""
+	if i := strings.Index(cType, "*"); i >= 0 {
+		// Everything from the first `*` is the declarator's: `const char *const *` keeps its
+		// inner `const` (`const char *const *argv`).
+		base, pointer = cType[:i], strings.TrimSpace(cType[i:])
+	}
+	base = strings.TrimSpace(base)
 	if base == "_Bool" {
 		base = "bool"
 	}
-	return base + " " + strings.Repeat("*", stars) + name
+	return base + " " + pointer + name
 }
 
 func cFunction(b *strings.Builder, p clang.Proto, sig string) {

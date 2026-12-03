@@ -13,8 +13,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	sitter "github.com/tree-sitter/go-tree-sitter"
 
@@ -33,11 +35,14 @@ type Plugin struct{}
 
 var _ lang.Analyzer = Plugin{}
 
-func (Plugin) Lang() core.Lang                          { return core.LangC }
-func (Plugin) Name() string                             { return "C" }
-func (Plugin) Registry() string                         { return "system libraries" }
-func (Plugin) Extensions() []string                     { return []string{"c", "h"} }
-func (Plugin) Lookup(string) (modules.Match, bool)      { return modules.Match{}, false }
+func (Plugin) Lang() core.Lang      { return core.LangC }
+func (Plugin) Name() string         { return "C" }
+func (Plugin) Registry() string     { return "system libraries" }
+func (Plugin) Extensions() []string { return []string{"c", "h"} }
+
+// Lookup is the Go counterpart of a system library, by its header (`<zlib.h>`).
+func (Plugin) Lookup(dep string) (modules.Match, bool) { return modules.Find("c", dep) }
+
 func (Plugin) UnitBridge(bool) core.BridgeKind          { return core.BridgeCShared }
 func (Plugin) NeedsHost(platforms []lang.Platform) bool { return false }
 
@@ -86,6 +91,12 @@ func (p Plugin) Discover(root string) (*lang.Workspace, error) {
 			files = append(files, f)
 		}
 	}
+	ownHeaders.Range(func(k, _ any) bool { ownHeaders.Delete(k); return true })
+	for _, f := range files {
+		if h, ok := ownHeader(root, f); ok {
+			ownHeaders.Store(f, h)
+		}
+	}
 	ws := &lang.Workspace{}
 	var names []string
 	for d := range dirs {
@@ -126,10 +137,37 @@ func (p Plugin) Discover(root string) (*lang.Workspace, error) {
 	return ws, nil
 }
 
+// ownHeaders are the includes of each `.c` file's own header (`a.h` beside `a.c`, or
+// `include/a.h`), by the `.c` file's path, read by the last Discover: the header is the file's
+// interface, not a unit of its own, so what it includes is what the unit depends on
+// (rust-anything's analyze.rs own_header).
+var ownHeaders sync.Map
+
+func ownHeader(root, file string) ([]lang.Import, bool) {
+	stem, ok := strings.CutSuffix(file, ".c")
+	if !ok {
+		return nil, false
+	}
+	for _, h := range []string{stem + ".h", "include/" + filepath.Base(stem) + ".h"} {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(h)))
+		if err == nil {
+			return Plugin{}.Scan(h, string(data)).Imports, true
+		}
+	}
+	return nil, false
+}
+
 // Scan reads one file: lines of code, `#include`s, parse errors and the risks the reference
 // flags for C.
 func (Plugin) Scan(path, text string) *lang.FileFacts {
 	facts := &lang.FileFacts{LOC: CodeLines(text), Risks: map[risks.Risk][]int{}}
+	if h, ok := ownHeaders.Load(path); ok {
+		defer func() { facts.Imports = append(facts.Imports, h.([]lang.Import)...) }()
+	}
+	if InArchDir(path) {
+		// A file under an architecture's folder (`libavutil/x86/cpu.c`) is that target's code.
+		facts.AddRisk(risks.PlatformSpecific, 1)
+	}
 	tree, err := syntax.Parse(syntax.C, []byte(text))
 	if err != nil {
 		return facts
@@ -157,6 +195,28 @@ func (Plugin) Scan(path, text string) *lang.FileFacts {
 			facts.Loops++
 		case "pointer_expression", "pointer_declarator":
 			facts.AddRisk(risks.Pointers, syntax.Line(n))
+		case "cast_expression":
+			// A number cast to a pointer is a fixed address: a register of one target.
+			if ty, v := n.ChildByFieldName("type"), n.ChildByFieldName("value"); ty != nil && v != nil && strings.Contains(tree.Text(ty), "*") && v.Kind() == "number_literal" {
+				facts.AddRisk(risks.PlatformSpecific, syntax.Line(n))
+			}
+		case "gnu_asm_expression", "bitfield_clause", "ms_declspec_modifier":
+			facts.AddRisk(risks.PlatformSpecific, syntax.Line(n))
+		case "type_qualifier":
+			if tree.Text(n) == "volatile" {
+				facts.AddRisk(risks.PlatformSpecific, syntax.Line(n))
+			}
+		case "attribute_specifier", "attribute_declaration":
+			for _, a := range []string{"packed", "aligned", "section", "interrupt", "naked"} {
+				if strings.Contains(tree.Text(n), a) {
+					facts.AddRisk(risks.PlatformSpecific, syntax.Line(n))
+					break
+				}
+			}
+		case "preproc_call":
+			if t := strings.TrimSpace(tree.Text(n)); strings.HasPrefix(t, "#pragma") && strings.Contains(t, "pack") {
+				facts.AddRisk(risks.PlatformSpecific, syntax.Line(n))
+			}
 		case "call_expression":
 			callee := ""
 			if f := n.ChildByFieldName("function"); f != nil {
@@ -180,13 +240,47 @@ func (Plugin) Scan(path, text string) *lang.FileFacts {
 	return facts
 }
 
+// archDirs are the folder names of architecture-specific code (the reference's ARCH_DIRS).
+var archDirs = map[string]bool{"x86": true, "x86_64": true, "i386": true, "amd64": true, "arm": true, "arm64": true,
+	"aarch64": true, "ppc": true, "powerpc": true, "mips": true, "loongarch": true, "riscv": true, "sparc": true,
+	"s390": true, "alpha": true, "sh4": true, "avr32": true, "bfin": true}
+
+// InArchDir reports a file under a folder of architecture-specific code.
+func InArchDir(path string) bool {
+	i := strings.LastIndex(path, "/")
+	if i < 0 {
+		return false
+	}
+	for _, seg := range strings.Split(path[:i], "/") {
+		if archDirs[seg] {
+			return true
+		}
+	}
+	return false
+}
+
 // Resolve: `"local.h"` is the project's, beside the including file or from the root; `<stdio.h>`
 // is the system's.
 func (Plugin) Resolve(from, spec string, ix *lang.Index) lang.Resolution {
 	if strings.HasPrefix(spec, "<") {
 		return lang.Resolution{Kind: lang.ToPlatform, Name: spec}
 	}
-	for _, cand := range []string{lang.Join(lang.Dir(from), spec), spec} {
+	candidates := []string{lang.Join(lang.Dir(from), spec), spec, lang.Join("include", spec), lang.Join("src", spec)}
+	// `#include "libavutil/base64.h"` read from inside libavutil: the first folder is the
+	// analyzed folder itself when no file of the project is under that name.
+	if first, rest, ok := strings.Cut(spec, "/"); ok {
+		under := false
+		for f := range ix.Files {
+			if strings.HasPrefix(f, first+"/") {
+				under = true
+				break
+			}
+		}
+		if !under {
+			candidates = append(candidates, rest)
+		}
+	}
+	for _, cand := range candidates {
 		if p, ok := lang.Normalize(cand); ok {
 			if i, ok := ix.Files[p]; ok {
 				return lang.Resolution{Kind: lang.ToFile, File: i}
@@ -543,10 +637,23 @@ func resolveType(c string, defs map[string]string) string {
 		}
 	}
 	bare := strings.Join(words, " ")
-	if strings.HasPrefix(bare, "enum ") {
-		bare = "int"
-	} else if d, ok := defs[bare]; ok {
+	// A typedef of a typedef (`typedef Checksum Alias;`) is followed to its base, a bounded number
+	// of steps so that a cycle ends.
+	for step := 0; step < 16; step++ {
+		if strings.HasPrefix(bare, "enum ") {
+			bare = "int"
+			break
+		}
+		d, ok := defs[bare]
+		if !ok || d == bare {
+			break
+		}
 		bare = d
+		for _, q := range []string{"const ", "volatile "} {
+			if t, cut := strings.CutPrefix(bare, q); cut {
+				bare, isConst = t, isConst || q == "const "
+			}
+		}
 	}
 	if isConst {
 		bare = "const " + bare
@@ -795,4 +902,103 @@ func ProtoMap(root string, m *core.Manifest) (map[string]Proto, error) {
 		}
 	}
 	return out, nil
+}
+
+// CalledImplementations are the project's `.c` files, beside the headers unit includes with
+// quotes, that define a function one of ported calls: a port replaces those too, since Go
+// cannot call back into them. Calls from functions kept in C do not count (rust-anything's
+// called_implementations).
+func CalledImplementations(root, unit string, ported []string) []string {
+	src, err := os.ReadFile(filepath.Join(root, unit))
+	if err != nil {
+		return nil
+	}
+	tree, err := syntax.Parse(syntax.C, src)
+	if err != nil {
+		return nil
+	}
+	defer tree.Close()
+	isPorted := map[string]bool{}
+	for _, p := range ported {
+		isPorted[p] = true
+	}
+	callees := map[string]bool{}
+	for _, n := range syntax.NamedChildren(tree.Root()) {
+		if n.Kind() != "function_definition" {
+			continue
+		}
+		d := n.ChildByFieldName("declarator")
+		for d != nil && d.Kind() != "function_declarator" {
+			d = d.ChildByFieldName("declarator")
+		}
+		if d == nil || d.ChildByFieldName("declarator") == nil || !isPorted[tree.Text(d.ChildByFieldName("declarator"))] {
+			continue
+		}
+		syntax.Walk(n, func(c *sitter.Node) bool {
+			if c.Kind() == "call_expression" {
+				if f := c.ChildByFieldName("function"); f != nil {
+					callees[tree.Text(f)] = true
+				}
+			}
+			return true
+		})
+	}
+	var headers []string
+	syntax.Walk(tree.Root(), func(c *sitter.Node) bool {
+		if c.Kind() == "preproc_include" {
+			if p := c.ChildByFieldName("path"); p != nil && p.Kind() == "string_literal" {
+				headers = append(headers, strings.Trim(tree.Text(p), `"`))
+			}
+		}
+		return true
+	})
+	rootAbs, err := filepath.Abs(root)
+	if err != nil {
+		return nil
+	}
+	if r, err := filepath.EvalSymlinks(rootAbs); err == nil {
+		rootAbs = r
+	}
+	unitAbs, _ := filepath.EvalSymlinks(filepath.Join(root, unit))
+	dir := filepath.Dir(unit)
+	var out []string
+	for _, h := range headers {
+		stem, ok := strings.CutSuffix(h, ".h")
+		if !ok || filepath.IsAbs(stem) {
+			continue
+		}
+		candidates := []string{filepath.Join(dir, stem+".c"), stem + ".c"}
+		if _, rest, ok := strings.Cut(stem, "/"); ok {
+			candidates = append(candidates, rest+".c")
+		}
+		file := ""
+		for _, c := range candidates {
+			abs, err := filepath.EvalSymlinks(filepath.Join(root, c))
+			if err != nil {
+				continue
+			}
+			rel, err := filepath.Rel(rootAbs, abs)
+			if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				continue
+			}
+			if st, err := os.Stat(abs); err == nil && !st.IsDir() {
+				file = filepath.ToSlash(rel)
+				break
+			}
+		}
+		if file == "" || slices.Contains(out, file) {
+			continue
+		}
+		if abs, err := filepath.EvalSymlinks(filepath.Join(root, file)); err == nil && abs == unitAbs {
+			continue
+		}
+		text, _ := os.ReadFile(filepath.Join(root, file))
+		for _, p := range Prototypes("", file, text) {
+			if callees[p.Name] {
+				out = append(out, file)
+				break
+			}
+		}
+	}
+	return out
 }

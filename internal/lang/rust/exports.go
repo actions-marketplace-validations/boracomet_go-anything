@@ -121,7 +121,8 @@ type Crate struct {
 	Deps []string
 }
 
-var tomlKey = regexp.MustCompile(`^\s*([A-Za-z_-]+)\s*=\s*"([^"]*)"`)
+// tomlKey is a `key = "value"` line (or a 'literal' value), a comment after it allowed.
+var tomlKey = regexp.MustCompile(`^\s*([A-Za-z_-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')`)
 
 // CrateOf is the crate of a file: the nearest folder above it, inside root, with a Cargo.toml
 // that has a [package].
@@ -149,13 +150,18 @@ func readCargo(dir, text string) *Crate {
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(line)
 		if strings.HasPrefix(line, "[") {
-			section = strings.Trim(line, "[] ")
+			// `[package] # a comment`: the header ends at its `]`.
+			if end := strings.Index(line, "]"); end > 0 {
+				line = line[:end]
+			}
+			section = strings.TrimSpace(strings.Trim(line, "[] \t"))
 			continue
 		}
 		m := tomlKey.FindStringSubmatch(line)
 		if m == nil {
 			continue
 		}
+		m[2] += m[3]
 		switch {
 		case section == "package" && m[1] == "name":
 			c.Package = m[2]

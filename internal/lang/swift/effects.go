@@ -57,29 +57,108 @@ func blank(code string) string {
 			}
 			wipe(i, end)
 			i = end
-		case strings.HasPrefix(string(rest), `"""`):
-			end := i + 3
-			for end < len(b) && !(b[end] == '"' && strings.HasPrefix(string(b[end:]), `"""`) && b[end-1] != '\\') {
-				end++
-			}
-			end = min(end+3, len(b))
-			wipe(i+3, end-3)
-			i = end
 		case b[i] == '"':
-			end := i + 1
-			for end < len(b) && b[end] != '"' && b[end] != '\n' {
-				if b[end] == '\\' {
-					end++
-				}
+			long := strings.HasPrefix(string(rest), `"""`)
+			open := 1
+			if long {
+				open = 3
+			}
+			end, kept := stringEnd(b, i+open, long)
+			from := i + open
+			for _, k := range kept {
+				wipe(from, k[0])
+				// The code of a `\(...)` interpolation runs: it stays visible, its own strings
+				// and comments blanked (rust-anything's effects.rs interpolation_end).
+				copy(out[k[0]:k[1]], blank(code[k[0]:k[1]]))
+				from = k[1]
+			}
+			close := end
+			if long && end <= len(b)-3 {
+				end += 3
+			} else if !long && end < len(b) && b[end] == '"' {
 				end++
 			}
-			wipe(i+1, min(end, len(b)))
-			i = min(end+1, len(b))
+			wipe(from, min(close, len(b)))
+			i = min(end, len(b))
 		default:
 			i++
 		}
 	}
 	return string(out)
+}
+
+// stringEnd is where the string whose text starts at from ends (at its closing quote, or the
+// line's end for an unterminated one-line string), and the code ranges of its `\(...)`
+// interpolations.
+func stringEnd(b []byte, from int, long bool) (int, [][2]int) {
+	var kept [][2]int
+	j := from
+	for j < len(b) {
+		switch {
+		case b[j] == '\\' && j+1 < len(b) && b[j+1] == '(':
+			e := interpolationEnd(b, j+2)
+			kept = append(kept, [2]int{j + 2, max(e-1, j+2)})
+			j = e
+			continue
+		case long && strings.HasPrefix(string(b[j:]), `"""`):
+			return j, kept
+		case !long && (b[j] == '"' || b[j] == '\n'):
+			return j, kept
+		case b[j] == '\\':
+			j++
+		}
+		j++
+	}
+	return len(b), kept
+}
+
+// interpolationEnd is the index just past the `)` that closes an interpolation whose code starts
+// at from: nested parentheses, strings and (nesting) comments inside it are skipped.
+func interpolationEnd(b []byte, from int) int {
+	depth := 1
+	for k := from; k < len(b); {
+		switch {
+		case strings.HasPrefix(string(b[k:]), "/*"):
+			d := 1
+			k += 2
+			for k < len(b) && d > 0 {
+				switch {
+				case strings.HasPrefix(string(b[k:]), "/*"):
+					d++
+					k += 2
+				case strings.HasPrefix(string(b[k:]), "*/"):
+					d--
+					k += 2
+				default:
+					k++
+				}
+			}
+		case strings.HasPrefix(string(b[k:]), "//"):
+			for k < len(b) && b[k] != '\n' {
+				k++
+			}
+		case b[k] == '"':
+			long := strings.HasPrefix(string(b[k:]), `"""`)
+			open := 1
+			if long {
+				open = 3
+			}
+			e, _ := stringEnd(b, k+open, long)
+			k = e + open
+		case b[k] == '(':
+			depth++
+			k++
+		case b[k] == ')':
+			depth--
+			k++
+			if depth == 0 {
+				return k
+			}
+		default:
+			k++
+		}
+	}
+	return len(b)
 }
 
 func find(hay string, needles []string) string {
