@@ -12,7 +12,7 @@ func init() {
 		runtime:     "java",
 		toolchainMissing: func() string {
 			// rust-anything's selftest names `javac` as Java's tool.
-			if !onPath("javac") || !onPath("java") {
+			if !jdkRuns("javac") || !jdkRuns("java") {
 				return "javac missing (Java)"
 			}
 			return ""

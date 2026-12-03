@@ -293,13 +293,16 @@ of the default index. The manifest's `batches` entries are `{"function", "param"
 two fields. A batch's items are released when the caller's object is collected (`__del__`, a
 `FinalizationRegistry`); `_batches_live()` and `__goAnythingBatches()` count them.
 
-`gate`'s `batch` check (rust-anything's `batch_check.rs`) holds every batch, the default index
-included, to the per-item answers: the recorded cases of the function grouped by their other
+`gate`'s `batch` check (rust-anything's `batch_check.rs`) holds every batch whose port defines
+its own index to the per-item answers (a default index calls the port once per item, which the
+recorded cases already check, so it is not checked twice): the recorded cases of the function grouped by their other
 arguments (a case that threw is a batch of one and must throw an error that agrees, as diff
 compares errors), rank at a min below, in the middle of and above the run's results, and fresh
 items with the other arguments of recorded groups, compared with the port called once per item.
 It runs the generated `batch` package in a program it writes into `<module>/.go-anything/` and
-removes. `--held-out-seed` replays its fresh items.
+removes. `--held-out-seed` replays its fresh items. `diff` runs the same check on the recorded
+cases only (no fresh items), prints a `Batch <Index> (<function>):` line per custom index, writes
+`batches` in `--json` (hashed with `--redact`) and exits 1 when one fails.
 
 
 ## Markers

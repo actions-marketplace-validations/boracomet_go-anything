@@ -144,3 +144,38 @@ persistent pre-run that wraps the command's `RunE`). The error line on stderr st
 `wants_json`, `error_code`, `version_json`). The repository keeps `internal/cli/root.go`, where
 `Execute` writes the stderr line, to the integrator, so the stderr prefix is the one part not
 changed here (`TestParityCLIAFailureUnderJSONIsJSONOnStdout` still skips on it alone).
+
+## 13. The batch check holds custom indexes only, in `gate` and in `diff`
+
+**Decision.** `gate`'s `batch` check runs on the batches whose port defines its own `<Fn>Index`;
+a default index is not checked. `diff` runs the same check on the recorded cases (no fresh
+items), prints a `Batch <Index> (<function>):` line per custom index, writes `batches` in
+`--json` and exits 1 when one fails; `enable` refuses such a port. The check stays in
+`internal/gate`; `harness` reaches it through `harness.SetBatchChecker`, which gate installs.
+
+**Why.** This replaces an earlier choice to check the default index on purpose. The reference
+leaves it out (tests/loop.rs:2425 `..._while_default_index_is_not_checked_twice`): the default
+index calls the port once per item, which every recorded case already checks, so checking it
+again only costs time. A custom index is code the recorded cases never run, and `diff` is where
+a person looks first.
+
+## 14. A cancelled call's app cases are reaped by a watcher process
+
+**Decision.** Each case `app record`/`replay` runs in a process group of its own; the group is
+registered (`process.Track`) with a small `awk` watcher started in a group of its own. When
+go-anything exits, however it ends, the watcher's input closes and it kills every group still
+registered. Unix only; without `awk` nothing is tracked.
+
+**Why.** The reference's MCP server runs the command in its own process and kills the groups it
+tracked when a call is cancelled. go-anything's MCP server runs each command as a child process
+and kills that child's group, which cannot reach groups the child made for its cases; a process
+outside both groups that notices the child is gone is the one way that also covers SIGKILL.
+
+## 15. The Ruby shadow keeps one thread-aware `$stdout`
+
+**Decision.** The Ruby shadow installs the reference's stdout proxy (`codegen.RubyStdout`,
+`GoAnythingStdout`): during a call, only the calling thread's output is captured; the original's
+output reaches the app as it is printed, and the port's is held back for the comparison.
+
+**Why.** Swapping the process-wide `$stdout` per call captured what other threads printed and
+could leave `$stdout` on a buffer when calls overlapped (codegen_ruby.rs `STDOUT_RB`).

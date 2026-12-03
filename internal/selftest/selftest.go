@@ -24,6 +24,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/core"
@@ -226,6 +227,18 @@ var allLangs = core.Langs
 func onPath(program string) bool {
 	_, err := exec.LookPath(program)
 	return err == nil
+}
+
+// jdkRuns says whether a JDK tool (`java`, `javac`) is on PATH and runs: macOS puts stubs of both
+// on PATH that only ask for a JDK to be installed, which is a missing toolchain, not a broken
+// selftest.
+func jdkRuns(program string) bool {
+	if !onPath(program) {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return exec.CommandContext(ctx, program, "-version").Run() == nil
 }
 
 // allClear: no planted bug got through, the correct port was not refused, nothing came out other
