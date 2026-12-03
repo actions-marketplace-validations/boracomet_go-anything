@@ -135,6 +135,13 @@ func Insert(text, blk string, lang Lang) string {
 		at = i
 		break
 	}
+	return InsertAt(text, blk, at)
+}
+
+// InsertAt puts the block on lines of its own at the byte offset at, the start of a line or the
+// end of the text (a language that knows its own place for the block: PowerShell's after the
+// last function). Remove gives text back byte for byte.
+func InsertAt(text, blk string, at int) string {
 	var b strings.Builder
 	b.Grow(len(text) + len(blk) + 1)
 	b.WriteString(text[:at])
