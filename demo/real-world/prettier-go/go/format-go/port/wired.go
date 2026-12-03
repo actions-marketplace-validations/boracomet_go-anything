@@ -3,10 +3,12 @@ package port
 import (
 	"format_go/port/graphql"
 	"format_go/port/json"
+	"format_go/port/yaml"
 )
 
 // The language ports the dispatcher answers with; a parser not registered here is Unsupported.
 func init() {
 	Register(graphql.Doc, "graphql")
 	Register(json.Doc, "json", "json5", "jsonc", "json-stringify")
+	Register(yaml.Doc, "yaml")
 }
