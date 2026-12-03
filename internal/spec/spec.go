@@ -122,7 +122,6 @@ type Pending struct {
 // NotOffered lists every tool of rust-anything 5.1.1's server that go-anything does not offer
 // yet. [Tools] and NotOffered together name all 31 of them.
 var NotOffered = []Pending{
-	{"package", "package", "M6", "src/package.rs"},
 	{"app_record", "app record", "M4", "src/app.rs"},
 	{"app_replay", "app replay", "M4", "src/app.rs"},
 	{"app_front_door", "app front-door", "M4", "src/front_door.rs"},
@@ -448,6 +447,25 @@ func Tools() []Tool {
 				{Name: "root", Kind: String, Required: true, Pos: 1,
 					Description: "Repository root, or a port module folder made by `bridge`."},
 				{Name: "add", Kind: Strings, Flag: "add", Description: "Rules to append."},
+			},
+		},
+		{
+			Name: "package", Title: "Lay out packages", Command: []string{"package"}, JSON: true,
+			Hints: Hints{Idempotent: true},
+			Description: "Lay out installable packages for a port that passes gate; writes files and builds this machine's wheel, never " +
+				"builds other platforms or publishes. TypeScript/JavaScript: an npm package whose loader picks `<name>-<platform>` from " +
+				"optionalDependencies and falls back to the original when it is one plain JS file, one package per platform holding " +
+				"that platform's library. Python: a wheel importable under the original's module name, built by the package's " +
+				"build_wheel.py. Both also get a GitHub Actions workflow that builds each platform on its own runner (cgo needs that " +
+				"platform's C compiler). The recorded cases are replayed through what it wrote, and a case that differs fails the call.",
+			Params: []Param{
+				moduleParam(),
+				{Name: "name", Kind: String, Flag: "name", Description: "Package name on npm or PyPI; defaults to the module's name."},
+				{Name: "version", Kind: String, Flag: "version", Description: "Package version; defaults to the original package's."},
+				{Name: "out", Kind: String, Flag: "out", Description: "Output folder; defaults to `<module>/build/package`."},
+				{Name: "fallback", Kind: String, Flag: "fallback",
+					Description: "npm: the module to load where no library fits; defaults to the original file when it is plain JS that imports nothing."},
+				{Name: "dry_run", Kind: Boolean, Flag: "dry-run", Description: "List the files, write nothing."},
 			},
 		},
 		{

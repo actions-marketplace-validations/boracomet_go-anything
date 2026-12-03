@@ -1,0 +1,48 @@
+name: go-anything gate
+description: Check on every push that your Go port still behaves like the original it replaces.
+branding:
+  icon: check-circle
+  color: gray-dark
+
+inputs:
+  modules:
+    description: Port module folders made by `go-anything bridge`, one per line or separated by spaces.
+    required: false
+    default: .
+  version:
+    description: The go-anything version to install with `go install`, as `go install` takes it after the @ (a tag such as v0.1.0, a branch, a commit, or latest).
+    required: false
+    default: latest
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version: stable
+    - name: Install go-anything
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        CGO_ENABLED: '1'
+      run: |
+        go install "github.com/boracomet/go-anything/cmd/go-anything@$VERSION"
+        echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+    - name: Gate every module
+      shell: bash
+      env:
+        MODULES: ${{ inputs.modules }}
+      run: |
+        if [ -z "$(printf '%s' "$MODULES" | tr -d '[:space:]')" ]; then
+          echo "::error::the modules input is empty, so nothing would be gated and the step would pass. Give it the port module folders made by go-anything bridge, e.g. modules: go/my-port-go"
+          exit 1
+        fi
+        status=0
+        set -f
+        for module in $MODULES; do
+          echo "::group::go-anything gate $module"
+          go-anything gate "$module" || status=1
+          echo "::endgroup::"
+        done
+        exit $status
