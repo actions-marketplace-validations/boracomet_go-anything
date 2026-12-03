@@ -558,8 +558,8 @@ func (c *collector) strPart(n *sitter.Node) (string, bool) {
 	return c.strCommandText(n, 0)
 }
 
-// tagged: `$\`...\“ of zx or Bun: a shell whose inserted values are escaped, so only the written
-// parts expand variables.
+// tagged: the `$` template of zx or Bun is a shell whose inserted values are escaped, so only the
+// written parts expand variables.
 func (f *strFinder) tagged(call *sitter.Node) {
 	if f.isShellTag(callee(call)) {
 		f.shellCommand(f.c.strTemplateText(field(call, "arguments")), false, call)
