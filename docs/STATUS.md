@@ -167,6 +167,10 @@ On 2026-12-03, with `record`'s options, `profile`, `setup` and `mcp` merged:
 
 Known and not fixed yet, found by the parity tests and by running the demos:
 
+- `apphttp`'s test of a ready request that never answers 2xx fails on GitHub's macOS runners only:
+  the server is reported as not listening within the ready timeout (2s, then 10s), where it
+  listens at once on a Mac by hand and on Linux CI. The test is skipped there until it is understood.
+
 - A `cases.jsonl` that is a link out of the module is read through the link.
 - `gate` does not call `fuzz`'s recovery of a recording a killed `fuzz` left behind.
 
