@@ -1,0 +1,16 @@
+{"fn": "levenshtein", "args": ["kitten", "sitting"]}
+{"fn": "levenshtein", "args": ["", "second"]}
+{"fn": "levenshtein", "args": ["Saturday", "Sunday"]}
+{"fn": "levenshtein", "args": ["öঙ香", "abc"]}
+{"fn": "normalized_levenshtein", "args": ["kitten", "sitting"]}
+{"fn": "normalized_levenshtein", "args": ["", ""]}
+{"fn": "normalized_levenshtein", "args": ["string", "string"]}
+{"fn": "jaro", "args": ["Friedrich Nietzsche", "Jean-Paul Sartre"]}
+{"fn": "jaro", "args": ["dixon", "dicksonx"]}
+{"fn": "jaro", "args": ["martha", "marhta"]}
+{"fn": "jaro", "args": ["a", "a"]}
+{"fn": "jaro", "args": ["", "a"]}
+{"fn": "jaro_winkler", "args": ["cheeseburger", "cheese fries"]}
+{"fn": "jaro_winkler", "args": ["dwayne", "duane"]}
+{"fn": "jaro_winkler", "args": ["martha", "marhta"]}
+{"fn": "jaro_winkler", "args": ["Friedrich Nietzsche", "Fran-Paul Sartre"]}

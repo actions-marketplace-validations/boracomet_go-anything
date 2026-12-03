@@ -1,0 +1,10 @@
+[package]
+name = "strsim-caller"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+strsim = { path = "../strsim" }
+
+[workspace]
