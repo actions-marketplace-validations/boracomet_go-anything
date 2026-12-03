@@ -33,7 +33,7 @@ func table() map[string][]entry {
 	return parsed
 }
 
-// Find returns the first entry of `lang` ("ts" or "python") whose names hold `name` or whose
+// Find returns the first entry of `lang` ("ts", "python", "ruby", "c", "php" or "swift") whose names hold `name` or whose
 // prefixes start it.
 func Find(lang, name string) (Match, bool) {
 	for row, e := range table()[lang] {

@@ -13,6 +13,7 @@ import (
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/lang"
 	"github.com/boracomet/go-anything/internal/modules"
+	"github.com/boracomet/go-anything/internal/walk"
 )
 
 // WholeApp is what a whole-app port needs on top of the unit plan (`analyze --whole-app`): the
@@ -86,16 +87,24 @@ const serverPattern = `WebApplication\.Create(?:Slim)?Builder|\bHttpListener\(|\
 
 var serverRe = regexp.MustCompile(serverPattern)
 
-// mainPattern finds the line that makes a file a program, per language.
-func mainPattern(l core.Lang) *regexp.Regexp {
-	switch l {
-	case core.LangTS:
-		return regexp.MustCompile(`(?m)^#!.*\bnode\b`)
-	case core.LangPython:
-		return regexp.MustCompile(`(?m)if\s+__name__\s*==\s*['"]__main__['"]`)
-	}
-	return nil
+// mainPatterns find the line that makes a file a program, per language (rust-anything's
+// `main_pattern`; Rust, a source language here, takes the place of the reference's Go).
+var mainPatterns = map[core.Lang]*regexp.Regexp{
+	core.LangTS:         regexp.MustCompile(`(?m)^#!.*\bnode\b`),
+	core.LangPython:     regexp.MustCompile(`(?m)if\s+__name__\s*==\s*['"]__main__['"]`),
+	core.LangRust:       regexp.MustCompile(`(?m)^\s*(?:pub\s+)?fn\s+main\s*\(\s*\)`),
+	core.LangC:          regexp.MustCompile(`(?m)\bint\s+main\s*\(`),
+	core.LangRuby:       regexp.MustCompile(`(?m)^#!.*\bruby\b|\bARGV\b|__FILE__\s*==\s*\$0`),
+	core.LangJava:       regexp.MustCompile(`(?m)public\s+static\s+void\s+main\s*\(`),
+	core.LangKotlin:     regexp.MustCompile(`(?m)\bfun\s+main\s*\(`),
+	core.LangPHP:        regexp.MustCompile(`(?m)^#!.*\bphp\b|\$argv\b|PHP_SAPI\s*===?\s*['"]cli['"]`),
+	core.LangCSharp:     regexp.MustCompile(`(?m)\bstatic\s+(?:async\s+)?(?:void|int|Task(?:<int>)?)\s+Main\s*\(`),
+	core.LangPowerShell: regexp.MustCompile(`(?mi)^#!.*\bpwsh\b|\$args\b|^\s*param\s*\(`),
+	core.LangSwift:      regexp.MustCompile(`(?m)^\s*@main\b|\bCommandLine\.arguments\b`),
 }
+
+// mainPattern finds the line that makes a file a program in language l (nil when none is known).
+func mainPattern(l core.Lang) *regexp.Regexp { return mainPatterns[l] }
 
 func fitLabel(m modules.Match, ok bool) string {
 	if !ok {
@@ -116,8 +125,9 @@ func readText(root, file string) string {
 func strPtr(s string) *string { return &s }
 
 // manifestEntries are the entry points the manifests name: package.json `bin` and the scripts
-// of pyproject.toml.
-func manifestEntries(root string) []EntryPoint {
+// of pyproject.toml in every language, and per language composer.json `bin` and a front
+// controller (PHP), a gemspec's `executables` (Ruby) and a project's output type (C#).
+func manifestEntries(root string, l core.Lang) []EntryPoint {
 	var out []EntryPoint
 	if pkg, err := jsonv.Parse([]byte(readText(root, "package.json"))); err == nil {
 		name := "app"
@@ -140,6 +150,106 @@ func manifestEntries(root string) []EntryPoint {
 		}
 	}
 	out = append(out, pyprojectScripts(readText(root, "pyproject.toml"))...)
+	switch l {
+	case core.LangPHP:
+		out = append(out, composerEntries(root)...)
+	case core.LangRuby:
+		out = append(out, gemspecEntries(root)...)
+	case core.LangCSharp:
+		out = append(out, csprojEntries(root)...)
+	}
+	return out
+}
+
+// composerEntries are composer.json's `bin` (one as a string or several as an array) and the
+// first front controller found, which `php -S` serves.
+func composerEntries(root string) []EntryPoint {
+	var out []EntryPoint
+	if doc, err := jsonv.Parse([]byte(readText(root, "composer.json"))); err == nil {
+		var bins []string
+		if bin, ok := doc.Get("bin"); ok {
+			switch bin.Kind() {
+			case jsonv.String:
+				bins = append(bins, bin.Str())
+			case jsonv.Array:
+				for _, v := range bin.Items() {
+					if v.Kind() == jsonv.String {
+						bins = append(bins, v.Str())
+					}
+				}
+			}
+		}
+		for _, bin := range bins {
+			out = append(out, EntryPoint{Kind: "cli", Path: strings.TrimPrefix(bin, "./"),
+				Name: strPtr(bin[strings.LastIndex(bin, "/")+1:]), Evidence: "composer.json `bin`"})
+		}
+	}
+	for _, front := range []string{"public/index.php", "web/index.php", "index.php"} {
+		if info, err := os.Stat(filepath.Join(root, filepath.FromSlash(front))); err == nil && info.Mode().IsRegular() {
+			out = append(out, EntryPoint{Kind: "server", Path: front,
+				Evidence: fmt.Sprintf("`%s`, a front controller: serve it with `php -S`", front)})
+			break
+		}
+	}
+	return out
+}
+
+var gemspecExecutables = regexp.MustCompile(`executables\s*=\s*(?:\[([^\]]*)\]|%w[\[(]([^\])]*)[\])])`)
+
+// gemspecEntries are the `executables` of the gemspec at the root, each in `exe/`.
+func gemspecEntries(root string) []EntryPoint {
+	specs, _ := filepath.Glob(filepath.Join(root, "*.gemspec"))
+	if len(specs) == 0 {
+		return nil
+	}
+	sort.Strings(specs)
+	m := gemspecExecutables.FindStringSubmatch(readText(root, filepath.Base(specs[0])))
+	if m == nil {
+		return nil
+	}
+	list := m[1]
+	if list == "" {
+		list = m[2]
+	}
+	var out []EntryPoint
+	for _, n := range strings.FieldsFunc(list, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' }) {
+		n = strings.Trim(strings.TrimSpace(n), `"'`)
+		if n != "" {
+			out = append(out, EntryPoint{Kind: "cli", Path: "exe/" + n, Name: strPtr(n), Evidence: "gemspec `executables`"})
+		}
+	}
+	return out
+}
+
+var (
+	xmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
+	outputExe  = regexp.MustCompile(`(?i)<OutputType>\s*Exe\s*</OutputType>`)
+)
+
+// csprojEntries are the projects that build a server (the web SDK) or an executable
+// (`<OutputType>Exe</OutputType>`, read without case), outside comments.
+func csprojEntries(root string) []EntryPoint {
+	projects, _ := walk.Files(root, func(rel string, isDir bool) bool {
+		if isDir {
+			base := rel[strings.LastIndex(rel, "/")+1:]
+			return base != "bin" && base != "obj" && base != "node_modules"
+		}
+		return strings.HasSuffix(rel, ".csproj")
+	})
+	var out []EntryPoint
+	for _, project := range projects {
+		text := xmlComment.ReplaceAllString(readText(root, project), "")
+		dir := "."
+		if i := strings.LastIndex(project, "/"); i >= 0 {
+			dir = project[:i]
+		}
+		name := strings.TrimSuffix(project[strings.LastIndex(project, "/")+1:], ".csproj")
+		if strings.Contains(text, "Microsoft.NET.Sdk.Web") {
+			out = append(out, EntryPoint{Kind: "server", Path: dir, Name: strPtr(name), Evidence: fmt.Sprintf("`%s` uses the web SDK", project)})
+		} else if outputExe.MatchString(text) {
+			out = append(out, EntryPoint{Kind: "cli", Path: dir, Name: strPtr(name), Evidence: fmt.Sprintf("`%s` builds an executable", project)})
+		}
+	}
 	return out
 }
 
@@ -231,7 +341,7 @@ func declared(ws *lang.Workspace) map[string]bool {
 
 // wholeApp builds the whole-app plan of a report.
 func wholeApp(root string, an lang.Analyzer, ws *lang.Workspace, r *Report) *WholeApp {
-	entries := manifestEntries(root)
+	entries := manifestEntries(root, r.Language)
 	for _, found := range codeEntries(root, r) {
 		covered := false
 		for _, e := range entries {
