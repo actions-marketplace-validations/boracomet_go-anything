@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/enable/block"
@@ -233,6 +234,16 @@ func KotlinShadow(m *core.Manifest, root string) (string, error) {
 		"// %s, with %s. GO_ANYTHING_MODE=old: the original only; shadow (default): the\n"+
 		"// original's answer, the port's compared with it; new: the port only. Counts are in\n"+
 		"// GAShadow.calls and GAShadow.mismatches; the first 10 mismatches go to standard error.\n", m.Unit, file, KotlinRuntimePath(m))
+	// The shadow file has a name of its own, and Kotlin names a file's class after its file: the
+	// original's class name is kept with `@file:JvmName`, so callers compiled against it still link.
+	if !strings.Contains(string(text), "@file:JvmName") {
+		stem := strings.TrimSuffix(path.Base(file), ".kt")
+		r := []rune(stem)
+		if len(r) > 0 {
+			r[0] = unicode.ToUpper(r[0])
+		}
+		head += fmt.Sprintf("@file:JvmName(%s)\n", kotlinStr(string(r)+"Kt"))
+	}
 	return head + string(text), nil
 }
 

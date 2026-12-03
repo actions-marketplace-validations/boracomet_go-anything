@@ -1,0 +1,215 @@
+{"fn": "levenshtein", "args": ["kitten", "sitting"]}
+{"fn": "levenshtein", "args": ["", ""]}
+{"fn": "levenshtein", "args": ["", "abc"]}
+{"fn": "levenshtein", "args": ["abc", ""]}
+{"fn": "levenshtein", "args": ["flaw", "lawn"]}
+{"fn": "levenshtein", "args": ["ca", "abc"]}
+{"fn": "levenshtein", "args": ["abcdef", "abdcef"]}
+{"fn": "levenshtein", "args": ["MARTHA", "MARHTA"]}
+{"fn": "levenshtein", "args": ["DWAYNE", "DUANE"]}
+{"fn": "levenshtein", "args": ["DIXON", "DICKSONX"]}
+{"fn": "levenshtein", "args": ["zebra", "apple"]}
+{"fn": "levenshtein", "args": ["apple", "zebra"]}
+{"fn": "levenshtein", "args": ["a", "b"]}
+{"fn": "levenshtein", "args": ["ab", "ba"]}
+{"fn": "levenshtein", "args": ["😀a", "a😀"]}
+{"fn": "levenshtein", "args": ["héllo", "hello"]}
+{"fn": "levenshtein", "args": ["straße", "strasse"]}
+{"fn": "levenshtein", "args": ["Ünïcödé", "Unicode"]}
+{"fn": "levenshtein", "args": ["aaaa", "aaab"]}
+{"fn": "levenshtein", "args": ["the quick brown fox", "the quack brown fix"]}
+{"fn": "levenshtein", "args": ["abc", "abc"]}
+{"fn": "levenshtein", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"]}
+{"fn": "levenshtein", "args": ["AAAAB", "AAAAA"]}
+{"fn": "levenshtein", "args": ["Jones", "Johnson"]}
+{"fn": "levenshtein", "args": ["crate", "trace"]}
+{"fn": "normalizedLevenshtein", "args": ["kitten", "sitting"]}
+{"fn": "normalizedLevenshtein", "args": ["", ""]}
+{"fn": "normalizedLevenshtein", "args": ["", "abc"]}
+{"fn": "normalizedLevenshtein", "args": ["abc", ""]}
+{"fn": "normalizedLevenshtein", "args": ["flaw", "lawn"]}
+{"fn": "normalizedLevenshtein", "args": ["ca", "abc"]}
+{"fn": "normalizedLevenshtein", "args": ["abcdef", "abdcef"]}
+{"fn": "normalizedLevenshtein", "args": ["MARTHA", "MARHTA"]}
+{"fn": "normalizedLevenshtein", "args": ["DWAYNE", "DUANE"]}
+{"fn": "normalizedLevenshtein", "args": ["DIXON", "DICKSONX"]}
+{"fn": "normalizedLevenshtein", "args": ["zebra", "apple"]}
+{"fn": "normalizedLevenshtein", "args": ["apple", "zebra"]}
+{"fn": "normalizedLevenshtein", "args": ["a", "b"]}
+{"fn": "normalizedLevenshtein", "args": ["ab", "ba"]}
+{"fn": "normalizedLevenshtein", "args": ["😀a", "a😀"]}
+{"fn": "normalizedLevenshtein", "args": ["héllo", "hello"]}
+{"fn": "normalizedLevenshtein", "args": ["straße", "strasse"]}
+{"fn": "normalizedLevenshtein", "args": ["Ünïcödé", "Unicode"]}
+{"fn": "normalizedLevenshtein", "args": ["aaaa", "aaab"]}
+{"fn": "normalizedLevenshtein", "args": ["the quick brown fox", "the quack brown fix"]}
+{"fn": "normalizedLevenshtein", "args": ["abc", "abc"]}
+{"fn": "normalizedLevenshtein", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"]}
+{"fn": "normalizedLevenshtein", "args": ["AAAAB", "AAAAA"]}
+{"fn": "normalizedLevenshtein", "args": ["Jones", "Johnson"]}
+{"fn": "normalizedLevenshtein", "args": ["crate", "trace"]}
+{"fn": "damerauLevenshtein", "args": ["kitten", "sitting"]}
+{"fn": "damerauLevenshtein", "args": ["", ""]}
+{"fn": "damerauLevenshtein", "args": ["", "abc"]}
+{"fn": "damerauLevenshtein", "args": ["abc", ""]}
+{"fn": "damerauLevenshtein", "args": ["flaw", "lawn"]}
+{"fn": "damerauLevenshtein", "args": ["ca", "abc"]}
+{"fn": "damerauLevenshtein", "args": ["abcdef", "abdcef"]}
+{"fn": "damerauLevenshtein", "args": ["MARTHA", "MARHTA"]}
+{"fn": "damerauLevenshtein", "args": ["DWAYNE", "DUANE"]}
+{"fn": "damerauLevenshtein", "args": ["DIXON", "DICKSONX"]}
+{"fn": "damerauLevenshtein", "args": ["zebra", "apple"]}
+{"fn": "damerauLevenshtein", "args": ["apple", "zebra"]}
+{"fn": "damerauLevenshtein", "args": ["a", "b"]}
+{"fn": "damerauLevenshtein", "args": ["ab", "ba"]}
+{"fn": "damerauLevenshtein", "args": ["😀a", "a😀"]}
+{"fn": "damerauLevenshtein", "args": ["héllo", "hello"]}
+{"fn": "damerauLevenshtein", "args": ["straße", "strasse"]}
+{"fn": "damerauLevenshtein", "args": ["Ünïcödé", "Unicode"]}
+{"fn": "damerauLevenshtein", "args": ["aaaa", "aaab"]}
+{"fn": "damerauLevenshtein", "args": ["the quick brown fox", "the quack brown fix"]}
+{"fn": "damerauLevenshtein", "args": ["abc", "abc"]}
+{"fn": "damerauLevenshtein", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"]}
+{"fn": "damerauLevenshtein", "args": ["AAAAB", "AAAAA"]}
+{"fn": "damerauLevenshtein", "args": ["Jones", "Johnson"]}
+{"fn": "damerauLevenshtein", "args": ["crate", "trace"]}
+{"fn": "optimalStringAlignment", "args": ["kitten", "sitting"]}
+{"fn": "optimalStringAlignment", "args": ["", ""]}
+{"fn": "optimalStringAlignment", "args": ["", "abc"]}
+{"fn": "optimalStringAlignment", "args": ["abc", ""]}
+{"fn": "optimalStringAlignment", "args": ["flaw", "lawn"]}
+{"fn": "optimalStringAlignment", "args": ["ca", "abc"]}
+{"fn": "optimalStringAlignment", "args": ["abcdef", "abdcef"]}
+{"fn": "optimalStringAlignment", "args": ["MARTHA", "MARHTA"]}
+{"fn": "optimalStringAlignment", "args": ["DWAYNE", "DUANE"]}
+{"fn": "optimalStringAlignment", "args": ["DIXON", "DICKSONX"]}
+{"fn": "optimalStringAlignment", "args": ["zebra", "apple"]}
+{"fn": "optimalStringAlignment", "args": ["apple", "zebra"]}
+{"fn": "optimalStringAlignment", "args": ["a", "b"]}
+{"fn": "optimalStringAlignment", "args": ["ab", "ba"]}
+{"fn": "optimalStringAlignment", "args": ["😀a", "a😀"]}
+{"fn": "optimalStringAlignment", "args": ["héllo", "hello"]}
+{"fn": "optimalStringAlignment", "args": ["straße", "strasse"]}
+{"fn": "optimalStringAlignment", "args": ["Ünïcödé", "Unicode"]}
+{"fn": "optimalStringAlignment", "args": ["aaaa", "aaab"]}
+{"fn": "optimalStringAlignment", "args": ["the quick brown fox", "the quack brown fix"]}
+{"fn": "optimalStringAlignment", "args": ["abc", "abc"]}
+{"fn": "optimalStringAlignment", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"]}
+{"fn": "optimalStringAlignment", "args": ["AAAAB", "AAAAA"]}
+{"fn": "optimalStringAlignment", "args": ["Jones", "Johnson"]}
+{"fn": "optimalStringAlignment", "args": ["crate", "trace"]}
+{"fn": "lcsLength", "args": ["kitten", "sitting"]}
+{"fn": "lcsLength", "args": ["", ""]}
+{"fn": "lcsLength", "args": ["", "abc"]}
+{"fn": "lcsLength", "args": ["abc", ""]}
+{"fn": "lcsLength", "args": ["flaw", "lawn"]}
+{"fn": "lcsLength", "args": ["ca", "abc"]}
+{"fn": "lcsLength", "args": ["abcdef", "abdcef"]}
+{"fn": "lcsLength", "args": ["MARTHA", "MARHTA"]}
+{"fn": "lcsLength", "args": ["DWAYNE", "DUANE"]}
+{"fn": "lcsLength", "args": ["DIXON", "DICKSONX"]}
+{"fn": "lcsLength", "args": ["zebra", "apple"]}
+{"fn": "lcsLength", "args": ["apple", "zebra"]}
+{"fn": "lcsLength", "args": ["a", "b"]}
+{"fn": "lcsLength", "args": ["ab", "ba"]}
+{"fn": "lcsLength", "args": ["😀a", "a😀"]}
+{"fn": "lcsLength", "args": ["héllo", "hello"]}
+{"fn": "lcsLength", "args": ["straße", "strasse"]}
+{"fn": "lcsLength", "args": ["Ünïcödé", "Unicode"]}
+{"fn": "lcsLength", "args": ["aaaa", "aaab"]}
+{"fn": "lcsLength", "args": ["the quick brown fox", "the quack brown fix"]}
+{"fn": "lcsLength", "args": ["abc", "abc"]}
+{"fn": "lcsLength", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"]}
+{"fn": "lcsLength", "args": ["AAAAB", "AAAAA"]}
+{"fn": "lcsLength", "args": ["Jones", "Johnson"]}
+{"fn": "lcsLength", "args": ["crate", "trace"]}
+{"fn": "lcsDistance", "args": ["kitten", "sitting"]}
+{"fn": "lcsDistance", "args": ["", ""]}
+{"fn": "lcsDistance", "args": ["", "abc"]}
+{"fn": "lcsDistance", "args": ["abc", ""]}
+{"fn": "lcsDistance", "args": ["flaw", "lawn"]}
+{"fn": "lcsDistance", "args": ["ca", "abc"]}
+{"fn": "lcsDistance", "args": ["abcdef", "abdcef"]}
+{"fn": "lcsDistance", "args": ["MARTHA", "MARHTA"]}
+{"fn": "lcsDistance", "args": ["DWAYNE", "DUANE"]}
+{"fn": "lcsDistance", "args": ["DIXON", "DICKSONX"]}
+{"fn": "lcsDistance", "args": ["zebra", "apple"]}
+{"fn": "lcsDistance", "args": ["apple", "zebra"]}
+{"fn": "lcsDistance", "args": ["a", "b"]}
+{"fn": "lcsDistance", "args": ["ab", "ba"]}
+{"fn": "lcsDistance", "args": ["😀a", "a😀"]}
+{"fn": "lcsDistance", "args": ["héllo", "hello"]}
+{"fn": "lcsDistance", "args": ["straße", "strasse"]}
+{"fn": "lcsDistance", "args": ["Ünïcödé", "Unicode"]}
+{"fn": "lcsDistance", "args": ["aaaa", "aaab"]}
+{"fn": "lcsDistance", "args": ["the quick brown fox", "the quack brown fix"]}
+{"fn": "lcsDistance", "args": ["abc", "abc"]}
+{"fn": "lcsDistance", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"]}
+{"fn": "lcsDistance", "args": ["AAAAB", "AAAAA"]}
+{"fn": "lcsDistance", "args": ["Jones", "Johnson"]}
+{"fn": "lcsDistance", "args": ["crate", "trace"]}
+{"fn": "jaroWinkler", "args": ["kitten", "sitting"]}
+{"fn": "jaroWinkler", "args": ["", ""]}
+{"fn": "jaroWinkler", "args": ["", "abc"]}
+{"fn": "jaroWinkler", "args": ["abc", ""]}
+{"fn": "jaroWinkler", "args": ["flaw", "lawn"]}
+{"fn": "jaroWinkler", "args": ["ca", "abc"]}
+{"fn": "jaroWinkler", "args": ["abcdef", "abdcef"]}
+{"fn": "jaroWinkler", "args": ["MARTHA", "MARHTA"]}
+{"fn": "jaroWinkler", "args": ["DWAYNE", "DUANE"]}
+{"fn": "jaroWinkler", "args": ["DIXON", "DICKSONX"]}
+{"fn": "jaroWinkler", "args": ["zebra", "apple"]}
+{"fn": "jaroWinkler", "args": ["apple", "zebra"]}
+{"fn": "jaroWinkler", "args": ["a", "b"]}
+{"fn": "jaroWinkler", "args": ["ab", "ba"]}
+{"fn": "jaroWinkler", "args": ["😀a", "a😀"]}
+{"fn": "jaroWinkler", "args": ["héllo", "hello"]}
+{"fn": "jaroWinkler", "args": ["straße", "strasse"]}
+{"fn": "jaroWinkler", "args": ["Ünïcödé", "Unicode"]}
+{"fn": "jaroWinkler", "args": ["aaaa", "aaab"]}
+{"fn": "jaroWinkler", "args": ["the quick brown fox", "the quack brown fix"]}
+{"fn": "jaroWinkler", "args": ["abc", "abc"]}
+{"fn": "jaroWinkler", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"]}
+{"fn": "jaroWinkler", "args": ["AAAAB", "AAAAA"]}
+{"fn": "jaroWinkler", "args": ["Jones", "Johnson"]}
+{"fn": "jaroWinkler", "args": ["crate", "trace"]}
+{"fn": "levenshtein", "args": ["kitten", "sitting", 0]}
+{"fn": "levenshtein", "args": ["kitten", "sitting", 1]}
+{"fn": "levenshtein", "args": ["kitten", "sitting", 2]}
+{"fn": "levenshtein", "args": ["kitten", "sitting", -1]}
+{"fn": "levenshtein", "args": ["kitten", "sitting", 3]}
+{"fn": "levenshtein", "args": ["", "", 0]}
+{"fn": "levenshtein", "args": ["", "", 1]}
+{"fn": "levenshtein", "args": ["", "", 2]}
+{"fn": "levenshtein", "args": ["", "", -1]}
+{"fn": "levenshtein", "args": ["", "", 3]}
+{"fn": "levenshtein", "args": ["", "abc", 0]}
+{"fn": "levenshtein", "args": ["", "abc", 1]}
+{"fn": "levenshtein", "args": ["", "abc", 2]}
+{"fn": "levenshtein", "args": ["", "abc", -1]}
+{"fn": "levenshtein", "args": ["", "abc", 3]}
+{"fn": "levenshtein", "args": ["abc", "", 0]}
+{"fn": "levenshtein", "args": ["abc", "", 1]}
+{"fn": "levenshtein", "args": ["abc", "", 2]}
+{"fn": "levenshtein", "args": ["abc", "", -1]}
+{"fn": "levenshtein", "args": ["abc", "", 3]}
+{"fn": "levenshtein", "args": ["flaw", "lawn", 0]}
+{"fn": "levenshtein", "args": ["flaw", "lawn", 1]}
+{"fn": "levenshtein", "args": ["flaw", "lawn", 2]}
+{"fn": "levenshtein", "args": ["flaw", "lawn", -1]}
+{"fn": "levenshtein", "args": ["flaw", "lawn", 3]}
+{"fn": "levenshtein", "args": ["ca", "abc", 0]}
+{"fn": "levenshtein", "args": ["ca", "abc", 1]}
+{"fn": "levenshtein", "args": ["ca", "abc", 2]}
+{"fn": "levenshtein", "args": ["ca", "abc", -1]}
+{"fn": "levenshtein", "args": ["ca", "abc", 3]}
+{"fn": "levenshtein", "args": ["abcdef", "abdcef", 0]}
+{"fn": "levenshtein", "args": ["abcdef", "abdcef", 1]}
+{"fn": "levenshtein", "args": ["abcdef", "abdcef", 2]}
+{"fn": "levenshtein", "args": ["abcdef", "abdcef", -1]}
+{"fn": "levenshtein", "args": ["abcdef", "abdcef", 3]}
+{"fn": "levenshtein", "args": ["MARTHA", "MARHTA", 0]}
+{"fn": "levenshtein", "args": ["MARTHA", "MARHTA", 1]}
+{"fn": "levenshtein", "args": ["MARTHA", "MARHTA", 2]}
+{"fn": "levenshtein", "args": ["MARTHA", "MARHTA", -1]}
+{"fn": "levenshtein", "args": ["MARTHA", "MARHTA", 3]}
