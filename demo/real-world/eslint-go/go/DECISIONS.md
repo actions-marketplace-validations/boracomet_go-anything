@@ -1,0 +1,7 @@
+# Decisions
+
+## ADR-001: Allow `lib/go/report.ts` a port up to 5x its lines
+Status: accepted (2026-12-03)
+Context: the unit is 270 lines of JavaScript (the adapter `lib/go/report.ts` and the four ESLint files it loads: `interpolate.js`, `source-code-fixer.js`, `stylish.js`, `text-table.js`) because the language and Node do the work outside them: the `in` operator with what `Object.prototype` and `Array.prototype` give every value (a rule message `{{toString}}` prints `function toString() { [native code] }`), V8's `Array.prototype.sort` (undefined elements last, CountAndMakeRun and binary insertion, which decide the order a comparator answering NaN gives), `+` and the relational operators on any value, `String()`, `trim` and `\s` with JavaScript's white space, `util.styleText` (its ANSI codes and how it reopens a style closed inside the text) and `util.stripVTControlCharacters` with Node 26's pattern, and the TypeErrors V8 and Node throw on wrong input, with their messages. Go has none of them with these rules, so the port carries them, and it is about 1,060 lines of Go (3.9x), over the 3x plus 50 that `gate` allows without a decision.
+Decision: `gate` passes the `size` check for `lib/go/report.ts` up to 5x the original's lines plus 50.
+Consequences: a port over 5x still fails. When more of ESLint is ported (the linter core, the rules), the JavaScript helpers here move to a module the units share, and this decision is to be revisited then.
