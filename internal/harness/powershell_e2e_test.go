@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/boracomet/go-anything/internal/bridge"
@@ -16,10 +17,22 @@ import (
 )
 
 // powerShellPort is the fixture's port (translated from rust-anything's tests/powershell.rs),
-// with a wrong comparison planted when equal is "a == b".
+// with a wrong comparison planted when equal is "a == b". The original's case-insensitive
+// `-replace '[^a-z0-9]+'` keeps İ where .NET's culture data folds it into [a-z] (macOS) and not
+// under invariant globalization (GitHub's Ubuntu runners): the port does what this machine's pwsh
+// does, as the reference picks its port (docs/pitfalls.md).
 func powerShellPort(equal string) string {
-	return strings.NewReplacer("{{IDOT}}", " || c == 0x130", "{{EQUAL}}", equal).Replace(readFixture("powershell.port.go.tmpl"))
+	idot := ""
+	if pwshMatchesDottedI() {
+		idot = " || c == 0x130"
+	}
+	return strings.NewReplacer("{{IDOT}}", idot, "{{EQUAL}}", equal).Replace(readFixture("powershell.port.go.tmpl"))
 }
+
+var pwshMatchesDottedI = sync.OnceValue(func() bool {
+	out, err := exec.Command("pwsh", "-NoProfile", "-NonInteractive", "-Command", "[string]([char]0x130 -match '^[a-z]$')").Output()
+	return err == nil && strings.TrimSpace(string(out)) == "True"
+})
 
 // rust-anything's a_module_records_diffs_gates_and_switches_on, with real pwsh.
 func TestPowerShellModuleRecordsDiffsAndSwitchesOn(t *testing.T) {
