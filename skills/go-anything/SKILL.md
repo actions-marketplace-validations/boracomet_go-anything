@@ -39,11 +39,11 @@ needed only for the language you port. When a step fails because a tool is missi
 `go-anything mcp` serves the steps below as MCP tools of the same names: `analyze`, `bridge`,
 `refresh`, `record`, `build`, `diff`, `profile`, `go`, `enable`, `disable`, `report`, `bench`,
 `fuzz`, `shadow`, `package`, `gate`, `selftest`, `map`, `log`, `obligations` and `rules`, and for a whole app
-`app_record` and `app_replay`. A tool's arguments are the CLI's
+`app_record`, `app_replay` and `app_drift`. A tool's arguments are the CLI's
 flags with underscores (`float_tolerance` for `--float-tolerance`). The path argument of a
 per-module tool is called `module`; it is `root` for `analyze`, `bridge`, `rules`, `profile` and
 `go` (`bridge` also takes `unit`; `profile` and `go` take the workload as `command`, the words after
-`--`), and `repo` for `map`, `log`, `obligations`, `app_record` and `app_replay` (`app_record` takes the original's
+`--`), and `repo` for `map`, `log`, `obligations`, `app_record`, `app_replay` and `app_drift` (`app_record` takes the original's
 command as `run`). The verdict tools, `gate`, `diff` and `app_replay`, answer with an error result when
 the verdict says no. `go-anything setup` registers the server and this skill with Claude Code,
 Codex, Cursor, Gemini CLI and OpenCode; restart the agent afterwards. If the MCP tools are not

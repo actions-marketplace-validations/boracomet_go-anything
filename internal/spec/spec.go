@@ -127,7 +127,6 @@ var NotOffered = []Pending{
 	{"obligations_check", "obligations --check", "M4", "src/obligations/"},
 	{"obligations_fallbacks", "obligations fallbacks", "M4", "src/obligations/"},
 	{"app_lift", "app lift", "M4", "src/lift.rs"},
-	{"app_drift", "app drift", "M4", "src/drift.rs"},
 	{"new", "new", "M4", "src/spec.rs"},
 	{"spec_check", "spec check", "M4", "src/spec.rs"},
 }
@@ -606,6 +605,24 @@ func Tools() []Tool {
 					Description: "Replay only this case, by the name the report gives it: the fast loop for fixing one mismatch."},
 				{Name: "redact", Kind: Boolean, Flag: "redact",
 					Description: "Write the report and return mismatches as shapes only (no outputs, arguments or request paths)."},
+			},
+		},
+		{
+			Name: "app_drift", Title: "Check app drift", Command: []string{"app", "drift"}, JSON: true,
+			Hints: Hints{Idempotent: true, OpenWorld: true},
+			Description: "Check that the recording still describes the original and the port still matches: replays the " +
+				"original against go/app-cases (cases it no longer matches changed upstream, listed in `changed`), lists " +
+				"examples in its docs that no case records (`new`), and replays the build (`failing`, each with a verdict: " +
+				"\"original changed, port still old\" or \"port regression\"). Writes go/app-cases/drift-report.md and leaves " +
+				"replay-report.md as it was. For CLIs and servers; any drift sets isError (`drifted: true`).",
+			Params: []Param{
+				{Name: "repo", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
+				{Name: "command", Kind: Strings, Rest: true,
+					Description: `The build as words, instead of build: ["./greet"].`},
+				{Name: "build", Kind: String, Flag: "build",
+					Description: "Build to check; defaults to go/app, built with go build, when it has a go.mod."},
+				{Name: "timeout", Kind: Integer, Flag: "timeout", Min: 1,
+					Description: "Seconds before a run is killed (default: the one saved by `app record`, 30 seconds unless it was changed)."},
 			},
 		},
 	}
