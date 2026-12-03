@@ -1,0 +1,62 @@
+// Package port is a correct Go port of testdata/fixtures/c/src/buf.c. C integers arrive and
+// leave as their int64 bits; each function computes in the original's C width.
+package port
+
+// SumUpdate is sum_update: Sum is uint32_t, so it wraps.
+func SumUpdate(s int64, buf []byte) (int64, error) {
+	sum := uint32(s)
+	for _, b := range buf {
+		sum = sum*31 + uint32(b)
+	}
+	return int64(sum), nil
+}
+
+func HexEncode(out *[]byte, in []byte) (int64, error) {
+	const digits = "0123456789abcdef"
+	if len(*out) < 2*len(in)+1 {
+		return -1, nil
+	}
+	n := 0
+	for _, b := range in {
+		(*out)[n] = digits[b>>4]
+		(*out)[n+1] = digits[b&15]
+		n += 2
+	}
+	(*out)[n]{{NUL}}
+	return int64(n), nil
+}
+
+// fold is buf.c's fold on a char, which is signed here as on arm64 macOS and x86.
+func fold(c int8) int32 {
+	if c >= 'A' && c <= 'Z' {
+		return int32(c) + 32
+	}
+	return int32(uint8(c))
+}
+
+// at is the byte at i of a C string, 0 at its end.
+func at(s []byte, i int) int8 {
+	if i < len(s) {
+		return int8(s[i])
+	}
+	return 0
+}
+
+func Casecmp(a []byte, b []byte) (int64, error) {
+	i := 0
+	for at(a, i) != 0 && fold(at(a, i)) == fold(at(b, i)) {
+		i++
+	}
+	return int64(fold(at(a, i)) - fold(at(b, i))), nil
+}
+
+func Split(hi *int64, lo *int64, v int64, mode int64) (int64, error) {
+	x := int32(v)
+	if int32(mode) == 1 {
+		*hi = int64(x >> 16)
+	} else {
+		*hi = 0
+	}
+	*lo = int64(x & 0xffff)
+	return int64(int32(mode)), nil
+}
