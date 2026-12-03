@@ -23,12 +23,16 @@ import (
 type ReplayOptions struct {
 	Repo string
 	// Build is the command line of the build to test; the original's command when "".
-	Build       string
+	Build string
+	// Command is the build as words (`app replay -- <command>`), used when Build is "".
+	Command     []string
 	TimeoutSecs *uint64
 	// Port is the port a server build listens on; 0 for none.
 	Port int
 	// Case replays only this case.
-	Case    string
+	Case string
+	// HTTP says the recording must be a server's (`app replay --http`).
+	HTTP    bool
 	Context context.Context
 }
 
@@ -449,11 +453,15 @@ func Replay(opts ReplayOptions) (*ReplayOutcome, error) {
 func Redacted(out *ReplayOutcome) error {
 	for i := range out.Failures {
 		f := &out.Failures[i]
-		args := make([]jsonv.Value, len(f.Args))
-		for k, a := range f.Args {
-			args[k] = jsonv.StringValue(a)
+		if isRequest(f.Args) {
+			f.Args = []string{f.Args[0], mismatch.Hash(jsonv.StringValue(f.Args[1]))}
+		} else {
+			args := make([]jsonv.Value, len(f.Args))
+			for k, a := range f.Args {
+				args[k] = jsonv.StringValue(a)
+			}
+			f.Args = []string{mismatch.Hash(jsonv.ArrayValue(args...))}
 		}
-		f.Args = []string{mismatch.Hash(jsonv.ArrayValue(args...))}
 		for k := range f.Problems {
 			p := &f.Problems[k]
 			if p.At != nil {
@@ -475,6 +483,20 @@ func Redacted(out *ReplayOutcome) error {
 	return writeReport(out)
 }
 
+// isRequest says whether a failure's arguments are a server case's `[method, path]`: its
+// method stays readable when redacted, and only the path is hashed.
+func isRequest(args []string) bool {
+	if len(args) != 2 || args[0] == "" || !strings.HasPrefix(args[1], "/") {
+		return false
+	}
+	for _, c := range args[0] {
+		if c < 'A' || c > 'Z' {
+			return false
+		}
+	}
+	return true
+}
+
 func replayCases(opts ReplayOptions) (*ReplayOutcome, error) {
 	if err := checkTimeout(opts.TimeoutSecs); err != nil {
 		return nil, err
@@ -493,12 +515,17 @@ func replayCases(opts ReplayOptions) (*ReplayOutcome, error) {
 	if err != nil {
 		return nil, err
 	}
+	if config == nil && opts.HTTP {
+		return nil, fmt.Errorf("no %s in %s: run `%s app record --http` first", ConfigFile, dir, core.Name)
+	}
 	var command []string
 	switch {
 	case opts.Build != "":
 		if command, err = ShellSplit(opts.Build); err != nil {
 			return nil, err
 		}
+	case len(opts.Command) > 0:
+		command = opts.Command
 	case config != nil:
 		command = config.Run
 	default:
@@ -522,6 +549,9 @@ func replayCases(opts ReplayOptions) (*ReplayOutcome, error) {
 		return nil, fmt.Errorf("--timeout must be at least 1 second (saved timeout_secs in %s is 0; pass --timeout 1 or higher)", ConfigFile)
 	}
 	timeout := time.Duration(secs) * time.Second
+	if opts.HTTP && !config.IsServer() {
+		return nil, fmt.Errorf("--http replays a server recording (`app record --http`), but the recording in %s is a CLI's", dir)
+	}
 	if opts.Port != 0 && !config.IsServer() {
 		return nil, fmt.Errorf("--port is for server recordings (`app record --http`), but the recording in %s is a CLI's", dir)
 	}

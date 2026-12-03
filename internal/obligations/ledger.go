@@ -244,7 +244,7 @@ func Build(root string, opts Options) (*Ledger, error) {
 	if err != nil {
 		return nil, fmt.Errorf("listing the obligations: %w", err)
 	}
-	report, err := analyze.Run(root, analyze.Options{Lang: opts.Lang})
+	report, err := analyze.Run(root, analyze.Options{Lang: opts.Lang, WholeApp: true})
 	if err != nil {
 		return nil, err
 	}
@@ -316,6 +316,19 @@ func Build(root string, opts Options) (*Ledger, error) {
 	}
 	sort.Strings(res.bases)
 
+	var declared []DeclaredEntry
+	if report.WholeApp != nil {
+		for _, e := range report.WholeApp.EntryPoints {
+			d := DeclaredEntry{Path: e.Path, Evidence: e.Evidence}
+			if e.Name != nil {
+				d.Name = *e.Name
+			}
+			declared = append(declared, d)
+		}
+	}
+	// The scripts and commands that the manifests declare, and the scripts with a shebang.
+	entries := entriesOf(l, root, ws, rf.Files, declared)
+
 	detectors := DetectorsFor(l)
 	inv := &inventory{recognised: map[recognisedKey]bool{}}
 	rd := &reader{root: root, realRoot: realPath(root), lang: l, an: an, detectors: detectors, own: own}
@@ -351,6 +364,12 @@ func Build(root string, opts Options) (*Ledger, error) {
 			for _, c := range configFiles(l, rf.Files, read, res) {
 				read[c] = true
 				queue = append(queue, item{c, surfaceOnly})
+			}
+			for _, script := range entries.Files {
+				if !read[script] {
+					read[script] = true
+					queue = append(queue, item{script, surfaceOnly})
+				}
 			}
 			continue
 		}
@@ -431,12 +450,22 @@ func Build(root string, opts Options) (*Ledger, error) {
 			inv.site(f, file, line, g.Reason)
 		}
 	}
-	hasCLI := false
+	for _, g := range entries.Gaps {
+		file, line := g.Site, 1
+		if i := strings.LastIndex(g.Site, ":"); i >= 0 {
+			file = g.Site[:i]
+			fmt.Sscanf(g.Site[i+1:], "%d", &line)
+		}
+		for _, f := range g.Families {
+			inv.site(f, file, line, g.Reason)
+		}
+	}
+	hasCLI := entries.CLI
 	switch l {
 	case core.LangTS:
 		hasCLI = declaresBin(root, ws)
 	case core.LangPython:
-		hasCLI = pythonDeclaresCLI(root, rf.Files)
+		hasCLI = hasCLI || pythonDeclaresCLI(root, rf.Files)
 	}
 	shape := "library"
 	if hasCLI {
