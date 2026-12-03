@@ -1271,14 +1271,23 @@ func (c *collector) mountPrefix(arg *sitter.Node, loose bool, depth int) rtPrefi
 		return rtPrefixOfText(t)
 	}
 	in := inner(arg)
-	switch in.Kind() {
-	case "template_string", "regex":
-		return rtPrefix{kind: rtPrefixComputed}
-	case "binary_expression":
+	kind := in.Kind()
+	if kind == "binary_expression" {
 		op := ""
 		if o := field(in, "operator"); o != nil {
 			op = c.nodeText(o)
 		}
+		// oxc reads `a || b`, `a && b` and `a ?? b` as logical expressions, not binary ones: they
+		// go the way of any other expression.
+		if op == "||" || op == "&&" || op == "??" {
+			kind = "logical_expression"
+		}
+	}
+	switch kind {
+	case "template_string", "regex":
+		return rtPrefix{kind: rtPrefixComputed}
+	case "binary_expression":
+		op := c.nodeText(field(in, "operator"))
 		if t, ok := c.text(field(in, "left")); op == "+" || (ok && rtIsRoutePath(t)) {
 			return rtPrefix{kind: rtPrefixComputed}
 		}
