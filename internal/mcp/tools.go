@@ -202,7 +202,7 @@ func commandLine(tool spec.Tool, args map[string]any) ([]string, error) {
 			return nil, fmt.Errorf("`%s` is not an argument of `%s`; its arguments are %s", key, tool.Name, strings.Join(names, ", "))
 		}
 	}
-	argv := append([]string(nil), tool.Command...)
+	argv := append(append([]string(nil), tool.Command...), tool.Fixed...)
 	positional := make([]string, 0, 2)
 	var rest []string
 	hasRest := false

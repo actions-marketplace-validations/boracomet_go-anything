@@ -38,12 +38,12 @@ needed only for the language you port. When a step fails because a tool is missi
 
 `go-anything mcp` serves the steps below as MCP tools of the same names: `analyze`, `bridge`,
 `refresh`, `record`, `build`, `diff`, `profile`, `go`, `enable`, `disable`, `report`, `bench`,
-`fuzz`, `shadow`, `package`, `gate`, `selftest`, `map`, `log`, `obligations` and `rules`, and for a whole app
+`fuzz`, `shadow`, `package`, `gate`, `selftest`, `map`, `log`, `obligations`, `obligations_check`, `obligations_fallbacks` and `rules`, and for a whole app
 `app_record` and `app_replay`. A tool's arguments are the CLI's
 flags with underscores (`float_tolerance` for `--float-tolerance`). The path argument of a
 per-module tool is called `module`; it is `root` for `analyze`, `bridge`, `rules`, `profile` and
 `go` (`bridge` also takes `unit`; `profile` and `go` take the workload as `command`, the words after
-`--`), and `repo` for `map`, `log`, `obligations`, `app_record` and `app_replay` (`app_record` takes the original's
+`--`), and `repo` for `map`, `log`, `obligations`, `obligations_check`, `obligations_fallbacks`, `app_record` and `app_replay` (`app_record` takes the original's
 command as `run`). The verdict tools, `gate`, `diff` and `app_replay`, answer with an error result when
 the verdict says no. `go-anything setup` registers the server and this skill with Claude Code,
 Codex, Cursor, Gemini CLI and OpenCode; restart the agent afterwards. If the MCP tools are not
@@ -87,6 +87,19 @@ To see everything the original offers (not only what the unit you port exports),
 saves `go/OBLIGATIONS.json`). Only the export family can be `complete`; commands, flags, routes
 and environment variables are what the detectors recognised, and a family no detector reads is
 `unknown`. A listed obligation is not a ported one, and an empty family is not proof of nothing.
+
+`go-anything obligations <repo> --evidence` links each obligation to the recorded cases that exercise
+it and lists the ones no case does, each with a candidate input (`--json`: schema
+go-anything/evidence@1; `--write` also saves `go/OBLIGATIONS.evidence.json`); it only reads recorded
+files and runs nothing. `go-anything obligations <repo> --check` says what blocks the whole-app lift
+and how to unblock it (`--json`: schema go-anything/standing@1), and exits 1 while anything does:
+obligations no recorded case exercises, families that are not complete and nobody attested, expected
+files with a `...` line, and fallbacks nothing explains. `go-anything obligations fallbacks <journal>...
+--repo <repo>` sorts what a generated front door handed back to the original (`--write` stores the ones
+outside the registry in `go/obligations-fallbacks.jsonl`, `--inputs <file>` writes `app record` inputs).
+**`obligations waive`, `obligations attest` and the bindings in `go/obligations-bindings.toml` are the
+user's decisions: each writes an ADR in `go/DECISIONS.md`. Never run them, or write a binding, on your
+own to make `--check` pass; there is no tool for them. Ask.**
 
 - Present the `start_here` units (the best first ports) and the order by package and wave.
 - Call out units marked `keep` (UI code: it stays in the source language), `blocked` units and
