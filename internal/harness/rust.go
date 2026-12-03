@@ -102,6 +102,11 @@ func buildRustDriver(r Run) (string, error) {
 	}
 	cmd := exec.Command("cargo", "build", "--release", "--quiet", "--manifest-path", filepath.Join(dir, "Cargo.toml"))
 	cmd.Env = append(os.Environ(), "CARGO_TARGET_DIR="+target)
+	if os.Getenv("CARGO_HOME") == "" && len(u.Crate.Deps) == 0 {
+		// A crate with no dependency needs nothing from the registry: cargo's home is the work
+		// folder's, so a recording never writes into the user's.
+		cmd.Env = append(cmd.Env, "CARGO_HOME="+filepath.Join(work, "rust-cargo-home"))
+	}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return "", fmt.Errorf("building the Rust driver for %s (%s side) failed: %v\n%s", m.Unit, r.Mode, err, strings.TrimSpace(string(out)))
 	}

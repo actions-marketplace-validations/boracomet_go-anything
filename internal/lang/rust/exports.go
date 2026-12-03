@@ -117,6 +117,8 @@ type Crate struct {
 	// LibFile is the library's root file (`src/lib.rs` unless `[lib] path` says otherwise),
 	// relative to Dir with `/`.
 	LibFile string
+	// Deps are the names in [dependencies]: a crate without any builds with no registry.
+	Deps []string
 }
 
 var tomlKey = regexp.MustCompile(`^\s*([A-Za-z_-]+)\s*=\s*"([^"]*)"`)
@@ -169,6 +171,7 @@ func readCargo(dir, text string) *Crate {
 	if c.Lib == "" {
 		c.Lib = strings.ReplaceAll(c.Package, "-", "_")
 	}
+	c.Deps = cargoDeps(text, "dependencies")
 	return c
 }
 
