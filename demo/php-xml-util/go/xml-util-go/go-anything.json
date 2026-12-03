@@ -1,0 +1,201 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "xml_util_facade.php",
+  "language": "php",
+  "kind": "cshared",
+  "module_name": "xml-util-go",
+  "exports": [
+    {
+      "name": "replace_entities",
+      "file": "xml_util_facade.php",
+      "line": 17,
+      "params": [
+        {
+          "name": "string",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "mode",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "1"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "reverse_entities",
+      "file": "xml_util_facade.php",
+      "line": 23,
+      "params": [
+        {
+          "name": "string",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "mode",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "1"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "create_end_element",
+      "file": "xml_util_facade.php",
+      "line": 29,
+      "params": [
+        {
+          "name": "qname",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "create_comment",
+      "file": "xml_util_facade.php",
+      "line": 34,
+      "params": [
+        {
+          "name": "content",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "create_cdata_section",
+      "file": "xml_util_facade.php",
+      "line": 39,
+      "params": [
+        {
+          "name": "data",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "split_qualified_name",
+      "file": "xml_util_facade.php",
+      "line": 47,
+      "params": [
+        {
+          "name": "qname",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "default_ns",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "null"
+        }
+      ],
+      "returns": "Record\u003cstring, string | undefined\u003e",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_valid_name",
+      "file": "xml_util_facade.php",
+      "line": 52,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "xml_declaration",
+      "file": "xml_util_facade.php",
+      "line": 57,
+      "params": [
+        {
+          "name": "version",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "'1.0'"
+        },
+        {
+          "name": "encoding",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "null"
+        },
+        {
+          "name": "standalone",
+          "ts_type": "boolean | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "null"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [
+    {
+      "name": "check_mode",
+      "file": "xml_util_facade.php",
+      "line": 62,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    }
+  ],
+  "batches": null,
+  "messages": true
+}

@@ -57,6 +57,11 @@ when a required item is missing. Its output on the machine in STATUS, on 2026-12
 - **cargo, for a Rust original.** `doctor` expects 1.77 or newer. Optional in the same way: cargo builds
   the driver that records a Rust original and the wrapper crate its callers load; rustc comes with it
   (install both with rustup).
+- **php, for a PHP original.** `doctor` expects 8.1 or newer, built with the FFI extension (`php -m`
+  lists `FFI`; `brew install php` has it, on Debian and Ubuntu it is `sudo apt install php-cli
+  php-ffi`). Optional in the same way: the generated wrapper loads the Go library through FFI, and
+  `record`, `diff` and `gate` pass `-d ffi.enable=1` themselves, so the system's `php.ini` stays as
+  it is.
 - **staticcheck and govulncheck, optional.** `gate` runs each of them when it is installed; a govulncheck
   finding only warns. Both come from `go install`, which `doctor` prints for each.
 
