@@ -12,10 +12,12 @@ const obligationsFixtures = "../../testdata/fixtures/obligations"
 
 func TestObligationsPrintsTheLedgerForAPythonAndATSRepository(t *testing.T) {
 	for _, c := range []struct {
-		dir, lang, export, env string
+		dir, lang, export, env, command string
 	}{
-		{"python", "Python", "export      complete", "PKG"},
-		{"ts", "TypeScript/JavaScript", "export      complete", "KIT"},
+		// The Python surface detector reads commands: its fixture reads `sys.argv` directly, which
+		// leaves the family unknown with that site. TS has no command detector yet.
+		{"python", "Python", "export      complete", "PKG", "sys.argv is read directly"},
+		{"ts", "TypeScript/JavaScript", "export      complete", "KIT", "no command detector for TypeScript/JavaScript yet"},
 	} {
 		t.Run(c.dir, func(t *testing.T) {
 			out, err := switchRun("obligations", filepath.Join(obligationsFixtures, c.dir))
@@ -26,7 +28,7 @@ func TestObligationsPrintsTheLedgerForAPythonAndATSRepository(t *testing.T) {
 				"Obligations of the original (" + c.lang + ", shape library)",
 				c.export,
 				"command     unknown",
-				"no command detector for " + c.lang + " yet",
+				c.command,
 				"env         partial",
 				"error-path  partial",
 				"Not enumerated:",
