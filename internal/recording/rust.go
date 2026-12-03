@@ -92,4 +92,3 @@ func (rustSource) Grammar(path string) (syntax.Grammar, bool) {
 
 func (rustSource) IntsForFloats() bool    { return false }
 func (rustSource) KeywordArguments() bool { return false }
-

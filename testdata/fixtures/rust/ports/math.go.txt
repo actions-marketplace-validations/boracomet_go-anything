@@ -24,7 +24,8 @@ func Mean(xs []float64) (float64, error) {
 	if len(xs) == 0 {
 		return 0, errors.New("Err: mean of no values")
 	}
-	sum := 0.0
+	// Rust's f64 sum starts from -0.0, so the mean of [-0.0] is -0.0.
+	sum := math.Copysign(0, -1)
 	for _, x := range xs {
 		sum += x
 	}
