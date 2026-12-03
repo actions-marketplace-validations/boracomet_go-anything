@@ -48,6 +48,9 @@ when a required item is missing. Its output on the machine in STATUS, on 2026-12
   compiler works.
 - **python3, for a Python original.** `doctor` expects 3.9 or newer. Optional: it matters only for the
   languages you port.
+- **cc and python3, for a C original.** `record` and `diff` compile the original with cc and call it
+  and the port's C library through Python's ctypes; doctor checks both above (cgo's compiler and
+  python3). Optional in the same way.
 - **node, for a TypeScript or JavaScript original.** `doctor` expects 22.6 or newer. Optional in the same
   way. The TypeScript demo's `enable` block needs Node 22.3 or newer, as its README says.
 - **staticcheck and govulncheck, optional.** `gate` runs each of them when it is installed; a govulncheck
