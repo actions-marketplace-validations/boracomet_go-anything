@@ -272,10 +272,14 @@ func diffIfBuilt(ctx context.Context, r *resolved) (*harness.Outcome, error) {
 	return harness.Diff(ctx, r.dir, core.DiffOptions{})
 }
 
-func diffClean(d *harness.Outcome) bool { return d.Failed == 0 && len(d.Missing) == 0 }
+// diffClean is whether every recorded case matched, every custom batch index too, and nothing
+// is missing.
+func diffClean(d *harness.Outcome) bool {
+	return d.Failed == 0 && !d.BatchesFailed() && len(d.Missing) == 0
+}
 
 func diffSummary(d *harness.Outcome) string {
-	s := fmt.Sprintf("%d/%d recorded cases match", d.Passed, d.Total)
+	s := fmt.Sprintf("%d/%d recorded cases match%s", d.Passed, d.Total, harness.BatchFailureSuffix(d.Batches))
 	if len(d.Missing) > 0 {
 		s += fmt.Sprintf(" (missing from the Go module: %s)", strings.Join(d.Missing, ", "))
 	}

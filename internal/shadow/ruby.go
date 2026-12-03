@@ -42,6 +42,7 @@ func (rubyShadower) Code(dir, root string, m *core.Manifest, shadowDir string) (
 		"WRAPPER": strconv.Quote(wrapper),
 		"NATIVE":  native,
 		"TARGETS": strings.Join(targets, ",\n  "),
+		"STDOUT":  codegen.RubyStdout,
 	}), nil
 }
 
@@ -53,7 +54,7 @@ const rubyShadowTemplate = `# frozen_string_literal: true
 # .mismatches; the first 10 mismatches are written to standard error.
 require "json"
 require "stringio"
-
+{{STDOUT}}
 module GoAnythingShadow
   MODE = ENV[{{KILL}}] == "original" ? "old" : ENV.fetch({{MODE}}, "shadow")
   @calls = 0
@@ -76,17 +77,15 @@ module GoAnythingShadow
       warn "[go-anything] mismatch in #{name}: expected #{expected.inspect}, got #{actual.inspect}" if @mismatches <= 10
     end
 
-    # What a call did: its answer or its error class, what it printed, its arguments after it.
-    def run(method, args, kwargs)
+    # What a call did: its answer or its error class, and what it printed, which goes on to
+    # $stdout too when passes. Only this thread's output is kept: the app's other threads print
+    # as usual meanwhile.
+    def run(method, args, kwargs, passes)
       buffer = StringIO.new
-      saved = $stdout
-      $stdout = buffer
       begin
-        [[:ok, method.call(*args, **kwargs)], buffer.string]
+        [[:ok, GoAnythingStdout.printed(buffer, passes) { method.call(*args, **kwargs) }], buffer.string]
       rescue StandardError, ScriptError, GoPanic => e
         [[:error, e], buffer.string]
-      ensure
-        $stdout = saved
       end
     end
   end
@@ -117,9 +116,8 @@ GO_ANYTHING_SHADOW_TARGETS.each do |recv, name|
     next port.call(*args, **kwargs) if GoAnythingShadow::MODE == "new"
 
     copies = Marshal.load(Marshal.dump([args, kwargs]))
-    expected, printed = GoAnythingShadow.run(original, args, kwargs)
-    actual, port_printed = GoAnythingShadow.run(port, copies[0], copies[1])
-    $stdout.write(printed) unless printed.empty?
+    expected, printed = GoAnythingShadow.run(original, args, kwargs, true)
+    actual, port_printed = GoAnythingShadow.run(port, copies[0], copies[1], false)
     describe = lambda do |(kind, value), out, after|
       [kind, kind == :ok ? GoAnythingShadow.text(value) : value.class.name, out, GoAnythingShadow.text(after)]
     end

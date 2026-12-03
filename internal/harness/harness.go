@@ -423,6 +423,8 @@ type Outcome struct {
 	Stamp state.Stamp
 	// Trend is the cases matching after each change to port/ (`diff` only).
 	Trend *Trend
+	// Batches are the custom batch indexes checked on the recorded cases (`diff` only).
+	Batches []BatchDiff
 }
 
 // Report is the outcome as core.DiffReport.
@@ -515,6 +517,9 @@ func Diff(ctx context.Context, moduleDir string, o core.DiffOptions) (*Outcome, 
 	if _, err := os.Stat(filepath.Join(moduleDir, core.RecordedFromFile)); err != nil {
 		out.Problems = append(out.Problems, fmt.Sprintf("%s is missing, so the recording cannot be verified: record again", core.RecordedFromFile))
 	}
+	if batchChecker != nil {
+		out.Batches = batchChecker(ctx, moduleDir, m, cases, opts)
+	}
 	out.Trend = track(moduleDir, out.Passed, out.Total)
 	keepLast(moduleDir, out, checked)
 	return out, nil
@@ -532,12 +537,20 @@ func keepLast(moduleDir string, out *Outcome, port string) {
 		}
 		shown = append(shown, s.Value())
 	}
-	state.Save(moduleDir, state.LastDiff, map[string]any{
+	saved := map[string]any{
 		"schema": out.Stamp.Schema, "at": out.Stamp.At, "port": out.Stamp.Port,
 		"total": out.Total, "passed": out.Passed, "failed": out.Failed, "missing": out.Missing,
 		"mismatches": json.RawMessage(jsonv.ArrayValue(shown...).String()), "legacy_cases": out.Legacy,
 		"untyped_errors": out.UntypedErrors, "notes": out.Notes,
-	})
+	}
+	if len(out.Batches) > 0 {
+		batches := make([]jsonv.Value, len(out.Batches))
+		for i, b := range out.Batches {
+			batches[i] = b.Value(false)
+		}
+		saved["batches"] = json.RawMessage(jsonv.ArrayValue(batches...).String())
+	}
+	state.Save(moduleDir, state.LastDiff, saved)
 }
 
 // ShownMismatches is how many mismatches `diff` prints and keeps in state.LastDiff.

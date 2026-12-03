@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/boracomet/go-anything/internal/effects"
+	"github.com/boracomet/go-anything/internal/process"
 	"io"
 	"io/fs"
 	"os"
@@ -283,6 +284,9 @@ func runCase(command []string, repo string, c *Case, timeout time.Duration, base
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("running `%s`: %w", strings.Join(command, " "), err)
 	}
+	// Its group is out of reach of a signal to ours: if go-anything is killed (a cancelled MCP
+	// call), the reaper stops it.
+	defer process.Track(cmd.Process.Pid)()
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 	var status runStatus

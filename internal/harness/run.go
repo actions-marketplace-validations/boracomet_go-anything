@@ -430,6 +430,11 @@ func runDriver(ctx context.Context, run driverRun, total int, put func(int, outc
 			if current < 0 {
 				return 0, fmt.Errorf("%s did not start within %s", name, limit+startupGrace)
 			}
+			if current < settled {
+				// The running case answered before the limit (the driver was slow to go on or to
+				// exit): keep its answer and go on from the next one (harness_swift.rs after_kill).
+				return settled, nil
+			}
 			put(current, outcome{Left: fmt.Sprintf("timed out: ran past the per-case limit of %s (%s)", limit, EnvCaseTimeout)})
 			return current + 1, nil
 		}

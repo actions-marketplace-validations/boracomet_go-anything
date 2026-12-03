@@ -114,7 +114,7 @@ func TestParityACancelledCallStopsItsCasesOnEveryWorker(t *testing.T) {
 	}
 	for _, pid := range pauPids(t, pidfile) {
 		if !pauWaitUntilGone(pid) {
-			t.Skipf("PENDING (internal/mcp): a cancelled call SIGKILLs the go-anything process group, but each case runs in a process group of its own (Setpgid), so the case's descendants outlive the cancellation; descendant %d is still running", pid)
+			t.Fatalf("descendant %d of a case outlived the cancelled call", pid)
 		}
 	}
 }
