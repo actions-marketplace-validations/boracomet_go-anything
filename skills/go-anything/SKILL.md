@@ -1,6 +1,6 @@
 ---
 name: go-anything
-description: Port or migrate TypeScript/JavaScript, Python, C, Ruby, PHP, Swift or Rust code to Go with the go-anything CLI or MCP tools, one unit at a time, from a single function or class up to a whole library - analyze, bridge one unit, record the original's behavior, write the Go port, build, diff, bench, fuzz, shadow, enable and gate it. Use when asked to rewrite, port or migrate such code to Go, to plan such a migration, to check that a Go port behaves the same as the original, or to switch a ported unit on for the original's callers.
+description: Port or migrate TypeScript/JavaScript, Python, C, Ruby, PHP, Swift, Rust, Java, Kotlin, C# or PowerShell code to Go with the go-anything CLI or MCP tools, one unit at a time, from a single function or class up to a whole library - analyze, bridge one unit, record the original's behavior, write the Go port, build, diff, bench, fuzz, shadow, enable and gate it. Use when asked to rewrite, port or migrate such code to Go, to plan such a migration, to check that a Go port behaves the same as the original, or to switch a ported unit on for the original's callers.
 ---
 
 # Migration to Go with go-anything
@@ -71,8 +71,8 @@ go-anything profile <repo> -- python3 app.py          # hot functions, their cal
 go-anything go <repo> --agent claude -- python3 app.py
 ```
 
-`profile` runs a real workload under the language's own profiler, for Python, TypeScript/JavaScript
-and Ruby; it refuses C, Rust, PHP and Swift workloads before running them.
+`profile` runs a real workload under the language's own profiler, for Python, TypeScript/JavaScript,
+Ruby and Java; it refuses C, Rust, PHP, Swift, Kotlin, C# and PowerShell workloads before running them.
 
 `go` profiles the workload, bridges the outermost portable hot function into
 `<repo>/go/<function>-go`, records it with the calls the workload makes, writes `TASK.md`, hands the
@@ -306,7 +306,7 @@ go-anything disable <module>               # take it out again
 `shadow/<name>.shadow.ts`). Import it where the app imported the original. With
 `GO_ANYTHING_MODE=shadow` (the default) every call returns the original's result and the Go result
 is compared and mismatches are reported; `new` runs Go only, `old` the original only. There is no
-shadow module for PHP, Swift or Rust: skip `shadow` for them and, once `diff` passes, load the
+shadow module for PHP, Swift, Rust, C# or PowerShell: skip `shadow` for them and, once `diff` passes, load the
 wrapper `bridge` wrote in place of the original.
 
 `enable` switches a unit on in place instead: one marked block in each original source file loads
