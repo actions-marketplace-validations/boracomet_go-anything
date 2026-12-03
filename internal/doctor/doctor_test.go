@@ -58,6 +58,7 @@ func healthy() *fakeMachine {
 			"cgo-check":                     {},
 			"python3 --version":             {out: "Python 3.14.7"},
 			"node --version":                {out: "v26.8.1"},
+			"swiftc --version":              {out: "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)"},
 		},
 		paths: map[string]string{
 			"gofmt":       "/usr/local/go/bin/gofmt",
@@ -129,7 +130,7 @@ func TestHealthyMachinePasses(t *testing.T) {
 			t.Errorf("%s has a fix though it is ok: %q", c.Name, c.Fix)
 		}
 	}
-	if want := []string{"go", "gofmt", "cgo", "python3", "node", "staticcheck", "govulncheck"}; !reflect.DeepEqual(names(r), want) {
+	if want := []string{"go", "gofmt", "cgo", "python3", "swiftc", "node", "staticcheck", "govulncheck"}; !reflect.DeepEqual(names(r), want) {
 		t.Errorf("checks = %v, want %v", names(r), want)
 	}
 }

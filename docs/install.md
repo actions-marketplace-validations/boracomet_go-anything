@@ -50,6 +50,8 @@ when a required item is missing. Its output on the machine in STATUS, on 2026-12
   languages you port.
 - **node, for a TypeScript or JavaScript original.** `doctor` expects 22.6 or newer. Optional in the same
   way. The TypeScript demo's `enable` block needs Node 22.3 or newer, as its README says.
+- **swiftc, for a Swift original.** `doctor` expects 5.9 or newer (Xcode, or a toolchain from
+  swift.org). Optional in the same way: `record` and `diff` compile the Swift driver with it.
 - **staticcheck and govulncheck, optional.** `gate` runs each of them when it is installed; a govulncheck
   finding only warns. Both come from `go install`, which `doctor` prints for each.
 

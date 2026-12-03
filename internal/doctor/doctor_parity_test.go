@@ -284,12 +284,12 @@ func TestInstallMdNamesTheRuntimeMinimumsDoctorChecks(t *testing.T) {
 		if r.minimum == (Version{}) {
 			continue
 		}
-		known := map[string]bool{"go": true, "python3": true, "node": true}
+		known := map[string]bool{"go": true, "python3": true, "node": true, "swiftc": true}
 		if !known[r.name] {
 			t.Errorf("add %s to this test and to docs/install.md", r.name)
 		}
 	}
-	for _, c := range []struct{ name, label string }{{"go", "Go"}, {"python3", "`doctor` expects"}, {"node", "`doctor` expects"}} {
+	for _, c := range []struct{ name, label string }{{"go", "Go"}, {"python3", "`doctor` expects"}, {"node", "`doctor` expects"}, {"swiftc", "`doctor` expects"}} {
 		min, ok := Minimum(c.name)
 		if !ok {
 			t.Fatalf("no minimum for %s", c.name)
