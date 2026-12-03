@@ -94,6 +94,8 @@ func canonical(name string) string {
 		return "args"
 	case "crate", "crate_dir":
 		return "module"
+	case "command", "route": // app front-door and app wire: --command, --route; the tools' commands, routes
+		return name + "s"
 	}
 	return name
 }

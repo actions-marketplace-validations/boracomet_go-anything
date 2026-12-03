@@ -39,12 +39,12 @@ needed only for the language you port. When a step fails because a tool is missi
 `go-anything mcp` serves the steps below as MCP tools of the same names: `analyze`, `bridge`,
 `refresh`, `record`, `build`, `diff`, `profile`, `go`, `enable`, `disable`, `report`, `bench`,
 `fuzz`, `shadow`, `package`, `gate`, `selftest`, `map`, `log`, `obligations` and `rules`, and for a whole app
-`app_record` and `app_replay`. A tool's arguments are the CLI's
+`app_record`, `app_replay`, `app_front_door` and `app_wire`. A tool's arguments are the CLI's
 flags with underscores (`float_tolerance` for `--float-tolerance`). The path argument of a
 per-module tool is called `module`; it is `root` for `analyze`, `bridge`, `rules`, `profile` and
 `go` (`bridge` also takes `unit`; `profile` and `go` take the workload as `command`, the words after
-`--`), and `repo` for `map`, `log`, `obligations`, `app_record` and `app_replay` (`app_record` takes the original's
-command as `run`). The verdict tools, `gate`, `diff` and `app_replay`, answer with an error result when
+`--`), and `repo` for `map`, `log`, `obligations`, `app_record`, `app_replay`, `app_front_door` and `app_wire` (`app_record` takes the original's
+command as `run`, `app_wire` takes `unit`). The verdict tools, `gate`, `diff` and `app_replay`, answer with an error result when
 the verdict says no. `go-anything setup` registers the server and this skill with Claude Code,
 Codex, Cursor, Gemini CLI and OpenCode; restart the agent afterwards. If the MCP tools are not
 available, use the CLI.
@@ -380,5 +380,16 @@ rather than a port of one function.
 - With `--http`, `go-anything app replay <repo> -- ./new-server` starts the build once, sends every
   recorded request in order and names each difference by status, header and body; it writes
   `go/app-cases/replay-report.md` and exits 1 when a case differs. `--case` replays one case.
+- Then move the entry point to Go and hand it one unit at a time.
+  `go-anything app front-door <repo>` scaffolds `go/app`, a Go program where every command (or, for a
+  server, every request) still runs the original; it builds it and replays: 100% passed at 100%
+  fallback. It never overwrites `go/app`: the code is yours from then on.
+- After a unit passes `gate`, `go-anything app wire <repo> <unit>` with `--command <name>` (for a
+  server, `--route 'GET /users/{id}'`, `/path` for any method, `*` for the rest) writes
+  `go/app/units/<unit>/<unit>.go` once: fill it in (read the arguments or the request, call the port,
+  print or answer what the original does), then run the same `app wire <repo> <unit>` again. Replay
+  must stay at 100% while the fallback rate drops. `GO_ANYTHING_UNIT_<NAME>=original` sends a wired
+  unit back to the original; `GO_ANYTHING_FALLBACK_JOURNAL=<file>` makes the front door journal each
+  fallback as a JSON line.
 - Side effects (outbound HTTP, mail, a database) are not recorded yet: an app whose answers depend
   on them is not checked by these cases.

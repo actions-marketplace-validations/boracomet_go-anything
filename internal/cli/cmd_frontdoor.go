@@ -27,8 +27,8 @@ func init() {
 
 func appFrontDoorCmd() *cobra.Command {
 	var (
-		noCheck, library, asJSON bool
-		commands                 []string
+		check, noCheck, library, asJSON bool
+		commands                        []string
 	)
 	cmd := &cobra.Command{
 		Use:   "front-door [repo]",
@@ -46,7 +46,7 @@ the code is yours from then on.`,
 			if len(args) == 1 {
 				repo = args[0]
 			}
-			out, err := frontdoor.FrontDoor(frontdoor.Options{Repo: repo, Check: !noCheck, Library: library, Commands: commands})
+			out, err := frontdoor.FrontDoor(frontdoor.Options{Repo: repo, Check: check && !noCheck, Library: library, Commands: commands})
 			if err != nil {
 				return err
 			}
@@ -86,6 +86,7 @@ the code is yours from then on.`,
 		},
 	}
 	f := cmd.Flags()
+	f.BoolVar(&check, "check", true, "build the front door and replay the recorded cases against it")
 	f.BoolVar(&noCheck, "no-check", false, "only write the files; skip the build and replay")
 	f.BoolVar(&library, "library", false, "treat the repository as a library (not built yet)")
 	f.StringSliceVar(&commands, "command", nil, "subcommands for the front door (skips command inference); repeatable or comma-separated")
@@ -95,8 +96,8 @@ the code is yours from then on.`,
 
 func appWireCmd() *cobra.Command {
 	var (
-		commands, routes          []string
-		skipGate, noCheck, asJSON bool
+		commands, routes                 []string
+		skipGate, check, noCheck, asJSON bool
 	)
 	cmd := &cobra.Command{
 		Use:   "wire <repo> <unit>",
@@ -113,7 +114,7 @@ original. Wire the app's own name as a command for argv that names no command.`,
 			defer stop()
 			out, err := frontdoor.Wire(frontdoor.WireOptions{
 				Repo: args[0], Unit: args[1], Commands: commands, Routes: routes,
-				SkipGate: skipGate, Check: !noCheck, Version: Version, Context: ctx,
+				SkipGate: skipGate, Check: check && !noCheck, Version: Version, Context: ctx,
 			})
 			if err != nil {
 				return err
@@ -146,6 +147,7 @@ original. Wire the app's own name as a command for argv that names no command.`,
 	f.StringArrayVar(&commands, "command", nil, "a command the unit answers; repeatable; kept from the last wire when omitted")
 	f.StringArrayVar(&routes, "route", nil, "servers: a route the unit answers (`GET /users/{id}`, `/path` for any method, `*` for everything else); repeatable; kept from the last wire when omitted")
 	f.BoolVar(&skipGate, "skip-gate", false, "do not run gate on the unit first (it just passed)")
+	f.BoolVar(&check, "check", true, "build the front door and replay the recorded cases against it")
 	f.BoolVar(&noCheck, "no-check", false, "only write the files; skip the build and replay")
 	f.BoolVar(&asJSON, "json", false, "print the machine-readable report as JSON")
 	return cmd
