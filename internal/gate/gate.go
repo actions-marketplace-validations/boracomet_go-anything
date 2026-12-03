@@ -12,6 +12,7 @@ import (
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/fuzz"
 )
 
 // Options is what a caller says out loud to get past a check that fails closed. Each is printed
@@ -89,6 +90,13 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 		return nil, err
 	}
 	out := &Outcome{Schema: Schema, Version: opts.Version, Module: m.ModuleName, Notes: []string{}}
+	// A `fuzz` that was killed cannot put its files back; do it before the recording is read, so
+	// every check below sees the recording as it was.
+	if msg, err := fuzz.RecoverInterrupted(moduleDir); err != nil {
+		out.Notes = append(out.Notes, "the recording could not be restored from the copy an interrupted `fuzz` left: "+err.Error())
+	} else if msg != "" {
+		out.Notes = append(out.Notes, msg)
+	}
 	rel := relativizer(moduleDir, m)
 	add := func(c Check) {
 		c.Detail, c.Fix = rel(c.Detail), rel(c.Fix)

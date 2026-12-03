@@ -165,13 +165,16 @@ On 2026-12-03, with `record`'s options, `profile`, `setup` and `mcp` merged:
   printed the report the table above describes.
 - On GitHub, on commit `a5bfc66`, all three CI jobs passed, the macOS one for the first time.
 
+On 2026-12-03, on branch `mimo-tasks`: `gate` now refuses a `cases.jsonl` that is a link out of
+the port module (the check was already there; its parity test ran instead of skipping), and it puts
+back the recording an interrupted `fuzz` left in `.go-anything/fuzz-restore/` before reading it.
+`go test -count=1 ./internal/gate/ ./internal/fuzz/` passed.
+
 Known and not fixed yet, found by the parity tests and by running the demos:
 
 - `apphttp`'s test of a ready request that never answers 2xx fails on GitHub's macOS runners only:
   the server is reported as not listening within the ready timeout (2s, then 10s), where it
   listens at once on a Mac by hand and on Linux CI. The test is skipped there until it is understood.
-
-- `gate` does not call `fuzz`'s recovery of a recording a killed `fuzz` left behind.
 
 Not checked yet: `go` with a real coding agent; `setup` against a real home folder; a port of a
 library someone uses in production. The Linux sandbox has run in CI only (one test: a write
