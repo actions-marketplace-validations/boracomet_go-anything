@@ -1,0 +1,495 @@
+{"fn": "strverscmp", "args": ["1.0", "file-2.3.tar"]}
+{"fn": "strverscmp", "args": ["1.0", "0"]}
+{"fn": "strverscmp", "args": ["1.0", "abd"]}
+{"fn": "strverscmp", "args": ["1.0", "0x1A"]}
+{"fn": "strverscmp", "args": ["1.0", "1.9"]}
+{"fn": "strverscmp", "args": ["1.0", "000"]}
+{"fn": "strverscmp", "args": ["1.0", "99999999999"]}
+{"fn": "strverscmp", "args": ["1.0", "01"]}
+{"fn": "atoi", "args": ["1.0"]}
+{"fn": "atol", "args": ["1.0"]}
+{"fn": "atoll", "args": ["1.0"]}
+{"fn": "strverscmp", "args": ["1.0.1", "a"]}
+{"fn": "strverscmp", "args": ["1.0.1", "-9223372036854775808"]}
+{"fn": "strverscmp", "args": ["1.0.1", "1.9"]}
+{"fn": "strverscmp", "args": ["1.0.1", "-2147483648"]}
+{"fn": "strverscmp", "args": ["1.0.1", "alpha"]}
+{"fn": "strverscmp", "args": ["1.0.1", "1.10"]}
+{"fn": "strverscmp", "args": ["1.0.1", "00"]}
+{"fn": "strverscmp", "args": ["1.0.1", "\t-17"]}
+{"fn": "atoi", "args": ["1.0.1"]}
+{"fn": "atol", "args": ["1.0.1"]}
+{"fn": "atoll", "args": ["1.0.1"]}
+{"fn": "strverscmp", "args": ["1.10", " 42"]}
+{"fn": "strverscmp", "args": ["1.10", "000"]}
+{"fn": "strverscmp", "args": ["1.10", "alpha10"]}
+{"fn": "strverscmp", "args": ["1.10", "00"]}
+{"fn": "strverscmp", "args": ["1.10", "9223372036854775807"]}
+{"fn": "strverscmp", "args": ["1.10", "\t-17"]}
+{"fn": "strverscmp", "args": ["1.10", "1.9"]}
+{"fn": "strverscmp", "args": ["1.10", "9223372036854775808"]}
+{"fn": "atoi", "args": ["1.10"]}
+{"fn": "atol", "args": ["1.10"]}
+{"fn": "atoll", "args": ["1.10"]}
+{"fn": "strverscmp", "args": ["1.9", "010"]}
+{"fn": "strverscmp", "args": ["1.9", "alpha1"]}
+{"fn": "strverscmp", "args": ["1.9", "\n\u000b\f\r 7"]}
+{"fn": "strverscmp", "args": ["1.9", "3.14"]}
+{"fn": "strverscmp", "args": ["1.9", "-9223372036854775808"]}
+{"fn": "strverscmp", "args": ["1.9", "1.9"]}
+{"fn": "strverscmp", "args": ["1.9", "9223372036854775808"]}
+{"fn": "strverscmp", "args": ["1.9", "0x1A"]}
+{"fn": "atoi", "args": ["1.9"]}
+{"fn": "atol", "args": ["1.9"]}
+{"fn": "atoll", "args": ["1.9"]}
+{"fn": "strverscmp", "args": ["000", "abd"]}
+{"fn": "strverscmp", "args": ["000", "1.9"]}
+{"fn": "strverscmp", "args": ["000", "alpha1"]}
+{"fn": "strverscmp", "args": ["000", "1.10"]}
+{"fn": "strverscmp", "args": ["000", "9223372036854775807"]}
+{"fn": "strverscmp", "args": ["000", "09"]}
+{"fn": "strverscmp", "args": ["000", "jan10"]}
+{"fn": "strverscmp", "args": ["000", " 42"]}
+{"fn": "atoi", "args": ["000"]}
+{"fn": "atol", "args": ["000"]}
+{"fn": "atoll", "args": ["000"]}
+{"fn": "strverscmp", "args": ["00", "0"]}
+{"fn": "strverscmp", "args": ["00", "99999999999"]}
+{"fn": "strverscmp", "args": ["00", "010"]}
+{"fn": "strverscmp", "args": ["00", "9223372036854775808"]}
+{"fn": "strverscmp", "args": ["00", "jan2"]}
+{"fn": "strverscmp", "args": ["00", "9223372036854775807"]}
+{"fn": "strverscmp", "args": ["00", "9"]}
+{"fn": "strverscmp", "args": ["00", "01"]}
+{"fn": "atoi", "args": ["00"]}
+{"fn": "atol", "args": ["00"]}
+{"fn": "atoll", "args": ["00"]}
+{"fn": "strverscmp", "args": ["01", "-9223372036854775808"]}
+{"fn": "strverscmp", "args": ["01", "9223372036854775808"]}
+{"fn": "strverscmp", "args": ["01", "\n\u000b\f\r 7"]}
+{"fn": "strverscmp", "args": ["01", "10"]}
+{"fn": "strverscmp", "args": ["01", "a"]}
+{"fn": "strverscmp", "args": ["01", "01"]}
+{"fn": "strverscmp", "args": ["01", "9223372036854775807"]}
+{"fn": "strverscmp", "args": ["01", "000"]}
+{"fn": "atoi", "args": ["01"]}
+{"fn": "atol", "args": ["01"]}
+{"fn": "atoll", "args": ["01"]}
+{"fn": "strverscmp", "args": ["010", "9223372036854775808"]}
+{"fn": "strverscmp", "args": ["010", "1.9"]}
+{"fn": "strverscmp", "args": ["010", "  +-3"]}
+{"fn": "strverscmp", "args": ["010", "alpha"]}
+{"fn": "strverscmp", "args": ["010", "2147483648"]}
+{"fn": "strverscmp", "args": ["010", "99999999999"]}
+{"fn": "strverscmp", "args": ["010", "\t-17"]}
+{"fn": "strverscmp", "args": ["010", "file-2.3.tar"]}
+{"fn": "atoi", "args": ["010"]}
+{"fn": "atol", "args": ["010"]}
+{"fn": "atoll", "args": ["010"]}
+{"fn": "strverscmp", "args": ["09", "-"]}
+{"fn": "strverscmp", "args": ["09", "-9223372036854775808"]}
+{"fn": "strverscmp", "args": ["09", "ünï 3"]}
+{"fn": "strverscmp", "args": ["09", "a"]}
+{"fn": "strverscmp", "args": ["09", "jan2"]}
+{"fn": "strverscmp", "args": ["09", "alpha10"]}
+{"fn": "strverscmp", "args": ["09", "9"]}
+{"fn": "strverscmp", "args": ["09", "  +-3"]}
+{"fn": "atoi", "args": ["09"]}
+{"fn": "atol", "args": ["09"]}
+{"fn": "atoll", "args": ["09"]}
+{"fn": "strverscmp", "args": ["0", "00"]}
+{"fn": "strverscmp", "args": ["0", "9223372036854775808"]}
+{"fn": "strverscmp", "args": ["0", "jan2"]}
+{"fn": "strverscmp", "args": ["0", "-2147483649"]}
+{"fn": "strverscmp", "args": ["0", "2147483648"]}
+{"fn": "strverscmp", "args": ["0", "file-2.10.tar"]}
+{"fn": "strverscmp", "args": ["0", "+8"]}
+{"fn": "strverscmp", "args": ["0", "jan10"]}
+{"fn": "atoi", "args": ["0"]}
+{"fn": "atol", "args": ["0"]}
+{"fn": "atoll", "args": ["0"]}
+{"fn": "strverscmp", "args": ["1", "12abc"]}
+{"fn": "strverscmp", "args": ["1", "000"]}
+{"fn": "strverscmp", "args": ["1", "010"]}
+{"fn": "strverscmp", "args": ["1", "-2147483648"]}
+{"fn": "strverscmp", "args": ["1", " 42"]}
+{"fn": "strverscmp", "args": ["1", "1"]}
+{"fn": "strverscmp", "args": ["1", "file-2.10.tar"]}
+{"fn": "strverscmp", "args": ["1", "0"]}
+{"fn": "atoi", "args": ["1"]}
+{"fn": "atol", "args": ["1"]}
+{"fn": "atoll", "args": ["1"]}
+{"fn": "strverscmp", "args": ["9", "2147483648"]}
+{"fn": "strverscmp", "args": ["9", " 42"]}
+{"fn": "strverscmp", "args": ["9", "1.10"]}
+{"fn": "strverscmp", "args": ["9", "000"]}
+{"fn": "strverscmp", "args": ["9", "9223372036854775807"]}
+{"fn": "strverscmp", "args": ["9", "9223372036854775808"]}
+{"fn": "strverscmp", "args": ["9", "file-2.3.tar"]}
+{"fn": "strverscmp", "args": ["9", "file-2.10.tar"]}
+{"fn": "atoi", "args": ["9"]}
+{"fn": "atol", "args": ["9"]}
+{"fn": "atoll", "args": ["9"]}
+{"fn": "strverscmp", "args": ["10", "ünï 3"]}
+{"fn": "strverscmp", "args": ["10", ""]}
+{"fn": "strverscmp", "args": ["10", "12abc"]}
+{"fn": "strverscmp", "args": ["10", "2147483648"]}
+{"fn": "strverscmp", "args": ["10", "-9223372036854775808"]}
+{"fn": "strverscmp", "args": ["10", "-"]}
+{"fn": "strverscmp", "args": ["10", "000"]}
+{"fn": "strverscmp", "args": ["10", "00"]}
+{"fn": "atoi", "args": ["10"]}
+{"fn": "atol", "args": ["10"]}
+{"fn": "atoll", "args": ["10"]}
+{"fn": "strverscmp", "args": ["alpha", "jan1"]}
+{"fn": "strverscmp", "args": ["alpha", "2147483647"]}
+{"fn": "strverscmp", "args": ["alpha", "3.14"]}
+{"fn": "strverscmp", "args": ["alpha", "000"]}
+{"fn": "strverscmp", "args": ["alpha", "1.9"]}
+{"fn": "strverscmp", "args": ["alpha", "jan2"]}
+{"fn": "strverscmp", "args": ["alpha", "9223372036854775808"]}
+{"fn": "strverscmp", "args": ["alpha", "+8"]}
+{"fn": "atoi", "args": ["alpha"]}
+{"fn": "atol", "args": ["alpha"]}
+{"fn": "atoll", "args": ["alpha"]}
+{"fn": "strverscmp", "args": ["alpha1", "jan10"]}
+{"fn": "strverscmp", "args": ["alpha1", "abc"]}
+{"fn": "strverscmp", "args": ["alpha1", "3.14"]}
+{"fn": "strverscmp", "args": ["alpha1", ""]}
+{"fn": "strverscmp", "args": ["alpha1", "1.0.1"]}
+{"fn": "strverscmp", "args": ["alpha1", "-"]}
+{"fn": "strverscmp", "args": ["alpha1", "0x1A"]}
+{"fn": "strverscmp", "args": ["alpha1", "1"]}
+{"fn": "atoi", "args": ["alpha1"]}
+{"fn": "atol", "args": ["alpha1"]}
+{"fn": "atoll", "args": ["alpha1"]}
+{"fn": "strverscmp", "args": ["alpha10", "  +-3"]}
+{"fn": "strverscmp", "args": ["alpha10", "010"]}
+{"fn": "strverscmp", "args": ["alpha10", "2147483648"]}
+{"fn": "strverscmp", "args": ["alpha10", "1.9"]}
+{"fn": "strverscmp", "args": ["alpha10", "alpha"]}
+{"fn": "strverscmp", "args": ["alpha10", "jan10"]}
+{"fn": "strverscmp", "args": ["alpha10", "09"]}
+{"fn": "strverscmp", "args": ["alpha10", "alpha10"]}
+{"fn": "atoi", "args": ["alpha10"]}
+{"fn": "atol", "args": ["alpha10"]}
+{"fn": "atoll", "args": ["alpha10"]}
+{"fn": "strverscmp", "args": ["alpha01", "abd"]}
+{"fn": "strverscmp", "args": ["alpha01", "ünï 3"]}
+{"fn": "strverscmp", "args": ["alpha01", "2147483648"]}
+{"fn": "strverscmp", "args": ["alpha01", "00"]}
+{"fn": "strverscmp", "args": ["alpha01", "1"]}
+{"fn": "strverscmp", "args": ["alpha01", "+8"]}
+{"fn": "strverscmp", "args": ["alpha01", "  5"]}
+{"fn": "strverscmp", "args": ["alpha01", "9223372036854775807"]}
+{"fn": "atoi", "args": ["alpha01"]}
+{"fn": "atol", "args": ["alpha01"]}
+{"fn": "atoll", "args": ["alpha01"]}
+{"fn": "strverscmp", "args": ["jan1", "jan1"]}
+{"fn": "strverscmp", "args": ["jan1", "09"]}
+{"fn": "strverscmp", "args": ["jan1", "\t-17"]}
+{"fn": "strverscmp", "args": ["jan1", "9223372036854775807"]}
+{"fn": "strverscmp", "args": ["jan1", "ünï 3"]}
+{"fn": "strverscmp", "args": ["jan1", " 42"]}
+{"fn": "strverscmp", "args": ["jan1", ""]}
+{"fn": "strverscmp", "args": ["jan1", "abc"]}
+{"fn": "atoi", "args": ["jan1"]}
+{"fn": "atol", "args": ["jan1"]}
+{"fn": "atoll", "args": ["jan1"]}
+{"fn": "strverscmp", "args": ["jan10", "alpha1"]}
+{"fn": "strverscmp", "args": ["jan10", "0"]}
+{"fn": "strverscmp", "args": ["jan10", "00"]}
+{"fn": "strverscmp", "args": ["jan10", "9"]}
+{"fn": "strverscmp", "args": ["jan10", "  5"]}
+{"fn": "strverscmp", "args": ["jan10", "ünï 3"]}
+{"fn": "strverscmp", "args": ["jan10", "  +-3"]}
+{"fn": "strverscmp", "args": ["jan10", "1.0"]}
+{"fn": "atoi", "args": ["jan10"]}
+{"fn": "atol", "args": ["jan10"]}
+{"fn": "atoll", "args": ["jan10"]}
+{"fn": "strverscmp", "args": ["jan2", "2147483648"]}
+{"fn": "strverscmp", "args": ["jan2", "-9223372036854775808"]}
+{"fn": "strverscmp", "args": ["jan2", "9"]}
+{"fn": "strverscmp", "args": ["jan2", "alpha01"]}
+{"fn": "strverscmp", "args": ["jan2", "jan10"]}
+{"fn": "strverscmp", "args": ["jan2", "1.0"]}
+{"fn": "strverscmp", "args": ["jan2", "0"]}
+{"fn": "strverscmp", "args": ["jan2", " 42"]}
+{"fn": "atoi", "args": ["jan2"]}
+{"fn": "atol", "args": ["jan2"]}
+{"fn": "atoll", "args": ["jan2"]}
+{"fn": "strverscmp", "args": ["file-2.3.tar", "99999999999"]}
+{"fn": "strverscmp", "args": ["file-2.3.tar", "a"]}
+{"fn": "strverscmp", "args": ["file-2.3.tar", "  +-3"]}
+{"fn": "strverscmp", "args": ["file-2.3.tar", "9223372036854775808"]}
+{"fn": "strverscmp", "args": ["file-2.3.tar", "file-2.3.tar"]}
+{"fn": "strverscmp", "args": ["file-2.3.tar", "09"]}
+{"fn": "strverscmp", "args": ["file-2.3.tar", "-2147483648"]}
+{"fn": "strverscmp", "args": ["file-2.3.tar", "1.9"]}
+{"fn": "atoi", "args": ["file-2.3.tar"]}
+{"fn": "atol", "args": ["file-2.3.tar"]}
+{"fn": "atoll", "args": ["file-2.3.tar"]}
+{"fn": "strverscmp", "args": ["file-2.10.tar", "-"]}
+{"fn": "strverscmp", "args": ["file-2.10.tar", "  5"]}
+{"fn": "strverscmp", "args": ["file-2.10.tar", "9223372036854775807"]}
+{"fn": "strverscmp", "args": ["file-2.10.tar", "abd"]}
+{"fn": "strverscmp", "args": ["file-2.10.tar", "0x1A"]}
+{"fn": "strverscmp", "args": ["file-2.10.tar", "\n\u000b\f\r 7"]}
+{"fn": "strverscmp", "args": ["file-2.10.tar", "  +-3"]}
+{"fn": "strverscmp", "args": ["file-2.10.tar", "01"]}
+{"fn": "atoi", "args": ["file-2.10.tar"]}
+{"fn": "atol", "args": ["file-2.10.tar"]}
+{"fn": "atoll", "args": ["file-2.10.tar"]}
+{"fn": "strverscmp", "args": ["", "2147483647"]}
+{"fn": "strverscmp", "args": ["", "\n\u000b\f\r 7"]}
+{"fn": "strverscmp", "args": ["", "abd"]}
+{"fn": "strverscmp", "args": ["", "1.9"]}
+{"fn": "strverscmp", "args": ["", "10"]}
+{"fn": "strverscmp", "args": ["", "000"]}
+{"fn": "strverscmp", "args": ["", "alpha"]}
+{"fn": "strverscmp", "args": ["", "+8"]}
+{"fn": "atoi", "args": [""]}
+{"fn": "atol", "args": [""]}
+{"fn": "atoll", "args": [""]}
+{"fn": "strverscmp", "args": ["a", "1"]}
+{"fn": "strverscmp", "args": ["a", "010"]}
+{"fn": "strverscmp", "args": ["a", "file-2.10.tar"]}
+{"fn": "strverscmp", "args": ["a", "12abc"]}
+{"fn": "strverscmp", "args": ["a", "1.9"]}
+{"fn": "strverscmp", "args": ["a", "01"]}
+{"fn": "strverscmp", "args": ["a", "1.0"]}
+{"fn": "strverscmp", "args": ["a", "9223372036854775808"]}
+{"fn": "atoi", "args": ["a"]}
+{"fn": "atol", "args": ["a"]}
+{"fn": "atoll", "args": ["a"]}
+{"fn": "strverscmp", "args": ["abc", "0"]}
+{"fn": "strverscmp", "args": ["abc", "99999999999"]}
+{"fn": "strverscmp", "args": ["abc", "01"]}
+{"fn": "strverscmp", "args": ["abc", "a"]}
+{"fn": "strverscmp", "args": ["abc", "  +-3"]}
+{"fn": "strverscmp", "args": ["abc", "1.0.1"]}
+{"fn": "strverscmp", "args": ["abc", "000"]}
+{"fn": "strverscmp", "args": ["abc", "alpha"]}
+{"fn": "atoi", "args": ["abc"]}
+{"fn": "atol", "args": ["abc"]}
+{"fn": "atoll", "args": ["abc"]}
+{"fn": "strverscmp", "args": ["abd", "  +-3"]}
+{"fn": "strverscmp", "args": ["abd", "abc"]}
+{"fn": "strverscmp", "args": ["abd", "0"]}
+{"fn": "strverscmp", "args": ["abd", "\n\u000b\f\r 7"]}
+{"fn": "strverscmp", "args": ["abd", "alpha01"]}
+{"fn": "strverscmp", "args": ["abd", ""]}
+{"fn": "strverscmp", "args": ["abd", "12abc"]}
+{"fn": "strverscmp", "args": ["abd", "a"]}
+{"fn": "atoi", "args": ["abd"]}
+{"fn": "atol", "args": ["abd"]}
+{"fn": "atoll", "args": ["abd"]}
+{"fn": "strverscmp", "args": [" 42", "2147483647"]}
+{"fn": "strverscmp", "args": [" 42", "010"]}
+{"fn": "strverscmp", "args": [" 42", "  5"]}
+{"fn": "strverscmp", "args": [" 42", "2147483648"]}
+{"fn": "strverscmp", "args": [" 42", "-"]}
+{"fn": "strverscmp", "args": [" 42", "ünï 3"]}
+{"fn": "strverscmp", "args": [" 42", "  +-3"]}
+{"fn": "strverscmp", "args": [" 42", "jan2"]}
+{"fn": "atoi", "args": [" 42"]}
+{"fn": "atol", "args": [" 42"]}
+{"fn": "atoll", "args": [" 42"]}
+{"fn": "strverscmp", "args": ["\t-17", "00"]}
+{"fn": "strverscmp", "args": ["\t-17", "0"]}
+{"fn": "strverscmp", "args": ["\t-17", "01"]}
+{"fn": "strverscmp", "args": ["\t-17", "file-2.10.tar"]}
+{"fn": "strverscmp", "args": ["\t-17", "alpha01"]}
+{"fn": "strverscmp", "args": ["\t-17", "2147483647"]}
+{"fn": "strverscmp", "args": ["\t-17", "1"]}
+{"fn": "strverscmp", "args": ["\t-17", "-2147483649"]}
+{"fn": "atoi", "args": ["\t-17"]}
+{"fn": "atol", "args": ["\t-17"]}
+{"fn": "atoll", "args": ["\t-17"]}
+{"fn": "strverscmp", "args": ["+8", "1.0.1"]}
+{"fn": "strverscmp", "args": ["+8", "alpha"]}
+{"fn": "strverscmp", "args": ["+8", "-2147483649"]}
+{"fn": "strverscmp", "args": ["+8", "a"]}
+{"fn": "strverscmp", "args": ["+8", "0"]}
+{"fn": "strverscmp", "args": ["+8", "99999999999"]}
+{"fn": "strverscmp", "args": ["+8", "ünï 3"]}
+{"fn": "strverscmp", "args": ["+8", "3.14"]}
+{"fn": "atoi", "args": ["+8"]}
+{"fn": "atol", "args": ["+8"]}
+{"fn": "atoll", "args": ["+8"]}
+{"fn": "strverscmp", "args": ["-", "jan2"]}
+{"fn": "strverscmp", "args": ["-", "0x1A"]}
+{"fn": "strverscmp", "args": ["-", "00"]}
+{"fn": "strverscmp", "args": ["-", "alpha01"]}
+{"fn": "strverscmp", "args": ["-", "-2147483649"]}
+{"fn": "strverscmp", "args": ["-", "a"]}
+{"fn": "strverscmp", "args": ["-", "1"]}
+{"fn": "strverscmp", "args": ["-", ""]}
+{"fn": "atoi", "args": ["-"]}
+{"fn": "atol", "args": ["-"]}
+{"fn": "atoll", "args": ["-"]}
+{"fn": "strverscmp", "args": ["2147483647", "alpha1"]}
+{"fn": "strverscmp", "args": ["2147483647", "99999999999"]}
+{"fn": "strverscmp", "args": ["2147483647", "  5"]}
+{"fn": "strverscmp", "args": ["2147483647", "-2147483648"]}
+{"fn": "strverscmp", "args": ["2147483647", "file-2.10.tar"]}
+{"fn": "strverscmp", "args": ["2147483647", "ünï 3"]}
+{"fn": "strverscmp", "args": ["2147483647", "10"]}
+{"fn": "strverscmp", "args": ["2147483647", "alpha10"]}
+{"fn": "atoi", "args": ["2147483647"]}
+{"fn": "atol", "args": ["2147483647"]}
+{"fn": "atoll", "args": ["2147483647"]}
+{"fn": "strverscmp", "args": ["2147483648", "abd"]}
+{"fn": "strverscmp", "args": ["2147483648", "alpha1"]}
+{"fn": "strverscmp", "args": ["2147483648", "10"]}
+{"fn": "strverscmp", "args": ["2147483648", "-2147483649"]}
+{"fn": "strverscmp", "args": ["2147483648", "2147483648"]}
+{"fn": "strverscmp", "args": ["2147483648", ""]}
+{"fn": "strverscmp", "args": ["2147483648", "1.0.1"]}
+{"fn": "strverscmp", "args": ["2147483648", "12abc"]}
+{"fn": "atoi", "args": ["2147483648"]}
+{"fn": "atol", "args": ["2147483648"]}
+{"fn": "atoll", "args": ["2147483648"]}
+{"fn": "strverscmp", "args": ["-2147483648", "jan1"]}
+{"fn": "strverscmp", "args": ["-2147483648", "2147483647"]}
+{"fn": "strverscmp", "args": ["-2147483648", "alpha01"]}
+{"fn": "strverscmp", "args": ["-2147483648", "10"]}
+{"fn": "strverscmp", "args": ["-2147483648", "12abc"]}
+{"fn": "strverscmp", "args": ["-2147483648", ""]}
+{"fn": "strverscmp", "args": ["-2147483648", "+8"]}
+{"fn": "strverscmp", "args": ["-2147483648", "  +-3"]}
+{"fn": "atoi", "args": ["-2147483648"]}
+{"fn": "atol", "args": ["-2147483648"]}
+{"fn": "atoll", "args": ["-2147483648"]}
+{"fn": "strverscmp", "args": ["-2147483649", "a"]}
+{"fn": "strverscmp", "args": ["-2147483649", "00"]}
+{"fn": "strverscmp", "args": ["-2147483649", "alpha1"]}
+{"fn": "strverscmp", "args": ["-2147483649", "01"]}
+{"fn": "strverscmp", "args": ["-2147483649", "3.14"]}
+{"fn": "strverscmp", "args": ["-2147483649", "2147483647"]}
+{"fn": "strverscmp", "args": ["-2147483649", "10"]}
+{"fn": "strverscmp", "args": ["-2147483649", "file-2.10.tar"]}
+{"fn": "atoi", "args": ["-2147483649"]}
+{"fn": "atol", "args": ["-2147483649"]}
+{"fn": "atoll", "args": ["-2147483649"]}
+{"fn": "strverscmp", "args": ["99999999999", "alpha"]}
+{"fn": "strverscmp", "args": ["99999999999", "2147483647"]}
+{"fn": "strverscmp", "args": ["99999999999", "  +-3"]}
+{"fn": "strverscmp", "args": ["99999999999", "3.14"]}
+{"fn": "strverscmp", "args": ["99999999999", "1.0"]}
+{"fn": "strverscmp", "args": ["99999999999", "  5"]}
+{"fn": "strverscmp", "args": ["99999999999", ""]}
+{"fn": "strverscmp", "args": ["99999999999", "00"]}
+{"fn": "atoi", "args": ["99999999999"]}
+{"fn": "atol", "args": ["99999999999"]}
+{"fn": "atoll", "args": ["99999999999"]}
+{"fn": "strverscmp", "args": ["9223372036854775807", "3.14"]}
+{"fn": "strverscmp", "args": ["9223372036854775807", "010"]}
+{"fn": "strverscmp", "args": ["9223372036854775807", "abc"]}
+{"fn": "strverscmp", "args": ["9223372036854775807", "10"]}
+{"fn": "strverscmp", "args": ["9223372036854775807", "2147483647"]}
+{"fn": "strverscmp", "args": ["9223372036854775807", "9"]}
+{"fn": "strverscmp", "args": ["9223372036854775807", "\t-17"]}
+{"fn": "strverscmp", "args": ["9223372036854775807", "file-2.10.tar"]}
+{"fn": "atoi", "args": ["9223372036854775807"]}
+{"fn": "atol", "args": ["9223372036854775807"]}
+{"fn": "atoll", "args": ["9223372036854775807"]}
+{"fn": "strverscmp", "args": ["9223372036854775808", "00"]}
+{"fn": "strverscmp", "args": ["9223372036854775808", "abd"]}
+{"fn": "strverscmp", "args": ["9223372036854775808", "-"]}
+{"fn": "strverscmp", "args": ["9223372036854775808", "  5"]}
+{"fn": "strverscmp", "args": ["9223372036854775808", "ünï 3"]}
+{"fn": "strverscmp", "args": ["9223372036854775808", "1"]}
+{"fn": "strverscmp", "args": ["9223372036854775808", "  +-3"]}
+{"fn": "strverscmp", "args": ["9223372036854775808", "09"]}
+{"fn": "atoi", "args": ["9223372036854775808"]}
+{"fn": "atol", "args": ["9223372036854775808"]}
+{"fn": "atoll", "args": ["9223372036854775808"]}
+{"fn": "strverscmp", "args": ["-9223372036854775808", "1.0.1"]}
+{"fn": "strverscmp", "args": ["-9223372036854775808", "0"]}
+{"fn": "strverscmp", "args": ["-9223372036854775808", "-9223372036854775808"]}
+{"fn": "strverscmp", "args": ["-9223372036854775808", "-"]}
+{"fn": "strverscmp", "args": ["-9223372036854775808", "  5"]}
+{"fn": "strverscmp", "args": ["-9223372036854775808", "  +-3"]}
+{"fn": "strverscmp", "args": ["-9223372036854775808", "12abc"]}
+{"fn": "strverscmp", "args": ["-9223372036854775808", "2147483647"]}
+{"fn": "atoi", "args": ["-9223372036854775808"]}
+{"fn": "atol", "args": ["-9223372036854775808"]}
+{"fn": "atoll", "args": ["-9223372036854775808"]}
+{"fn": "strverscmp", "args": ["12abc", "3.14"]}
+{"fn": "strverscmp", "args": ["12abc", ""]}
+{"fn": "strverscmp", "args": ["12abc", "0"]}
+{"fn": "strverscmp", "args": ["12abc", "9223372036854775807"]}
+{"fn": "strverscmp", "args": ["12abc", "0x1A"]}
+{"fn": "strverscmp", "args": ["12abc", "09"]}
+{"fn": "strverscmp", "args": ["12abc", "1.0.1"]}
+{"fn": "strverscmp", "args": ["12abc", "1.0"]}
+{"fn": "atoi", "args": ["12abc"]}
+{"fn": "atol", "args": ["12abc"]}
+{"fn": "atoll", "args": ["12abc"]}
+{"fn": "strverscmp", "args": ["  +-3", "0x1A"]}
+{"fn": "strverscmp", "args": ["  +-3", "01"]}
+{"fn": "strverscmp", "args": ["  +-3", "-2147483649"]}
+{"fn": "strverscmp", "args": ["  +-3", "09"]}
+{"fn": "strverscmp", "args": ["  +-3", "\t-17"]}
+{"fn": "strverscmp", "args": ["  +-3", "10"]}
+{"fn": "strverscmp", "args": ["  +-3", "alpha"]}
+{"fn": "strverscmp", "args": ["  +-3", "1.0.1"]}
+{"fn": "atoi", "args": ["  +-3"]}
+{"fn": "atol", "args": ["  +-3"]}
+{"fn": "atoll", "args": ["  +-3"]}
+{"fn": "strverscmp", "args": ["\n\u000b\f\r 7", "alpha01"]}
+{"fn": "strverscmp", "args": ["\n\u000b\f\r 7", "alpha"]}
+{"fn": "strverscmp", "args": ["\n\u000b\f\r 7", "jan10"]}
+{"fn": "strverscmp", "args": ["\n\u000b\f\r 7", "-2147483648"]}
+{"fn": "strverscmp", "args": ["\n\u000b\f\r 7", "alpha10"]}
+{"fn": "strverscmp", "args": ["\n\u000b\f\r 7", "-9223372036854775808"]}
+{"fn": "strverscmp", "args": ["\n\u000b\f\r 7", "file-2.3.tar"]}
+{"fn": "strverscmp", "args": ["\n\u000b\f\r 7", "ünï 3"]}
+{"fn": "atoi", "args": ["\n\u000b\f\r 7"]}
+{"fn": "atol", "args": ["\n\u000b\f\r 7"]}
+{"fn": "atoll", "args": ["\n\u000b\f\r 7"]}
+{"fn": "strverscmp", "args": ["0x1A", "99999999999"]}
+{"fn": "strverscmp", "args": ["0x1A", " 42"]}
+{"fn": "strverscmp", "args": ["0x1A", "09"]}
+{"fn": "strverscmp", "args": ["0x1A", "1.9"]}
+{"fn": "strverscmp", "args": ["0x1A", ""]}
+{"fn": "strverscmp", "args": ["0x1A", "-"]}
+{"fn": "strverscmp", "args": ["0x1A", "-9223372036854775808"]}
+{"fn": "strverscmp", "args": ["0x1A", "-2147483649"]}
+{"fn": "atoi", "args": ["0x1A"]}
+{"fn": "atol", "args": ["0x1A"]}
+{"fn": "atoll", "args": ["0x1A"]}
+{"fn": "strverscmp", "args": ["3.14", " 42"]}
+{"fn": "strverscmp", "args": ["3.14", "-2147483648"]}
+{"fn": "strverscmp", "args": ["3.14", "09"]}
+{"fn": "strverscmp", "args": ["3.14", "99999999999"]}
+{"fn": "strverscmp", "args": ["3.14", "0"]}
+{"fn": "strverscmp", "args": ["3.14", "-2147483649"]}
+{"fn": "strverscmp", "args": ["3.14", "  5"]}
+{"fn": "strverscmp", "args": ["3.14", "1.0.1"]}
+{"fn": "atoi", "args": ["3.14"]}
+{"fn": "atol", "args": ["3.14"]}
+{"fn": "atoll", "args": ["3.14"]}
+{"fn": "strverscmp", "args": ["  5", "+8"]}
+{"fn": "strverscmp", "args": ["  5", "9"]}
+{"fn": "strverscmp", "args": ["  5", "12abc"]}
+{"fn": "strverscmp", "args": ["  5", "1.0"]}
+{"fn": "strverscmp", "args": ["  5", "0"]}
+{"fn": "strverscmp", "args": ["  5", "  5"]}
+{"fn": "strverscmp", "args": ["  5", "\n\u000b\f\r 7"]}
+{"fn": "strverscmp", "args": ["  5", "2147483647"]}
+{"fn": "atoi", "args": ["  5"]}
+{"fn": "atol", "args": ["  5"]}
+{"fn": "atoll", "args": ["  5"]}
+{"fn": "strverscmp", "args": ["ünï 3", "  +-3"]}
+{"fn": "strverscmp", "args": ["ünï 3", "010"]}
+{"fn": "strverscmp", "args": ["ünï 3", "9223372036854775807"]}
+{"fn": "strverscmp", "args": ["ünï 3", "1.9"]}
+{"fn": "strverscmp", "args": ["ünï 3", "file-2.3.tar"]}
+{"fn": "strverscmp", "args": ["ünï 3", "-2147483649"]}
+{"fn": "strverscmp", "args": ["ünï 3", "ünï 3"]}
+{"fn": "strverscmp", "args": ["ünï 3", "3.14"]}
+{"fn": "atoi", "args": ["ünï 3"]}
+{"fn": "atol", "args": ["ünï 3"]}
+{"fn": "atoll", "args": ["ünï 3"]}

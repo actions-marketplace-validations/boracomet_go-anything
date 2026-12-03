@@ -160,9 +160,9 @@ func TestParityEveryRaiseSiteIsListedAndTheFirstIsWhatIsKept(t *testing.T) {
 	}
 	_, mod := newPort(t)
 	m := mustManifest(t, mod)
-	m.Language = core.LangC
+	m.Language = core.LangJava
 	if _, err := (SourceOriginal{}).RaiseSites(m, mod); !errors.Is(err, ErrUnsupported) {
-		t.Errorf("a C original: %v", err)
+		t.Errorf("a Java original: %v", err)
 	}
 }
 
