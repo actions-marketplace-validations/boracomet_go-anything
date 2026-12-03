@@ -1,0 +1,64 @@
+// Package mathops is the glue from the front door to `mathops_go`, for every request: it routes
+// by path as server.ts does, with the port doing the arithmetic and the greeting.
+package mathops
+
+import (
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"mathops_go/port"
+)
+
+var small = regexp.MustCompile(`^-?[0-9]{1,6}$`)
+
+func send(w http.ResponseWriter, status int, body string) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = w.Write([]byte(body))
+}
+
+// Handle answers a request, whichever route took it.
+func Handle(_ string, _ map[string]string, w http.ResponseWriter, r *http.Request) {
+	path := r.URL.EscapedPath()
+	parts := strings.Split(path, "/")[1:]
+	get := r.Method == http.MethodGet
+	switch {
+	case get && path == "/health":
+		send(w, http.StatusOK, "ok\n")
+	case get && len(parts) == 3 && parts[0] == "add":
+		if !small.MatchString(parts[1]) || !small.MatchString(parts[2]) {
+			send(w, http.StatusBadRequest, "error: not a small integer\n")
+			return
+		}
+		a, _ := strconv.ParseFloat(parts[1], 64)
+		b, _ := strconv.ParseFloat(parts[2], 64)
+		sum, err := port.Add(a, b)
+		if err != nil {
+			send(w, http.StatusInternalServerError, err.Error()+"\n")
+			return
+		}
+		if sum == 0 {
+			sum = 0 // JS prints -0 as 0
+		}
+		send(w, http.StatusOK, strconv.FormatFloat(sum, 'f', -1, 64)+"\n")
+	case get && len(parts) == 2 && parts[0] == "greet":
+		// decodeURIComponent: every escape must decode, to UTF-8.
+		name, err := url.PathUnescape(parts[1])
+		if err != nil || !utf8.ValidString(name) {
+			send(w, http.StatusBadRequest, "error: bad escape\n")
+			return
+		}
+		greeting, err := port.Greet(name)
+		if err != nil {
+			send(w, http.StatusInternalServerError, err.Error()+"\n")
+			return
+		}
+		send(w, http.StatusOK, greeting+"\n")
+	default:
+		send(w, http.StatusNotFound, "not found\n")
+	}
+}

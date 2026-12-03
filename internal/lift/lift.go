@@ -12,7 +12,6 @@
 package lift
 
 import (
-	"errors"
 	"fmt"
 	"io"
 )
@@ -37,13 +36,6 @@ type Item struct {
 func item(name string, mark Mark, detail string) Item {
 	return Item{Name: name, Mark: mark, Detail: detail}
 }
-
-// ErrNeedsFrontDoor is what the lift answers until the front door is built.
-var ErrNeedsFrontDoor = errors.New("`app lift` needs the front door (`app front-door` and `app wire`), which is not built yet: the checks of a lifted app are in internal/lift, the lift itself comes with the front door")
-
-// Lift is `app lift`. It needs the front door's state (the app's kind, its commands and wired
-// units) and its Go app in go/app, so until they exist it answers ErrNeedsFrontDoor.
-func Lift(repo string) error { return ErrNeedsFrontDoor }
 
 // NoOriginal is the checklist's "no original" lines for the Go sources of dirs (the lifted app
 // and its units): a process that runs the original, an embedded interpreter, a path into the
