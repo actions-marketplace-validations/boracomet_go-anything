@@ -16,6 +16,8 @@ require (
 	golang.org/x/tools v0.38.0
 )
 
+require github.com/tree-sitter/tree-sitter-java v0.23.5 // indirect
+
 require (
 	github.com/alex-pinkus/tree-sitter-swift v0.0.0-20261004031734-82bb3a533e08 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
