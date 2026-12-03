@@ -75,7 +75,6 @@ func TestRefreshReadsChangedTypesOfFunctionsAndMethods(t *testing.T) {
 
 func TestRefreshRefusesWhatTheWireCannotCarry(t *testing.T) {
 	for want, src := range map[string]string{
-		"has no func F":                        "package port\n\nfunc G() error { return nil }\n",
 		"takes 2 parameters":                   "package port\n\nfunc F(a, b int64) (int64, error) { return 0, nil }\n",
 		"int does not cross the wire":          "package port\n\nfunc F(a int) (int64, error) { return 0, nil }\n",
 		"returns (int64): a port returns":      "package port\n\nfunc F(a int64) int64 { return 0 }\n",
@@ -111,5 +110,27 @@ func TestDialectIsTheReverseOfTheGoTypes(t *testing.T) {
 	}
 	if _, err := dialect(core.LangTS, "[]byte"); err == nil {
 		t.Error("TS bytes were given a type")
+	}
+}
+
+// A port that does not define one of the unit's functions refreshes: the generated side binds
+// what port.go has, the manifest keeps the function, and the change says its calls go to the
+// original (rust-anything's refresh binds what port.rs has).
+func TestRefreshLeavesAFunctionThePortDropsToTheOriginal(t *testing.T) {
+	dir := scaffolded(t, strings.ReplaceAll(refreshedPort, "func F(a *[]int64) (*string, error) { return nil, nil }\n", ""))
+	r, err := Refresh(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(r.Changes, "\n"), "`f` is not in port/port.go") {
+		t.Errorf("changes: %v", r.Changes)
+	}
+	wire, _ := os.ReadFile(filepath.Join(dir, "wire.go"))
+	if strings.Contains(string(wire), "port.F(") {
+		t.Error("wire.go still calls port.F")
+	}
+	m, err := core.ReadManifest(dir)
+	if err != nil || len(m.Exports) != 1 || m.Exports[0].Name != "f" {
+		t.Errorf("the manifest dropped f: %+v %v", m, err)
 	}
 }

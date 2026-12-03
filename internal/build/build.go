@@ -6,15 +6,18 @@ package build
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/process"
 )
 
 // Dir is the folder the shared library is built into, relative to the port module.
@@ -72,11 +75,23 @@ func Build(ctx context.Context, moduleDir string) (string, error) {
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=1", "GOWORK=off", "GOFLAGS=-mod=mod")
 	var output bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &output, &output
+	// The library is dated when its build started: a source saved while go compiled is then newer
+	// than the library, and diff refuses it instead of testing the version before the edit. A
+	// library go hands out from its cache, or leaves as it was, is dated now, not like the file
+	// it came from.
+	started := time.Now()
 	if err := cmd.Run(); err != nil {
+		var exit *exec.ExitError
+		if !errors.As(err, &exit) {
+			return "", process.StartError(cmd, err)
+		}
 		if output.Len() == 0 {
 			return "", fmt.Errorf("go build: %w", err)
 		}
 		return "", &Error{Step: "go build", Output: output.String()}
+	}
+	if err := os.Chtimes(out, started, started); err != nil {
+		return "", err
 	}
 	if err := setup.AfterBuild(ctx, moduleDir, m); err != nil {
 		return "", err

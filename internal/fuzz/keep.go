@@ -75,7 +75,7 @@ func recordedSecrets(cases string, environ []string) []Secret {
 			}
 			fn := "?"
 			if c, err := core.ParseCase([]byte(line)); err == nil {
-				fn = c.Fn
+				fn = c.Name() // a class scenario is named by its class
 			}
 			if !contains(fns, fn) {
 				fns = append(fns, fn)

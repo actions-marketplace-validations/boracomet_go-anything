@@ -93,6 +93,14 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Two runs on one module do not overlap: `--keep` reads the recording and writes it back, so
+	// a second run in between would lose the first one's cases.
+	// The context carries the lock, so what the run calls (the harness) does not wait for it.
+	ctx, unlock, err := recording.LockRecording(ctx, moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	seed := RandomSeed()
 	if opts.Seed != nil {
 		seed = *opts.Seed

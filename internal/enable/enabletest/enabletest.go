@@ -344,7 +344,12 @@ func copyTree(src, dst string) error {
 		if err != nil {
 			return err
 		}
-		return os.WriteFile(target, data, info.Mode().Perm())
+		if err := os.WriteFile(target, data, info.Mode().Perm()); err != nil {
+			return err
+		}
+		// Keep the times: the copied library must stay newer than the copied port, as it was
+		// built after it.
+		return os.Chtimes(target, info.ModTime(), info.ModTime())
 	})
 }
 

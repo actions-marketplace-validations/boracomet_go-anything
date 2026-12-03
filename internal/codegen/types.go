@@ -10,6 +10,7 @@
 package codegen
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/core"
@@ -396,6 +397,25 @@ func decoder(t Type) string {
 	return "goany.JSON"
 }
 
+// PlainObject is the function wire.go defines, for a TS/JS unit whose results include a typed
+// map, to wrap an object that looks like a JS marker.
+const PlainObject = "plainObject"
+
+// plainObjectGo is that function: the markers are the JS wrapper's (node.go's MARKERS).
+const plainObjectGo = `
+// plainObject wraps an object whose one key is a JS marker's, so the caller gets the plain
+// object back and not a Map, a Date or a Set.
+func plainObject(v goany.Value) goany.Value {
+	if ms := v.Members(); len(ms) == 1 {
+		switch ms[0].Key {
+		case "$undefined", "$num", "$bigint", "$utf16", "$map", "$set", "$date", "$bytes", "$buffer", "$typed", "$object":
+			return goany.Object(goany.Member{Key: "$object", Value: v})
+		}
+	}
+	return v
+}
+`
+
 // encoder is the goany encoder expression for t.
 func encoder(lang core.Lang, t Type) string {
 	switch t.Kind {
@@ -418,10 +438,20 @@ func encoder(lang core.Lang, t Type) string {
 		case JSON:
 			return "goany.EncJSON"
 		case Map:
+			if lang == core.LangTS {
+				return fmt.Sprintf("func(m *goany.Map[%s]) goany.Value {\n\tif m == nil {\n\t\treturn %s\n\t}\n\treturn %s(goany.EncMap(%s)(m))\n}",
+					GoType(*t.Elem.Elem), none(lang, t), PlainObject, encoder(lang, *t.Elem.Elem))
+			}
 			return "goany.EncOptMap(" + encoder(lang, *t.Elem.Elem) + ", " + none(lang, t) + ")"
 		}
 		return "goany.EncPtr(" + encoder(lang, *t.Elem) + ", " + none(lang, t) + ")"
 	case Map:
+		if lang == core.LangTS {
+			// A JS object whose one key is a marker's (`$map`, `$date`, ...) is plain data: it
+			// crosses wrapped as {"$object": ...}, as the original recorded it (rust-anything's
+			// js::to_plain_json).
+			return fmt.Sprintf("func(m *goany.Map[%s]) goany.Value { return %s(goany.EncMap(%s)(m)) }", GoType(*t.Elem), PlainObject, encoder(lang, *t.Elem))
+		}
 		return "goany.EncMap(" + encoder(lang, *t.Elem) + ")"
 	}
 	return "goany.EncJSON"

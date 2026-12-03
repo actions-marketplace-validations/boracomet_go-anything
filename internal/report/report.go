@@ -28,6 +28,7 @@ import (
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/card"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/enable"
 	"github.com/boracomet/go-anything/internal/harness"
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/recording"
@@ -88,6 +89,10 @@ func Run(ctx context.Context, opts Options) (*card.Card, error) {
 	for _, fn := range diff.Missing {
 		fallback += perFn[fn]
 	}
+	enabled, err := switchedOn(moduleDir, m)
+	if err != nil {
+		return nil, err
+	}
 	out := opts.Out
 	if out == "" {
 		out = filepath.Join(moduleDir, "report")
@@ -105,7 +110,7 @@ func Run(ctx context.Context, opts Options) (*card.Card, error) {
 		Cases: diff.Total, Matched: diff.Passed, Accepted: diff.Accepted,
 		Comparison: comparison(moduleDir, m, len(known)), Notes: notes,
 		Measured: bench != nil, Speedup: card.Geomean(bench), Bench: bench,
-		FallbackCases: fallback, Enabled: switchedOn(moduleDir),
+		FallbackCases: fallback, Enabled: enabled,
 		Machine:      Machine(),
 		MarkdownPath: filepath.Join(out, "REPORT.md"), SVGPath: filepath.Join(out, "card.svg"),
 	}
@@ -254,21 +259,35 @@ func portVersion(moduleDir string) string {
 }
 
 // switchedOn says whether the original calls the port now, from the last switch in
-// `go/audit.jsonl`: `on` means switched on, anything else (a switch off, no switch) off.
-func switchedOn(moduleDir string) *bool {
-	repo, base, ok := audit.ModuleEntry(moduleDir)
-	if !ok {
-		return nil
+// `go/audit.jsonl`: `on` means switched on, anything else (a switch off, no switch) off. A unit
+// `enable` cannot switch has no state (nil), and the log is not even read.
+func switchedOn(moduleDir string, m *core.Manifest) (*bool, error) {
+	return switchState(enable.Supported(m) == nil, func() (bool, error) {
+		repo, base, ok := audit.ModuleEntry(moduleDir)
+		if !ok {
+			return false, fmt.Errorf("%s names no repository of the original", core.ManifestFile)
+		}
+		log, err := audit.Read(repo)
+		if err != nil {
+			return false, err
+		}
+		e := audit.LastSwitch(log.Entries, base.ModuleDir, base.Module)
+		return e != nil && e.Change == "on", nil
+	})
+}
+
+// switchState is nil for a unit `enable` cannot switch, and its state otherwise. A failed read is
+// an error: nil would be worded "not switched by `enable`" on the card (rust-anything's
+// `card::switch_state`).
+func switchState(supported bool, read func() (bool, error)) (*bool, error) {
+	if !supported {
+		return nil, nil
 	}
-	log, err := audit.Read(repo)
+	on, err := read()
 	if err != nil {
-		return nil
+		return nil, fmt.Errorf("reading whether the unit is switched on: %w", err)
 	}
-	on := false
-	if e := audit.LastSwitch(log.Entries, base.ModuleDir, base.Module); e != nil {
-		on = e.Change == "on"
-	}
-	return &on
+	return &on, nil
 }
 
 // Machine is the CPU's name and its core count, as bench numbers must be published with.

@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/enable/block"
@@ -235,6 +236,9 @@ func KnownDiffs(moduleDir string) ([]jsonv.Value, error) {
 	}
 	if err != nil {
 		return nil, fmt.Errorf("cannot read %s: %w", path, err)
+	}
+	if !utf8.Valid(data) {
+		return nil, fmt.Errorf("%s is not UTF-8 (UTF-16 from PowerShell?): save it as UTF-8", path)
 	}
 	data = bytes.TrimPrefix(data, []byte("\uFEFF"))
 	var entries []jsonv.Value

@@ -55,6 +55,9 @@ type Generated struct {
 	Traps int
 	// FromFile counts the `--inputs` lines.
 	FromFile int
+	// Nested counts the calls made from `--inputs` lines by changing a value inside an argument
+	// that holds JSON or base64 of JSON (NestedCases).
+	Nested int
 	// RegexFunctions are functions in files that use regexes: their string parameters got the
 	// regex traps too.
 	RegexFunctions []string
@@ -64,13 +67,14 @@ type Generated struct {
 // traps, then the `--inputs` lines (rust-anything's `generate_cases_salted` with salt 0).
 func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generated, error) {
 	if count == 0 && inputsFile == "" {
-		return nil, fmt.Errorf("`--cases 0` records nothing: pass --cases 1 or more, or give cases with --inputs")
+		return nil, fmt.Errorf("`--cases 0` records nothing: pass --cases 1 or more, or give cases with --inputs or --from-tests")
 	}
 	if err := needSource(m); err != nil {
 		return nil, err
 	}
 	g := &Generated{}
 	regexFiles := map[string]bool{}
+	pyTypes := map[string][]LocalType{}
 	for _, f := range m.Exports {
 		regex, seen := regexFiles[f.File]
 		if !seen {
@@ -85,7 +89,14 @@ func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generat
 		if regex && hasString {
 			g.RegexFunctions = append(g.RegexFunctions, f.Name)
 		}
-		all := Generate(f.Params, f.Name, count, 0)
+		var types []LocalType
+		if m.Language == core.LangPython {
+			if _, ok := pyTypes[f.File]; !ok {
+				pyTypes[f.File] = PythonTypes(root, f.File)
+			}
+			types = pyTypes[f.File]
+		}
+		all := GenerateTyped(f.Params, f.Name, count, 0, types)
 		seenArgs := map[string]bool{}
 		for _, a := range all {
 			seenArgs[jsonv.ArrayValue(a...).String()] = true
@@ -123,6 +134,10 @@ func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generat
 		}
 		g.Inputs = append(g.Inputs, lines...)
 		g.FromFile = len(lines)
+		// Calls with one leaf changed inside a JSON or base64-JSON argument of an input line.
+		nested := NestedCases(lines, count)
+		g.Inputs = append(g.Inputs, nested...)
+		g.Nested = len(nested)
 	}
 	return g, nil
 }
@@ -200,11 +215,14 @@ func ParseInputs(m *core.Manifest, text []byte, at func(int) string) ([]Input, e
 		}
 		in := Input{Fn: name, Args: args.Items()}
 		if kw, ok := v.Get("kwargs"); ok && kw.Kind() != jsonv.Null {
+			// Any kwargs but null or {} is refused on a language without keyword arguments first,
+			// whatever its shape, then a shape other than an object (rust-anything's
+			// harness.rs:438-460).
+			if (kw.Kind() != jsonv.Object || len(kw.Members()) > 0) && !keywordArguments(m.Language) {
+				return nil, fmt.Errorf(`%s: "kwargs" is only for %s, and this unit is %s: pass these arguments in "args"`, at(i+1), keywordLanguages(), m.Language.DisplayName())
+			}
 			if kw.Kind() != jsonv.Object {
 				return nil, fmt.Errorf(`%s: "kwargs" must be an object of argument names to values`, at(i+1))
-			}
-			if len(kw.Members()) > 0 && !keywordArguments(m.Language) {
-				return nil, fmt.Errorf(`%s: "kwargs" is only for %s, and this unit is %s: pass these arguments in "args"`, at(i+1), keywordLanguages(), m.Language.DisplayName())
 			}
 			if keywordArguments(m.Language) {
 				in.Kwargs = &kw

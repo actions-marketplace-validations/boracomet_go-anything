@@ -8,6 +8,7 @@ import (
 	"go/types"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -74,11 +75,13 @@ func AddBatches(moduleDir string, specs []string) (*Refreshed, error) {
 	}
 	funcs := map[string]*ast.FuncType{}
 	methods := map[string]map[string]*ast.FuncType{}
+	aliases := portAliases(file)
 	for _, d := range file.Decls {
 		fd, ok := d.(*ast.FuncDecl)
 		if !ok {
 			continue
 		}
+		resolveAliases(fd.Type, aliases)
 		if fd.Recv == nil {
 			funcs[fd.Name.Name] = fd.Type
 			continue
@@ -94,12 +97,18 @@ func AddBatches(moduleDir string, specs []string) (*Refreshed, error) {
 		methods[recv][fd.Name.Name] = fd.Type
 	}
 	r := &Refreshed{}
+	// A function the port does not define is left to the original: the generated side binds the
+	// rest, and its calls go to the original (rust-anything's refresh binds what port.rs has).
+	// The manifest keeps it, so adding it back to port.go and refreshing again binds it.
+	var dropped []core.Kept
 	for i := range m.Exports {
 		e := &m.Exports[i]
 		goName := codegen.GoExported(e.Name)
 		ft, ok := funcs[goName]
 		if !ok {
-			return nil, fmt.Errorf("%s has no func %s, the port of `%s`: keep the names `bridge` wrote", core.PortFile, goName, e.Name)
+			dropped = append(dropped, core.Kept{Name: e.Name, File: e.File, Line: e.Line, Reason: fmt.Sprintf("not in %s (no func %s): its calls go to the original", core.PortFile, goName)})
+			r.Changes = append(r.Changes, fmt.Sprintf("`%s` is not in %s (no func %s): its calls go to the original until it is", e.Name, core.PortFile, goName))
+			continue
 		}
 		changes, err := refreshSignature(m.Language, e, goName, ft, true)
 		if err != nil {
@@ -174,11 +183,15 @@ func AddBatches(moduleDir string, specs []string) (*Refreshed, error) {
 	if err != nil {
 		return nil, err
 	}
-	files, err := codegen.GeneratedGoFiles(m)
+	gen := m
+	if len(dropped) > 0 {
+		gen = boundOnly(m, dropped)
+	}
+	files, err := codegen.GeneratedGoFiles(gen)
 	if err != nil {
 		return nil, err
 	}
-	wrapper, err := codegen.WrapperFiles(m, root, false)
+	wrapper, err := codegen.WrapperFiles(gen, root, false)
 	if err != nil {
 		return nil, err
 	}
@@ -201,6 +214,80 @@ func AddBatches(moduleDir string, specs []string) (*Refreshed, error) {
 	r.Files = append(r.Files, core.ManifestFile)
 	sort.Strings(r.Files)
 	return r, nil
+}
+
+// portAliases are the port's own names for types (`type Settings = goany.Value`), which mean
+// the type they stand for (rust-anything's refresh binds `pub type Settings = serde_json::Value`).
+func portAliases(file *ast.File) map[string]ast.Expr {
+	out := map[string]ast.Expr{}
+	for _, d := range file.Decls {
+		gd, ok := d.(*ast.GenDecl)
+		if !ok || gd.Tok != token.TYPE {
+			continue
+		}
+		for _, spec := range gd.Specs {
+			if ts, ok := spec.(*ast.TypeSpec); ok && ts.Assign.IsValid() && ts.TypeParams == nil {
+				out[ts.Name.Name] = ts.Type
+			}
+		}
+	}
+	return out
+}
+
+// resolveAliases replaces the port's aliases in a signature by what they stand for, through
+// aliases of aliases.
+func resolveAliases(ft *ast.FuncType, aliases map[string]ast.Expr) {
+	if len(aliases) == 0 {
+		return
+	}
+	var walk func(e ast.Expr, depth int) ast.Expr
+	walk = func(e ast.Expr, depth int) ast.Expr {
+		if depth > 16 {
+			return e
+		}
+		switch t := e.(type) {
+		case *ast.Ident:
+			if to, ok := aliases[t.Name]; ok {
+				return walk(to, depth+1)
+			}
+		case *ast.StarExpr:
+			return &ast.StarExpr{X: walk(t.X, depth)}
+		case *ast.ArrayType:
+			return &ast.ArrayType{Len: t.Len, Elt: walk(t.Elt, depth)}
+		case *ast.IndexExpr:
+			return &ast.IndexExpr{X: t.X, Index: walk(t.Index, depth)}
+		}
+		return e
+	}
+	for _, list := range []*ast.FieldList{ft.Params, ft.Results} {
+		if list == nil {
+			continue
+		}
+		for _, f := range list.List {
+			f.Type = walk(f.Type, 0)
+		}
+	}
+}
+
+// boundOnly is m with the dropped exports kept in the original, for generating the bindings of
+// what the port defines.
+func boundOnly(m *core.Manifest, dropped []core.Kept) *core.Manifest {
+	gen := *m
+	gen.Exports = nil
+	for _, e := range m.Exports {
+		if !slices.ContainsFunc(dropped, func(k core.Kept) bool { return k.Name == e.Name }) {
+			gen.Exports = append(gen.Exports, e)
+		}
+	}
+	gen.Kept = append(append([]core.Kept(nil), m.Kept...), dropped...)
+	var batches []core.Batch
+	for _, b := range m.Batches {
+		if !slices.ContainsFunc(dropped, func(k core.Kept) bool { return k.Name == b.Function }) {
+			batches = append(batches, b)
+		}
+	}
+	gen.Batches = batches
+	return &gen
 }
 
 // changeable is whether a value of type t can be changed in place by its callee: a list, an
@@ -314,7 +401,9 @@ func refreshParams(lang core.Lang, e *core.Export, where string, ft *ast.FuncTyp
 		case got == plain:
 			// A *goany.Map is changed through itself: its type says nothing either way.
 			mutated = planned.Kind == codegen.Map && wasMutated[p.Name]
-		case got == "*"+plain && changeable(planned):
+		case got == "*"+plain && (changeable(planned) || wasMutated[p.Name]):
+			// A value the original changes in place (a Ruby string's `<<`) is taken by pointer:
+			// that is the change, not an optional value.
 			mutated = true
 		default:
 			inner, isPtr := strings.CutPrefix(got, "*")

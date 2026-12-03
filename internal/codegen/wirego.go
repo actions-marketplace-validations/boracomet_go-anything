@@ -51,11 +51,13 @@ func wireable(lang core.Lang, t Type, result bool) bool {
 		case Unit:
 			return false
 		case Map:
-			return result && wireable(lang, *t.Elem.Elem, result)
+			return result && lang != core.LangTS && wireable(lang, *t.Elem.Elem, result)
 		}
 		return wireable(lang, *t.Elem, result)
 	case Map:
-		return result && wireable(lang, *t.Elem, result)
+		// A TS/JS map result keeps the JSON wire, where plainObject wraps a key that looks like
+		// a marker; the binary wire's reader would take it for one.
+		return result && lang != core.LangTS && wireable(lang, *t.Elem, result)
 	}
 	return false
 }

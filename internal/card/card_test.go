@@ -237,7 +237,7 @@ func TestReviewersSeeIntendedDifferencesAndKeptExports(t *testing.T) {
 		"### Kept in Python\n\n| Export | Where | Reason |\n| --- | --- | --- |\n| `load` | `app.py:12` | reads files |\n")
 }
 
-func TestTheSwitchStateIsOnOffOrNotKnown(t *testing.T) {
+func TestTheSwitchStateIsOnOffOrNotSwitchedByEnable(t *testing.T) {
 	c := sample()
 	has(t, c.SVG(), ">switched on<")
 	f := false
@@ -246,7 +246,7 @@ func TestTheSwitchStateIsOnOffOrNotKnown(t *testing.T) {
 	has(t, c.Markdown(), "| Switched on | off |")
 	c.Enabled = nil
 	lacks(t, c.SVG(), "switched on", "switched off")
-	has(t, c.Markdown(), "| Switched on | not known |")
+	has(t, c.Markdown(), "| Switched on | not switched by `enable` |")
 }
 
 func TestGeomean(t *testing.T) {

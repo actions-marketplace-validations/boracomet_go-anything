@@ -226,6 +226,9 @@ func WireGo(m *core.Manifest) ([]byte, error) {
 	if err := wireGoFuncs(&b, m, batches); err != nil {
 		return nil, err
 	}
+	if strings.Contains(b.String(), PlainObject+"(") {
+		b.WriteString(plainObjectGo)
+	}
 	return gofmt("wire.go", b.String())
 }
 

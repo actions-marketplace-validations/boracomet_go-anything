@@ -157,7 +157,60 @@ func RubyWrapper(m *core.Manifest, root string) ([]byte, error) {
 		}
 		b.WriteString("end\n")
 	}
+	plans, err := PlanBatches(m)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range plans {
+		rubyBatch(&b, recv[p.Func.Export.Name], p)
+	}
 	return []byte(b.String()), nil
+}
+
+// rubyBatch writes the batch class of p, beside the module function it batches
+// (`Textkit::Words::SlugifyBatch`): `new(items)`, then `run` with the function's other
+// parameters, defaults and keywords as the original has them, and `rank` for numeric results.
+// The Ruby wrapper has no binary wire yet, so each run calls the port once per item through
+// the module function: the answers are the port's, without the speedup of a batch.
+func rubyBatch(b *strings.Builder, recv string, p BatchPlan) {
+	e := p.Func.Export
+	item := p.Func.Params[p.Item].Name
+	fixed := p.Fixed()
+	var args []string
+	for _, q := range p.Func.Params {
+		switch {
+		case q.Name == item:
+			args = append(args, item)
+		case q.KeywordOnly:
+			args = append(args, q.Name+": "+q.Name)
+		default:
+			args = append(args, q.Name)
+		}
+	}
+	call := fmt.Sprintf("%s.%s(%s)", recv, e.Name, strings.Join(args, ", "))
+	sig := rubySignature(fixed)
+	fmt.Fprintf(b, "\n# `%s` over many `%s` values: `run` answers what calling it once per item answers. The\n"+
+		"# Ruby wrapper has no binary wire yet, so each item is one call into the Go port.\n", e.Name, item)
+	fmt.Fprintf(b, "class %s::%s\n  def initialize(items)\n    @items = items.to_a.dup.freeze\n  end\n\n", recv, p.Class)
+	fmt.Fprintf(b, "  def run(%s)\n    @items.map { |%s| %s }\n  end\n", sig, item, call)
+	if p.Ranks() {
+		rankSig := sig
+		if rankSig != "" {
+			rankSig += ", "
+		}
+		var pass []string
+		for _, q := range fixed {
+			if q.KeywordOnly {
+				pass = append(pass, q.Name+": "+q.Name)
+			} else {
+				pass = append(pass, q.Name)
+			}
+		}
+		fmt.Fprintf(b, "\n  # The items whose result is at least min, best first; equal results keep their order.\n"+
+			"  def rank(%smin: 0)\n    results = run(%s)\n    (0...results.size).select { |i| results[i] >= min }.sort_by { |i| [-results[i], i] }\n  end\n",
+			rankSig, strings.Join(pass, ", "))
+	}
+	b.WriteString("end\n")
 }
 
 const rubyRuntime = `

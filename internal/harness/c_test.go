@@ -85,14 +85,16 @@ func TestCEndToEnd(t *testing.T) {
 		t.Errorf("no header beside the C library: %v", err)
 	}
 	expectAllMatch(t, diff(t, dir))
-	// refresh reads a Go pointer to a scalar as an optional value; in C it is an out argument,
-	// so the C wrapper refuses and the manifest stays as bridge wrote it.
+	// refresh reads a Go pointer to a scalar that the manifest says the original changes in place
+	// (a C out argument) as that change, not as an optional value: the C module refreshes and
+	// its manifest stays as bridge wrote it. rust-anything's refresh of a C unit regenerates the
+	// bindings from the manifest too (src/bridge.rs:1723).
 	before, _ := os.ReadFile(filepath.Join(dir, core.ManifestFile))
-	if _, err := bridge.Refresh(dir); err == nil || !strings.Contains(err.Error(), "bridge --force") {
+	if _, err := bridge.Refresh(dir); err != nil {
 		t.Errorf("refresh of a C module with out arguments: %v", err)
 	}
 	if after, _ := os.ReadFile(filepath.Join(dir, core.ManifestFile)); string(after) != string(before) {
-		t.Error("a refused refresh changed the manifest")
+		t.Errorf("refresh changed the manifest of a C module:\n%s\nwas\n%s", after, before)
 	}
 
 	plantC := func(name, src, fn, channel, kind string) {

@@ -89,6 +89,12 @@ func PlanBatches(m *core.Manifest) ([]BatchPlan, error) {
 	if len(m.Batches) == 0 {
 		return nil, nil
 	}
+	// rust-anything's ensure_batch_support: these wrappers have no batch classes yet, so every
+	// `--batch` is refused the same way, by `bridge` and by `refresh --batch`.
+	switch m.Language {
+	case core.LangC, core.LangPHP, core.LangSwift:
+		return nil, fmt.Errorf("`--batch` is not available for %s units yet", m.Language.DisplayName())
+	}
 	funcs, err := Plan(m)
 	if err != nil {
 		return nil, err

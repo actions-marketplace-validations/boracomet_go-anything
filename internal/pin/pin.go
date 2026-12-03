@@ -212,13 +212,15 @@ func (s Snapshot) PutBack() error {
 			if now, err := os.ReadFile(f.path); err == nil && bytes.Equal(now, f.data) {
 				continue
 			}
-			if err := os.MkdirAll(filepath.Dir(f.path), 0o755); err != nil {
-				errs = append(errs, err)
-				continue
+			err := os.MkdirAll(filepath.Dir(f.path), 0o755)
+			if err == nil {
+				err = os.WriteFile(f.path, f.data, 0o644)
 			}
-			errs = append(errs, os.WriteFile(f.path, f.data, 0o644))
+			if err != nil {
+				errs = append(errs, fmt.Errorf("%s was not put back as it was before this run: %w", f.path, err))
+			}
 		} else if err := os.Remove(f.path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			errs = append(errs, err)
+			errs = append(errs, fmt.Errorf("%s, which this run wrote, was not removed: %w", f.path, err))
 		}
 	}
 	if removed := filepath.Dir(s[len(s)-1].path); !s[len(s)-1].had {

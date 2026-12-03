@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -212,6 +213,9 @@ every later run (pinned.json), and writes pinned/pinned.go for the port to read 
 				opts.PinClock = &pinClock
 			}
 			if cmd.Flags().Changed("float-tolerance") {
+				if err := mismatch.CheckTolerance(tolerance); err != nil {
+					return err
+				}
 				opts.FloatTolerance = &tolerance
 			}
 			if cmd.Flags().Changed("count") && !cmd.Flags().Changed("cases") {
@@ -291,7 +295,7 @@ every later run (pinned.json), and writes pinned/pinned.go for the port to read 
 			if len(out.Dropped) > 0 {
 				fmt.Fprintf(w, "Left out %d of %d generated inputs the original could not be recorded on (allowed with --allow-dropped; gate refuses a recording that dropped any):\n", len(out.Dropped), out.Generated)
 				for _, l := range out.Dropped {
-					fmt.Fprintf(w, "  %s(%s): %s\n", l.Fn, l.Args, firstLine(l.Why))
+					fmt.Fprintf(w, "  %s: %s (input %s)\n", l.Fn, firstLine(l.Why), l.Input)
 				}
 			}
 			if out.Pinned != nil {
@@ -413,6 +417,9 @@ func problemSuffix(d *harness.Outcome) string {
 
 func printDiff(w io.Writer, d *harness.Outcome, redact bool) {
 	fmt.Fprintln(w, comparisonLine(d.Options, d.KnownEntries))
+	if d.UncheckedMessages > 0 {
+		fmt.Fprintf(w, "error messages not compared: %s checked by class only (`record --messages` compares the text too)\n", plural(d.UncheckedMessages, "recorded error"))
+	}
 	for _, n := range d.Notes {
 		fmt.Fprintf(w, "Note: %s\n", n)
 	}
@@ -423,6 +430,14 @@ func printDiff(w io.Writer, d *harness.Outcome, redact bool) {
 		fmt.Fprintf(w, "%d/%d cases match exactly, %d more accepted as known differences (%s)\n", d.Passed-d.Accepted, d.Total, d.Accepted, core.KnownDiffsFile)
 	} else {
 		fmt.Fprintf(w, "%d/%d cases match\n", d.Passed, d.Total)
+	}
+	if t := d.Trend; t != nil && t.Stalled {
+		shown := make([]string, len(t.Passed))
+		for i, p := range t.Passed {
+			shown[i] = strconv.Itoa(p)
+		}
+		fmt.Fprintf(w, "Stalled: the last %d changes to %s gained no matching case (%s of %d). Stop and look at the remaining mismatches with a person, or keep these functions in the original for now.\n",
+			harness.StallAfter, core.PortFile, strings.Join(shown, ", "), t.Total)
 	}
 	for _, e := range d.StaleKnown {
 		fmt.Fprintf(w, "Known diff no longer happens, remove it from %s: %s\n", core.KnownDiffsFile, recording.EntryLabel(e))
@@ -536,6 +551,9 @@ func printDiffJSON(w io.Writer, d *harness.Outcome, redact bool) error {
 		tolerance, _ = jsonv.FloatValue(d.Options.FloatTolerance)
 	}
 	out := jsonv.ObjectValue(
+		jsonv.Member{Key: "schema", Value: jsonv.StringValue(d.Stamp.Schema)},
+		jsonv.Member{Key: "at", Value: jsonv.StringValue(d.Stamp.At)},
+		jsonv.Member{Key: "port", Value: jsonv.StringValue(d.Stamp.Port)},
 		jsonv.Member{Key: "total", Value: jsonv.IntValue(int64(d.Total))},
 		jsonv.Member{Key: "passed", Value: jsonv.IntValue(int64(d.Passed))},
 		jsonv.Member{Key: "failed", Value: jsonv.IntValue(int64(d.Failed))},
@@ -545,11 +563,13 @@ func printDiffJSON(w io.Writer, d *harness.Outcome, redact bool) error {
 		jsonv.Member{Key: "stale_known", Value: jsonv.ArrayValue(stale...)},
 		jsonv.Member{Key: "groups", Value: jsonv.ArrayValue(groups...)},
 		jsonv.Member{Key: "legacy_cases", Value: jsonv.IntValue(int64(d.Legacy))},
+		jsonv.Member{Key: "untyped_errors", Value: jsonv.IntValue(int64(d.UntypedErrors))},
 		jsonv.Member{Key: "notes", Value: jsonv.ArrayValue(notes...)},
 		jsonv.Member{Key: "comparison", Value: jsonv.ObjectValue(
 			jsonv.Member{Key: "float_tolerance", Value: tolerance},
 			jsonv.Member{Key: "ignore_key_order", Value: jsonv.BoolValue(d.Options.IgnoreKeyOrder)},
 			jsonv.Member{Key: "messages", Value: jsonv.BoolValue(d.Options.Messages)},
+			jsonv.Member{Key: "unchecked_messages", Value: jsonv.IntValue(int64(d.UncheckedMessages))},
 		)},
 		jsonv.Member{Key: "recording", Value: jsonv.ObjectValue(jsonv.Member{Key: "problems", Value: jsonv.ArrayValue(problems...)})},
 	)

@@ -78,8 +78,14 @@ type Card struct {
 	// FallbackCases counts recorded cases whose function the port does not provide, so the
 	// original answers.
 	FallbackCases int `json:"fallback_cases"`
-	// Enabled is whether the original calls the port now; nil when that is not known.
+	// Enabled is whether the original calls the port now; nil for a unit `enable` cannot switch
+	// (the card says "not switched by enable", never "switched off", which would read as if it
+	// could be turned on).
 	Enabled *bool `json:"enabled"`
+	// EndState is what the unit's bindings are for once the port is done (`replace`,
+	// `bindings` or `scaffold`, as rust-anything's `bridge --end-state` records it); empty when
+	// none was chosen.
+	EndState string `json:"end_state,omitempty"`
 	// Differences are the distinct differences left, most cases first (at most five).
 	Differences  []mismatch.Group `json:"differences,omitempty"`
 	Intended     []Intended       `json:"intended,omitempty"`
@@ -203,10 +209,28 @@ func (c *Card) fallbackPercent() string {
 	return share + "%"
 }
 
+// afterCutOver is what is left to do once the port matches, per end state, for people reading a
+// report (rust-anything's `EndState::after_cut_over`).
+var afterCutOver = map[string]string{
+	"replace":  "delete the original once callers use the Go",
+	"bindings": "the bindings stay as public API: version and document them",
+	"scaffold": "delete the bindings at cut-over",
+}
+
+func (c *Card) endState() string {
+	if c.EndState == "" {
+		return "not chosen"
+	}
+	if after, ok := afterCutOver[c.EndState]; ok {
+		return c.EndState + ": " + after
+	}
+	return c.EndState
+}
+
 func (c *Card) state() string {
 	switch {
 	case c.Enabled == nil:
-		return "not known"
+		return "not switched by `enable`"
 	case *c.Enabled:
 		return "on"
 	}
@@ -247,6 +271,7 @@ func (c *Card) Markdown() string {
 	fmt.Fprintf(&b, "| Speedup, call included | %s |\n", c.speedCell())
 	fmt.Fprintf(&b, "| Fallback to the original | %s (%d of %s) |\n", c.fallbackPercent(), c.FallbackCases, Count(c.Cases, "recorded case"))
 	fmt.Fprintf(&b, "| Switched on | %s |\n", c.state())
+	fmt.Fprintf(&b, "| End state | %s |\n", c.endState())
 	fmt.Fprintf(&b, "| Machine | %s |\n\n", c.Machine)
 	for _, n := range c.Notes {
 		fmt.Fprintf(&b, "Note: %s\n\n", cell(n))
@@ -351,7 +376,9 @@ func (c *Card) SVG() string {
 	if c.notMeasured() {
 		perCall = "per call"
 	}
-	state := "switch state not known"
+	// A unit `enable` cannot switch is not "switched off": that would say it could be turned on.
+	// REPORT.md says the same words.
+	state := "not switched by enable"
 	if c.Enabled != nil {
 		state = "switched off"
 		if *c.Enabled {
