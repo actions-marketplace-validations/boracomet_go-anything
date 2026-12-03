@@ -200,6 +200,16 @@ func decodeNode(v any) (*Node, error) {
 	if n.Type == "ArrowFunctionExpression" {
 		n.ExpressionBody = b("expression")
 	}
+	// acorn uses one object for `local` and `exported` in `export {x}` and for `imported` and
+	// `local` in `import {x}`; equal ranges mean it was one object.
+	if err == nil && n.Local != nil {
+		if n.Exported != nil && n.Exported.Range == n.Local.Range {
+			n.Exported = n.Local
+		}
+		if n.Imported != nil && n.Imported.Range == n.Local.Range {
+			n.Imported = n.Local
+		}
+	}
 	return n, err
 }
 
