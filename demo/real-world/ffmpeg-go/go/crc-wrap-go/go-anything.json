@@ -9,7 +9,7 @@
     {
       "name": "oneshot_crc",
       "file": "wrappers/crc/crc_wrap.c",
-      "line": 10,
+      "line": 11,
       "params": [
         {
           "name": "id",
@@ -39,7 +39,7 @@
     {
       "name": "oneshot_crc_custom",
       "file": "wrappers/crc/crc_wrap.c",
-      "line": 17,
+      "line": 19,
       "params": [
         {
           "name": "le",

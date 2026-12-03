@@ -59,10 +59,14 @@ func crc(t *[256]uint32, c uint32, buf []byte) uint32 {
 	return c
 }
 
-// OneshotCrc is av_crc(av_crc_get_table(id), crc, buf, len) for the eight predefined ids (the C
-// asserts on another).
+// OneshotCrc is av_crc(av_crc_get_table(id), crc, buf, len) for the eight predefined ids, and 0
+// for another id.
 func OneshotCrc(id int64, c int64, buf []byte) (int64, error) {
 	i := int32(id)
+	if uint32(i) >= uint32(len(predefined)) {
+		// av_crc_get_table returns NULL: the wrapper answers 0.
+		return 0, nil
+	}
 	p := predefined[i]
 	if tables[i] == nil {
 		tables[i], _ = initTable(p[0] == 1, int32(p[1]), p[2])

@@ -74,13 +74,17 @@ func GoanyStristr(s1 []byte, s2 []byte) (int64, error) {
 }
 
 // GoanyStrnstr is av_strnstr: the first offset where needle occurs in the first limit bytes of
-// haystack (limit is at most its length in the recorded inputs).
+// haystack (at most all of it).
 func GoanyStrnstr(haystack []byte, needle []byte, limit int64) (int64, error) {
 	n := uint64(len(needle))
 	if n == 0 {
 		return 0, nil
 	}
-	hay := uint64(limit)
+	hay := uint64(int32(limit))
+	// The wrapper passes a negative limit, or one past the string's end, as the string's length.
+	if hay > uint64(len(haystack)) {
+		hay = uint64(len(haystack))
+	}
 	for i := 0; hay >= n; i++ {
 		hay--
 		match := true

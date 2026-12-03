@@ -2,8 +2,9 @@
  * C entry point over libavutil that go-anything's C bridge can carry. It calls the real libavutil
  * (ffmpeg/libavutil), so it is LGPL-2.1-or-later like that code (ffmpeg/COPYING.LGPLv2.1). */
 #include <stddef.h>
+#include <string.h>
 
-#include "libavutil/avstring.h"
+#include "../../ffmpeg/libavutil/avstring.h"
 
 /* A pointer into str crosses as its offset from str; -1 for NULL or a pointer left unwritten. */
 int goany_strstart(const char *str, const char *pfx, int *rest)
@@ -28,9 +29,11 @@ int goany_stristr(const char *s1, const char *s2)
     return p ? (int)(p - s1) : -1;
 }
 
-/* limit is av_strnstr's hay_length; past the string's end the original reads other memory. */
+/* limit is av_strnstr's hay_length, which must not reach past the haystack: a negative limit or
+ * one beyond strlen(haystack) is passed as strlen(haystack). */
 int goany_strnstr(const char *haystack, const char *needle, int limit)
 {
-    const char *p = av_strnstr(haystack, needle, (size_t)limit);
+    size_t n = strlen(haystack);
+    const char *p = av_strnstr(haystack, needle, limit < 0 || (size_t)limit > n ? n : (size_t)limit);
     return p ? (int)(p - haystack) : -1;
 }

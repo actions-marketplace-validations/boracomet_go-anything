@@ -4,12 +4,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "libavutil/crc.h"
+#include "../../ffmpeg/libavutil/crc.h"
 
-/* One of libavutil's predefined CRCs (av_crc_get_table(id)) over buf. */
+/* One of libavutil's predefined CRCs (av_crc_get_table(id)) over buf; 0 for an id that is not
+ * an AVCRCId, for which av_crc_get_table returns NULL (av_crc must not be given NULL). */
 uint32_t oneshot_crc(int id, uint32_t crc, const uint8_t *buf, size_t len)
 {
-    return av_crc(av_crc_get_table((AVCRCId)id), crc, buf, len);
+    const AVCRC *table = av_crc_get_table((AVCRCId)id);
+    return table ? av_crc(table, crc, buf, len) : 0;
 }
 
 /* A table built by av_crc_init (table_size entries: 257 or 1024, anything else is 1, which

@@ -9,7 +9,7 @@
     {
       "name": "goany_strstart",
       "file": "wrappers/avstring/avstring_wrap.c",
-      "line": 9,
+      "line": 10,
       "params": [
         {
           "name": "str",
@@ -42,7 +42,7 @@
     {
       "name": "goany_stristart",
       "file": "wrappers/avstring/avstring_wrap.c",
-      "line": 17,
+      "line": 18,
       "params": [
         {
           "name": "str",
@@ -75,7 +75,7 @@
     {
       "name": "goany_stristr",
       "file": "wrappers/avstring/avstring_wrap.c",
-      "line": 25,
+      "line": 26,
       "params": [
         {
           "name": "s1",
@@ -99,7 +99,7 @@
     {
       "name": "goany_strnstr",
       "file": "wrappers/avstring/avstring_wrap.c",
-      "line": 32,
+      "line": 34,
       "params": [
         {
           "name": "haystack",

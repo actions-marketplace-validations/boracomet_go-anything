@@ -4,8 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "libavutil/mem.h"
-#include "libavutil/sha.h"
+#include "../../ffmpeg/libavutil/mem.h"
+#include "../../ffmpeg/libavutil/sha.h"
 
 /* SHA-1, SHA-224 or SHA-256 (bits) of src through the context API, fed in pieces of chunk bytes
  * (all at once when chunk is 0 or less). Writes bits/8 bytes to dst and returns that; -1 when

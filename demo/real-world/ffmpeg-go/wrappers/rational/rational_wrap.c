@@ -3,8 +3,8 @@
  * (ffmpeg/libavutil), so it is LGPL-2.1-or-later like that code (ffmpeg/COPYING.LGPLv2.1). */
 #include <stdint.h>
 
-#include "libavutil/mathematics.h"
-#include "libavutil/rational.h"
+#include "../../ffmpeg/libavutil/mathematics.h"
+#include "../../ffmpeg/libavutil/rational.h"
 
 /* AVRational crosses as its two ints: arguments as num/den pairs, a result in out_num/out_den. */
 static AVRational q(int num, int den)

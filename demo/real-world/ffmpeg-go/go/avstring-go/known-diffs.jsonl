@@ -1,0 +1,3 @@
+// av_match_list with a separator that is NUL as a char: strchr finds the NUL ending the string, q++ steps past it and the loop reads memory after the string (undefined behavior); the recorded 1 came from that memory.
+{"fn": "av_match_list", "args": [{"$bytes": [77, 123, 206]}, {"$bytes": [51, 205, 162]}, -2147483648], "actual": {"ok": 0}, "reason": "separator -2147483648 is NUL as a char: the C reads past the end of the string (undefined behavior)"}
+{"fn": "av_match_list", "args": [{"$bytes": [135, 194]}, {"$bytes": [34, 149]}, -2147483648], "actual": {"ok": 0}, "reason": "separator -2147483648 is NUL as a char: the C reads past the end of the string (undefined behavior)"}

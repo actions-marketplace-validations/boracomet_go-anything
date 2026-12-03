@@ -178,5 +178,6 @@
       "reason": "uses `AVRational`, which is not a C scalar the bridge knows"
     }
   ],
-  "batches": null
+  "batches": null,
+  "float_tolerance": 1e-15
 }

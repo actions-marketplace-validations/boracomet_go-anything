@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "libavutil/adler32.h"
+#include "../../ffmpeg/libavutil/adler32.h"
 
 /* av_adler32_update with AVAdler spelled uint32_t: the bridge does not read the typedef. */
 uint32_t goany_adler32_update(uint32_t adler, const uint8_t *buf, size_t len)

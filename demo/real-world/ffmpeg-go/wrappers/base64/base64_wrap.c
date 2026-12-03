@@ -4,7 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "libavutil/base64.h"
+#include "../../ffmpeg/libavutil/base64.h"
 
 /* av_base64_encode returns out, or NULL when out_size is too small: 1 or 0 here. */
 int goany_base64_encode(char *out, int out_size, const uint8_t *in, int in_size)

@@ -4,8 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "libavutil/mem.h"
-#include "libavutil/murmur3.h"
+#include "../../ffmpeg/libavutil/mem.h"
+#include "../../ffmpeg/libavutil/murmur3.h"
 
 /* MurmurHash3 (x64, 128 bits) of src with seed, through the context API, fed in pieces of chunk
  * bytes (all at once when chunk is 0 or less). Writes 16 bytes to dst and returns 16; -1 when

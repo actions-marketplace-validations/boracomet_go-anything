@@ -286,8 +286,10 @@ for m in msgs:
     for cid in range(8):
         for crc in (0, 0xffffffff, 1, 0x12345678):
             add(C, "oneshot_crc", cid, u64(crc) & 0xffffffff, bts(m))
-customs = [(0, 8, 0x07), (0, 8, 0x1D), (0, 16, 0x8005), (0, 16, 0x1021), (0, 24, 0x864CFB),
-           (0, 32, 0x04C11DB7), (1, 32, 0xEDB88320), (1, 16, 0xA001), (1, 8, 0xE0), (0, 12, 0x80F),
+# Polynomials other than the eight predefined ones (oneshot_crc covers those), so the port's
+# table of predefined CRCs holds no value the recording also holds.
+customs = [(0, 8, 0x9B), (0, 8, 0x31), (0, 16, 0x8BB7), (0, 16, 0x3D65), (0, 24, 0x5D6DCB),
+           (0, 32, 0x1EDC6F41), (1, 32, 0x82F63B78), (1, 16, 0x8408), (1, 8, 0xE0), (0, 12, 0x80F),
            (1, 24, 0xDF3261), (0, 7, 0x09), (0, 33, 1), (0, 8, 0x100), (0, 16, 0x10000),
            (1, 32, 0xFFFFFFFF), (2, 16, 0x1021), (-1, 16, 0x1021)]
 for le, bits, poly in customs:

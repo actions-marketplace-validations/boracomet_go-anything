@@ -4,8 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "libavutil/md5.h"
-#include "libavutil/mem.h"
+#include "../../ffmpeg/libavutil/md5.h"
+#include "../../ffmpeg/libavutil/mem.h"
 
 /* MD5 of src through the context API, fed in pieces of chunk bytes (all at once when chunk is
  * 0 or less). Writes 16 bytes to dst and returns 16; -1 when dst is shorter. */

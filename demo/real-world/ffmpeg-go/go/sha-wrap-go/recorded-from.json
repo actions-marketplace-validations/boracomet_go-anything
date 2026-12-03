@@ -1,0 +1,14 @@
+{
+  "unit": "wrappers/sha/",
+  "files": 34,
+  "fingerprint": "11fda16ef203b89f",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 1477,
+  "cases_hash": "bf45c8b736910cf3",
+  "generated": 1477,
+  "dropped": 0
+}

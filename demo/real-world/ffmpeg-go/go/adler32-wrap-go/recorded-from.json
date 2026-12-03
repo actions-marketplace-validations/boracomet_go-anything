@@ -1,7 +1,7 @@
 {
   "unit": "wrappers/adler32/",
-  "files": 1,
-  "fingerprint": "ee3fda5b2e4cfd21",
+  "files": 7,
+  "fingerprint": "7ac44f8520d0858a",
   "loosened": {
     "float_tolerance": null,
     "ignore_key_order": false,

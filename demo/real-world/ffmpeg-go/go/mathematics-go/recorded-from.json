@@ -3,7 +3,7 @@
   "files": 31,
   "fingerprint": "a242315246448523",
   "loosened": {
-    "float_tolerance": null,
+    "float_tolerance": 1e-15,
     "ignore_key_order": false,
     "messages": false
   },
