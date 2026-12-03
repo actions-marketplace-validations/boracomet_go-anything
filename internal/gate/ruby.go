@@ -18,6 +18,9 @@ type rubyLanguage struct{}
 // kind cannot name it; IsRaise is the predicate that does.
 func (rubyLanguage) RaiseKind() string { return "" }
 
+// FunctionKinds are the node kinds of Ruby's method definitions: `def name` and `def self.name`.
+func (rubyLanguage) FunctionKinds() []string { return []string{"method", "singleton_method"} }
+
 // IsRaise reports a node that raises: a `raise` or `fail` call with no receiver or `Kernel`
 // (`raise ArgumentError, "m"`, `Kernel.raise("m")`), or a bare `raise` that re-raises.
 func (rubyLanguage) IsRaise(n *sitter.Node, src []byte) bool {
