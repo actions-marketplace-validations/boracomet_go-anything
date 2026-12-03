@@ -234,6 +234,8 @@ func (javaProfiler) Note() string {
 // SpawnCalls: the Java profiler does not tell waits apart, as rust-anything's does not.
 func (javaProfiler) SpawnCalls(string, string) []spawnCall { return nil }
 
-func (javaProfiler) Functions(file string, data []byte) []lang.Fn { return java.FileExports(file, data) }
+func (javaProfiler) Functions(file string, data []byte) []lang.Fn {
+	return java.FileExports(file, data)
+}
 
 func (javaProfiler) Compiled(string) []Compiled { return nil }
