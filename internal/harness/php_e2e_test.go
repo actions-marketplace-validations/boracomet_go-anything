@@ -199,3 +199,73 @@ func TestPHPPortedMatchesAndWrongPortsFail(t *testing.T) {
 		}
 	})
 }
+
+// A `final` class of public static methods, alone in its file, is replaced by a wrapper class.
+const phpClassPort = `package port
+
+import (
+	"errors"
+	"strings"
+)
+
+func Repeat(s string, n int64, sep string) (string, error) {
+	if n < 0 || n > 1000 {
+		return "", errors.New("InvalidArgumentException: n must be between 0 and 1000{{WRONG}}")
+	}
+	parts := make([]string, n)
+	for i := range parts {
+		parts[i] = s
+	}
+	return strings.Join(parts, sep), nil
+}
+
+func Shout(s string) (string, error) {
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'a' && c <= 'z' {
+			b[i] = c - 'a' + 'A'
+		}
+	}
+	return string(b) + "!", nil
+}
+`
+
+func TestPHPFinalClassOfStaticMethods(t *testing.T) {
+	need(t, "php", "go")
+	if out, err := exec.Command("php", "-m").Output(); err != nil || !strings.Contains(strings.ToLower(string(out)), "ffi") {
+		t.Skip("this php has no FFI extension")
+	}
+	repo := copyPHPFixture(t)
+	out, err := bridge.Bridge(bridge.Options{Root: repo, Unit: "src/Words.php", Lang: core.LangPHP})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := out.ModuleDir
+	if len(out.Manifest.Exports) != 2 || len(out.Manifest.Kept) != 0 {
+		t.Fatalf("exports %+v kept %+v", out.Manifest.Exports, out.Manifest.Kept)
+	}
+	wrapper, err := os.ReadFile(filepath.Join(dir, "php", "words_go.php"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"namespace Acme\\Text {", "final class Words", "public static function repeat(string $s, int $n, string $sep = '')"} {
+		if !strings.Contains(string(wrapper), want) {
+			t.Errorf("the wrapper lacks %q:\n%s", want, wrapper)
+		}
+	}
+	messages := true
+	if _, err := harness.Record(context.Background(), dir, harness.RecordOptions{Cases: 60, Messages: &messages}); err != nil {
+		t.Fatal(err)
+	}
+	writePort(t, dir, strings.ReplaceAll(phpClassPort, "{{WRONG}}", ""))
+	mustBuild(t, dir)
+	expectAllMatch(t, diff(t, dir))
+	t.Run("a wrong message is refused", func(t *testing.T) {
+		writePort(t, dir, strings.ReplaceAll(phpClassPort, "{{WRONG}}", "!"))
+		mustBuild(t, dir)
+		d := diff(t, dir)
+		if d.Failed == 0 {
+			t.Fatal("diff passed a port whose error message differs, after record --messages")
+		}
+	})
+}
