@@ -7,8 +7,5 @@ type (
 	leakState     struct{}
 	handState     struct{}
 	libsState     struct{}
-	routeAlias    struct{}
-	mountsState   struct{}
-	configState   struct{}
 	settingsClass struct{}
 )

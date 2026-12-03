@@ -62,15 +62,6 @@ var otherServers = []string{
 // routeModules are the modules that define routes a detector can read.
 var routeModules = []string{"flask", "fastapi", "starlette", "aiohttp", "django", "quart"}
 
-func in(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
-}
-
 // surfaceDetector is the Python detector of the registry: what the reference names
 // `tree-sitter-surface`.
 type surfaceDetector struct{}
