@@ -312,14 +312,59 @@ Runs the original's code or commands.
 | `strict` | boolean |  | Fail on a documented known gap too, not only on a bug that should have been caught. |
 | `only` | string[] |  | Run only the planted bugs with these ids (`hard-coded-table`, `delete-cases`, ...); all of them when omitted. |
 
+## Record whole app
+
+Tool `app_record` · CLI `go-anything app record`
+
+Record a whole CLI or server's behavior: run the original on its own documented examples, an inputs file and semantic traps (non-ASCII and emoji, negative division, overflow, float extremes, map order), twice each. What differs between runs is reported by kind in `noise`: values (now [..] wildcards), order (lines compared in any order) and lines (a ... that matches anything): show every one to the user. Cases are trycmd files in `<repo>/go/app-cases/` for CLIs (argv, stdin, env, files in; stdout, stderr, exit code, files out) or HTTP cases in `<repo>/go/app-cases/http/` for servers (request; status, headers, body).
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repo` | string | yes | Repository root. |
+| `run` | string[] |  | Command that runs the original, paths relative to repo: ["python3", "cli.py"]. Optional after the first record. |
+| `inputs` | string |  | JSONL of extra cases: {"name", "args": [...], "stdin", "env": {...}, "files": {path: text}, "remove": [paths]}; `remove` deletes paths from the `fresh` copy before the case runs. For a server: {"name", "method", "path", "headers", "body" \| "body_base64" \| "body_file"}. |
+| `normalize` | string[] |  | Normalizers: timestamps, uuids, key-order, or name=regex; saved with the cases. |
+| `name` | string |  | Name the app is invoked by in its docs. |
+| `timeout` | integer |  | Seconds before a run is killed (default 30). |
+| `traps` | boolean |  | Add semantic-trap cases (default true). |
+| `http` | boolean |  | The app is a server: `run` starts it (it takes its port from PORT or {port}); cases are requests from curl lines in its docs, `inputs` and traps. Pass `false` to drop a saved server recording and record as a CLI again. |
+| `port` | integer |  | A port the server always listens on (implies http); 0 removes a saved fixed port. |
+| `args` | string[] |  | Servers: arguments every start gets after its command, the original's and every build's (["db.json"]). Implies http; saved. `app record --no-args` on the command line clears them. |
+| `fresh` | string[] |  | Repository files or folders the app reads or writes (a project tree, a database file), snapshotted and copied into a fresh working directory before every case (CLIs) or start (servers); a CLI's removed files are compared too. Saved. `app record --no-fresh` on the command line clears them. |
+| `pace` | integer |  | Servers: milliseconds to wait after each response, for work the server does after answering (a file watcher). Implies http; saved and used by replay; 0 removes it. |
+| `ready_timeout` | integer |  | Servers: seconds to wait for the port before giving up (default 60). Implies http; saved with the cases and used by replay; 0 restores the default. |
+| `ready` | string |  | Servers: a request that says the app is ready once it answers 2xx, e.g. "GET /health", for a framework that opens its port before its routes work. Implies http; saved with the cases and used by replay. |
+| `float_tolerance` | number |  | Numeric output: numbers match when they differ by at most this times the larger magnitude (absolute below 1), e.g. 1e-9. Saved with the cases; 0 removes it. Above 1e-6 needs allow_large_tolerance: it forgives differences that are not rounding. |
+| `allow_large_tolerance` | boolean |  | Allow a float_tolerance above 1e-6. |
+| `float_file` | string[] |  | Written files of raw floats, compared value by value within float_tolerance: `PATH=f32le` or `PATH=f64le`. Saved with the cases. |
+
+## Replay app cases
+
+Tool `app_replay` · CLI `go-anything app replay`
+
+Replay `<repo>/go/app-cases/` against a build (the original, the final binary): passed/total, fallback rate when the build reports it, and a report with a diff per failing case (go/app-cases/replay-report.md). For a server, each difference is named by status, header and body; a case that differs sets isError and `verdict: "fail"`.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repo` | string | yes | Repository root. |
+| `command` | string[] |  | The build as words, instead of build: ["python3", "server.py"]. |
+| `build` | string |  | Command line of the build to test; the original when omitted. |
+| `http` | boolean |  | The recording must be a server's: fails instead of replaying a CLI recording. |
+| `port` | integer |  | Servers: the port the build always listens on; otherwise it gets a free one through PORT and {port}. |
+| `timeout` | integer |  | Seconds before a run is killed (default: the one saved by `app record`, 30 seconds unless it was changed). |
+| `case` | string |  | Replay only this case, by the name the report gives it: the fast loop for fixing one mismatch. |
+| `redact` | boolean |  | Write the report and return mismatches as shapes only (no outputs, arguments or request paths). |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.
 
 | Reference tool | Command | Milestone |
 | --- | --- | --- |
-| `app_record` | `go-anything app record` | M4 |
-| `app_replay` | `go-anything app replay` | M4 |
 | `app_front_door` | `go-anything app front-door` | M4 |
 | `app_wire` | `go-anything app wire` | M4 |
 | `obligations_check` | `go-anything obligations --check` | M4 |
