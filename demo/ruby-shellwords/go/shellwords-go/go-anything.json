@@ -1,0 +1,68 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "shellwords.rb",
+  "language": "ruby",
+  "kind": "cshared",
+  "module_name": "shellwords-go",
+  "exports": [
+    {
+      "name": "shellsplit",
+      "file": "shellwords.rb",
+      "line": 90,
+      "params": [
+        {
+          "name": "line",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "shellescape",
+      "file": "shellwords.rb",
+      "line": 158,
+      "params": [
+        {
+          "name": "str",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "shelljoin",
+      "file": "shellwords.rb",
+      "line": 208,
+      "params": [
+        {
+          "name": "array",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [],
+  "batches": null,
+  "messages": true
+}

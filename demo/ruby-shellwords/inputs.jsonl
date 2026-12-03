@@ -1,0 +1,24 @@
+{"fn": "shellsplit", "args": ["three blind \"mice\""]}
+{"fn": "shellsplit", "args": ["cp -r 'My Documents' /tmp/back\\ up"]}
+{"fn": "shellsplit", "args": ["echo \"a \\\"quoted\\\" word\" and\\ more"]}
+{"fn": "shellsplit", "args": ["ls -la | grep \\$HOME"]}
+{"fn": "shellsplit", "args": ["unmatched \"quote"]}
+{"fn": "shellsplit", "args": ["it's"]}
+{"fn": "shellsplit", "args": ["a\u0000b"]}
+{"fn": "shellsplit", "args": ["  leading and trailing  "]}
+{"fn": "shellsplit", "args": ["glued\"double\"'single'\\ esc"]}
+{"fn": "shellsplit", "args": ["line\\\ncontinued \"multi\nline\""]}
+{"fn": "shellsplit", "args": ["trailing backslash\\"]}
+{"fn": "shellsplit", "args": ["\"\\$x \\`y\\` \\\\z \\q\""]}
+{"fn": "shellsplit", "args": ["ünïcödé 'émoji 👍🏽' \"日本語\""]}
+{"fn": "shellsplit", "args": [""]}
+{"fn": "shellescape", "args": ["It's better to give than to receive"]}
+{"fn": "shellescape", "args": [""]}
+{"fn": "shellescape", "args": ["with\nnewline"]}
+{"fn": "shellescape", "args": ["nul\u0000char"]}
+{"fn": "shellescape", "args": ["ünïcödé"]}
+{"fn": "shellescape", "args": ["a-b_c.d,e:f+g/h@i"]}
+{"fn": "shelljoin", "args": [["ls", "-l", "My Documents"]]}
+{"fn": "shelljoin", "args": [[]]}
+{"fn": "shelljoin", "args": [["", "a b", "it's", "x\ny"]]}
+{"fn": "shelljoin", "args": [["nul\u0000"]]}
