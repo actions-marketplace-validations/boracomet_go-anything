@@ -5,6 +5,7 @@ package apphttp
 import (
 	"os"
 	"os/exec"
+	"time"
 )
 
 func ownGroup(cmd *exec.Cmd) {}
@@ -14,3 +15,5 @@ func signalGroup(pid int, kill bool) {
 		p.Kill()
 	}
 }
+
+func waitGroupGone(pgid int, limit time.Duration) {}

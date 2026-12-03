@@ -49,8 +49,9 @@ func readFileIn(repo, docDir, name string) ([]byte, bool) {
 
 // parseCurl reads a documented `curl` line to a local server as a request: `-X`, `-H`, `-d`
 // and its forms (`@file` read from the repository), `--json`, `-A`, `-b`, `-e`, and the
-// options that change nothing about the request. Anything else (an option it does not know,
-// a shell operator, `-F` uploads, a remote host) is not a request it can send: false.
+// options that change nothing about the request, and `-F`/`--form-string` multipart forms.
+// Anything else (an option it does not know, a shell operator, a remote host) is not a request
+// it can send: false.
 func parseCurl(line, repo, docDir string) (*Req, bool) {
 	toks, ok := app.ShellTokens(line)
 	if !ok || len(toks) == 0 {
@@ -71,6 +72,8 @@ func parseCurl(line, repo, docDir string) (*Req, bool) {
 	method := ""
 	headers := map[string]string{}
 	var data [][]byte
+	var forms []formPart
+	readFile := func(name string) ([]byte, bool) { return readFileIn(repo, docDir, name) }
 	target := ""
 	header := func(h string) bool {
 		k, v, ok := strings.Cut(h, ":")
@@ -147,6 +150,16 @@ func parseCurl(line, repo, docDir string) (*Req, bool) {
 			data = append(data, b)
 			setDefault("Content-Type", "application/json")
 			setDefault("Accept", "application/json")
+		case "-F", "--form", "--form-string":
+			v, ok := next()
+			if !ok {
+				return nil, false
+			}
+			part, ok := parseFormPart(v, arg == "--form-string", readFile)
+			if !ok {
+				return nil, false
+			}
+			forms = append(forms, part)
 		case "-A", "--user-agent", "-b", "--cookie", "-e", "--referer":
 			v, ok := next()
 			if !ok {
@@ -167,6 +180,12 @@ func parseCurl(line, repo, docDir string) (*Req, bool) {
 				if !header(arg[2:]) {
 					return nil, false
 				}
+			case strings.HasPrefix(arg, "-F") && len(arg) > 2:
+				part, ok := parseFormPart(arg[2:], false, readFile)
+				if !ok {
+					return nil, false
+				}
+				forms = append(forms, part)
 			case strings.HasPrefix(arg, "-") && len(arg) > 1 && !strings.HasPrefix(arg, "--") && strings.Trim(arg[1:], "sSivLfk") == "":
 			case strings.HasPrefix(arg, "-"):
 				return nil, false
@@ -175,7 +194,8 @@ func parseCurl(line, repo, docDir string) (*Req, bool) {
 			}
 		}
 	}
-	if target == "" {
+	// curl refuses `-d` with `-F` too.
+	if target == "" || len(data) > 0 && len(forms) > 0 {
 		return nil, false
 	}
 	scheme, rest, found := strings.Cut(target, "://")
@@ -205,13 +225,28 @@ func parseCurl(line, repo, docDir string) (*Req, bool) {
 		return nil, false
 	}
 	req := &Req{Method: method, Path: path, Headers: headers}
-	if len(data) > 0 {
+	switch {
+	case len(forms) > 0:
+		boundary, raw := buildMultipart(forms)
+		key := ""
+		for k := range headers {
+			if strings.EqualFold(k, "content-type") {
+				key = k
+			}
+		}
+		if key != "" {
+			headers[key] = withMultipartBoundary(headers[key], boundary)
+		} else {
+			headers["Content-Type"] = "multipart/form-data; boundary=" + boundary
+		}
+		req.Body, req.BodyBase64 = fromBodyBytes(raw)
+	case len(data) > 0:
 		req.Body, req.BodyBase64 = fromBodyBytes(bytes.Join(data, []byte("&")))
 		setDefault("Content-Type", "application/x-www-form-urlencoded")
 	}
 	if req.Method == "" {
 		req.Method = "GET"
-		if len(data) > 0 {
+		if req.Body != nil || req.BodyBase64 != nil {
 			req.Method = "POST"
 		}
 	}

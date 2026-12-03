@@ -16,10 +16,13 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 
 	"github.com/boracomet/go-anything/internal/app"
@@ -252,6 +255,8 @@ type running struct {
 	sinks *effects.Sinks
 	cwd   string
 	repo  string
+	// stopOnce makes stop run once, from the caller or from an interrupt.
+	stopOnce sync.Once
 }
 
 // start starts command on port and waits until it listens (and answers the ready request).
@@ -342,6 +347,7 @@ func start(command []string, l launch, repo string, port int) (*running, error) 
 	}
 	r := &running{cmd: cmd, dir: dir, log: log, done: make(chan struct{}), sinks: sinks, cwd: cwd, repo: repo}
 	go func() { cmd.Wait(); close(r.done) }()
+	track(r)
 	deadline := time.Now().Add(l.ready)
 	fail := func(why string) error {
 		r.stop()
@@ -430,19 +436,85 @@ func (r *running) fallbacks() int {
 }
 
 // stop ends the server and everything in its process group: TERM, up to five seconds, KILL.
+// It is safe to call more than once and from several goroutines.
 func (r *running) stop() {
-	pid := r.cmd.Process.Pid
-	signalGroup(pid, false)
-	select {
-	case <-r.done:
-	case <-time.After(5 * time.Second):
+	r.stopOnce.Do(func() {
+		pid := r.cmd.Process.Pid
+		signalGroup(pid, false)
+		select {
+		case <-r.done:
+		case <-time.After(5 * time.Second):
+		}
+		signalGroup(pid, true)
+		<-r.done
+		waitGroupGone(pid, 5*time.Second)
+		if r.sinks != nil {
+			r.sinks.Close()
+		}
+		os.RemoveAll(r.dir)
+		untrack(r)
+	})
+}
+
+// live are the servers started and not stopped yet. A server runs in a process group of its own
+// (so stopping it reaches what it started), which also keeps the Ctrl-C a terminal sends to
+// go-anything's group from reaching it: while one runs, an interrupt or a TERM stops them all
+// before go-anything exits.
+var live struct {
+	sync.Mutex
+	servers map[*running]bool
+	signals chan os.Signal
+}
+
+func track(r *running) {
+	live.Lock()
+	defer live.Unlock()
+	if live.servers == nil {
+		live.servers = map[*running]bool{}
 	}
-	signalGroup(pid, true)
-	<-r.done
-	if r.sinks != nil {
-		r.sinks.Close()
+	live.servers[r] = true
+	if live.signals == nil {
+		signals := make(chan os.Signal, 1)
+		signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+		live.signals = signals
+		go func() {
+			if sig, ok := <-signals; ok {
+				interrupted(sig)
+			}
+		}()
 	}
-	os.RemoveAll(r.dir)
+}
+
+func untrack(r *running) {
+	live.Lock()
+	defer live.Unlock()
+	delete(live.servers, r)
+	if len(live.servers) == 0 && live.signals != nil {
+		signal.Stop(live.signals)
+		close(live.signals)
+		live.signals = nil
+	}
+}
+
+// interrupted stops every running server and exits as the signal asked.
+func interrupted(sig os.Signal) {
+	live.Lock()
+	servers := make([]*running, 0, len(live.servers))
+	for r := range live.servers {
+		servers = append(servers, r)
+	}
+	live.Unlock()
+	var wg sync.WaitGroup
+	for _, r := range servers {
+		wg.Add(1)
+		go func() { defer wg.Done(); r.stop() }()
+	}
+	wg.Wait()
+	code := 130
+	if sig == syscall.SIGTERM {
+		code = 143
+	}
+	os.Exit(code)
 }
 
 // takeEffects is what reached the sinks since the last call, with the --db-dump; nil without
@@ -456,8 +528,13 @@ func (r *running) takeEffects() []byte {
 
 // startEphemeral starts on a free port, again when another process takes it meanwhile.
 func startEphemeral(command []string, l launch, repo string) (*running, error) {
+	return startPicking(command, l, repo, freePort)
+}
+
+// startPicking is startEphemeral with the port picker given.
+func startPicking(command []string, l launch, repo string, pick func() (int, error)) (*running, error) {
 	for attempt := 0; ; attempt++ {
-		port, err := freePort()
+		port, err := pick()
 		if err != nil {
 			return nil, err
 		}
