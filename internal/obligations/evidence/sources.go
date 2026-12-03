@@ -423,9 +423,9 @@ type UnitCase struct {
 	Value jsonv.Value
 }
 
-// UnitCrate is a port module of the repository (`go/<name>` holding a bridge manifest), with its
+// UnitModule is a port module of the repository (`go/<name>` holding a bridge manifest), with its
 // cases.
-type UnitCrate struct {
+type UnitModule struct {
 	// Folder is `go/<name>`, relative to the repository.
 	Folder   string
 	Manifest *core.Manifest
@@ -433,7 +433,7 @@ type UnitCrate struct {
 }
 
 // Reference is the case reference of line `line` of the module's cases.
-func (u *UnitCrate) Reference(line int) string { return fmt.Sprintf("unit:%s:%d", u.Folder, line) }
+func (u *UnitModule) Reference(line int) string { return fmt.Sprintf("unit:%s:%d", u.Folder, line) }
 
 // Sources are the recorded cases of a repository.
 type Sources struct {
@@ -441,7 +441,7 @@ type Sources struct {
 	HTTP []RecordedRequest
 	// Config is the recording configuration of the application, when it can be read.
 	Config *app.Config
-	Units  []UnitCrate
+	Units  []UnitModule
 	// Refused is what was not opened: `path: reason`.
 	Refused []string
 }
@@ -485,7 +485,7 @@ func ReadSources(root string) (*Sources, error) {
 	case o.IsRefused():
 		refused = append(refused, configPath+": "+o.Refused)
 	}
-	units := unitCrates(root, &refused)
+	units := unitModules(root, &refused)
 	return &Sources{CLI: cli, HTTP: http, Config: config, Units: units, Refused: sortedUnique(refused)}, nil
 }
 
@@ -558,58 +558,58 @@ func tomlCases[T any](root, dir string, refused *[]string, parse func(name, text
 	return out, nil
 }
 
-// unitCrates is the port modules: `go/*/go-anything.json` of schema `bridge@1` whose root names
+// unitModules is the port modules: `go/*/go-anything.json` of schema `bridge@1` whose root names
 // this repository. A manifest of another schema, an unreadable one or one that names another
 // repository is ignored: fewer cases read means more obligations without a case, the safe side.
-func unitCrates(root string, refused *[]string) []UnitCrate {
+func unitModules(root string, refused *[]string) []UnitModule {
 	names, err := List(root, core.GoDir)
 	if err != nil {
 		*refused = append(*refused, core.GoDir+": "+err.Error())
 		return nil
 	}
-	var out []UnitCrate
+	var out []UnitModule
 	for _, name := range names {
-		if u, ok := unitCrate(root, name, refused); ok {
+		if u, ok := unitModule(root, name, refused); ok {
 			out = append(out, u)
 		}
 	}
 	return out
 }
 
-func unitCrate(root, name string, refused *[]string) (UnitCrate, bool) {
+func unitModule(root, name string, refused *[]string) (UnitModule, bool) {
 	folder := core.GoDir + "/" + name
 	if st, err := os.Stat(filepath.Join(root, filepath.FromSlash(folder))); err != nil || !st.IsDir() {
-		return UnitCrate{}, false
+		return UnitModule{}, false
 	}
 	if !StaysInside(root, folder) {
 		*refused = append(*refused, folder+": a link that leaves the repository")
-		return UnitCrate{}, false
+		return UnitModule{}, false
 	}
 	manifestPath := folder + "/" + core.ManifestFile
 	o := Open(root, manifestPath)
 	switch {
 	case o.Absent:
-		return UnitCrate{}, false
+		return UnitModule{}, false
 	case o.IsRefused():
 		*refused = append(*refused, manifestPath+": "+o.Refused)
-		return UnitCrate{}, false
+		return UnitModule{}, false
 	}
 	var m core.Manifest
 	if jsonUnmarshal([]byte(o.Text), &m) != nil || m.Schema != core.ManifestSchema {
-		return UnitCrate{}, false
+		return UnitModule{}, false
 	}
 	moduleDir := filepath.Join(root, filepath.FromSlash(folder))
 	orig, err := m.OriginalRoot(moduleDir)
 	if err != nil {
-		return UnitCrate{}, false
+		return UnitModule{}, false
 	}
 	realOrig, err := filepath.EvalSymlinks(orig)
 	if err != nil {
-		return UnitCrate{}, false
+		return UnitModule{}, false
 	}
 	realRoot, err := filepath.EvalSymlinks(root)
 	if err != nil || filepath.Clean(realOrig) != filepath.Clean(realRoot) {
-		return UnitCrate{}, false
+		return UnitModule{}, false
 	}
 	casesPath := folder + "/" + casesFile
 	var cases []UnitCase
@@ -619,7 +619,7 @@ func unitCrate(root, name string, refused *[]string) (UnitCrate, bool) {
 	case c.IsRefused():
 		*refused = append(*refused, casesPath+": "+c.Refused)
 	}
-	return UnitCrate{Folder: folder, Manifest: &m, Cases: cases}, true
+	return UnitModule{Folder: folder, Manifest: &m, Cases: cases}, true
 }
 
 // ParseCases is the lines of `cases.jsonl` that are JSON objects; the line number counts blank

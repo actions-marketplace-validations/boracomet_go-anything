@@ -231,14 +231,14 @@ type sibling struct {
 type ownerKey struct{ file, owner string }
 
 type unitIndex struct {
-	crates []UnitCrate
+	crates []UnitModule
 	// siblings is the error paths of the registry by (file, owner).
 	siblings map[ownerKey][]sibling
 	// python: Python cases record the error in the form `Type: message`.
 	python bool
 }
 
-func newUnitIndex(crates []UnitCrate, ledger *obligations.Ledger) *unitIndex {
+func newUnitIndex(crates []UnitModule, ledger *obligations.Ledger) *unitIndex {
 	siblings := map[ownerKey][]sibling{}
 	for _, o := range ledger.Obligations {
 		if o.Family != obligations.ErrorPath {
@@ -255,8 +255,8 @@ func newUnitIndex(crates []UnitCrate, ledger *obligations.Ledger) *unitIndex {
 }
 
 // covering is the modules whose unit covers the file.
-func (x *unitIndex) covering(file string, unit *string) []*UnitCrate {
-	var out []*UnitCrate
+func (x *unitIndex) covering(file string, unit *string) []*UnitModule {
+	var out []*UnitModule
 	for i := range x.crates {
 		if covers(x.crates[i].Manifest.Unit, file, unit) {
 			out = append(out, &x.crates[i])
@@ -266,7 +266,7 @@ func (x *unitIndex) covering(file string, unit *string) []*UnitCrate {
 }
 
 type bridgedFn struct {
-	crate *UnitCrate
+	crate *UnitModule
 	fn    *core.Export
 }
 
@@ -354,7 +354,7 @@ func (x *unitIndex) export(o obligations.Obligation) Verdict {
 }
 
 // class: a name without a dot that is not a function.
-func (x *unitIndex) class(o obligations.Obligation, covering []*UnitCrate, file string) Verdict {
+func (x *unitIndex) class(o obligations.Obligation, covering []*UnitModule, file string) Verdict {
 	classes := classesOf(covering, file, o.Name)
 	if len(classes) == 0 {
 		return x.nowhere(o)
@@ -375,7 +375,7 @@ func (x *unitIndex) class(o obligations.Obligation, covering []*UnitCrate, file 
 func (x *unitIndex) nowhere(o obligations.Obligation) Verdict {
 	note := "not an export of any bridged unit: bridge it, or bind a case"
 	if len(x.crates) == 0 {
-		note = "no unit crate under " + core.GoDir + "/ lists it: bridge the unit and record its cases"
+		note = "no unit module under " + core.GoDir + "/ lists it: bridge the unit and record its cases"
 	}
 	return Uncovered(note, strPtr(fnCandidate(o.Name, nil)))
 }
@@ -505,7 +505,7 @@ func competes(rival sibling, f failure, literal, want string) bool {
 	return strings.Contains(rival.statement, literal)
 }
 
-func classFailures(c *UnitCrate, line int, value jsonv.Value, class, method, full string, python bool, out *seen) {
+func classFailures(c *UnitModule, line int, value jsonv.Value, class, method, full string, python bool, out *seen) {
 	if !isCall(value, "class", class) || !aligned(value) {
 		return
 	}
@@ -635,12 +635,12 @@ func aligned(value jsonv.Value) bool {
 }
 
 type crateClass struct {
-	crate *UnitCrate
+	crate *UnitModule
 	class *core.Class
 }
 
 // classesOf is the classes of the file that the modules list under this name.
-func classesOf(covering []*UnitCrate, file, name string) []crateClass {
+func classesOf(covering []*UnitModule, file, name string) []crateClass {
 	var out []crateClass
 	for _, c := range covering {
 		for i := range c.Manifest.Classes {

@@ -240,6 +240,32 @@ Read-only.
 | --- | --- | --- | --- |
 | `repo` | string | yes | Repository root. |
 | `lang` | string |  | Source language; detected from the repository when omitted. |
+| `evidence` | boolean |  | Return the evidence (go-anything/evidence@1) instead of the ledger: each obligation linked to the recorded cases that exercise it, and the ones no case exercises with a candidate input. |
+
+## Check what blocks the lift
+
+Tool `obligations_check` · CLI `go-anything obligations`
+
+Say what blocks app_lift in a repository: obligations no recorded case exercises, families that are not complete and that nobody attested, expected-output files with a `...` line, and fallbacks no case or registry entry explains. Returns the standing (go-anything/standing@1) plus `clear`, `lift_blockers` (one sentence per group, with the command that unblocks it) and `closed_by_binding`: the obligations a person closed by hand in go/obligations-bindings.toml, with no ADR and whatever case they named (report them next to `waived` and `attested`). An open registry is the normal answer, not an error; a decisions or bindings file that cannot be read is an error. Read-only. `clear: true` means no listed blocker is left, not that the original was listed in full (an attestation is a person's word) nor that the port is right. Waiving an obligation, attesting a family and binding cases to an obligation by hand are decisions for a person, so there is no tool for them: ask the user, and never run `go-anything obligations waive` or `attest`, or write a binding, on your own to make this clear.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repo` | string | yes | Repository root. |
+
+## Sort the front door's fallbacks
+
+Tool `obligations_fallbacks` · CLI `go-anything obligations fallbacks`
+
+Read the fallback journals a generated front door wrote (set GO_ANYTHING_JOURNAL to a file when running it) and sort each distinct command line or request: refused by the original, already recorded, explained by the registry, or outside the registry (go-anything/fallbacks@1). With `write`, the entries outside the registry are stored in go/obligations-fallbacks.jsonl, where app_lift stops on them until a case is recorded; that file holds command lines as typed, so the user should review it before committing. With `inputs`, a new file of app_record `inputs` lines is created (never overwritten), wherever the caller names it, outside the repository included, as the CLI does. Without `write` and `inputs` the tool only reads. A journal with a bad line is refused whole. Do not conclude from an empty report that nothing is missing: a journal holds only what the runs it came from did, and a stdin or a body is never in it.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repo` | string | yes | Repository root. |
+| `journals` | string[] | yes | Journal files (JSON lines), as the CLI takes them: absolute, or relative to the server's working directory. |
+| `write` | boolean |  | Store the entries outside the registry in go/obligations-fallbacks.jsonl. |
+| `inputs` | string |  | File to create with the `app_record` inputs lines for the entries outside the registry and the ones a case would cover: absolute, or relative to the server's working directory; the folder must exist and the file must not. |
 
 ## Read the audit log
 
@@ -367,8 +393,6 @@ Tools of rust-anything's server whose command is a later milestone.
 | --- | --- | --- |
 | `app_front_door` | `go-anything app front-door` | M4 |
 | `app_wire` | `go-anything app wire` | M4 |
-| `obligations_check` | `go-anything obligations --check` | M4 |
-| `obligations_fallbacks` | `go-anything obligations fallbacks` | M4 |
 | `app_lift` | `go-anything app lift` | M4 |
 | `app_drift` | `go-anything app drift` | M4 |
 | `new` | `go-anything new` | M4 |

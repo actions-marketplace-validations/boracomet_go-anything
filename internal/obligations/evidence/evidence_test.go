@@ -123,9 +123,9 @@ func class(name, file string, methods ...string) map[string]any {
 	return map[string]any{"name": name, "file": file, "line": 1, "constructor": []any{}, "methods": ms, "blocker": nil}
 }
 
-// unitCrateAt writes a bridged module `go/<name>` for the unit `unit`, with the lines of its
+// unitModuleAt writes a bridged module `go/<name>` for the unit `unit`, with the lines of its
 // cases.jsonl.
-func unitCrateAt(t *testing.T, root, name, unit string, exports, classes, kept []map[string]any, cases ...string) {
+func unitModuleAt(t *testing.T, root, name, unit string, exports, classes, kept []map[string]any, cases ...string) {
 	orEmpty := func(v []map[string]any) any {
 		if v == nil {
 			return []any{}
@@ -142,7 +142,7 @@ func unitCrateAt(t *testing.T, root, name, unit string, exports, classes, kept [
 }
 
 func parseCrate(t *testing.T, root string, cases ...string) {
-	unitCrateAt(t, root, "parse-port", parseFile,
+	unitModuleAt(t, root, "parse-port", parseFile,
 		[]map[string]any{exportFn("parse", parseFile, 1), exportFn("double", parseFile, 12), exportFn("check", parseFile, 16)},
 		[]map[string]any{class("Counter", parseFile, "step")}, nil, cases...)
 }
@@ -320,7 +320,7 @@ func TestTwoErrorPathsWithTheSameMessageAreNeverToldApart(t *testing.T) {
 func TestOfTwoErrorPathsTheOneWithALiteralIsLinkedAndTheOtherIsNotRead(t *testing.T) {
 	root := errorsRepo(t)
 	put(t, root, "src/pick.ts", "const lastError = new Error('boom')\nexport function pick(n: number): number {\n  if (n < 0) {\n    throw new Error('negative pick')\n  }\n  if (n > 9) {\n    throw lastError\n  }\n  return n\n}\n")
-	unitCrateAt(t, root, "pick-port", "src/pick.ts", []map[string]any{exportFn("pick", "src/pick.ts", 2)}, nil, nil, `{"fn":"pick","args":[-1],"error":"negative pick"}`)
+	unitModuleAt(t, root, "pick-port", "src/pick.ts", []map[string]any{exportFn("pick", "src/pick.ts", 2)}, nil, nil, `{"fn":"pick","args":[-1],"error":"negative pick"}`)
 	ledger, ev := readEvidence(t, root)
 	assertMatched(t, ev, idWith(t, ledger, "negative pick"), "error-message", "unit:go/pick-port:1")
 	assertNote(t, ev, idWith(t, ledger, "throw lastError"), "bind a case")
@@ -329,7 +329,7 @@ func TestOfTwoErrorPathsTheOneWithALiteralIsLinkedAndTheOtherIsNotRead(t *testin
 func TestALoneErrorPathWithoutALiteralIsNeverLinkedByAFailureOfItsOwner(t *testing.T) {
 	root := errorsRepo(t)
 	put(t, root, "src/lone.ts", "export function lone(n: number): number {\n  if (n < 0) {\n    throw makeError(n)\n  }\n  return n\n}\n")
-	unitCrateAt(t, root, "lone-port", "src/lone.ts", []map[string]any{exportFn("lone", "src/lone.ts", 1)}, nil, nil,
+	unitModuleAt(t, root, "lone-port", "src/lone.ts", []map[string]any{exportFn("lone", "src/lone.ts", 1)}, nil, nil,
 		`{"fn":"lone","args":[1],"ok":1}`, `{"fn":"lone","args":[-1],"error":"whatever it says"}`)
 	ledger, ev := readEvidence(t, root)
 	assertNote(t, ev, idWith(t, ledger, "throw makeError"), "bind a case")
@@ -338,7 +338,7 @@ func TestALoneErrorPathWithoutALiteralIsNeverLinkedByAFailureOfItsOwner(t *testi
 func TestAStatementWhoseMessageIsNotAPlainLiteralIsNotLinked(t *testing.T) {
 	root := errorsRepo(t)
 	put(t, root, "src/load.ts", "export function load(text: string, n: number): number {\n  if (n < 0) {\n    throw new Error(`bad ${n}`)\n  }\n  if (n > 9) {\n    throw new Error('too' + 'big')\n  }\n  return JSON.parse(text)\n}\n")
-	unitCrateAt(t, root, "load-port", "src/load.ts", []map[string]any{exportFn("load", "src/load.ts", 1)}, nil, nil,
+	unitModuleAt(t, root, "load-port", "src/load.ts", []map[string]any{exportFn("load", "src/load.ts", 1)}, nil, nil,
 		`{"fn":"load","args":["1",-1],"error":"bad -1"}`, `{"fn":"load","args":["1",10],"error":"toobig"}`)
 	ledger, ev := readEvidence(t, root)
 	checked := 0
@@ -356,7 +356,7 @@ func TestAStatementWhoseMessageIsNotAPlainLiteralIsNotLinked(t *testing.T) {
 func TestAMessageLiteralWithAnEscapeIsNotLinkedEvenIfItsTextEqualsTheRecordedOne(t *testing.T) {
 	root := errorsRepo(t)
 	put(t, root, "src/esc.ts", "export function esc(n: number): number {\n  if (n < 0) {\n    throw new Error('a\\nb')\n  }\n  return n\n}\n")
-	unitCrateAt(t, root, "esc-port", "src/esc.ts", []map[string]any{exportFn("esc", "src/esc.ts", 1)}, nil, nil, `{"fn":"esc","args":[-1],"error":"a\\nb"}`)
+	unitModuleAt(t, root, "esc-port", "src/esc.ts", []map[string]any{exportFn("esc", "src/esc.ts", 1)}, nil, nil, `{"fn":"esc","args":[-1],"error":"a\\nb"}`)
 	ledger, ev := readEvidence(t, root)
 	id := idWith(t, ledger, "src/esc.ts#esc:throw")
 	assertNote(t, ev, id, "a string with an escape")
@@ -365,7 +365,7 @@ func TestAMessageLiteralWithAnEscapeIsNotLinkedEvenIfItsTextEqualsTheRecordedOne
 
 func TestAnExportTheBridgeKeepsInTheOriginalIsNeverLinked(t *testing.T) {
 	root := errorsRepo(t)
-	unitCrateAt(t, root, "parse-port", parseFile, []map[string]any{exportFn("parse", parseFile, 1)}, nil,
+	unitModuleAt(t, root, "parse-port", parseFile, []map[string]any{exportFn("parse", parseFile, 1)}, nil,
 		[]map[string]any{{"name": "double", "file": parseFile, "line": 12, "reason": "takes or returns a function"}},
 		`{"fn":"double","args":[2],"ok":4}`, `{"fn":"parse","args":["1"],"ok":1}`)
 	_, ev := readEvidence(t, root)
@@ -381,7 +381,7 @@ func TestANameDefinedInTwoFilesIsLinkedInTheFileTheUnitCovers(t *testing.T) {
 	for _, f := range []string{"a", "b"} {
 		put(t, root, "src/"+f+".ts", "export function run(n: number): number {\n  return n\n}\n")
 	}
-	unitCrateAt(t, root, "a-port", "src/a.ts", []map[string]any{exportFn("run", "src/a.ts", 1)}, nil, nil, `{"fn":"run","args":[1],"ok":1}`)
+	unitModuleAt(t, root, "a-port", "src/a.ts", []map[string]any{exportFn("run", "src/a.ts", 1)}, nil, nil, `{"fn":"run","args":[1],"ok":1}`)
 	_, ev := readEvidence(t, root)
 	assertMatched(t, ev, "export:src/a.ts#run", "unit-fn", "unit:go/a-port:1")
 	assertNote(t, ev, "export:src/b.ts#run", "not an export of any bridged unit")
@@ -395,7 +395,7 @@ func TestAManifestOfAnotherSchemaOrAnotherRepositoryIsNotRead(t *testing.T) {
 	data, _ := os.ReadFile(p)
 	must(t, os.WriteFile(p, []byte(strings.Replace(string(data), core.ManifestSchema, "go-anything/app@1", 1)), 0o644))
 	_, ev := readEvidence(t, root)
-	assertNote(t, ev, "export:src/parse.ts#double", "no unit crate under go/ lists it")
+	assertNote(t, ev, "export:src/parse.ts#double", "no unit module under go/ lists it")
 	// Another repository.
 	must(t, os.WriteFile(p, []byte(strings.Replace(string(data), `"../.."`, `"../../.."`, 1)), 0o644))
 	_, ev = readEvidence(t, root)
@@ -406,7 +406,7 @@ func TestAManifestOfAnotherSchemaOrAnotherRepositoryIsNotRead(t *testing.T) {
 
 func TestAManifestFileNameWrittenWithBackslashesStillNamesTheFile(t *testing.T) {
 	root := errorsRepo(t)
-	unitCrateAt(t, root, "parse-port", parseFile, []map[string]any{exportFn("double", `src\parse.ts`, 12)}, nil, nil, `{"fn":"double","args":[2],"ok":4}`)
+	unitModuleAt(t, root, "parse-port", parseFile, []map[string]any{exportFn("double", `src\parse.ts`, 12)}, nil, nil, `{"fn":"double","args":[2],"ok":4}`)
 	_, ev := readEvidence(t, root)
 	assertMatched(t, ev, "export:src/parse.ts#double", "unit-fn", "unit:go/parse-port:1")
 }
@@ -420,7 +420,7 @@ func TestAFunctionCaseWithoutAResultIsNotACall(t *testing.T) {
 
 func TestAFailureOfAnotherMethodDoesNotLinkThisMethodsErrorPath(t *testing.T) {
 	root := errorsRepo(t)
-	unitCrateAt(t, root, "parse-port", parseFile, nil, []map[string]any{class("Counter", parseFile, "step", "other")}, nil,
+	unitModuleAt(t, root, "parse-port", parseFile, nil, []map[string]any{class("Counter", parseFile, "step", "other")}, nil,
 		`{"class":"Counter","ctor":[],"calls":[{"method":"other","args":[]}],"results":[{"ok":null},{"error":"negative step"}]}`)
 	ledger, ev := readEvidence(t, root)
 	assertNote(t, ev, idWith(t, ledger, "negative step"), "no recorded case of `Counter.step` fails")
@@ -871,7 +871,7 @@ func TestTheTextListsALinePerFamilyThenTheObligationsWithoutACase(t *testing.T) 
 	ev := computeWith(t, root, cliLedger(core.LangTS))
 	text := Text(ev)
 	for _, want := range []string{
-		"Recorded cases for the obligations (1 CLI, 0 HTTP, 0 unit crates)\n\n",
+		"Recorded cases for the obligations (1 CLI, 0 HTTP, 0 unit modules)\n\n",
 		"command     1 matched / 0 declared / 1 uncovered of 2\n",
 		"Without a recorded case:\n",
 		"  command:src/cli.ts#build\n    no recorded case runs `build`\n    candidate: {\"args\":[\"build\"]}\n",

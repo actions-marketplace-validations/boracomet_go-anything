@@ -354,7 +354,7 @@ func Text(e *Evidence) string {
 	if len(s.Units) == 1 {
 		plural = ""
 	}
-	fmt.Fprintf(&b, "Recorded cases for the obligations (%d CLI, %d HTTP, %d unit crate%s)\n\n", s.CLICases, s.HTTPCases, len(s.Units), plural)
+	fmt.Fprintf(&b, "Recorded cases for the obligations (%d CLI, %d HTTP, %d unit module%s)\n\n", s.CLICases, s.HTTPCases, len(s.Units), plural)
 	for _, f := range e.Families {
 		if f.Total == 0 {
 			continue
