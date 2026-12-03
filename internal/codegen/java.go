@@ -133,6 +133,15 @@ func boxed(t string) string {
 	return strings.TrimSpace(t)
 }
 
+// javaNullable reports whether a Java type is a reference, which may be null: not a primitive.
+func javaNullable(t string) bool {
+	switch strings.TrimSpace(t) {
+	case "int", "long", "short", "byte", "double", "float", "boolean", "char":
+		return false
+	}
+	return true
+}
+
 func packageOf(class string) string {
 	if i := strings.LastIndex(class, "."); i >= 0 {
 		return class[:i]
@@ -201,6 +210,13 @@ func JavaWrapperFiles(m *core.Manifest, root string) (map[string][]byte, error) 
 		callArgs := ""
 		if len(args) > 0 {
 			callArgs = ", " + strings.Join(args, ", ")
+		}
+		// A null where the port takes a value is Java's NullPointerException, thrown before Go
+		// runs; an Optional stays optional.
+		for i, p := range d.Params {
+			if javaNullable(d.Types[i]) && !strings.HasSuffix(f.Params[i].TSType, "| undefined") {
+				fmt.Fprintf(&body, "        java.util.Objects.requireNonNull(%s, %s);\n", p, javaStr(p))
+			}
 		}
 		fmt.Fprintf(&body, "        java.util.Map<String, Object> %s = goanything.%s.call(%s%s);\n", answer, native, javaStr(e.Name), callArgs)
 		for i, p := range f.Params {

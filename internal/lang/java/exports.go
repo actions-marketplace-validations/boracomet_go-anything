@@ -18,9 +18,18 @@ func PackageName(root *sitter.Node, src []byte) string {
 			continue
 		}
 		for _, c := range syntax.NamedChildren(n) {
-			if c.Kind() == "identifier" || c.Kind() == "scoped_identifier" {
-				return strings.Join(strings.Fields(syntax.Text(c, src)), "")
+			if c.Kind() != "identifier" && c.Kind() != "scoped_identifier" {
+				continue
 			}
+			// The identifiers only: `package com. /* note */ measured;` is `com.measured`.
+			var parts []string
+			syntax.Walk(c, func(x *sitter.Node) bool {
+				if x.Kind() == "identifier" {
+					parts = append(parts, syntax.Text(x, src))
+				}
+				return true
+			})
+			return strings.Join(parts, ".")
 		}
 	}
 	return ""
@@ -192,7 +201,7 @@ func FileExports(path string, source []byte) []lang.Fn {
 		// A port would read the machine it runs on, not the one the original ran on, so a
 		// method that reads the clock or the default locale stays here.
 		if blocker == "" {
-			blocker = readsEnvironment(calls)
+			blocker = readsEnvironment(calls, className)
 		}
 		if blocker == "" {
 			blocker = readsStaticField(m, source, className, fields)
@@ -248,7 +257,17 @@ func IsSingletonCall(call string) bool {
 // readsEnvironment is why a method that reads the clock, the machine's default locale or a
 // singleton stays in the original: a timestamp is not reproducible, and a locale changes case
 // folding, number formatting and the first day of the week.
-func readsEnvironment(calls []string) string {
+func readsEnvironment(calls []string, class string) string {
+	// An unqualified call is to the method's own class: `getInstance()` there is
+	// `Class.getInstance`.
+	named := make([]string, len(calls))
+	for i, c := range calls {
+		named[i] = c
+		if !strings.Contains(c, ".") {
+			named[i] = class + "." + c
+		}
+	}
+	calls = named
 	hit := func(set []string) string {
 		for _, c := range calls {
 			for _, n := range set {
@@ -266,8 +285,7 @@ func readsEnvironment(calls []string) string {
 		return fmt.Sprintf("reads the default locale (`%s`)", c)
 	}
 	for _, c := range calls {
-		// An unqualified call is to the method's own class: `instance()` there is `Self.instance`.
-		if IsSingletonCall(c) || c == "instance" {
+		if IsSingletonCall(c) {
 			return lang.ReadsAppState("`" + c + "`")
 		}
 	}
