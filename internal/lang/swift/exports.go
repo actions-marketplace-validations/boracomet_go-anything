@@ -1,0 +1,157 @@
+package swift
+
+import (
+	"strings"
+
+	sitter "github.com/tree-sitter/go-tree-sitter"
+
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/lang"
+	"github.com/boracomet/go-anything/internal/syntax"
+)
+
+func visibility(fn *sitter.Node, s []byte) string {
+	for _, m := range syntax.NamedChildren(fn) {
+		if m.Kind() != "modifiers" {
+			continue
+		}
+		for _, v := range syntax.NamedChildren(m) {
+			if v.Kind() == "visibility_modifier" {
+				return syntax.Text(v, s)
+			}
+		}
+	}
+	return ""
+}
+
+func hasAttribute(fn *sitter.Node, s []byte, name string) bool {
+	for _, m := range syntax.NamedChildren(fn) {
+		if m.Kind() == "modifiers" && strings.Contains(syntax.Text(m, s), name) {
+			return true
+		}
+	}
+	return false
+}
+
+// calls are the functions a declaration's body calls, by the name written at the call.
+func calls(fn *sitter.Node, s []byte) []string {
+	body := syntax.Field(fn, "body")
+	if body == nil {
+		return nil
+	}
+	var out []string
+	syntax.Walk(body, func(n *sitter.Node) bool {
+		if n.Kind() != "call_expression" {
+			return true
+		}
+		kids := syntax.NamedChildren(n)
+		if len(kids) == 0 {
+			return true
+		}
+		call := strings.Join(strings.Fields(syntax.Text(kids[0], s)), "")
+		ok := call != ""
+		for _, c := range call {
+			ok = ok && (c == '_' || c == '.' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c > 127)
+		}
+		if ok {
+			dup := false
+			for _, o := range out {
+				dup = dup || o == call
+			}
+			if !dup {
+				out = append(out, call)
+			}
+		}
+		return true
+	})
+	return out
+}
+
+func functionExport(path string, fn *sitter.Node, s []byte) (lang.Fn, bool) {
+	vis := visibility(fn, s)
+	if vis == "private" || vis == "fileprivate" {
+		return lang.Fn{}, false
+	}
+	sig, ok := readSignature(fn, s)
+	if !ok {
+		return lang.Fn{}, false
+	}
+	blocker := ""
+	set := func(why string) {
+		if blocker == "" {
+			blocker = why
+		}
+	}
+	if sig.Generic {
+		set("generic: the wrapper needs concrete types")
+	}
+	if sig.Async {
+		set("is async")
+	}
+	if sig.Rethrows {
+		set("rethrows: takes a throwing closure")
+	}
+	if hasAttribute(fn, s, "@objc") {
+		set("is `@objc`: Objective-C callers bind it by selector")
+	}
+	var params []core.Param
+	var names []string
+	for _, p := range sig.Params {
+		if p.Variadic {
+			set("takes a variadic parameter `" + p.Name + "`")
+		}
+		ts, why := ToTS(p.Type)
+		if why != "" {
+			set(why)
+			ts = "unknown"
+		}
+		params = append(params, core.Param{Name: p.Name, TSType: ts})
+		names = append(names, p.Name)
+	}
+	returns, why := ToTS(sig.Ret)
+	if why != "" {
+		set(why)
+		returns = "unknown"
+	}
+	if blocker == "" {
+		blocker = reason(names, syntax.Text(fn, s))
+	}
+	return lang.Fn{
+		Export:  core.Export{Name: sig.Name, File: path, Line: syntax.Line(fn), Params: params, Returns: returns, IsAsync: sig.Async},
+		Blocker: blocker,
+		Calls:   calls(fn, s),
+	}, true
+}
+
+// FileExports are the top-level functions of a Swift file that the rest of its module can call
+// (not `private` or `fileprivate`), before they are sorted into exports and kept. Methods and
+// functions in an `extension` are not units.
+func FileExports(path string, source []byte) []lang.Fn {
+	if !strings.HasSuffix(path, ".swift") || strings.HasSuffix(path, "Package.swift") {
+		return nil
+	}
+	tree, err := syntax.Parse(syntax.Swift, source)
+	if err != nil {
+		return nil
+	}
+	defer tree.Close()
+	var out []lang.Fn
+	for _, n := range syntax.NamedChildren(tree.Root()) {
+		if n.Kind() != "function_declaration" {
+			continue
+		}
+		if f, ok := functionExport(path, n, source); ok {
+			out = append(out, f)
+		}
+	}
+	counts := map[string]int{}
+	for _, f := range out {
+		counts[f.Name]++
+	}
+	for i := range out {
+		if counts[out[i].Name] > 1 {
+			out[i].Blocker = lang.Overloaded
+		}
+	}
+	return out
+}
