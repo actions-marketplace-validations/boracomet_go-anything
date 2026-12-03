@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 )
 
@@ -156,7 +157,7 @@ func TestScaffoldRefusals(t *testing.T) {
 		{Options{Root: root, Unit: "m.py"}, &core.UnitExports{Exports: []core.Export{{Name: "Stack"}}, Classes: []core.Class{{Name: "Stack"}}}, "exported twice"},
 		{Options{Root: root, Unit: "m.py"}, &core.UnitExports{Exports: []core.Export{{Name: "new_stack"}}, Classes: []core.Class{{Name: "Stack"}}}, "Go name NewStack"},
 		{Options{Root: root, Unit: "m.py"}, &core.UnitExports{Exports: []core.Export{{Name: "f"}, {Name: "f"}}}, "exported twice"},
-		{Options{Root: root, Unit: "m.rb", Lang: core.LangRuby}, exports(), "this milestone bridges"},
+		{Options{Root: root, Unit: "m.java", Lang: core.LangJava}, exports(), "this milestone bridges " + core.ShortList(codegen.Wrappers.Languages())},
 		{Options{Root: root, Unit: "m.py", Name: "Bad Name"}, exports(), "module name"},
 	} {
 		if _, err := Scaffold(c.opts, c.ux); err == nil || !strings.Contains(err.Error(), c.want) {
@@ -186,7 +187,7 @@ func TestDetectFromFiles(t *testing.T) {
 			t.Fatalf("Detect = %q", got)
 		}
 	}
-	if LangOfFile("x.py") != core.LangPython || LangOfFile("x.mjs") != core.LangTS || LangOfFile("x.rb") != "" {
+	if LangOfFile("x.py") != core.LangPython || LangOfFile("x.mjs") != core.LangTS || LangOfFile("x.java") != "" {
 		t.Fatal("LangOfFile")
 	}
 }

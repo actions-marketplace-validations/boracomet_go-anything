@@ -49,7 +49,7 @@ func (m *fakeMachine) LookPath(program string) (string, error) {
 
 // healthy is a machine with everything in place, the optional tools included.
 func healthy() *fakeMachine {
-	return &fakeMachine{
+	m := &fakeMachine{
 		answers: map[string]answer{
 			"go version":                    {out: "go version go1.27.4 darwin/arm64"},
 			"go env CGO_ENABLED":            {out: "1"},
@@ -58,7 +58,6 @@ func healthy() *fakeMachine {
 			"cgo-check":                     {},
 			"python3 --version":             {out: "Python 3.14.7"},
 			"node --version":                {out: "v26.8.1"},
-			"swiftc --version":              {out: "swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)"},
 		},
 		paths: map[string]string{
 			"gofmt":       "/usr/local/go/bin/gofmt",
@@ -66,6 +65,28 @@ func healthy() *fakeMachine {
 			"govulncheck": "/Users/me/go/bin/govulncheck",
 		},
 	}
+	// Every other registered language's runtime answers with its minimum version, on every
+	// platform, so the machine stays healthy as languages register theirs.
+	for _, l := range Tools.Languages() {
+		spec, _ := Tools.Lookup(l)
+		if _, ok := m.answers[spec.program("darwin")+" --version"]; ok {
+			continue
+		}
+		for _, goos := range []string{"darwin", "linux", "windows"} {
+			m.answers[spec.program(goos)+" --version"] = answer{out: spec.name + " " + spec.minimum.String()}
+		}
+	}
+	return m
+}
+
+// runtimeNames are the names of the registered languages' runtimes, in the order doctor checks them.
+func runtimeNames() []string {
+	var out []string
+	for _, l := range Tools.Languages() {
+		spec, _ := Tools.Lookup(l)
+		out = append(out, spec.name)
+	}
+	return out
 }
 
 // check finds one check of a report by name.
@@ -130,7 +151,7 @@ func TestHealthyMachinePasses(t *testing.T) {
 			t.Errorf("%s has a fix though it is ok: %q", c.Name, c.Fix)
 		}
 	}
-	if want := []string{"go", "gofmt", "cgo", "python3", "swiftc", "node", "staticcheck", "govulncheck"}; !reflect.DeepEqual(names(r), want) {
+	if want := append(append([]string{"go", "gofmt", "cgo"}, runtimeNames()...), "staticcheck", "govulncheck"); !reflect.DeepEqual(names(r), want) {
 		t.Errorf("checks = %v, want %v", names(r), want)
 	}
 }
