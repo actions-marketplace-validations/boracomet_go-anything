@@ -431,3 +431,37 @@ fun gaRefill(target: LongArray, value: LongArray) = value.copyInto(target, 0, 0,
 fun gaRefill(target: DoubleArray, value: DoubleArray) = value.copyInto(target, 0, 0, minOf(target.size, value.size))
 
 fun gaRefill(target: BooleanArray, value: BooleanArray) = value.copyInto(target, 0, 0, minOf(target.size, value.size))
+
+/**
+ * The shadow's switch: GO_ANYTHING_MODE=old runs the original only, shadow (default) both (the
+ * original answers), new the port only; __KILL__=original sends this unit back to the original.
+ */
+object GAShadow {
+    val mode: String = if (System.getenv("__KILL__") == "original") "old" else System.getenv("__MODE__") ?: "shadow"
+
+    @Volatile
+    var calls = 0
+
+    @Volatile
+    var mismatches = 0
+
+    private fun outcome(r: Result<Any?>): String = r.fold(
+        { "ok " + GAJson.write(it) },
+        { "error " + it.javaClass.simpleName },
+    )
+
+    fun <T> run(name: String, effects: Boolean, original: () -> T, port: () -> T): T {
+        if (mode == "new") return port()
+        if (mode == "old" || effects) return original()
+        val expected = runCatching(original)
+        val actual = runCatching(port)
+        calls++
+        val e = outcome(expected)
+        val a = outcome(actual)
+        if (e != a) {
+            mismatches++
+            if (mismatches <= 10) System.err.println("[go-anything] mismatch in $name: expected $e, got $a")
+        }
+        return expected.getOrThrow()
+    }
+}

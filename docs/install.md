@@ -64,6 +64,7 @@ when a required item is missing. Its output on the machine in STATUS, on 2026-12
   it is.
 - **swiftc, for a Swift original.** `doctor` expects 5.9 or newer (Xcode, or a toolchain from
   swift.org). Optional in the same way: `record` and `diff` compile the Swift driver with it.
+- **kotlinc, for a Kotlin original.** `doctor` expects 1.9 or newer (`brew install kotlin`), running on Java 22 or newer, whose Foreign Function & Memory API the generated wrapper loads the Go library with. Optional in the same way: `record` and `diff` compile the Kotlin driver with it.
 - **staticcheck and govulncheck, optional.** `gate` runs each of them when it is installed; a govulncheck
   finding only warns. Both come from `go install`, which `doctor` prints for each.
 

@@ -1,0 +1,132 @@
+package port
+
+import (
+	"errors"
+	"strings"
+	"unicode"
+	"unicode/utf16"
+
+	"{{MOD}}/goany"
+)
+
+// lowercase is Kotlin's String.lowercase() (Java's toLowerCase(Locale.ROOT)) on UTF-16 units:
+// U+0130 becomes "i̇", and a capital sigma at the end of a word becomes the final sigma.
+func lowercase(s []uint16) []uint16 {
+	var out []uint16
+	rs := []rune(string(utf16.Decode(s)))
+	cased := func(r rune) bool { return unicode.IsUpper(r) || unicode.IsLower(r) || unicode.IsTitle(r) }
+	ignorable := func(r rune) bool {
+		return unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Me, r) || unicode.Is(unicode.Cf, r) || unicode.Is(unicode.Lm, r) || unicode.Is(unicode.Sk, r) || r == '\'' || r == '.' || r == ':' || r == '·' || r == '’'
+	}
+	for i, r := range rs {
+		switch {
+		case r == 0x130:
+			out = append(out, 'i', 0x307)
+			continue
+		case r == 0x3A3:
+			before, after := false, false
+			for j := i - 1; j >= 0; j-- {
+				if !ignorable(rs[j]) {
+					before = cased(rs[j])
+					break
+				}
+			}
+			for j := i + 1; j < len(rs); j++ {
+				if !ignorable(rs[j]) {
+					after = cased(rs[j])
+					break
+				}
+			}
+			if before && !after {
+				out = append(out, 0x3C2)
+			} else {
+				out = append(out, 0x3C3)
+			}
+			continue
+		}
+		out = append(out, utf16.Encode([]rune{unicode.ToLower(r)})...)
+	}
+	return out
+}
+
+func isLetterOrDigit(c uint16) bool {
+	if utf16.IsSurrogate(rune(c)) {
+		return false
+	}
+	return unicode.IsLetter(rune(c)) || unicode.IsDigit(rune(c))
+}
+
+func Slugify(text string, max int64) (string, error) {
+	var out []uint16
+	dash := false
+	for _, c := range lowercase(utf16.Encode([]rune(text))) {
+		if isLetterOrDigit(c) {
+			out = append(out, c)
+			dash = false
+		} else if !dash && len(out) > 0 {
+			out = append(out, '-')
+			dash = true
+		}
+	}
+	if len(out) > 0 && out[len(out)-1] == '-' {
+		out = out[:len(out)-1]
+	}
+	if max > 0 && int64(len(out)) > max {
+		out = out[:max{{SLUG}}]
+	}
+	return string(utf16.Decode(out)), nil
+}
+
+// isWhitespace is Kotlin's Char.isWhitespace.
+func isWhitespace(r rune) bool {
+	switch {
+	case r >= 0x09 && r <= 0x0D, r >= 0x1C && r <= 0x20:
+		return true
+	}
+	return unicode.Is(unicode.Zs, r) || r == 0x2028 || r == 0x2029
+}
+
+func Words(text string) ([]string, error) {
+	t := strings.TrimFunc(text, isWhitespace)
+	// Java's \s is ASCII: space, \t, \n, \x0B, \f, \r.
+	parts := strings.FieldsFunc(t, func(r rune) bool { return strings.ContainsRune(" \t\n\x0B\f\r", r) })
+	out := []string{}
+	for _, p := range parts {
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+func Frequencies(text string) (*goany.Map[int64], error) {
+	words, _ := Words(text)
+	m := goany.NewMap[int64]()
+	for _, w := range words {
+		key := string(utf16.Decode(lowercase(utf16.Encode([]rune(w)))))
+		n, _ := m.Get(key)
+		m.Set(key, n+1{{FREQ}})
+	}
+	return m, nil
+}
+
+func Gcd(a int64, b int64) (int64, error) {
+	x, y := a, b
+	if x < 0 {
+		x = -x
+	}
+	if y < 0 {
+		y = -y
+	}
+	for y != 0 {
+		x, y = y, x%y
+	}
+	return x, nil
+}
+
+func Pages(total int64, perPage int64) (int64, error) {
+	if perPage == 0 {
+		return 0, errors.New("{{DIVZERO}}: / by zero")
+	}
+	return int64({{DIV}}), nil
+}
