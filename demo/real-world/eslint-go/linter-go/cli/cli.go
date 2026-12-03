@@ -19,6 +19,7 @@ import (
 	"eslintgo/linter"
 	"eslintgo/rule"
 	"eslintgo/rules"
+	_ "eslintgo/rules/all"
 )
 
 // Result is what the process prints and its exit code.

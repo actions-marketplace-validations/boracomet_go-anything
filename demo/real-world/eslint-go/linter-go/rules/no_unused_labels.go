@@ -10,7 +10,7 @@ import (
 )
 
 func init() {
-	register("no-unused-labels", &rule.Rule{
+	Register("no-unused-labels", &rule.Rule{
 		Meta: rule.Meta{
 			Type: "suggestion",
 			Docs: rule.Docs{

@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	register("no-debugger", &rule.Rule{
+	Register("no-debugger", &rule.Rule{
 		Meta: rule.Meta{
 			Type: "problem",
 			Docs: rule.Docs{

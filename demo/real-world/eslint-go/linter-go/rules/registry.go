@@ -5,10 +5,10 @@ package rules
 import "eslintgo/rule"
 
 // Registry is name -> rule for every ported rule. Each rule file adds itself from an init
-// function with register, so rule files can be added without editing this one.
+// function with Register, so rule files can be added without editing this one.
 var Registry = map[string]*rule.Rule{}
 
-func register(name string, r *rule.Rule) {
+func Register(name string, r *rule.Rule) {
 	if _, dup := Registry[name]; dup {
 		panic("rules: " + name + " registered twice")
 	}

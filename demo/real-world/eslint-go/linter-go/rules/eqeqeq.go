@@ -10,7 +10,7 @@ import (
 )
 
 func init() {
-	register("eqeqeq", &rule.Rule{
+	Register("eqeqeq", &rule.Rule{
 		Meta: rule.Meta{
 			Type:           "suggestion",
 			HasSuggestions: true,
