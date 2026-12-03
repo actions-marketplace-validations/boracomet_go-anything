@@ -1,6 +1,10 @@
 package gate
 
-import sitter "github.com/tree-sitter/go-tree-sitter"
+import (
+	sitter "github.com/tree-sitter/go-tree-sitter"
+
+	"github.com/boracomet/go-anything/internal/syntax"
+)
 
 // RaiseMatcher is a Language whose raise sites no node kind names: Ruby's `raise` is an ordinary
 // method call. When a language's Language implements it, gate asks it about every node of an
@@ -25,4 +29,33 @@ func raiseRowsFor(lang Language, fn *sitter.Node, src []byte) []int {
 		return true
 	})
 	return rows
+}
+
+// FunctionFinder is a Language whose function definitions have node kinds of their own (Ruby's
+// `method` and `singleton_method`): gate looks for an export's function among those nodes too.
+type FunctionFinder interface {
+	FunctionKinds() []string
+}
+
+// functionNodesFor are the named functions of a file: the kinds every grammar shares, and the
+// language's own when its Language is a FunctionFinder.
+func functionNodesFor(lang Language, tree *syntax.Tree) []funcNode {
+	out := functionNodes(tree)
+	f, ok := lang.(FunctionFinder)
+	if !ok {
+		return out
+	}
+	kinds := map[string]bool{}
+	for _, k := range f.FunctionKinds() {
+		kinds[k] = true
+	}
+	walk(tree.Root(), func(n *sitter.Node) bool {
+		if kinds[n.Kind()] {
+			if name := n.ChildByFieldName("name"); name != nil {
+				out = append(out, funcNode{tree.Text(name), n, int(n.StartPosition().Row)})
+			}
+		}
+		return true
+	})
+	return out
 }
