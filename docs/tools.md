@@ -359,6 +359,21 @@ Runs the original's code or commands.
 | `case` | string |  | Replay only this case, by the name the report gives it: the fast loop for fixing one mismatch. |
 | `redact` | boolean |  | Write the report and return mismatches as shapes only (no outputs, arguments or request paths). |
 
+## Check app drift
+
+Tool `app_drift` · CLI `go-anything app drift`
+
+Check that the recording still describes the original and the port still matches: replays the original against go/app-cases (cases it no longer matches changed upstream, listed in `changed`), lists examples in its docs that no case records (`new`), and replays the build (`failing`, each with a verdict: "original changed, port still old" or "port regression"). Writes go/app-cases/drift-report.md and leaves replay-report.md as it was. For CLIs and servers; any drift sets isError (`drifted: true`).
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repo` | string | yes | Repository root. |
+| `command` | string[] |  | The build as words, instead of build: ["./greet"]. |
+| `build` | string |  | Build to check; defaults to go/app, built with go build, when it has a go.mod. |
+| `timeout` | integer |  | Seconds before a run is killed (default: the one saved by `app record`, 30 seconds unless it was changed). |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.
@@ -370,6 +385,5 @@ Tools of rust-anything's server whose command is a later milestone.
 | `obligations_check` | `go-anything obligations --check` | M4 |
 | `obligations_fallbacks` | `go-anything obligations fallbacks` | M4 |
 | `app_lift` | `go-anything app lift` | M4 |
-| `app_drift` | `go-anything app drift` | M4 |
 | `new` | `go-anything new` | M4 |
 | `spec_check` | `go-anything spec check` | M4 |
