@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/boracomet/go-anything/internal/codegen"
+	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/jsonv"
 	clang "github.com/boracomet/go-anything/internal/lang/c"
@@ -16,8 +16,8 @@ import (
 )
 
 // C (rust-anything's `harness_c.rs`): the original is compiled into a shared library with `cc`,
-// and a Python ctypes driver calls it and the port's library (which exports the original's names
-// and signatures, see codegen/c.go) with the same C signatures. The original runs one fork per
+// and a Python ctypes driver calls it and the port's C library (build/lib<unit>, which exports the
+// original's names and signatures, see codegen/c.go and build/c.go) with the same C signatures. The original runs one fork per
 // case, so a case that crashes it (a signal: undefined behavior in C) is recorded as
 // `crash: signal N` and the next case goes on. The port runs in the driver's own process: a Go
 // runtime does not survive fork without exec; a port that aborts ends the driver, which the
@@ -88,18 +88,7 @@ func cSignatures(r Run) (string, error) {
 	}
 	sort.Strings(sources)
 	sort.Strings(include)
-	lib := ""
-	for _, ext := range []string{".dylib", ".so", ".dll"} {
-		prefix := "lib"
-		if ext == ".dll" {
-			prefix = ""
-		}
-		p := filepath.Join(r.ModuleDir, "build", prefix+codegen.LibName(r.Manifest)+ext)
-		if _, err := os.Stat(p); err == nil {
-			lib = p
-			break
-		}
-	}
+	lib := build.CLibrary(r.ModuleDir, r.Manifest)
 	data, err := json.Marshal(map[string]any{"functions": functions, "sources": sources, "include": include,
 		"original": filepath.Join(r.ModuleDir, WorkDir, "original.so"), "port": lib})
 	if err != nil {
