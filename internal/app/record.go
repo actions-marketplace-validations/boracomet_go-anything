@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/boracomet/go-anything/internal/effects"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -49,8 +50,10 @@ type RecordOptions struct {
 	FloatFiles []string // `path=f32le` or `path=f64le`; empty keeps the saved ones
 	AllowLarge bool
 	ServerOnly bool // a server-only option was given, which implies --http
-	Effects    bool // an --effects option was given (not built yet)
-	Context    context.Context
+	// Effects are what --effects, --effect-env, --effect-response, --db-reset and --db-dump ask
+	// for (effects.FromArgs); nil keeps the saved ones.
+	Effects *effects.Config
+	Context context.Context
 }
 
 // NoiseKind is how the original's two runs disagreed.
@@ -115,6 +118,7 @@ func checkTimeout(secs *uint64) error {
 // recorded is a case settled from the original's two runs.
 type recorded struct {
 	stdout, stderr []byte
+	effects        []byte // nil without --effects or --db-dump
 	status         runStatus
 	written        map[string][]byte
 	removed        []string
@@ -180,7 +184,11 @@ func settle(n *Normalizers, c *Case, one, two *runResult) *recorded {
 	rec := &recorded{stdout: stdout, stderr: stderr, status: one.status, removed: one.removed, binary: bin, written: map[string][]byte{}}
 	rec.unstable = one.status != two.status || !slices.Equal(one.removed, two.removed) || len(w1) != len(w2) ||
 		len(pairs) != len(w1) || (bin && (outNoise != "" || errNoise != ""))
-	for _, f := range []fieldNoise{{"stdout", outNoise}, {"stderr", errNoise}} {
+	var fxNoise NoiseKind
+	if one.effects != nil && two.effects != nil {
+		rec.effects, fxNoise, _ = settleText(n, one.effects, two.effects)
+	}
+	for _, f := range []fieldNoise{{"stdout", outNoise}, {"stderr", errNoise}, {EffectsExt, fxNoise}} {
 		if f.kind != "" {
 			rec.noise = append(rec.noise, f)
 		}
@@ -230,6 +238,8 @@ func literalWildcards(c *Case, one, two *runResult, rec *recorded) []string {
 			hit = text(one.stdout) || text(two.stdout)
 		case "stderr":
 			hit = text(one.stderr) || text(two.stderr)
+		case EffectsExt:
+			hit = text(one.effects) || text(two.effects)
 		default:
 			if path, ok := strings.CutPrefix(nz.field, "file "); ok {
 				hit = text(w1[path]) || text(w2[path])
@@ -278,7 +288,7 @@ func leakedValues(texts [][]byte, extra map[string]string) []string {
 }
 
 func leakedSecrets(c *Case, rec *recorded) []string {
-	texts := [][]byte{rec.stdout, rec.stderr, c.Stdin, []byte(strings.Join(c.Args, "\n"))}
+	texts := [][]byte{rec.stdout, rec.stderr, rec.effects, c.Stdin, []byte(strings.Join(c.Args, "\n"))}
 	for _, data := range rec.written {
 		texts = append(texts, data)
 	}
@@ -456,9 +466,6 @@ func Record(opts RecordOptions) (*RecordOutcome, error) {
 			return nil, fmt.Errorf("--float-tolerance %v is above %v, which forgives differences that are not rounding (every verdict then counts them as matches); use a smaller one such as 1e-9, or pass --allow-large-tolerance if you mean it", *opts.Tolerance, mismatch.LargeTolerance)
 		}
 	}
-	if opts.Effects {
-		return nil, errors.New("--effects, --effect-env, --effect-response, --db-reset and --db-dump are not built yet: side effects come in a later step of milestone M4")
-	}
 	repo, err := filepath.Abs(opts.Repo)
 	if err != nil {
 		return nil, err
@@ -568,6 +575,11 @@ func Record(opts RecordOptions) (*RecordOutcome, error) {
 	case existing != nil:
 		config.Fresh = existing.Fresh
 	}
+	var saved *effects.Config
+	if existing != nil {
+		saved = existing.Effects
+	}
+	config.Effects = effects.Merge(saved, opts.Effects)
 	if opts.HTTP != nil && !*opts.HTTP && opts.ServerOnly {
 		return nil, errors.New("--no-http cannot be combined with --http, --port, --arg, --pace, --ready-timeout or --ready")
 	}
@@ -688,14 +700,23 @@ func recordCLI(repo string, config, existing *Config, norm *Normalizers, names [
 		one, two *runResult
 		err      error
 	}
-	runs := parMap(plan, func(p planned) pair {
-		one, err := runCase(config.Run, repo, p.c, timeout, snapshot.path())
+	runTwice := func(p planned) pair {
+		one, err := runCase(config.Run, repo, p.c, timeout, snapshot.path(), config.Effects)
 		if err != nil {
 			return pair{err: err}
 		}
-		two, err := runCase(config.Run, repo, p.c, timeout, snapshot.path())
+		two, err := runCase(config.Run, repo, p.c, timeout, snapshot.path(), config.Effects)
 		return pair{one, two, err}
-	})
+	}
+	var runs []pair
+	if config.Effects.Serial() {
+		// The cases share a database: one at a time.
+		for _, p := range plan {
+			runs = append(runs, runTwice(p))
+		}
+	} else {
+		runs = parMap(plan, runTwice)
+	}
 	out := &RecordOutcome{
 		Dir: dir, Run: config.Run, Examples: counts[0], Inputs: counts[1], DuplicateInputs: duplicates,
 		Traps: counts[2], TrapsDropped: trapsDropped,
@@ -713,6 +734,11 @@ func recordCLI(repo string, config, existing *Config, norm *Normalizers, names [
 		r := runs[k]
 		if r.err != nil {
 			return nil, r.err
+		}
+		for _, fx := range [][]byte{r.one.effects, r.two.effects} {
+			if failure := effects.DumpFailure(fx); failure != "" {
+				return nil, fmt.Errorf("case %s: --db-dump failed while recording (%s): fix the command, since a failed dump would be recorded as the database state to match", p.name, effects.DumpFailureReason(failure))
+			}
 		}
 		if r.one.status.kind == timedOut || r.two.status.kind == timedOut {
 			out.TimedOut = append(out.TimedOut, p.name)
@@ -1119,6 +1145,11 @@ func writeCase(dir, bin, name string, c *Case, rec *recorded) error {
 	}
 	if len(rec.removed) > 0 {
 		if err := os.WriteFile(filepath.Join(dir, name+"."+removedExt), []byte(removedList(rec.removed)), 0o644); err != nil {
+			return err
+		}
+	}
+	if rec.effects != nil {
+		if err := os.WriteFile(filepath.Join(dir, name+"."+EffectsExt), rec.effects, 0o644); err != nil {
 			return err
 		}
 	}

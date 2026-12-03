@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"github.com/boracomet/go-anything/internal/effects"
 	"io"
 	"io/fs"
 	"os"
@@ -48,6 +49,7 @@ type runResult struct {
 	files          map[string][]byte // every file changed or created, by slash path
 	removed        []string          // files present before the run and gone after it
 	fallback       *bool             // the build appended to GO_ANYTHING_FALLBACK_LOG
+	effects        []byte            // what reached the --effects sinks and the --db-dump; nil without them
 }
 
 // written are the files the run wrote, leaving out the case's own input files it left as they
@@ -185,7 +187,7 @@ func redactCWD(data []byte, forms []string) []byte {
 // runCase runs the case once in a new folder: base (the `--fresh` snapshot) copied in, the
 // case's removals made and its files written, the command run there in a process group of its
 // own with the case's arguments, stdin and environment, stopped with its group at timeout.
-func runCase(command []string, repo string, c *Case, timeout time.Duration, base string) (*runResult, error) {
+func runCase(command []string, repo string, c *Case, timeout time.Duration, base string, fx *effects.Config) (*runResult, error) {
 	if len(command) == 0 {
 		return nil, errors.New("empty command")
 	}
@@ -215,6 +217,18 @@ func runCase(command []string, repo string, c *Case, timeout time.Duration, base
 			return nil, err
 		}
 	}
+	// The database lives where the case runs, so reset it there, before taking the snapshot that
+	// tells the case's own writes apart.
+	var sinks *effects.Sinks
+	if fx != nil {
+		if sinks, err = effects.Start(fx); err != nil {
+			return nil, err
+		}
+		defer sinks.Close()
+		if err := sinks.Reset(work, repo); err != nil {
+			return nil, err
+		}
+	}
 	before := map[string]stamp{}
 	for _, path := range walkFiles(work) {
 		if st, err := os.Stat(path); err == nil {
@@ -240,6 +254,13 @@ func runCase(command []string, repo string, c *Case, timeout time.Duration, base
 	for k := range c.Env {
 		drop[k] = true
 	}
+	var sinkEnv []string
+	if sinks != nil {
+		sinkEnv = sinks.Env()
+		for k := range sinks.Vars() {
+			drop[k] = true
+		}
+	}
 	kept := env[:0]
 	for _, kv := range env {
 		k, _, _ := strings.Cut(kv, "=")
@@ -247,7 +268,7 @@ func runCase(command []string, repo string, c *Case, timeout time.Duration, base
 			kept = append(kept, kv)
 		}
 	}
-	env = kept
+	env = append(kept, sinkEnv...)
 	for _, k := range sortedKeys(c.Env) {
 		env = append(env, k+"="+c.Env[k])
 	}
@@ -312,6 +333,9 @@ func runCase(command []string, repo string, c *Case, timeout time.Duration, base
 	}
 	if st, err := os.Stat(log); err == nil {
 		res.fallback = ptr(st.Size() > 0)
+	}
+	if sinks != nil {
+		res.effects = redactCWD(sinks.Take(work, repo), forms)
 	}
 	return res, nil
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/boracomet/go-anything/internal/effects"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -329,8 +330,8 @@ func pathList(paths []string) string {
 }
 
 // check runs one case against the build and lists how it differs.
-func check(n *Normalizers, command []string, repo string, sp *spec, timeout time.Duration, base string, entry *CaseEntry, recordedCase bool) ([]Problem, *bool, error) {
-	run, err := runCase(command, repo, sp.c, timeout, base)
+func check(n *Normalizers, command []string, repo string, sp *spec, timeout time.Duration, base string, entry *CaseEntry, recordedCase bool, fx *effects.Config) ([]Problem, *bool, error) {
+	run, err := runCase(command, repo, sp.c, timeout, base, fx)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -377,12 +378,17 @@ func check(n *Normalizers, command []string, repo string, sp *spec, timeout time
 			actual = run.stdout
 		case "stderr":
 			actual = run.stderr
+		case EffectsExt:
+			actual = run.effects
 		}
 		unordered := n.isUnordered(sp.name, field)
 		wild := wildIn(entry, field)
 		if detail := compareWith(n, expected, actual, sp.binary, unordered, wild); detail != "" {
 			problems = append(problems, problem(field, detail, locateWith(n, expected, actual, sp.binary, unordered, wild)))
 		}
+	}
+	if failure := effects.DumpFailure(run.effects); failure != "" {
+		problems = append(problems, problem(EffectsExt, failure+": the database state was not compared\n", mismatch.At{Kind: "db dump failed"}))
 	}
 	if !sp.hasRem && recordedCase && len(run.removed) > 0 {
 		problems = append(problems, problem("removed files",
@@ -633,7 +639,7 @@ func replayCases(opts ReplayOptions) (*ReplayOutcome, error) {
 		fallback *bool
 		err      error
 	}
-	results := parMap(specs, func(s *spec) result {
+	checkOne := func(s *spec) result {
 		if s.status.kind == expectSkip {
 			return result{}
 		}
@@ -644,9 +650,18 @@ func replayCases(opts ReplayOptions) (*ReplayOutcome, error) {
 			}
 		}
 		recordedCase := entry != nil || slices.Contains(config.Recorded, s.name)
-		p, fb, err := check(norm, command, repo, s, timeout, base, entry, recordedCase)
+		p, fb, err := check(norm, command, repo, s, timeout, base, entry, recordedCase, config.Effects)
 		return result{p, fb, err}
-	})
+	}
+	var results []result
+	if config.Effects.Serial() {
+		// The cases share a database: one at a time.
+		for _, s := range specs {
+			results = append(results, checkOne(s))
+		}
+	} else {
+		results = parMap(specs, checkOne)
+	}
 	out := &ReplayOutcome{Build: command, Failures: []Failure{}, Report: filepath.Join(dir, ReportFile), Notes: notes}
 	reported := false
 	var fellBack []string
