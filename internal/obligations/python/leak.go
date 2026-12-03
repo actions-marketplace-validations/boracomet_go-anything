@@ -75,7 +75,7 @@ func (c *ctx) trackedReference(n *sitter.Node) {
 	if n.Kind() != "identifier" && n.Kind() != "attribute" {
 		return
 	}
-	v, ok := c.variableAt(n)
+	v, ok := c.varOf(n)
 	if !ok || v.kind == varWeb {
 		return
 	}

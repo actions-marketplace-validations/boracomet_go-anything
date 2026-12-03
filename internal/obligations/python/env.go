@@ -39,8 +39,8 @@ var settingsInert = setOf(
 	"underscore_attrs_are_private", "keep_untouched", "smart_union", "copy_on_model_validation",
 )
 
-// nesting is how many levels of nested models are named under a settings field.
-const nesting = 6
+// settingsNesting is how many levels of nested models are named under a settings field.
+const settingsNesting = 6
 
 // scalars are the types whose value is read from a single variable, even with
 // `env_nested_delimiter`.
@@ -710,7 +710,7 @@ func (c *ctx) nestedNames(annotation *sitter.Node, base, delim string, cf conf, 
 	case sh.kind == shapeScalar:
 	case sh.kind == shapeOpaque:
 		c.unresolved(obligations.Env, at, fmt.Sprintf("settings field %s may be read as nested variables under %s; its type is not defined in this file", field, delim))
-	case depth >= nesting:
+	case depth >= settingsNesting:
 		c.unresolved(obligations.Env, at, fmt.Sprintf("settings field %s nests models too deep to follow", field))
 	default:
 		for _, st := range c.body(sh.model) {

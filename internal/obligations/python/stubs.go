@@ -5,14 +5,10 @@ package python
 
 type (
 	argparseTable struct{}
-	leakState     struct{}
 	argvState     struct{}
-	handState     struct{}
-	libsState     struct{}
 	clickState    struct{}
 	typerState    struct{}
 	routeAlias    struct{}
 	mountsState   struct{}
 	configState   struct{}
-	settingsClass struct{}
 )
