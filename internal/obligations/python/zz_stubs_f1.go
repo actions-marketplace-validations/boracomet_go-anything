@@ -3,7 +3,11 @@ package python
 // TEMPORARY stubs (fork F1): what the dispatcher calls that sibling forks own. The parent deletes
 // this file at merge; the signatures are what surface.go calls.
 
-import sitter "github.com/tree-sitter/go-tree-sitter"
+import (
+	"strings"
+
+	sitter "github.com/tree-sitter/go-tree-sitter"
+)
 
 // mounts.rs / routes.rs / config.rs (F4)
 func (c *ctx) readDjangoMounts()                                               {}
@@ -41,4 +45,10 @@ func (c *ctx) argvReference(n *sitter.Node)                               {}
 func (c *ctx) argvFinish()                                                {}
 
 // routes.rs (F4): the class is a hand-written HTTP handler.
-func (c *ctx) isRawHandler(class *sitter.Node) bool { return false }
+func (c *ctx) isRawHandler(class *sitter.Node) bool {
+	// F5's stand-in: a class whose base is `BaseHTTPRequestHandler` (the real one is F4's).
+	if bases := class.ChildByFieldName("superclasses"); bases != nil {
+		return strings.Contains(c.text(bases), "RequestHandler")
+	}
+	return false
+}
