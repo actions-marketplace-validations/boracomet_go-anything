@@ -83,10 +83,14 @@ func (Plugin) Discover(root string) (*lang.Workspace, error) {
 		return nil, err
 	}
 	pkg := lang.Package{Name: filepath.Base(root)}
+	// A gem is named after its gemspec (rust-anything's `discover`).
+	if specs, _ := filepath.Glob(filepath.Join(root, "*.gemspec")); len(specs) > 0 {
+		pkg.Name = strings.TrimSuffix(filepath.Base(specs[0]), ".gemspec")
+	}
 	if st, err := os.Stat(filepath.Join(root, "lib")); err == nil && st.IsDir() {
 		pkg.SrcRoot = "lib"
 	}
-	pkg.Deps = gems(root)
+	pkg.Deps, pkg.DevDeps = gems(root)
 	ws := &lang.Workspace{Packages: []lang.Package{pkg}}
 	for _, f := range files {
 		f = filepath.ToSlash(f)
@@ -99,23 +103,19 @@ func (Plugin) Discover(root string) (*lang.Workspace, error) {
 	return ws, nil
 }
 
-// gems are the `gem "name"` lines of the Gemfile.
-func gems(root string) []string {
-	data, err := os.ReadFile(filepath.Join(root, "Gemfile"))
-	if err != nil {
-		return nil
-	}
-	var out []string
-	for _, line := range strings.Split(string(data), "\n") {
-		l := strings.TrimSpace(line)
-		if rest, ok := strings.CutPrefix(l, "gem "); ok {
-			name := strings.Trim(strings.SplitN(strings.TrimSpace(rest), ",", 2)[0], `"' `)
-			if name != "" {
-				out = append(out, name)
-			}
+// gems are the runtime and development gems of the root's Gemfile and gemspecs (gemNames).
+func gems(root string) (deps, dev []string) {
+	files, _ := filepath.Glob(filepath.Join(root, "*.gemspec"))
+	files = append(files, filepath.Join(root, "Gemfile"))
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			continue
 		}
+		d, v := gemNames(string(data))
+		deps, dev = append(deps, d...), append(dev, v...)
 	}
-	return out
+	return deps, dev
 }
 
 // Scan reads one file.
@@ -153,14 +153,19 @@ func (Plugin) Resolve(from, spec string, ix *lang.Index) lang.Resolution {
 	return lang.Resolution{Kind: lang.ToExternal, Name: name}
 }
 
-// stdlib are standard-library features a `require` names.
-var stdlib = map[string]bool{"json": true, "set": true, "date": true, "time": true, "stringio": true, "strscan": true,
-	"shellwords": true, "securerandom": true, "digest": true, "base64": true, "uri": true, "pathname": true,
-	"fileutils": true, "tempfile": true, "erb": true, "csv": true, "bigdecimal": true, "forwardable": true,
-	"singleton": true, "ostruct": true, "open3": true, "yaml": true, "psych": true, "logger": true, "zlib": true}
+// stdlib are standard-library features a `require` names (rust-anything's `STDLIB`, by first
+// path segment).
+var stdlib = map[string]bool{"json": true, "set": true, "time": true, "date": true, "securerandom": true,
+	"digest": true, "base64": true, "erb": true, "fileutils": true, "pathname": true, "tempfile": true,
+	"stringio": true, "strscan": true, "uri": true, "net": true, "open3": true, "optparse": true,
+	"logger": true, "yaml": true, "psych": true, "csv": true, "bigdecimal": true, "forwardable": true,
+	"singleton": true, "observer": true, "English": true, "shellwords": true, "zlib": true, "socket": true,
+	"timeout": true, "benchmark": true, "pp": true, "prettyprint": true, "ostruct": true, "open-uri": true,
+	"tmpdir": true, "etc": true, "io": true, "monitor": true, "weakref": true, "objspace": true,
+	"ripper": true, "coverage": true, "openssl": true, "cgi": true, "rbconfig": true}
 
-// Lookup: there is no gem-to-Go-module table yet.
-func (Plugin) Lookup(dep string) (modules.Match, bool) { return modules.Match{}, false }
+// Lookup is the Go counterpart of a gem, from the modules table.
+func (Plugin) Lookup(dep string) (modules.Match, bool) { return modules.Find("ruby", dep) }
 
 // UnitBridge: every Ruby unit reaches Go through the C shared library.
 func (Plugin) UnitBridge(portable bool) core.BridgeKind { return core.BridgeCShared }

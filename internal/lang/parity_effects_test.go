@@ -78,7 +78,7 @@ func TestParityAnEnvironmentReadInAnInterpolationIsSeen(t *testing.T) {
 	t.Run("php", func(t *testing.T) {
 		src := "<?php\nfunction home($x) { return \"{$_SERVER['HOME']}/$x\"; }\n"
 		if r := why(t, "x.php", src); r == "" {
-			pending(t, "internal/lang/php", "the PHP reader has no environment reads (`$_SERVER`, `getenv`; rust-anything src/lang/effects.rs `environment`), so `%s` crosses", src)
+			t.Errorf("the environment read was not seen, so `%s` crosses", src)
 		}
 	})
 	t.Run("swift", func(t *testing.T) {
@@ -88,7 +88,7 @@ func TestParityAnEnvironmentReadInAnInterpolationIsSeen(t *testing.T) {
 			"public func f(_ x: Int) -> String { \"\\( /* a /* b */ ) */ ProcessInfo.processInfo.environment[\"HOME\"]! )/\\(x)\" }\n",
 		} {
 			if r := why(t, "x.swift", src); !strings.Contains(r, "environment") {
-				pending(t, "internal/lang/swift", "`blank` blanks a `\\(...)` interpolation with the string, so the environment read in it is not seen (rust-anything src/lang/effects.rs `blank`): %q", r)
+				t.Errorf("the environment read in an interpolation was not seen: %q", r)
 			}
 		}
 	})
@@ -140,9 +140,6 @@ func TestParityMutationSpellings(t *testing.T) {
 			if seen || strings.Contains(f.Blocker, "mutates") {
 				return
 			}
-			if c.path == "x.php" {
-				pending(t, "internal/lang/php", "only a by-reference parameter counts as changed, so `$o->x = 1` on an object parameter is neither seen nor a reason (rust-anything src/lang/effects.rs `mutation_spellings`)")
-			}
 			t.Errorf("%s: a change to `%s` is neither seen nor a reason: mutates %v, %q", c.src, c.param, f.Mutates, f.Blocker)
 		})
 	}
@@ -171,12 +168,12 @@ func TestParityEnvironmentAndStateAreFound(t *testing.T) {
 			t.Fatal("a function that reads the environment crosses")
 		}
 		if !strings.Contains(r, "environment") {
-			pending(t, "internal/lang/ruby", "an `ENV` read is kept as %q, where the reference says it reads the environment", r)
+			t.Errorf("an `ENV` read is kept as %q, where the reference says it reads the environment", r)
 		}
 	})
 	t.Run("php", func(t *testing.T) {
 		if r := why(t, "x.php", "<?php\nfunction f($x) { return getenv('HOME') . $x; }\n"); !strings.Contains(r, "environment") {
-			pending(t, "internal/lang/php", "the PHP reader has no environment reads, so a `getenv` export crosses: %q", r)
+			t.Errorf("a `getenv` export is not kept for reading the environment: %q", r)
 		}
 	})
 }
@@ -198,6 +195,10 @@ func TestParityScansListEnvironmentAndClockInEverySpelling(t *testing.T) {
 	} {
 		t.Run(c.path+" "+c.risk.Name(), func(t *testing.T) {
 			if facts := c.scan(c.path, c.src); len(facts.Risks[c.risk]) == 0 {
+				if c.owner != "internal/lang/swift" {
+					t.Errorf("the scan lists no %s risk here: %v", c.risk.Name(), facts.Risks)
+					return
+				}
 				pending(t, c.owner, "the scan lists no %s risk here (rust-anything src/lang/effects.rs `scans_list_environment_clock_and_hash_order_in_every_spelling`): %v", c.risk.Name(), facts.Risks)
 			}
 		})

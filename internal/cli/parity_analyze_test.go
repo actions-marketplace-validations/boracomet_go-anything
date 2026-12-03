@@ -102,13 +102,12 @@ func TestParityACUnitDependsOnWhatItsOwnHeaderIncludes(t *testing.T) {
 	r := parityRun(t, root, analyze.Options{Lang: core.LangC})
 	a, b := parityUnit(t, r, byID("src/a.c")), parityUnit(t, r, byID("src/b.c"))
 	if !reflect.DeepEqual(a.InternalDeps, []string{"src/b.c"}) || a.Wave <= b.Wave {
-		t.Skipf("PENDING (internal/lang/c): a unit does not follow the includes of its own header: a.c deps %v, wave %d (b.c wave %d)", a.InternalDeps, a.Wave, b.Wave)
+		t.Errorf("a unit does not follow the includes of its own header: a.c deps %v, wave %d (b.c wave %d)", a.InternalDeps, a.Wave, b.Wave)
 	}
 }
 
 func TestParityWholeAppFindsTheShapeAndEntryPointsInEveryLanguage(t *testing.T) {
 	// The reference's Go, Java and C# cases have no plugin here (Go is the target).
-	var pending []string
 	for _, c := range []struct{ dir, shape, path string }{
 		{"cli/ts", "cli", "tcli.js"},
 		{"cli/python", "cli", "tcli.py"},
@@ -134,9 +133,7 @@ func TestParityWholeAppFindsTheShapeAndEntryPointsInEveryLanguage(t *testing.T) 
 		for _, e := range w.EntryPoints {
 			found = found || strings.HasSuffix(e.Path, c.path) || (e.Name != nil && *e.Name == c.path)
 		}
-		if !found && c.dir == "../ruby" {
-			pending = append(pending, "a gem's package is named after its folder, not the gemspec's `name`")
-		} else if !found {
+		if !found {
 			t.Errorf("%s: no entry point %s in %+v", c.dir, c.path, w.EntryPoints)
 		}
 		if len(w.Decisions) == 0 || w.Decisions[0].Topic != "shape" {
@@ -144,16 +141,9 @@ func TestParityWholeAppFindsTheShapeAndEntryPointsInEveryLanguage(t *testing.T) 
 		}
 		for _, d := range w.Dependencies {
 			if d.Fit == "unknown" {
-				if c.dir == "http/ruby" && d.Name == "socket" {
-					pending = append(pending, "`require 'socket'` (the standard library) is an external dependency")
-					continue
-				}
 				t.Errorf("%s: %s has no known fit", c.dir, d.Name)
 			}
 		}
-	}
-	if len(pending) > 0 {
-		t.Skipf("PENDING (internal/lang/ruby): %s", strings.Join(pending, "; "))
 	}
 }
 
@@ -202,7 +192,7 @@ func TestParityPlatformSpecificCStaysInCAndCompiledAppsAreRefused(t *testing.T) 
 	}
 	hw := parityUnit(t, r, func(u *analyze.UnitReport) bool { return strings.Contains(u.ID, "hw") })
 	if hw.Status != analyze.Keep || !hasRisk(hw, risks.PlatformSpecific) {
-		t.Skipf("PENDING (internal/lang/c): bit fields, a fixed address and inline assembly are not platform-specific: status %s, platform risk %v", hw.Status, hasRisk(hw, risks.PlatformSpecific))
+		t.Errorf("bit fields, a fixed address and inline assembly are not platform-specific: status %s, platform risk %v", hw.Status, hasRisk(hw, risks.PlatformSpecific))
 	}
 }
 
@@ -232,7 +222,7 @@ func TestParityACLibraryFolderReadsLikeFfmpegsLibavutil(t *testing.T) {
 		pending = append(pending, "an `x86/` folder is not kept in C")
 	}
 	if len(pending) > 0 {
-		t.Skipf("PENDING (internal/lang/c): %s", strings.Join(pending, "; "))
+		t.Error(strings.Join(pending, "; "))
 	}
 }
 
@@ -248,7 +238,7 @@ func TestParityAGemGroupEndsAtItsOwnEnd(t *testing.T) {
 		t.Errorf("a Gemfile gem is a runtime dependency: %v", declared)
 	}
 	if declared["rspec"] || declared["debug"] {
-		t.Skipf("PENDING (internal/lang/ruby): a gem inside `group :test do` (or a nested block in it) is declared as a runtime dependency: %v", declared)
+		t.Errorf("a gem inside `group :test do` (or a nested block in it) is declared as a runtime dependency: %v", declared)
 	}
 }
 
@@ -324,7 +314,7 @@ func TestParityThePluginAndWholeAppReadAManifestTheSameWay(t *testing.T) {
 	}
 	declared := declaredOf(core.LangRuby, fixture("ruby-gems"))
 	if !reflect.DeepEqual(gemfile.Deps, []string{"rack"}) || !reflect.DeepEqual(gemfile.DevDeps, []string{"rspec", "byebug", "debug"}) {
-		t.Skipf("PENDING (internal/lang/ruby): the Gemfile's groups are not dev dependencies: deps %v, dev deps %v (whole app declares %v)", gemfile.Deps, gemfile.DevDeps, declared)
+		t.Errorf("the Gemfile's groups are not dev dependencies: deps %v, dev deps %v (whole app declares %v)", gemfile.Deps, gemfile.DevDeps, declared)
 	}
 	if !reflect.DeepEqual(declared, gemfile.Deps) {
 		t.Errorf("whole app declares %v, the plugin %v", declared, gemfile.Deps)
@@ -372,7 +362,7 @@ func TestParityThePlanOfARubyGemWithDynamicRegexAndEvalDoesNotTalkAboutJavaScrip
 		t.Error("eval is not dynamic code")
 	}
 	if !dynRegex || !strings.Contains(plan, "Regexes built at runtime") {
-		t.Skip("PENDING (internal/lang/ruby): `Regexp.new(pattern)` is not a regex built at runtime")
+		t.Errorf("`Regexp.new(pattern)` is not a regex built at runtime:\n%s", plan)
 	}
 }
 
@@ -468,6 +458,6 @@ func TestParityManifestsDeclareDependenciesInRuby(t *testing.T) {
 	}
 	sort.Strings(got)
 	if !reflect.DeepEqual(got, []string{"sinatra", "thor"}) {
-		t.Skipf("PENDING (internal/lang/ruby): declared %v, want [sinatra thor] (a gemspec's add_dependency, a Gemfile's runtime gems)", got)
+		t.Errorf("declared %v, want [sinatra thor] (a gemspec's add_dependency, a Gemfile's runtime gems)", got)
 	}
 }

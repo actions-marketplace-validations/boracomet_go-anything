@@ -18,6 +18,10 @@ func init() { Wrappers.Register(core.LangPHP, phpWrapper{}) }
 type phpWrapper struct{}
 
 func (phpWrapper) Files(m *core.Manifest, root string, _ bool) (map[string][]byte, error) {
+	if len(m.Batches) > 0 {
+		// rust-anything's ensure_batch_support: the PHP wrapper has no batch classes.
+		return nil, fmt.Errorf("`--batch` is not available for PHP units yet")
+	}
 	code, err := PHPWrapper(m, root)
 	if err != nil {
 		return nil, err

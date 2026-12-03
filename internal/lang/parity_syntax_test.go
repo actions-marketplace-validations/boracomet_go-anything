@@ -26,7 +26,6 @@ func TestParityALineStartingWithADereferenceIsCodeInC(t *testing.T) {
 func TestParityRubyScanCountsBeginEndBlocksAsComments(t *testing.T) {
 	rb := "=begin\nCalc helpers.\nAdds two numbers.\n=end\ndef add(a, b)\n  a + b\nend\n"
 	if n := (ruby.Plugin{}).Scan("x.rb", rb).LOC; n != 3 {
-		t.Skipf("PENDING (internal/lang/ruby): the scan counts with `syntax.CodeLines(source, []string{\"#\"})`, "+
-			"without the reference's `=begin` prefix (rust-anything src/lang/mod.rs:273), so a `=begin` block counts as code: got %d, want 3", n)
+		t.Errorf("a `=begin` block counts as code: got %d, want 3", n)
 	}
 }
