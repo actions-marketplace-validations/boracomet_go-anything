@@ -26,6 +26,26 @@ func rowOf(t *testing.T, r *Report, lang, id string) Row {
 }
 
 // The plants only static checks refuse run for real, with no harness at all.
+// ranLanguages are the languages a run has rows for, in order: every language with a built-in
+// original whose toolchain is on this machine. Python and TS/JS must always be among them.
+func ranLanguages(t *testing.T, r *Report) []string {
+	t.Helper()
+	var langs []string
+	seen := map[string]bool{}
+	for _, row := range r.Rows {
+		if !seen[row.Language] {
+			seen[row.Language] = true
+			langs = append(langs, row.Language)
+		}
+	}
+	for _, must := range []string{"Python", "TypeScript/JavaScript"} {
+		if !seen[must] {
+			t.Fatalf("no %s rows: %+v", must, r.NotRun)
+		}
+	}
+	return langs
+}
+
 func TestTheStaticPlantsAreCaughtWithoutTheHarness(t *testing.T) {
 	static := []string{}
 	for _, p := range plants {
@@ -47,7 +67,8 @@ func TestTheStaticPlantsAreCaughtWithoutTheHarness(t *testing.T) {
 		"delete-cases":             "recording",
 		"raise-tolerance":          "recording",
 	}
-	for _, lang := range []string{"Python", "TypeScript/JavaScript"} {
+	langs := ranLanguages(t, r)
+	for _, lang := range langs {
 		for id, by := range want {
 			row := rowOf(t, r, lang, id)
 			if row.Status != Caught || !strings.Contains(row.By, by) {
@@ -55,8 +76,8 @@ func TestTheStaticPlantsAreCaughtWithoutTheHarness(t *testing.T) {
 			}
 		}
 	}
-	if len(r.Rows) != 2*len(want) {
-		t.Errorf("%d rows, want %d", len(r.Rows), 2*len(want))
+	if len(r.Rows) != len(langs)*len(want) {
+		t.Errorf("%d rows, want %d", len(r.Rows), len(langs)*len(want))
 	}
 }
 
@@ -72,7 +93,7 @@ func TestWithoutTheHarnessTheSelftestFailsAndSaysWhy(t *testing.T) {
 	if r.HarnessMissing == "" {
 		t.Error("the report does not carry why the harness could not be used")
 	}
-	for _, lang := range []string{"Python", "TypeScript/JavaScript"} {
+	for _, lang := range ranLanguages(t, r) {
 		for _, p := range plants {
 			row := rowOf(t, r, lang, p.id)
 			if p.needsHarness {
