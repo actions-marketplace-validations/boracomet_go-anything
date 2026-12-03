@@ -212,9 +212,9 @@ var (
 
 // reason is why a function body cannot be checked by its recording, or "".
 func reason(params []string, body string) string {
-	for _, p := range unseen {
+	for _, p := range envReads {
 		if strings.Contains(body, p) {
-			return fmt.Sprintf("writes to standard error or `STDOUT` (`%s`), which the recording does not see", strings.TrimSpace(p))
+			return "reads the environment (`" + strings.TrimRight(p, "[.") + "`): the recording would hold this machine's value"
 		}
 	}
 	for _, p := range clock {
@@ -222,9 +222,11 @@ func reason(params []string, body string) string {
 			return fmt.Sprintf("reads the clock (`%s`): the recording would hold one moment", strings.TrimSuffix(p, "("))
 		}
 	}
-	for _, p := range envReads {
+	// Standard error and the `STDOUT` constant, which swapping `$stdout` does not reach: output
+	// the recording does not see (rust-anything's `prints` reason).
+	for _, p := range unseen {
 		if strings.Contains(body, p) {
-			return "reads the environment (`" + strings.TrimRight(p, "[.") + "`): the recording would hold this machine's value"
+			return fmt.Sprintf("prints (`%s`): the recording only compares return values, not output", strings.TrimRight(p, "( "))
 		}
 	}
 	return ""

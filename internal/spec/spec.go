@@ -11,6 +11,8 @@
 // `spec check`); it is internal/newapp here, and its `new` and `spec_check` tools are in [Tools].
 package spec
 
+import "github.com/boracomet/go-anything/internal/core"
+
 // Kind is the JSON type of one tool argument.
 type Kind string
 
@@ -29,7 +31,7 @@ type Param struct {
 	Kind Kind
 	// Description is what an agent reads about the argument.
 	Description string
-	// Enum lists the only values a string argument takes.
+	// Enum lists the only values a string argument (or each string of a Strings one) takes.
 	Enum []string
 	// Required arguments must be given; the command line may default them.
 	Required bool
@@ -540,7 +542,7 @@ func Tools() []Tool {
 				"Returns one row per planted bug and `passed`; a documented known gap is reported but only fails the run " +
 				"with `strict`. Takes minutes: it builds real ports.",
 			Params: []Param{
-				{Name: "lang", Kind: Strings, Flag: "lang",
+				{Name: "lang", Kind: Strings, Flag: "lang", Enum: languageNames(),
 					Description: "Languages to test (`python`, `ts`); every one with a built-in original when omitted."},
 				{Name: "keep", Kind: Boolean, Flag: "keep", Description: "Leave the scratch folder in place and return where it is."},
 				{Name: "strict", Kind: Boolean, Flag: "strict",
@@ -748,4 +750,15 @@ func withTolerance(description string) []Param {
 	p := toleranceParams()
 	p[0].Description = description
 	return p
+}
+
+// languageNames are the names of every source language, as `--lang` takes them: a name outside
+// them is an invalid argument, refused before the command runs (rust-anything's `selftest` tool
+// reads `lang` into its language enum first).
+func languageNames() []string {
+	names := make([]string, len(core.Langs))
+	for i, l := range core.Langs {
+		names[i] = string(l)
+	}
+	return names
 }

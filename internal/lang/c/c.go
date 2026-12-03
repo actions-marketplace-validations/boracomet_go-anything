@@ -776,9 +776,24 @@ func Prototypes(root, path string, src []byte) []Proto {
 		if p.Blocker == "" && printsOutput(n, tree) {
 			p.Blocker = "prints to standard output, which the C bridge does not record (C records its `out` and `buffer` arguments, not printed text)"
 		}
+		// A void function is seen through the `out` and `buffer` arguments it writes; without
+		// one, nothing it does is recorded (rust-anything's bridge.rs `unobserved_reason`).
+		if p.Blocker == "" && p.Ret == "void" && !writesBack(p.Params) {
+			p.Blocker = lang.ReturnsNothingReason
+		}
 		out = append(out, p)
 	}
 	return out
+}
+
+// writesBack reports a parameter the C bridge records back after the call.
+func writesBack(params []CParam) bool {
+	for _, q := range params {
+		if q.Kind == Buffer || q.Kind == Out {
+			return true
+		}
+	}
+	return false
 }
 
 // printsOutput reports a body that writes to standard output.

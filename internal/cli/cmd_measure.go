@@ -2,8 +2,10 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -68,8 +70,13 @@ reads what it prints as record --inputs reads a file.`,
 				opts.Seed = &seed
 			}
 			if cmd.Flags().Changed("time") {
-				if secs != secs || secs < 0 || secs > 1e9 {
+				if secs != secs || secs < 0 || math.IsInf(secs, 1) {
 					return fmt.Errorf("`--time` must be 0 or more seconds (0 runs one round), not %v", secs)
+				}
+				// A value a time.Duration cannot hold is an error, as the reference's
+				// Duration::try_from_secs_f64 refusal is.
+				if secs >= float64(math.MaxInt64)/float64(time.Second) {
+					return errors.New("`--time` is too large")
 				}
 				d := time.Duration(secs * float64(time.Second))
 				opts.Time = &d
@@ -162,6 +169,10 @@ diff, its last switch from go/audit.jsonl, and which recordings the original has
 since they were made. Commit the map (--write) to see upstream changes in it.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			// The reference's clap wording for two flags that exclude each other.
+			if write && asJSON {
+				return errors.New("the argument '--write' cannot be used with '--json'")
+			}
 			repo := measureArg(args)
 			m, err := portmap.Map(repo, modules)
 			if err != nil {
@@ -198,7 +209,6 @@ since they were made. Commit the map (--write) to see upstream changes in it.`,
 	f.BoolVar(&write, "write", false, "write the map to go/PORT_MAP.md in the repository instead of printing it")
 	f.BoolVar(&check, "check", false, "exit 1 when the original changed since any port was recorded, or a recording cannot be trusted")
 	f.BoolVar(&asJSON, "json", false, "print the machine-readable report as JSON")
-	cmd.MarkFlagsMutuallyExclusive("write", "json")
 	return cmd
 }
 

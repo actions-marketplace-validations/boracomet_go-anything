@@ -18,6 +18,10 @@ func TestJavaErrorLookup(t *testing.T) {
 			t.Skip("needs a JDK")
 		}
 	}
+	// macOS ships a `javac` that only asks for a JDK to be installed.
+	if err := exec.Command("javac", "-version").Run(); err != nil {
+		t.Skipf("javac does not run: %v", err)
+	}
 	root := t.TempDir()
 	write := func(rel, text string) {
 		p := filepath.Join(root, filepath.FromSlash(rel))

@@ -21,6 +21,10 @@ func TestJavaShadowComparesAndReturnsTheOriginal(t *testing.T) {
 			t.Skip("needs javac, java and go")
 		}
 	}
+	// macOS ships a `javac` that only asks for a JDK to be installed.
+	if err := exec.Command("javac", "-version").Run(); err != nil {
+		t.Skipf("javac does not run: %v", err)
+	}
 	src := filepath.Join("..", "..", "demo", "java-jdk")
 	repo := filepath.Join(t.TempDir(), "repo")
 	if err := filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {

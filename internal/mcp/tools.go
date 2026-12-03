@@ -116,11 +116,15 @@ func paramSchema(p spec.Param) object {
 	var s object
 	switch p.Kind {
 	case spec.Strings:
-		s = object{{"type", "array"}, {"items", object{{"type", "string"}}}}
+		items := object{{"type", "string"}}
+		if len(p.Enum) > 0 {
+			items = append(items, field{"enum", p.Enum})
+		}
+		s = object{{"type", "array"}, {"items", items}}
 	default:
 		s = object{{"type", string(p.Kind)}}
 	}
-	if len(p.Enum) > 0 {
+	if len(p.Enum) > 0 && p.Kind != spec.Strings {
 		s = append(s, field{"enum", p.Enum})
 	}
 	if p.Kind == spec.Integer {
@@ -371,6 +375,9 @@ func encode(p spec.Param, v any) ([]string, error) {
 			text, ok := item.(string)
 			if !ok {
 				return nil, fmt.Errorf("`%s` must be an array of strings", p.Name)
+			}
+			if len(p.Enum) > 0 && !contains(p.Enum, text) {
+				return nil, fmt.Errorf("`%s` must be an array of %s, not %s", p.Name, oneOf(p.Enum), abbreviate(show(v)))
 			}
 			if p.Pos > 0 {
 				words = append(words, text)

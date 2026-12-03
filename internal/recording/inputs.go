@@ -289,13 +289,22 @@ func callValue(method string, args []jsonv.Value) jsonv.Value {
 	)
 }
 
+// keptMessage says that name stays in the original, with the reason when there is one: never an
+// empty `()` (rust-anything's `unknown_function`).
+func keptMessage(name, reason string) string {
+	if reason == "" {
+		return fmt.Sprintf("`%s` stays in the original, so it is not recorded", name)
+	}
+	return fmt.Sprintf("`%s` stays in the original (%s), so it is not recorded", name, reason)
+}
+
 // unknownFunction says why an `--inputs` line names a function the unit cannot record: it stays
 // in the original, or it is not there, with what the unit does have (exports, classes), and
 // never an empty list (rust-anything's `unknown_function`).
 func unknownFunction(m *core.Manifest, name string) string {
 	for _, k := range m.Kept {
 		if k.Name == name {
-			return fmt.Sprintf("`%s` stays in the original (%s), so it is not recorded", name, k.Reason)
+			return keptMessage(name, k.Reason)
 		}
 	}
 	var exports, classes []string
@@ -325,7 +334,7 @@ func unknownFunction(m *core.Manifest, name string) string {
 func unknownClass(m *core.Manifest, class string) string {
 	for _, k := range m.Kept {
 		if k.Name == class {
-			return fmt.Sprintf("`%s` stays in the original (%s), so it is not recorded", class, k.Reason)
+			return keptMessage(class, k.Reason)
 		}
 	}
 	seen := map[string]bool{}
