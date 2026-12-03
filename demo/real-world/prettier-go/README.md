@@ -11,21 +11,21 @@ source or fixture is copied here; the corpus is real files of three repositories
 
 ## The results
 
-`check.sh --bench` on 2026-12-04 (Apple M2 Pro, 12 cores, 32 GB, macOS, Go 1.27.4, Node 26.8.1):
+`check.sh --bench` and `bench/cli.mjs` on 2026-12-04 (Apple M2 Pro, 12 cores, 32 GB, macOS, Go 1.27.4, Node 26.8.1):
 
 | What | Result |
 | --- | --- |
 | `app replay` of the recorded CLI cases | **413/413** byte-identical (stdout, stderr, exit code); fallback **16.5%** (68/413), from 100% before the port |
-| The benchmark: the 59 JS/TS files, `prettier <file>` against the Go binary, one process per file | **59/59 identical**; Prettier **5,568 ms**, Go **641 ms**, **8.7x** (best of 3; see below) |
-| The 56 of them Prettier formats (no fallback at all) | 56/56 identical; Prettier 5,993 ms, Go 405 ms, 14.8x (best of 3) |
-| All 113 real files (JS/TS, JSON, Markdown, YAML, CSS, SCSS) | **113/113 identical**; Prettier 13,030 ms, Go 1,597 ms, 8.2x (best of 3) |
+| The benchmark: the 59 JS/TS files, `prettier <file>` against the Go binary, one process per file | **59/59 identical**; Prettier **5,534 ms**, Go **628 ms**, **8.8x** (best of 5; see below) |
+| The 56 of them Prettier formats (no fallback at all) | 56/56 identical; Prettier 5,258 ms, Go 360 ms, 14.6x (best of 5) |
+| All 113 real files (JS/TS, JSON, Markdown, YAML, CSS, SCSS) | **113/113 identical**; Prettier 9,964 ms, Go 1,315 ms, 7.6x (best of 3) |
 | `format-go` unit (Prettier's `format()`) | `record` 107 calls (every real file the port formats), `diff` 107/107, `gate` passes |
 | `print-doc-go` unit (`printDocToString`) | 2,300/2,300, `gate` passes (the first unit, unchanged) |
 
 The machine was shared with other sessions running test suites while the benchmark ran (load
-average 15 to 22 on 12 cores), so both columns are slower and noisier than on an idle machine
-(another run the same hour gave 6,802 ms against 718 ms, 9.5x); the ratio is what each run
-measured. rust-anything measured 59/59, Prettier 3.63 s against Rust 0.20 s (18x) on its machine.
+average 8 to 9 on 12 cores for the figures above; earlier runs at 15 to 22 gave 8.7x and 9.5x on
+the 59 files), so both columns are slower and noisier than on an idle machine; the ratio is what
+each run measured. rust-anything measured 59/59, Prettier 3.63 s against Rust 0.20 s (18x) on its machine.
 Of the 59 files, 3 are Fuse.js tests that Prettier 3.10.1 itself rejects (Babel refuses their
 `import ... assert { type: "json" }`); the front door hands those to Prettier, so the Go column
 includes three full Prettier runs (about 80 ms each at this load); the second row leaves them out.
