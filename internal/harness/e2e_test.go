@@ -179,7 +179,7 @@ func TestACaseThatHangsOrExitsIsLeftOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = harness.Record(context.Background(), out.ModuleDir, harness.RecordOptions{Inputs: inputs})
-	if err == nil || !strings.Contains(err.Error(), "1 of 5 generated inputs are not in the recording") || !strings.Contains(err.Error(), "f (input [42])") || !strings.Contains(err.Error(), "--allow-dropped N") {
+	if err == nil || !strings.Contains(err.Error(), "1 of 5 generated inputs are not in the recording") || !strings.Contains(err.Error(), "f (input "+harness.InputHash(recording.Input{Fn: "f", Args: []jsonv.Value{jsonv.IntValue(42)}})+")") || strings.Contains(err.Error(), "[42]") || !strings.Contains(err.Error(), "--allow-dropped N") {
 		t.Fatalf("record that dropped an input: %v", err)
 	}
 	if kept, _ := os.ReadFile(filepath.Join(out.ModuleDir, core.CasesFile)); string(kept) != string(previous) {
@@ -190,7 +190,7 @@ func TestACaseThatHangsOrExitsIsLeftOut(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rec.Cases != 3 || len(rec.TimedOut) != 1 || len(rec.Dropped) != 1 || rec.TimedOut[0].Args.String() != "[7]" || rec.Dropped[0].Args.String() != "[42]" {
+	if rec.Cases != 3 || len(rec.TimedOut) != 1 || len(rec.Dropped) != 1 || rec.TimedOut[0].Args.String() != "[7]" || rec.Dropped[0].Input != harness.InputHash(recording.Input{Fn: "f", Args: []jsonv.Value{jsonv.IntValue(42)}}) {
 		t.Fatalf("%+v", rec)
 	}
 	cases, _ := core.ReadCases(out.ModuleDir)

@@ -6,10 +6,12 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -97,30 +99,70 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 		box = &process.Sandbox{ReadOnly: root, Scratch: scratch, Writable: []string{work}}
 	}
 	out := make([]outcome, len(inputs))
+	// replay are the inputs earlier drivers ran, in order: a driver started after one stopped
+	// runs them again first, its answers to them unused, so the code's state is what one process
+	// running every input in order gives it (rust-anything's `record_cases`).
+	var replay []recording.Input
 	for start := 0; start < len(inputs); {
-		cases := make([]map[string]any, 0, len(inputs)-start)
-		for _, in := range inputs[start:] {
+		given := append(append([]recording.Input(nil), replay...), inputs[start:]...)
+		skip := len(replay)
+		cases := make([]map[string]any, 0, len(given))
+		for _, in := range given {
 			cases = append(cases, driverCase(in, modules, classModules))
 		}
 		payload, err := json.Marshal(map[string]any{"sources": sources, "cases": cases})
 		if err != nil {
 			return nil, err
 		}
-		inputsFile := filepath.Join(work, fmt.Sprintf("inputs-%s-%d.json", s, os.Getpid()))
-		if err := os.WriteFile(inputsFile, payload, 0o644); err != nil {
+		inputsFile, err := writeInputs(work, string(s), payload)
+		if err != nil {
 			return nil, err
 		}
 		name, args := drv.Command(Run{Mode: string(s), Script: driver, Inputs: inputsFile, ModuleDir: moduleDir, Manifest: m,
 			RuntimeArgs: nodeArgs, Before: runExtras(ctx).before})
 		run := driverRun{name: name, args: args, dir: root, env: sideEnv(m, s), pinned: pinned, sandbox: box}
-		next, err := runDriver(ctx, run, len(cases), func(i int, o outcome) { out[start+i] = o })
+		next, err := runDriver(ctx, run, len(cases), func(i int, o outcome) {
+			if i >= skip {
+				out[start+i-skip] = o
+			}
+		})
 		os.Remove(inputsFile)
 		if err != nil {
 			return nil, err
 		}
-		start += next
+		if next <= skip {
+			// It stopped on an input it had answered before: the code does not do the same on
+			// the same inputs. Go on from here without running them again.
+			replay = nil
+			continue
+		}
+		for k := start; k < start+next-skip; k++ {
+			if out[k].Left == "" {
+				replay = append(replay, inputs[k])
+			}
+		}
+		start += next - skip
 	}
 	return out, nil
+}
+
+// writeInputs writes a driver's inputs to a file of its own in the work folder: two runs at once
+// (a `gate` and a `diff`, or the two sides of a replay) never share one.
+func writeInputs(work, side string, payload []byte) (string, error) {
+	f, err := os.CreateTemp(work, "inputs-"+side+"-*.json")
+	if err != nil {
+		return "", err
+	}
+	if _, err := f.Write(payload); err != nil {
+		f.Close()
+		os.Remove(f.Name())
+		return "", err
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(f.Name())
+		return "", err
+	}
+	return f.Name(), nil
 }
 
 // writeDriver writes the language's driver into the port module's work folder: its Driver and
@@ -214,6 +256,9 @@ func (d driverRun) command(ctx context.Context) (*exec.Cmd, error) {
 	}
 	out := exec.CommandContext(ctx, cmd.Path, cmd.Args[1:]...)
 	out.Dir, out.Env = cmd.Dir, cmd.Env
+	// A descendant of a stopped driver may still hold its standard error: Wait does not wait
+	// for it longer than this.
+	out.WaitDelay = time.Second
 	return out, nil
 }
 
@@ -238,7 +283,7 @@ func runDriver(ctx context.Context, run driverRun, total int, put func(int, outc
 	if err := cmd.Start(); err != nil {
 		r.Close()
 		w.Close()
-		return 0, fmt.Errorf("starting %s: %w", name, err)
+		return 0, process.StartError(cmd, err)
 	}
 	w.Close()
 	lines := make(chan []byte)
@@ -251,6 +296,15 @@ func runDriver(ctx context.Context, run driverRun, total int, put func(int, outc
 		close(lines)
 		r.Close()
 	}()
+	// A driver stopped early (cancelled, past its limit) may leave a descendant holding the
+	// pipe: closing the read end lets the reader go, and what it still reads is dropped.
+	defer func() {
+		r.Close()
+		go func() {
+			for range lines {
+			}
+		}()
+	}()
 	limit := caseTimeout()
 	// Starting the runtime and importing the code is not a case: it gets its own, longer limit.
 	timer := time.NewTimer(limit + startupGrace)
@@ -258,6 +312,12 @@ func runDriver(ctx context.Context, run driverRun, total int, put func(int, outc
 	current, settled := -1, 0
 	for {
 		select {
+		case <-ctx.Done():
+			cmd.Wait()
+			if err := context.Cause(ctx); err != nil && !errors.Is(err, context.Canceled) {
+				return 0, fmt.Errorf("%s %s was stopped: %w", name, driverName(args), err)
+			}
+			return 0, fmt.Errorf("%s %s was stopped: the call was cancelled", name, driverName(args))
 		case line, ok := <-lines:
 			if !ok {
 				err := cmd.Wait()
@@ -332,6 +392,76 @@ func writeAtomic(path string, data []byte) error {
 		return err
 	}
 	return os.Rename(tmp, path)
+}
+
+// checkFresh refuses to diff a port module whose built library is older than its sources: a
+// forgotten `build` would otherwise test the previous port (rust-anything's `stale_build`).
+func checkFresh(moduleDir string, m *core.Manifest) error {
+	lib := build.Library(moduleDir, m)
+	if SourcesNewerThan(moduleDir, lib) {
+		return fmt.Errorf("%s is older than the port's sources, so diff would test the previous port; run `%s build %s` first", lib, core.Name, moduleDir)
+	}
+	return nil
+}
+
+// SourcesNewerThan is whether any file the port module's library is built from (go.mod, go.sum,
+// and the .go, .c, .h and .s files of the module, outside build/ and the work folder), or from
+// a module it replaces with a local folder, was changed after built was. False when built is
+// not there.
+func SourcesNewerThan(moduleDir, built string) bool {
+	info, err := os.Stat(built)
+	if err != nil {
+		return false
+	}
+	at := info.ModTime()
+	for _, f := range moduleSources(moduleDir, map[string]bool{}) {
+		if s, err := os.Stat(f); err == nil && s.ModTime().After(at) {
+			return true
+		}
+	}
+	return false
+}
+
+var localReplace = regexp.MustCompile(`=>\s*(\.\.?/[^\s]+)`)
+
+func moduleSources(dir string, seen map[string]bool) []string {
+	real, err := filepath.EvalSymlinks(dir)
+	if err != nil || seen[real] {
+		return nil
+	}
+	seen[real] = true
+	var out []string
+	filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if path != dir && (strings.HasPrefix(name, ".") || name == build.Dir || name == "node_modules" || name == "testdata") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		switch {
+		case name == "go.mod" || name == "go.sum":
+		case strings.HasSuffix(name, "_test.go"):
+			return nil
+		case strings.HasSuffix(name, ".go") || strings.HasSuffix(name, ".c") || strings.HasSuffix(name, ".h") || strings.HasSuffix(name, ".s"):
+		default:
+			return nil
+		}
+		out = append(out, path)
+		return nil
+	})
+	if mod, err := os.ReadFile(filepath.Join(dir, "go.mod")); err == nil {
+		for _, m := range localReplace.FindAllStringSubmatch(string(mod), -1) {
+			dep := filepath.Join(dir, m[1])
+			if _, err := os.Stat(filepath.Join(dep, "go.mod")); err == nil {
+				out = append(out, moduleSources(dep, seen)...)
+			}
+		}
+	}
+	return out
 }
 
 // checkBuilt refuses to diff a port module whose library was never built.

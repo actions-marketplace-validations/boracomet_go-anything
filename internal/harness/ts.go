@@ -6,14 +6,17 @@ import (
 	"encoding/json"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf16"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/doctor"
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/mismatch"
 	"github.com/boracomet/go-anything/internal/pin"
@@ -33,7 +36,7 @@ func (tsDriver) Script() (string, []byte) {
 }
 
 func (tsDriver) Command(r Run) (string, []string) {
-	args := append(append([]string(nil), r.RuntimeArgs...), r.Script, r.Inputs, r.Mode)
+	args := append(append(append([]string(nil), stripTypesArgs()...), r.RuntimeArgs...), r.Script, r.Inputs, r.Mode)
 	switch r.Mode {
 	case "port":
 		args = append(args, filepath.Join(r.ModuleDir, "index.cjs"))
@@ -41,6 +44,24 @@ func (tsDriver) Command(r Run) (string, []string) {
 		args = append(args, filepath.Join(r.ModuleDir, "index.cjs"), r.MinMs)
 	}
 	return "node", args
+}
+
+// stripTypesArgs are what node needs to import a .ts original: nothing from 22.18 and 23.6, which
+// strip types by default, `--experimental-strip-types` on 22.6 to 22.17 and 23.0 to 23.5.
+var stripTypesArgs = sync.OnceValue(func() []string {
+	out, err := exec.Command("node", "--version").Output()
+	if err != nil {
+		return nil
+	}
+	if v, ok := doctor.ParseVersion(string(out)); ok && needsStripTypesFlag(v) {
+		return []string{"--experimental-strip-types", "--no-warnings=ExperimentalWarning"}
+	}
+	return nil
+})
+
+// needsStripTypesFlag is whether node at version v strips types only with the flag.
+func needsStripTypesFlag(v doctor.Version) bool {
+	return (v.Major == 22 && v.Minor >= 6 && v.Minor < 18) || (v.Major == 23 && v.Minor < 6)
 }
 
 func (tsDriver) Env() []string { return []string{"NODE_NO_WARNINGS=1"} }

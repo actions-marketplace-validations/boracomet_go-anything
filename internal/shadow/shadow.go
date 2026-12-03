@@ -77,7 +77,7 @@ func Shadow(moduleDir, out string) (*Outcome, error) {
 		o.Exports = append(o.Exports, e.Name)
 	}
 	for _, c := range m.Classes {
-		o.Exports = append(o.Exports, "class "+c.Name+" (stays in the original)")
+		o.Exports = append(o.Exports, "class "+c.Name)
 	}
 	return o, nil
 }

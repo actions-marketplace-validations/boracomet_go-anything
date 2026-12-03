@@ -64,7 +64,7 @@ type Generated struct {
 // traps, then the `--inputs` lines (rust-anything's `generate_cases_salted` with salt 0).
 func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generated, error) {
 	if count == 0 && inputsFile == "" {
-		return nil, fmt.Errorf("`--cases 0` records nothing: pass --cases 1 or more, or give cases with --inputs")
+		return nil, fmt.Errorf("`--cases 0` records nothing: pass --cases 1 or more, or give cases with --inputs or --from-tests")
 	}
 	if err := needSource(m); err != nil {
 		return nil, err
@@ -200,11 +200,14 @@ func ParseInputs(m *core.Manifest, text []byte, at func(int) string) ([]Input, e
 		}
 		in := Input{Fn: name, Args: args.Items()}
 		if kw, ok := v.Get("kwargs"); ok && kw.Kind() != jsonv.Null {
+			// Any kwargs but null or {} is refused on a language without keyword arguments first,
+			// whatever its shape, then a shape other than an object (rust-anything's
+			// harness.rs:438-460).
+			if (kw.Kind() != jsonv.Object || len(kw.Members()) > 0) && !keywordArguments(m.Language) {
+				return nil, fmt.Errorf(`%s: "kwargs" is only for %s, and this unit is %s: pass these arguments in "args"`, at(i+1), keywordLanguages(), m.Language.DisplayName())
+			}
 			if kw.Kind() != jsonv.Object {
 				return nil, fmt.Errorf(`%s: "kwargs" must be an object of argument names to values`, at(i+1))
-			}
-			if len(kw.Members()) > 0 && !keywordArguments(m.Language) {
-				return nil, fmt.Errorf(`%s: "kwargs" is only for %s, and this unit is %s: pass these arguments in "args"`, at(i+1), keywordLanguages(), m.Language.DisplayName())
 			}
 			if keywordArguments(m.Language) {
 				in.Kwargs = &kw

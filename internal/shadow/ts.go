@@ -59,12 +59,57 @@ func tsShadow(dir, root string, m *core.Manifest, shadowDir string) (string, err
 		fmt.Fprintf(&b, "\nexport const %s: typeof legacy%d.%s = ((...args: unknown[]) => call('%s', legacy%d.%s, args)) as any\n", e.Name, i, e.Name, e.Name, i, e.Name)
 	}
 	for _, c := range m.Classes {
-		i := indexOf(files, c.File)
-		fmt.Fprintf(&b, "\n/** Stays in TS/JS (classes are not ported yet). */\nexport const %s = legacy%d.%s\n", c.Name, i, c.Name)
+		tsClass(&b, c, indexOf(files, c.File))
 	}
 	for _, k := range m.Kept {
 		i := indexOf(files, k.File)
 		fmt.Fprintf(&b, "\n/** Stays in TS/JS (%s). */\nexport const %s = legacy%d.%s\n", oneLine(k.Reason), k.Name, i, k.Name)
 	}
 	return b.String(), nil
+}
+
+// tsClass is a ported class in the shadow: each object holds an instance of the original and one
+// of the port, callers get the original's results, and a constructor the port refuses or a method
+// that answers differently is reported (rust-anything's shadow.rs, `ts_shadow`).
+func tsClass(b *strings.Builder, c core.Class, module int) {
+	name := c.Name
+	fmt.Fprintf(b, `
+/** `+"`%[1]s`"+`: a TS instance and a Go instance side by side; callers get the TS results. */
+export class %[1]s {
+  #legacy: any = null
+  #native: any = null
+  constructor(...args: any[]) {
+    if (mode === 'new' && native) {
+      this.#native = new native.%[1]s(...args)
+      return
+    }
+    this.#legacy = new (legacy%[2]d as any).%[1]s(...args)
+    if (mode === 'old' || !native) return
+    try {
+      this.#native = new native.%[1]s(...args)
+    }
+    catch (error) {
+      shadowStats.mismatches++
+      report({ fn: '%[1]s constructor', args, expected: { ok: true }, actual: { error: String((error as Error)?.message ?? error) } })
+    }
+  }
+`, name, module)
+	for _, m := range c.Methods {
+		fmt.Fprintf(b, "  %s(...args: any[]): any {\n    return this.#call('%s', args)\n  }\n", m.Name, m.Name)
+	}
+	fmt.Fprintf(b, `  #call(method: string, args: unknown[]): any {
+    if (!this.#legacy) return this.#native[method](...args)
+    if (!this.#native) return this.#legacy[method](...args)
+    let expected: unknown
+    try {
+      expected = this.#legacy[method](...args)
+    } catch (error) {
+      check(`+"`%[1]s.${method}`"+`, args, thrown(error), () => this.#native[method](...args))
+      throw error
+    }
+    check(`+"`%[1]s.${method}`"+`, args, { ok: encoded(expected) }, () => this.#native[method](...args))
+    return expected
+  }
+}
+`, name)
 }

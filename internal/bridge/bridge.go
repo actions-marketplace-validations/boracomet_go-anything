@@ -209,8 +209,23 @@ func validName(name string) error {
 			return fmt.Errorf("module name %q: use lower-case letters, digits, - and _, starting with a letter", name)
 		}
 	}
+	// The module's folder and its Python package carry the name: Windows has no folder named
+	// after a device, and Python imports no package named after a keyword (rust-anything's
+	// `validate_crate_name` refuses both, for its folder and its library name).
+	lib := strings.ReplaceAll(name, "-", "_")
+	if slices.Contains(windowsDevices, name) || len(name) == 4 && (strings.HasPrefix(name, "com") || strings.HasPrefix(name, "lpt")) && name[3] >= '1' && name[3] <= '9' {
+		return fmt.Errorf("module name %q: Windows has no folder of that name, it names a device", name)
+	}
+	if slices.Contains(pythonKeywords, lib) {
+		return fmt.Errorf("module name %q: its Python package `%s` would be a keyword Python cannot import", name, lib)
+	}
 	return nil
 }
+
+var windowsDevices = []string{"con", "prn", "aux", "nul"}
+
+var pythonKeywords = []string{"and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except",
+	"finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield"}
 
 // keepEntry is the name and the reason of a `--keep name` or `--keep "name: reason"` entry,
 // trimmed. A `::` in a qualified name (`Str::length`) stays part of the name.
@@ -350,6 +365,9 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 			keep[n] = reason
 		}
 	}
+	if err := checkDefined(opts.Unit, opts.Keep, ux); err != nil {
+		return nil, err
+	}
 	if err := checkAsJSON(opts.AsJSON, declaredTypeParams(root, ux), opts.Unit); err != nil {
 		return nil, err
 	}
@@ -369,12 +387,7 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 		Kept: []core.Kept{}, Batches: []core.Batch{},
 	}
 	var notes []string
-	seen := map[string]bool{}
 	for _, e := range ux.Exports {
-		if seen[e.Name] {
-			return nil, fmt.Errorf("`%s` is exported twice: bridge one unit whose names are unique", e.Name)
-		}
-		seen[e.Name] = true
 		substituteJSON(&e, opts.AsJSON)
 		if reason := keepReason(keep, e); reason != "" {
 			m.Kept = append(m.Kept, core.Kept{Name: e.Name, File: e.File, Line: e.Line, Reason: reason})
@@ -389,10 +402,6 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 		m.Exports = append(m.Exports, e)
 	}
 	for _, c := range ux.Classes {
-		if seen[c.Name] {
-			return nil, fmt.Errorf("`%s` is exported twice: bridge one unit whose names are unique", c.Name)
-		}
-		seen[c.Name] = true
 		if reason := classReason(keep, c); reason != "" {
 			m.Kept = append(m.Kept, core.Kept{Name: c.Name, File: c.File, Line: c.Line, Reason: "class: " + reason})
 			continue
@@ -413,17 +422,17 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 		c.Methods = methods
 		m.Classes = append(m.Classes, c)
 	}
-	for _, k := range opts.Keep {
-		if n, _ := keepEntry(k); !seen[n] {
-			known := make([]string, 0, len(seen))
-			for name := range seen {
-				known = append(known, name)
+	// What the plugin keeps, `--keep` may name too: the reason given there wins, as it does for
+	// an export that could cross.
+	for _, k := range ux.Kept {
+		if r, ok := keep[k.Name]; ok {
+			if r == "" {
+				r = keptOnRequest
 			}
-			sort.Strings(known)
-			return nil, fmt.Errorf("--keep `%s` is not an export of `%s` (exports: %s)", n, opts.Unit, strings.Join(known, ", "))
+			k.Reason = r
 		}
+		m.Kept = append(m.Kept, k)
 	}
-	m.Kept = append(m.Kept, ux.Kept...)
 	if len(m.Exports) == 0 && len(m.Classes) == 0 {
 		return nil, fmt.Errorf("unit %s has no function or class that can cross the bridge (%d kept in the original)", opts.Unit, len(m.Kept))
 	}
@@ -447,6 +456,7 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 		return nil, err
 	}
 	files["go.mod"] = codegen.GoMod(m)
+	files["README.md"] = []byte(readme(m))
 	files[".gitignore"] = []byte("build/\nnode_modules/\n.go-anything/\n__pycache__/\n")
 	if !portExists {
 		data, err := codegen.PortGo(m)
@@ -481,6 +491,87 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 	written = append(written, core.ManifestFile)
 	sort.Strings(written)
 	return &Outcome{ModuleDir: out, Manifest: m, Files: written, Notes: notes}, nil
+}
+
+// checkDefined refuses a `--keep` name the unit does not define, and a name the unit defines
+// twice, whether it crosses or stays (rust-anything's `check_keep` and its `defined twice`
+// check): the bridge names every export by itself, so one would silently replace the other.
+func checkDefined(unit string, keepList []string, ux *core.UnitExports) error {
+	type def struct{ name, at string }
+	var defined []def
+	at := func(file string, line int) string { return fmt.Sprintf("%s:%d", file, line) }
+	for _, e := range ux.Exports {
+		defined = append(defined, def{e.Name, at(e.File, e.Line)})
+	}
+	for _, c := range ux.Classes {
+		defined = append(defined, def{c.Name, at(c.File, c.Line)})
+	}
+	for _, k := range ux.Kept {
+		defined = append(defined, def{k.Name, at(k.File, k.Line)})
+	}
+	sort.SliceStable(defined, func(i, j int) bool {
+		if defined[i].name != defined[j].name {
+			return defined[i].name < defined[j].name
+		}
+		return defined[i].at < defined[j].at
+	})
+	names := make([]string, 0, len(defined))
+	for _, d := range defined {
+		names = append(names, d.name)
+	}
+	for _, k := range keepList {
+		if n, _ := keepEntry(k); !slices.Contains(names, n) {
+			return fmt.Errorf("--keep `%s` is not an export of `%s` (exports: %s)", n, unit, strings.Join(slices.Compact(slices.Clone(names)), ", "))
+		}
+	}
+	for i := 1; i < len(defined); i++ {
+		if defined[i].name == defined[i-1].name {
+			return fmt.Errorf("`%s` is defined twice in `%s` (%s and %s), and the bridge names every export by itself, so one would silently replace the other. "+
+				"Bridge the module you want on its own (`%s bridge <root> <that file>`), or rename one of them",
+				defined[i].name, unit, defined[i-1].at, defined[i].at, core.Name)
+		}
+	}
+	return nil
+}
+
+// readme is the port module's README.md (rust-anything's `readme`): what crosses, what stays in
+// the original and why, and the loop. A heading with nothing under it is left out.
+func readme(m *core.Manifest) string {
+	section := func(heading string, items []string) string {
+		if len(items) == 0 {
+			return ""
+		}
+		return "## " + heading + "\n\n" + strings.Join(items, "") + "\n"
+	}
+	var fns, classes, kept []string
+	for _, e := range m.Exports {
+		fns = append(fns, fmt.Sprintf("- `%s` (`%s:%d`)\n", e.Name, e.File, e.Line))
+	}
+	for _, c := range m.Classes {
+		classes = append(classes, fmt.Sprintf("- `%s` (`%s:%d`)\n", c.Name, c.File, c.Line))
+	}
+	for _, k := range m.Kept {
+		kept = append(kept, fmt.Sprintf("- `%s` (`%s:%d`): %s\n", k.Name, k.File, k.Line, k.Reason))
+	}
+	original := m.Language.ShortName()
+	shadow := core.Name + " shadow .   # run both in the app, log mismatches\n"
+	var instead string
+	switch m.Language {
+	case core.LangPHP:
+		shadow, instead = "", fmt.Sprintf("\nPHP has no shadow module: once `diff` passes, require `%s` in place of the original files.\n", filepath.ToSlash(codegen.PHPWrapperPath(m)))
+	case core.LangSwift:
+		shadow, instead = "", fmt.Sprintf("\nSwift has no shadow module: once `diff` passes, compile `%s` into the target in place of the original file.\n", codegen.SwiftWrapperPath(m))
+	case core.LangRust:
+		shadow, instead = "", "\nRust has no shadow module: once `diff` passes, depend on the wrapper crate in `rust/` in place of the original.\n"
+	}
+	return fmt.Sprintf("# %s\n\nGo port of `%s`, bridged as a C shared library. Generated by %s.\n\n%s%s%s"+
+		"## Loop\n\n```sh\n"+
+		"%[3]s record .   # record what the %[7]s code does\n"+
+		"%[3]s build .    # build the C shared library\n"+
+		"%[3]s diff .     # run the recorded cases against Go\n"+
+		"%[8]s"+
+		"%[3]s gate .     # gofmt, vet, tests, unsafe, API, diff\n```\n%[9]s",
+		m.ModuleName, m.Unit, core.Name, section("Functions", fns), section("Classes", classes), section("Kept in "+original, kept), original, shadow, instead)
 }
 
 func hasBatch(batches []core.Batch, b core.Batch) bool {

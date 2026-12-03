@@ -43,19 +43,32 @@ func LibName(m *core.Manifest) string { return strings.ReplaceAll(m.ModuleName, 
 // become one Go name (`fooBar` and `foo_bar`).
 func Plan(m *core.Manifest) ([]Func, error) {
 	var funcs []Func
-	byGo := map[string]string{}
+	byGo := map[string]core.Export{}
 	for _, e := range m.Exports {
 		f, err := planFunc(e, GoExported(e.Name), nil)
 		if err != nil {
 			return nil, err
 		}
 		if other, dup := byGo[f.GoName]; dup {
-			return nil, fmt.Errorf("`%s` and `%s` both become the Go function %s: keep one of them in the original (bridge --keep)", other, e.Name, f.GoName)
+			return nil, nameClash(m.Language, other, e, f.GoName)
 		}
-		byGo[f.GoName] = e.Name
+		byGo[f.GoName] = e
 		funcs = append(funcs, f)
 	}
 	return funcs, nil
+}
+
+// nameClash refuses two exports that become one Go function, naming both where they are and the
+// `--keep` that leaves the second in the original, quoted so a shell does not expand a `$` in
+// it (rust-anything's message for two exports that become one Rust name, bridge.rs).
+func nameClash(lang core.Lang, a, b core.Export, goName string) error {
+	original := "the original"
+	if lang != "" {
+		original = lang.ShortName()
+	}
+	return fmt.Errorf("`%s` (%s:%d) and `%s` (%s:%d) both become `%s` in Go, so the module would define it twice. "+
+		"Keep one of them in %s with `--keep '%s'`, or bridge the file you want on its own (`%s bridge <root> <that file>`)",
+		a.Name, a.File, a.Line, b.Name, b.File, b.Line, goName, original, b.Name, core.Name)
 }
 
 // planFunc maps one function, method or constructor to Go. reserved names are taken already

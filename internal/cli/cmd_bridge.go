@@ -291,7 +291,7 @@ every later run (pinned.json), and writes pinned/pinned.go for the port to read 
 			if len(out.Dropped) > 0 {
 				fmt.Fprintf(w, "Left out %d of %d generated inputs the original could not be recorded on (allowed with --allow-dropped; gate refuses a recording that dropped any):\n", len(out.Dropped), out.Generated)
 				for _, l := range out.Dropped {
-					fmt.Fprintf(w, "  %s(%s): %s\n", l.Fn, l.Args, firstLine(l.Why))
+					fmt.Fprintf(w, "  %s: %s (input %s)\n", l.Fn, firstLine(l.Why), l.Input)
 				}
 			}
 			if out.Pinned != nil {
@@ -413,6 +413,9 @@ func problemSuffix(d *harness.Outcome) string {
 
 func printDiff(w io.Writer, d *harness.Outcome, redact bool) {
 	fmt.Fprintln(w, comparisonLine(d.Options, d.KnownEntries))
+	if d.UncheckedMessages > 0 {
+		fmt.Fprintf(w, "error messages not compared: %s checked by class only (`record --messages` compares the text too)\n", plural(d.UncheckedMessages, "recorded error"))
+	}
 	for _, n := range d.Notes {
 		fmt.Fprintf(w, "Note: %s\n", n)
 	}
@@ -536,6 +539,9 @@ func printDiffJSON(w io.Writer, d *harness.Outcome, redact bool) error {
 		tolerance, _ = jsonv.FloatValue(d.Options.FloatTolerance)
 	}
 	out := jsonv.ObjectValue(
+		jsonv.Member{Key: "schema", Value: jsonv.StringValue(d.Stamp.Schema)},
+		jsonv.Member{Key: "at", Value: jsonv.StringValue(d.Stamp.At)},
+		jsonv.Member{Key: "port", Value: jsonv.StringValue(d.Stamp.Port)},
 		jsonv.Member{Key: "total", Value: jsonv.IntValue(int64(d.Total))},
 		jsonv.Member{Key: "passed", Value: jsonv.IntValue(int64(d.Passed))},
 		jsonv.Member{Key: "failed", Value: jsonv.IntValue(int64(d.Failed))},
@@ -545,11 +551,13 @@ func printDiffJSON(w io.Writer, d *harness.Outcome, redact bool) error {
 		jsonv.Member{Key: "stale_known", Value: jsonv.ArrayValue(stale...)},
 		jsonv.Member{Key: "groups", Value: jsonv.ArrayValue(groups...)},
 		jsonv.Member{Key: "legacy_cases", Value: jsonv.IntValue(int64(d.Legacy))},
+		jsonv.Member{Key: "untyped_errors", Value: jsonv.IntValue(int64(d.UntypedErrors))},
 		jsonv.Member{Key: "notes", Value: jsonv.ArrayValue(notes...)},
 		jsonv.Member{Key: "comparison", Value: jsonv.ObjectValue(
 			jsonv.Member{Key: "float_tolerance", Value: tolerance},
 			jsonv.Member{Key: "ignore_key_order", Value: jsonv.BoolValue(d.Options.IgnoreKeyOrder)},
 			jsonv.Member{Key: "messages", Value: jsonv.BoolValue(d.Options.Messages)},
+			jsonv.Member{Key: "unchecked_messages", Value: jsonv.IntValue(int64(d.UncheckedMessages))},
 		)},
 		jsonv.Member{Key: "recording", Value: jsonv.ObjectValue(jsonv.Member{Key: "problems", Value: jsonv.ArrayValue(problems...)})},
 	)

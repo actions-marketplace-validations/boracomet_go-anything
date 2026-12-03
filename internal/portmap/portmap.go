@@ -328,12 +328,29 @@ func port(root, dir string, m *core.Manifest, entries []audit.Entry) Port {
 	case !p.Recorded:
 		// Nothing recorded yet is its own state in the table, not a recording that cannot be trusted.
 	default:
-		if rf, err := recording.ReadRecordedFrom(dir); err == nil && rf.Dropped > 0 {
+		if rf, err := recording.ReadRecordedFrom(dir); err == nil && rf.Dropped > droppedAccepted(dir) {
 			p.RecordingProblems = append(p.RecordingProblems, fmt.Sprintf("%d recorded inputs were dropped: the original ended the run on them", rf.Dropped))
 		}
 	}
 	p.LastChange = audit.LastSwitch(entries, p.Module, m.ModuleName)
 	return p
+}
+
+// droppedAccepted is how many dropped inputs the last passing gate accepted (`gate
+// --accept-dropped`, kept in `.go-anything/tests.json`): a recording that gate passed on with them
+// is not a problem of the map (rust-anything's `port_map::port`, `accept_dropped`).
+func droppedAccepted(dir string) int {
+	data, err := os.ReadFile(filepath.Join(dir, StateDir, "tests.json"))
+	if err != nil {
+		return 0
+	}
+	var b struct {
+		DroppedAccepted int `json:"dropped_accepted"`
+	}
+	if json.Unmarshal(data, &b) != nil {
+		return 0
+	}
+	return b.DroppedAccepted
 }
 
 // lastResults reads the last diff and the last gate of a port module.

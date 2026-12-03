@@ -23,6 +23,7 @@ import (
 	"github.com/boracomet/go-anything/internal/mismatch"
 	"github.com/boracomet/go-anything/internal/pin"
 	"github.com/boracomet/go-anything/internal/recording"
+	"github.com/boracomet/go-anything/internal/state"
 )
 
 func init() { core.SetHarness(Harness{}) }
@@ -95,8 +96,28 @@ func allowDropped(asked int) int {
 	return asked
 }
 
+// Dropped is an input the original could not be recorded on: named by its function and a hash
+// of the input, never by its arguments, so a listing cannot carry a secret (rust-anything's
+// `DroppedCase`).
+type Dropped struct {
+	Fn    string `json:"fn"`
+	Input string `json:"input"` // InputHash of the input
+	Why   string `json:"why"`
+}
+
+// InputHash is 16 hex digits of FNV-1a 64 over the input's JSON ({"fn", "args"} or a class
+// scenario), to find it again among the inputs.
+func InputHash(in recording.Input) string {
+	h := uint64(0xcbf29ce484222325)
+	for _, b := range []byte(in.Value().String()) {
+		h ^= uint64(b)
+		h *= 0x100000001b3
+	}
+	return fmt.Sprintf("%016x", h)
+}
+
 // droppedMessage says which inputs the original could not be recorded on, and what to do.
-func droppedMessage(generated int, dropped []recording.Left) string {
+func droppedMessage(generated int, dropped []Dropped) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "%d of %d generated inputs are not in the recording, so no port is ever checked against them:", len(dropped), generated)
 	for i, d := range dropped {
@@ -105,7 +126,7 @@ func droppedMessage(generated int, dropped []recording.Left) string {
 			break
 		}
 		why, _, _ := strings.Cut(d.Why, "\n")
-		fmt.Fprintf(&b, "\n  - %s (input %s): %s", d.Fn, d.Args, why)
+		fmt.Fprintf(&b, "\n  - %s (input %s): %s", d.Fn, d.Input, why)
 	}
 	b.WriteString("\nChange the original or the inputs so each one records. To accept the loss, run `record --allow-dropped N` (N = the number of inputs above). The previous cases.jsonl was kept.")
 	return b.String()
@@ -122,17 +143,21 @@ type RecordOutcome struct {
 	PerFunction    map[string]int
 	RegexFunctions []string
 	TimedOut       []recording.Left
-	Dropped        []recording.Left
+	Dropped        []Dropped
 	// Pinned is the clock and seed the recording ran with, when it is pinned.
 	Pinned *pin.Pin
 	// Helper is the port's pinned helper when this run wrote it (pin.HelperPath).
 	Helper string
 }
 
-// MostlyThrew warns when most cases threw: the generated inputs miss the function's domain.
-func (o *RecordOutcome) MostlyThrew() string {
-	if o.Cases >= 10 && o.Errors*10 >= o.Cases*9 {
-		return fmt.Sprintf("%d of %d recorded cases threw: the generated inputs may miss what the function accepts; give real ones with --inputs", o.Errors, o.Cases)
+// MostlyThrew warns when most cases threw: the generated inputs probably do not fit the
+// function's parameters, so the recording mostly checks error paths (rust-anything's
+// `mostly_threw`: at least 5 cases, more than half of them errors).
+func (o *RecordOutcome) MostlyThrew() string { return mostlyThrew(o.Cases, o.Errors) }
+
+func mostlyThrew(cases, errors int) string {
+	if cases >= 5 && errors*2 > cases {
+		return fmt.Sprintf("%d of %d recorded cases threw: the generated inputs probably do not fit the function's parameters, so the recording mostly checks error paths. Add real inputs with --inputs, annotate the parameter types, or record the original's own tests with --from-tests", errors, cases)
 	}
 	return ""
 }
@@ -220,11 +245,10 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 	for i, in := range plan.Inputs {
 		r := results[i]
 		if r.Left != "" {
-			left := recording.Left{Fn: in.Name(), Args: shownInput(in), Why: r.Left}
 			if strings.HasPrefix(r.Left, "timed out") {
-				out.TimedOut = append(out.TimedOut, left)
+				out.TimedOut = append(out.TimedOut, recording.Left{Fn: in.Name(), Args: shownInput(in), Why: r.Left})
 			} else {
-				out.Dropped = append(out.Dropped, left)
+				out.Dropped = append(out.Dropped, Dropped{Fn: in.Name(), Input: InputHash(in), Why: r.Left})
 			}
 			continue
 		}
@@ -243,8 +267,16 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 		buf.Write(c.Line())
 		buf.WriteByte('\n')
 	}
+	if out.Cases == 0 && len(out.Dropped) > 0 {
+		// The original ended the process on every input: that is its failure, not inputs to
+		// leave out.
+		return nil, fmt.Errorf("the original failed on every input: %s", out.Dropped[len(out.Dropped)-1].Why)
+	}
 	if len(out.Dropped) > allowDropped(opts.AllowDropped) {
 		return nil, errors.New(droppedMessage(out.Generated, out.Dropped))
+	}
+	if err := refuseRecordedSecrets(out.Path, buf.String(), os.Environ()); err != nil {
+		return nil, err
 	}
 	if err := writeAtomic(out.Path, buf.Bytes()); err != nil {
 		return nil, err
@@ -258,7 +290,7 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 	if err != nil {
 		return nil, err
 	}
-	left, err := json.MarshalIndent(map[string][]recording.Left{"timed_out": out.TimedOut, "dropped": out.Dropped}, "", "  ")
+	left, err := json.MarshalIndent(map[string]any{"timed_out": out.TimedOut, "dropped": out.Dropped}, "", "  ")
 	if err != nil {
 		return nil, err
 	}
@@ -367,6 +399,15 @@ type Outcome struct {
 	Options               mismatch.Options
 	Problems              []string // the recording is stale or altered
 	Notes                 []string
+	// UntypedErrors are recorded errors of a TS/JS original that carry no error class (recorded
+	// by an older version): for them the port only has to throw.
+	UntypedErrors int
+	// UncheckedMessages are recorded errors whose message was not compared, only their class: 0
+	// with `record --messages`, and for the languages whose errors always match on their text
+	// (C, Swift).
+	UncheckedMessages int
+	// Stamp is the time, schema and port version of a `diff`, the version taken before it ran.
+	Stamp state.Stamp
 }
 
 // Report is the outcome as core.DiffReport.
@@ -420,6 +461,10 @@ func Diff(ctx context.Context, moduleDir string, o core.DiffOptions) (*Outcome, 
 	if err := checkBuilt(moduleDir, m); err != nil {
 		return nil, err
 	}
+	if err := checkFresh(moduleDir, m); err != nil {
+		return nil, err
+	}
+	checked := state.PortVersion(moduleDir)
 	opts, err := options(m, o)
 	if err != nil {
 		return nil, err
@@ -447,8 +492,32 @@ func Diff(ctx context.Context, moduleDir string, o core.DiffOptions) (*Outcome, 
 	if _, err := os.Stat(filepath.Join(moduleDir, core.RecordedFromFile)); err != nil {
 		out.Problems = append(out.Problems, fmt.Sprintf("%s is missing, so the recording cannot be verified: record again", core.RecordedFromFile))
 	}
+	keepLast(moduleDir, out, checked)
 	return out, nil
 }
+
+// keepLast stamps a diff with port, the version taken before it ran, and saves it as
+// state.LastDiff with the first mismatches only, as `diff` prints them (rust-anything's
+// `keep_last`).
+func keepLast(moduleDir string, out *Outcome, port string) {
+	out.Stamp = state.StampOf(port, "diff")
+	var shown []jsonv.Value
+	for i, s := range out.Mismatches {
+		if i == ShownMismatches {
+			break
+		}
+		shown = append(shown, s.Value())
+	}
+	state.Save(moduleDir, state.LastDiff, map[string]any{
+		"schema": out.Stamp.Schema, "at": out.Stamp.At, "port": out.Stamp.Port,
+		"total": out.Total, "passed": out.Passed, "failed": out.Failed, "missing": out.Missing,
+		"mismatches": json.RawMessage(jsonv.ArrayValue(shown...).String()), "legacy_cases": out.Legacy,
+		"untyped_errors": out.UntypedErrors, "notes": out.Notes,
+	})
+}
+
+// ShownMismatches is how many mismatches `diff` prints and keeps in state.LastDiff.
+const ShownMismatches = 20
 
 // Replay runs inputs through the original and then the port, and compares them as diff does.
 // The cases' recorded results, if any, are ignored: the original answers again.
@@ -636,6 +705,10 @@ func compare(m *core.Manifest, cases []core.Case, results []outcome, o mismatch.
 				out.Missing = append(out.Missing, c.Name())
 			}
 		}
+		out.UntypedErrors += untypedErrors(m.Language, c, expected, actual)
+		if threw(c) && !o.Messages && m.Language != core.LangC && m.Language != core.LangSwift {
+			out.UncheckedMessages++
+		}
 		var pass bool
 		if c.IsScenario() {
 			pass = stepsAgree(m.Language, expected, actual, o)
@@ -689,11 +762,44 @@ func compare(m *core.Manifest, cases []core.Case, results []outcome, o mismatch.
 		}
 	}
 	out.Groups = mismatch.Groups(located)
+	if out.UntypedErrors > 0 {
+		out.Notes = append(out.Notes, fmt.Sprintf("%d recorded error%s carry no error class (recorded by an older version): for them the port only has to throw. Run `%s record` again to compare the class",
+			out.UntypedErrors, map[bool]string{true: "", false: "s"}[out.UntypedErrors == 1], core.Name))
+	}
 	if out.Legacy > 0 {
 		out.Notes = append(out.Notes, fmt.Sprintf("legacy recording: %d of %d cases hold no post-call state, compared by return value only; record again to compare arguments after the call and stdout too", out.Legacy, out.Total))
 	}
 	sort.Strings(out.Missing)
 	return out
+}
+
+// untypedErrors counts the recorded errors of a TS/JS case that carry no error class where the
+// port threw too, as rust-anything's Node driver counts them: such an error agrees with any
+// error that is not a panic.
+func untypedErrors(lang core.Lang, c core.Case, expected, actual jsonv.Value) int {
+	if lang != core.LangTS {
+		return 0
+	}
+	pairs := [][2]jsonv.Value{{expected, actual}}
+	if c.IsScenario() {
+		pairs = nil
+		a := actual.Items()
+		for i, e := range expected.Items() {
+			if i < len(a) {
+				pairs = append(pairs, [2]jsonv.Value{e, a[i]})
+			}
+		}
+	}
+	n := 0
+	for _, p := range pairs {
+		_, eErr := p[0].Get("error")
+		_, typed := p[0].Get("error_type")
+		_, aErr := p[1].Get("error")
+		if eErr && aErr && !typed {
+			n++
+		}
+	}
+	return n
 }
 
 // explains is whether a known-diffs entry accepts a mismatch: the same function, and the same

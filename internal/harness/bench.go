@@ -64,16 +64,7 @@ func Bench(ctx context.Context, moduleDir string, opts core.BenchOptions) ([]cor
 	if err != nil {
 		return nil, err
 	}
-	failing := map[string]bool{}
-	for _, n := range d.Missing {
-		failing[n] = true
-	}
-	for _, s := range d.Mismatches {
-		failing[s.Fn] = true
-	}
-	for i := range rows {
-		rows[i].Failing = failing[strings.TrimPrefix(rows[i].Fn, "class ")]
-	}
+	markFailing(rows, d)
 	if rows == nil {
 		rows = []core.BenchRow{}
 	}
@@ -85,6 +76,21 @@ func Bench(ctx context.Context, moduleDir string, opts core.BenchOptions) ([]cor
 		return nil, err
 	}
 	return rows, nil
+}
+
+// markFailing marks the rows of the functions and classes whose recorded cases do not all match
+// in d, or that the port lacks (a class's row is "class Name").
+func markFailing(rows []core.BenchRow, d *Outcome) {
+	failing := map[string]bool{}
+	for _, n := range d.Missing {
+		failing[n] = true
+	}
+	for _, s := range d.Mismatches {
+		failing[s.Fn] = true
+	}
+	for i := range rows {
+		rows[i].Failing = failing[strings.TrimPrefix(rows[i].Fn, "class ")]
+	}
 }
 
 // BenchFile is where `bench` leaves its rows, relative to the port module, for `report`: a JSON
@@ -126,8 +132,8 @@ func timeCases(ctx context.Context, moduleDir string, m *core.Manifest, cases []
 	if err != nil {
 		return nil, err
 	}
-	inputsFile := filepath.Join(work, fmt.Sprintf("bench-%d.json", os.Getpid()))
-	if err := os.WriteFile(inputsFile, payload, 0o644); err != nil {
+	inputsFile, err := writeInputs(work, "bench", payload)
+	if err != nil {
 		return nil, err
 	}
 	defer os.Remove(inputsFile)

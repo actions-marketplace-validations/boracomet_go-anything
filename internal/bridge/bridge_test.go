@@ -154,9 +154,9 @@ func TestScaffoldRefusals(t *testing.T) {
 	}{
 		{Options{Root: root, Unit: "m.py", Keep: []string{"nope"}}, exports(), "--keep `nope` is not an export of `m.py` (exports: "},
 		{Options{Root: root, Unit: "m.py"}, &core.UnitExports{Exports: []core.Export{{Name: "g", IsGenerator: true}}}, "no function or class that can cross"},
-		{Options{Root: root, Unit: "m.py"}, &core.UnitExports{Exports: []core.Export{{Name: "Stack"}}, Classes: []core.Class{{Name: "Stack"}}}, "exported twice"},
+		{Options{Root: root, Unit: "m.py"}, &core.UnitExports{Exports: []core.Export{{Name: "Stack"}}, Classes: []core.Class{{Name: "Stack"}}}, "defined twice"},
 		{Options{Root: root, Unit: "m.py"}, &core.UnitExports{Exports: []core.Export{{Name: "new_stack"}}, Classes: []core.Class{{Name: "Stack"}}}, "Go name NewStack"},
-		{Options{Root: root, Unit: "m.py"}, &core.UnitExports{Exports: []core.Export{{Name: "f"}, {Name: "f"}}}, "exported twice"},
+		{Options{Root: root, Unit: "m.py"}, &core.UnitExports{Exports: []core.Export{{Name: "f"}, {Name: "f"}}}, "defined twice"},
 		{Options{Root: root, Unit: "m.java", Lang: core.LangJava}, exports(), "this milestone bridges " + core.ShortList(codegen.Wrappers.Languages())},
 		{Options{Root: root, Unit: "m.py", Name: "Bad Name"}, exports(), "module name"},
 	} {

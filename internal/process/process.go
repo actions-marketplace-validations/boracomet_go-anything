@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/doctor"
 )
 
 // EnvCommandTimeout overrides the time limit of every outside program, in seconds.
@@ -199,6 +200,13 @@ func (e *MissingError) Error() string {
 	if strings.ContainsAny(e.Program, `/\`) {
 		return fmt.Sprintf("`%s` not found; run `%s doctor`", e.Program, core.Name)
 	}
+	// The way to install it, when doctor knows the program.
+	switch install := doctor.MissingCommand(e.Program); {
+	case strings.Contains(install, "\n"):
+		return fmt.Sprintf("`%s` not found on PATH; run `%s doctor` or install it:\n%s", e.Program, core.Name, install)
+	case install != "":
+		return fmt.Sprintf("`%s` not found on PATH; install it with `%s`, or run `%s doctor`", e.Program, install, core.Name)
+	}
 	return fmt.Sprintf("`%s` not found on PATH; run `%s doctor`", e.Program, core.Name)
 }
 
@@ -207,6 +215,12 @@ func (e *MissingError) Unwrap() error { return e.Err }
 // StartError turns a failed start into an error that says what to do: a missing program is
 // named, without the operating system's wording.
 func StartError(cmd *exec.Cmd, err error) error {
+	if cmd.Dir != "" {
+		// A folder to run in that is not there is the cause, whatever the program.
+		if info, statErr := os.Stat(cmd.Dir); statErr != nil || !info.IsDir() {
+			return fmt.Errorf("running `%s` in %s: %w", Shown(cmd), cmd.Dir, err)
+		}
+	}
 	if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
 		program := cmd.Path
 		if len(cmd.Args) > 0 {
