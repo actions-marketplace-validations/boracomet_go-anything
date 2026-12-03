@@ -127,7 +127,6 @@ var NotOffered = []Pending{
 	{"app_replay", "app replay", "M4", "src/app.rs"},
 	{"app_front_door", "app front-door", "M4", "src/front_door.rs"},
 	{"app_wire", "app wire", "M4", "src/wire.rs"},
-	{"obligations", "obligations", "M4", "src/obligations/"},
 	{"obligations_check", "obligations --check", "M4", "src/obligations/"},
 	{"obligations_fallbacks", "obligations fallbacks", "M4", "src/obligations/"},
 	{"app_lift", "app lift", "M4", "src/lift.rs"},
@@ -403,6 +402,23 @@ func Tools() []Tool {
 				{Name: "repo", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
 				{Name: "modules", Kind: Strings, Flag: "modules",
 					Description: "Folders with port modules kept outside the repository."},
+			},
+		},
+		{
+			Name: "obligations", Title: "List what the original offers", Command: []string{"obligations"}, JSON: true,
+			Hints:   Hints{ReadOnly: true, Idempotent: true},
+			CLIOnly: []string{"write"},
+			Description: "List what the original offers, read from its source: exports, commands, flags, routes, environment " +
+				"variables and the places where it fails on purpose (schema go-anything/obligations@1). Read-only: nothing " +
+				"is written and nothing runs. Do not conclude that the original is listed in full: only exports can be " +
+				"`complete`; commands, flags, routes and environment variables are what the detectors recognised (a " +
+				"family no detector reads is `unknown`, never `none-found`), and only a person can attest them. Do not " +
+				"conclude that a listed obligation is ported, or that one with a case is right: the list says what to " +
+				"exercise, not that it was.",
+			Params: []Param{
+				{Name: "repo", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
+				{Name: "lang", Kind: String, Flag: "lang", Enum: []string{"python", "ts"},
+					Description: "Source language; detected from the repository when omitted."},
 			},
 		},
 		{

@@ -227,6 +227,19 @@ Read-only.
 | `repo` | string | yes | Repository root. |
 | `modules` | string[] |  | Folders with port modules kept outside the repository. |
 
+## List what the original offers
+
+Tool `obligations` · CLI `go-anything obligations`
+
+List what the original offers, read from its source: exports, commands, flags, routes, environment variables and the places where it fails on purpose (schema go-anything/obligations@1). Read-only: nothing is written and nothing runs. Do not conclude that the original is listed in full: only exports can be `complete`; commands, flags, routes and environment variables are what the detectors recognised (a family no detector reads is `unknown`, never `none-found`), and only a person can attest them. Do not conclude that a listed obligation is ported, or that one with a case is right: the list says what to exercise, not that it was.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repo` | string | yes | Repository root. |
+| `lang` | string |  | Source language; detected from the repository when omitted. |
+
 ## Read the audit log
 
 Tool `log` · CLI `go-anything log`
@@ -294,7 +307,6 @@ Tools of rust-anything's server whose command is a later milestone.
 | `app_replay` | `go-anything app replay` | M4 |
 | `app_front_door` | `go-anything app front-door` | M4 |
 | `app_wire` | `go-anything app wire` | M4 |
-| `obligations` | `go-anything obligations` | M4 |
 | `obligations_check` | `go-anything obligations --check` | M4 |
 | `obligations_fallbacks` | `go-anything obligations fallbacks` | M4 |
 | `app_lift` | `go-anything app lift` | M4 |

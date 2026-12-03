@@ -38,11 +38,11 @@ needed only for the language you port. When a step fails because a tool is missi
 
 `go-anything mcp` serves the steps below as MCP tools of the same names: `analyze`, `bridge`,
 `refresh`, `record`, `build`, `diff`, `profile`, `go`, `enable`, `disable`, `report`, `bench`,
-`fuzz`, `shadow`, `gate`, `selftest`, `map`, `log` and `rules`. A tool's arguments are the CLI's
+`fuzz`, `shadow`, `gate`, `selftest`, `map`, `log`, `obligations` and `rules`. A tool's arguments are the CLI's
 flags with underscores (`float_tolerance` for `--float-tolerance`). The path argument of a
 per-module tool is called `module`; it is `root` for `analyze`, `bridge`, `rules`, `profile` and
 `go` (`bridge` also takes `unit`; `profile` and `go` take the workload as `command`, the words after
-`--`), and `repo` for `map` and `log`. The verdict tools, `gate` and `diff`, answer with an error result when
+`--`), and `repo` for `map`, `log` and `obligations`. The verdict tools, `gate` and `diff`, answer with an error result when
 the verdict says no. `go-anything setup` registers the server and this skill with Claude Code,
 Codex, Cursor, Gemini CLI and OpenCode; restart the agent afterwards. If the MCP tools are not
 available, use the CLI.
@@ -78,6 +78,12 @@ user asked for this one function, and the plan below for anything larger.
 go-anything analyze <repo> -o plan.md      # for people
 go-anything analyze <repo> --json          # for you: schema go-anything/analyze@1
 ```
+
+To see everything the original offers (not only what the unit you port exports), run
+`go-anything obligations <repo>` (`--json` for you: schema go-anything/obligations@1; `--write`
+saves `go/OBLIGATIONS.json`). Only the export family can be `complete`; commands, flags, routes
+and environment variables are what the detectors recognised, and a family no detector reads is
+`unknown`. A listed obligation is not a ported one, and an empty family is not proof of nothing.
 
 - Present the `start_here` units (the best first ports) and the order by package and wave.
 - Call out units marked `keep` (UI code: it stays in the source language), `blocked` units and
