@@ -278,17 +278,27 @@ func ProfileFor(ctx context.Context, caller, root string, command []string, lang
 	if err := unsupported(caller, lang); err != nil {
 		return nil, err
 	}
-	work, err := os.MkdirTemp("", "go-anything-profile-")
+	work, done, err := workDir()
 	if err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(work)
+	defer done()
 	p, _ := Profilers.Lookup(lang)
 	functions, unowned, total, err := p.Run(ctx, abs, command, work)
 	if err != nil {
 		return nil, err
 	}
 	return buildReport(abs, lang, command, functions, unowned, total), nil
+}
+
+// workDir is a scratch folder of this call's own, so calls at the same time never share one, and
+// the function that removes it once the call is done.
+func workDir() (string, func(), error) {
+	work, err := os.MkdirTemp("", "go-anything-profile-")
+	if err != nil {
+		return "", nil, err
+	}
+	return work, func() { os.RemoveAll(work) }, nil
 }
 
 // resolveWorkloadRoot is the repository folder as an absolute path, or the words a missing
@@ -395,12 +405,7 @@ func runWorkload(ctx context.Context, dir string, argv, env []string) (time.Dura
 }
 
 // output runs a quick helper and returns what it printed.
-func output(dir string, env []string, argv ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	cmd.Dir = dir
-	cmd.Env = env
+func output(cmd *exec.Cmd) (string, error) {
 	var out bytes.Buffer
 	cmd.Stdout = &out
 	cmd.Stderr = io.Discard

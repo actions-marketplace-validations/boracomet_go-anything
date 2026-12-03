@@ -28,7 +28,7 @@ func newProfileCmd() *cobra.Command {
 		Use:   "profile <root> -- <workload>",
 		Short: "0. Run a real workload under the language's profiler and say what to port: hot functions, their callers, loops to batch",
 		Long: `Runs the workload under the language's own profiler (node's CPU profiler for TS/JS, cProfile
-for Python) and says what to port: hot functions by inclusive time with the callers that spend
+for Python, a call tracer for Ruby) and says what to port: hot functions by inclusive time with the callers that spend
 it, loops to batch, functions already compiled (numba, Cython, JAX) where a port gains little,
 and time spent waiting (child processes; in Python sleeps, sockets, locks, queues, thread joins),
 which porting does not shorten. It says how long the run was and warns when it is short; a
@@ -36,6 +36,7 @@ function under 5% of the run, or any function of a run under 100 ms, is not advi
 
   go-anything profile <repo> -- node bench.mjs
   go-anything profile <repo> -- python3 bench.py
+  go-anything profile <repo> -- ruby bench.rb
 
 Any other language stops with the profiler to use instead. The workload's own output goes to
 stderr, so --json stays clean on stdout.`,
@@ -52,7 +53,7 @@ stderr, so --json stays clean on stdout.`,
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if language != "" && !validLang(language) {
-				return fmt.Errorf("invalid value %q for '--lang <LANG>' (supported: ts, python)", language)
+				return fmt.Errorf("invalid value %q for '--lang <LANG>' (supported: ts, python, ruby)", language)
 			}
 			var command []string
 			if at := cmd.ArgsLenAtDash(); at >= 0 {
@@ -71,7 +72,7 @@ stderr, so --json stays clean on stdout.`,
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print the machine-readable report (schema `"+profile.Schema+"`) instead of Markdown")
-	cmd.Flags().StringVar(&language, "lang", "", "Source language: ts or python; detected from the repository when omitted. Any other language stops with the profiler to use")
+	cmd.Flags().StringVar(&language, "lang", "", "Source language: ts, python or ruby; detected from the repository when omitted. Any other language stops with the profiler to use")
 	return cmd
 }
 
