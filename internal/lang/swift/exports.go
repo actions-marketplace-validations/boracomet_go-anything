@@ -155,3 +155,47 @@ func FileExports(path string, source []byte) []lang.Fn {
 	}
 	return out
 }
+
+// Prototypes are the declarations of a file's top-level functions as written (`public func
+// parse(_ text: String, max limit: Int = 100) throws -> Int`), by function name: what the
+// wrapper redeclares so callers keep the original's labels, defaults and `throws`. A `public`
+// function keeps its `public`; one that is not visible outside its module is declared
+// without it. Overloaded names are left out: they stay in the original.
+func Prototypes(source []byte) map[string]string {
+	tree, err := syntax.Parse(syntax.Swift, source)
+	if err != nil {
+		return nil
+	}
+	defer tree.Close()
+	out := map[string]string{}
+	seen := map[string]int{}
+	for _, fn := range syntax.NamedChildren(tree.Root()) {
+		if fn.Kind() != "function_declaration" {
+			continue
+		}
+		name := syntax.Text(syntax.Field(fn, "name"), source)
+		seen[name]++
+		start := fn.StartByte()
+		for _, c := range syntax.Children(fn) {
+			if c.Kind() == "func" {
+				start = c.StartByte()
+				break
+			}
+		}
+		end := fn.EndByte()
+		if body := syntax.Field(fn, "body"); body != nil {
+			end = body.StartByte()
+		}
+		declared := strings.Join(strings.Fields(string(source[start:end])), " ")
+		if visibility(fn, source) == "public" {
+			declared = "public " + declared
+		}
+		out[name] = declared
+	}
+	for name, n := range seen {
+		if n > 1 {
+			delete(out, name)
+		}
+	}
+	return out
+}
