@@ -57,6 +57,12 @@ func Run(args []string, stdin string, cwd string) (res Result, err error) {
 			}
 			err = unsupported("panic: %v", r)
 		}
+		if err == nil {
+			// Node writes a string to stdout and stderr as UTF-8 with every lone surrogate
+			// replaced by U+FFFD; the port's strings keep them as WTF-8.
+			res.Stdout = wellFormed(res.Stdout)
+			res.Stderr = wellFormed(res.Stderr)
+		}
 	}()
 	for _, a := range args {
 		switch a {
@@ -393,4 +399,22 @@ func getErrorResults(results []*LintResult) []*LintResult {
 		}
 	}
 	return filtered
+}
+
+// wellFormed replaces each WTF-8 lone surrogate (ED A0..BF xx) with U+FFFD.
+func wellFormed(s string) string {
+	i := strings.Index(s, "\xed")
+	if i < 0 {
+		return s
+	}
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == 0xED && i+2 < len(s) && s[i+1] >= 0xA0 && s[i+1] <= 0xBF {
+			b.WriteString("\uFFFD")
+			i += 2
+			continue
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
 }
