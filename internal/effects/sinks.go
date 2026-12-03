@@ -10,7 +10,6 @@ import (
 	"io"
 	"net"
 	"os/exec"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -202,12 +201,7 @@ func (s *Sinks) shell(command, cwd, repo string) (shellOut, error) {
 	command = withRepoScripts(command, repo)
 	ctx, cancel := context.WithTimeout(context.Background(), shellTimeout)
 	defer cancel()
-	var cmd *exec.Cmd
-	if runtime.GOOS == "windows" {
-		cmd = exec.CommandContext(ctx, "cmd", "/S", "/C", `"`+command+`"`)
-	} else {
-		cmd = exec.CommandContext(ctx, "sh", "-c", command)
-	}
+	cmd := shellCommand(ctx, command)
 	cmd.Dir = cwd
 	cmd.Env = append(environ(s.Vars()), s.Env()...)
 	var stdout, stderr bytes.Buffer
