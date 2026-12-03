@@ -1,0 +1,4 @@
+bin.name = "prettier"
+args = ["--stdin-filepath", "real/fuse/docs/.vuepress/styles/index.scss"]
+status.code = 2
+fs.sandbox = true

@@ -1,0 +1,4 @@
+bin.name = "prettier"
+args = ["--stdin-filepath", "real/fuse/test/fixtures/pokedex.ts"]
+status.code = 2
+fs.sandbox = true

@@ -1,0 +1,4 @@
+bin.name = "prettier"
+args = ["--stdin-filepath", "real/json-server/fixtures/db.json5"]
+status.code = 2
+fs.sandbox = true

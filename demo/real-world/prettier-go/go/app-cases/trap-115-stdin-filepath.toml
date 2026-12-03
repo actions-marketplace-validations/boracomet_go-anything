@@ -1,0 +1,4 @@
+bin.name = "prettier"
+args = ["--stdin-filepath", "real/ms/.github/workflows/quality.yml"]
+status.code = 0
+fs.sandbox = true

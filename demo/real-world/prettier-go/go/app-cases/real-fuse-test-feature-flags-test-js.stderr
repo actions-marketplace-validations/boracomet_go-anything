@@ -1,0 +1,8 @@
+[error] real/fuse/test/feature-flags.test.js: SyntaxError: Missing semicolon. (4:42)
+[error]   2 | import Fuse from '../dist/fuse.basic.mjs'
+[error]   3 | import * as ErrorMsg from '../src/core/errorMessages'
+[error] > 4 | import Books from './fixtures/books.json' assert { type: "json" }
+[error]     |                                          ^
+[error]   5 |
+[error]   6 | describe('Initialization errors', () => {
+[error]   7 |   test('Errors are thrown', () => {

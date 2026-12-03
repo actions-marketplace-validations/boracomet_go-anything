@@ -1,0 +1,5 @@
+[error] real/fuse/docs/.vuepress/styles/index.scss: SyntaxError: CssSyntaxError: Unknown word naïve (1:1)
+[error] > 1 | naïve café 👍🏽
+[error]     | ^
+[error]   2 | second line
+[error]   3 |

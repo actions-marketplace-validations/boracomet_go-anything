@@ -1,0 +1,4 @@
+bin.name = "prettier"
+args = ["--stdin-filepath", "real/json-server/eslint.config.js"]
+status.code = 0
+fs.sandbox = true

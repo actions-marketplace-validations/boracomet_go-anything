@@ -1,0 +1,4 @@
+bin.name = "prettier"
+args = ["--stdin-filepath", "real/json-server/CONTRIBUTING.md"]
+status.code = 0
+fs.sandbox = true

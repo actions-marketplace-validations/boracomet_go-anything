@@ -1,0 +1,4 @@
+bin.name = "prettier"
+args = ["--stdin-filepath", "real/fuse/test/fixtures/types.js"]
+status.code = 2
+fs.sandbox = true

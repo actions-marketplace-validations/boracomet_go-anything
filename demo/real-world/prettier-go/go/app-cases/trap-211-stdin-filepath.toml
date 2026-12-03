@@ -1,0 +1,4 @@
+bin.name = "prettier"
+args = ["--stdin-filepath", "real/json-server/.github/workflows/node.js.yml"]
+status.code = 0
+fs.sandbox = true
