@@ -171,7 +171,6 @@ Known and not fixed yet, found by the parity tests and by running the demos:
   the server is reported as not listening within the ready timeout (2s, then 10s), where it
   listens at once on a Mac by hand and on Linux CI. The test is skipped there until it is understood.
 
-- A `cases.jsonl` that is a link out of the module is read through the link.
 - `gate` does not call `fuzz`'s recovery of a recording a killed `fuzz` left behind.
 
 Not checked yet: `go` with a real coding agent; `setup` against a real home folder; a port of a
