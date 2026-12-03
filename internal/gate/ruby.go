@@ -3,6 +3,8 @@ package gate
 import (
 	"strings"
 
+	sitter "github.com/tree-sitter/go-tree-sitter"
+
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/mismatch"
 )
@@ -13,9 +15,27 @@ func init() { Languages.Register(core.LangRuby, rubyLanguage{}) }
 type rubyLanguage struct{}
 
 // RaiseKind is "": Ruby's `raise` is a method call, not a statement of its own kind, so a node
-// kind cannot name it (gate.Language would need a predicate on the node). Until then the error
-// cases check finds no raise sites in a Ruby original.
+// kind cannot name it; IsRaise is the predicate that does.
 func (rubyLanguage) RaiseKind() string { return "" }
+
+// IsRaise reports a node that raises: a `raise` or `fail` call with no receiver or `Kernel`
+// (`raise ArgumentError, "m"`, `Kernel.raise("m")`), or a bare `raise` that re-raises.
+func (rubyLanguage) IsRaise(n *sitter.Node, src []byte) bool {
+	raiser := func(name string) bool { return name == "raise" || name == "fail" }
+	switch n.Kind() {
+	case "call":
+		m := n.ChildByFieldName("method")
+		if m == nil || !raiser(m.Utf8Text(src)) {
+			return false
+		}
+		r := n.ChildByFieldName("receiver")
+		return r == nil || r.Utf8Text(src) == "Kernel"
+	case "identifier":
+		p := n.Parent()
+		return raiser(n.Utf8Text(src)) && (p == nil || p.Kind() != "call")
+	}
+	return false
+}
 
 func (rubyLanguage) CodeLines(text string) int {
 	n := 0
