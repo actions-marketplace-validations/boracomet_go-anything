@@ -185,3 +185,67 @@ func TestALiftWaitsForEveryCommandAndTheObligationsThenReplaysPureGo(t *testing.
 		t.Errorf("a second lift: %v", err)
 	}
 }
+
+func TestAServerLiftsOnceEveryRouteIsInGo(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs real servers")
+	}
+	for _, tool := range []string{"go", "node"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skipf("%s is not installed", tool)
+		}
+	}
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := filepath.Join(root, "node-server")
+	if err := app.CopyTree(fixtures("node-server"), repo); err != nil {
+		t.Fatal(err)
+	}
+	http := true
+	if _, err := app.Record(app.RecordOptions{Repo: repo, Run: []string{"node", "server.ts"}, Traps: true, HTTP: &http}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := frontdoor.FrontDoor(frontdoor.Options{Repo: repo}); err != nil {
+		t.Fatal(err)
+	}
+	stub, err := frontdoor.Wire(frontdoor.WireOptions{Repo: repo, Unit: "mathops", Routes: []string{"GET /add/{a}/{b}", "GET /greet/{name}"}, SkipGate: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	copyGlue(t, "node-server", stub.Glue)
+	out, err := Lift(Options{Repo: repo})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Lifted || !hasBlocker(out, "still fall back to the original") {
+		t.Fatalf("/health and the 404 still go to Node: %v", out.Blockers)
+	}
+
+	copyGlue(t, "node-server-all", stub.Glue)
+	if _, err := frontdoor.Wire(frontdoor.WireOptions{Repo: repo, Unit: "mathops", Routes: []string{"GET /add/{a}/{b}", "GET /greet/{name}", "*"}, SkipGate: true}); err != nil {
+		t.Fatal(err)
+	}
+	var families []obligations.Family
+	for _, f := range []string{"command", "flag", "route", "env", "error-path"} {
+		fam, _ := obligations.ParseFamily(f)
+		families = append(families, fam)
+	}
+	if _, err := standing.Attest(repo, families, "server.ts has three routes and reads PORT only; read by hand"); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := standing.Check(repo); err != nil || s.Blocks() {
+		t.Fatalf("obligations still block: %+v %v", s, err)
+	}
+	out, err = Lift(Options{Repo: repo})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !out.Lifted || out.Replay == nil || out.Replay.Passed != out.Replay.Total {
+		t.Fatalf("refused: %v\n%+v", out.Blockers, out.Checklist)
+	}
+	if _, err := os.Stat(filepath.Join(repo, "go", "app", "original")); !os.IsNotExist(err) {
+		t.Errorf("original/ is still in go/app: %v", err)
+	}
+}

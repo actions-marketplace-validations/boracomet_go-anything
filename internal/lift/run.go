@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/app"
+	// The lift replays servers through internal/apphttp, which registers itself.
+	_ "github.com/boracomet/go-anything/internal/apphttp"
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/frontdoor"

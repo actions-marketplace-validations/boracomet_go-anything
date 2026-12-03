@@ -125,7 +125,6 @@ type Pending struct {
 // NotOffered lists every tool of rust-anything 5.1.1's server that go-anything does not offer
 // yet. [Tools] and NotOffered together name all 31 of them.
 var NotOffered = []Pending{
-	{"app_lift", "app lift", "M4", "src/lift.rs"},
 	{"new", "new", "M4", "src/spec.rs"},
 	{"spec_check", "spec check", "M4", "src/spec.rs"},
 }
@@ -646,6 +645,20 @@ func Tools() []Tool {
 					Description: "Replay only this case, by the name the report gives it: the fast loop for fixing one mismatch."},
 				{Name: "redact", Kind: Boolean, Flag: "redact",
 					Description: "Write the report and return mismatches as shapes only (no outputs, arguments or request paths)."},
+			},
+		},
+		{
+			Name: "app_lift", Title: "Lift to pure Go app", Command: []string{"app", "lift"}, JSON: true,
+			Hints: Hints{Destructive: true, OpenWorld: true},
+			Description: "Make go/app a pure Go app. Refuses (and lists the blockers it found) unless replay passes with " +
+				"fallback rate 0, every unit's glue is written and answers without the original, every unit passes gate and " +
+				"the obligations are settled; `obligations_check` says what to do about each obligation blocker. Then, on a " +
+				"copy first: removes the fallback and the kill switches, turns each port module into a plain Go module (no " +
+				"bindings or generated wrappers), runs gofmt, go vet and go test, checks that nothing starts the original, " +
+				"builds the targets named in go/DECISIONS.md, and replays the pure binary with the original's files moved " +
+				"away. Never touches the original.",
+			Params: []Param{
+				{Name: "repo", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
 			},
 		},
 		{

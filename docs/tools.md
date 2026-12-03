@@ -390,6 +390,18 @@ Runs the original's code or commands.
 | `case` | string |  | Replay only this case, by the name the report gives it: the fast loop for fixing one mismatch. |
 | `redact` | boolean |  | Write the report and return mismatches as shapes only (no outputs, arguments or request paths). |
 
+## Lift to pure Go app
+
+Tool `app_lift` · CLI `go-anything app lift`
+
+Make go/app a pure Go app. Refuses (and lists the blockers it found) unless replay passes with fallback rate 0, every unit's glue is written and answers without the original, every unit passes gate and the obligations are settled; `obligations_check` says what to do about each obligation blocker. Then, on a copy first: removes the fallback and the kill switches, turns each port module into a plain Go module (no bindings or generated wrappers), runs gofmt, go vet and go test, checks that nothing starts the original, builds the targets named in go/DECISIONS.md, and replays the pure binary with the original's files moved away. Never touches the original.
+
+May overwrite files, runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repo` | string | yes | Repository root. |
+
 ## Check app drift
 
 Tool `app_drift` · CLI `go-anything app drift`
@@ -442,6 +454,5 @@ Tools of rust-anything's server whose command is a later milestone.
 
 | Reference tool | Command | Milestone |
 | --- | --- | --- |
-| `app_lift` | `go-anything app lift` | M4 |
 | `new` | `go-anything new` | M4 |
 | `spec_check` | `go-anything spec check` | M4 |
