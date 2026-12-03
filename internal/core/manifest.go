@@ -154,7 +154,14 @@ type Manifest struct {
 	IgnoreKeyOrder bool    `json:"ignore_key_order,omitempty"`
 	Messages       bool    `json:"messages,omitempty"` // compare error messages, not only classes
 	PinClock       bool    `json:"pin_clock,omitempty"`
+
+	// EndState is what the bindings are for once the port is done (`bridge --end-state`):
+	// `replace`, `bindings` or `scaffold`; none when not given.
+	EndState string `json:"end_state,omitempty"`
 }
+
+// EndStates are the end states `bridge --end-state` takes (rust-anything's `bridge::EndState`).
+var EndStates = []string{"replace", "bindings", "scaffold"}
 
 // ReadManifest loads go-anything.json from a port module.
 func ReadManifest(moduleDir string) (*Manifest, error) {
@@ -203,7 +210,11 @@ func (m *Manifest) Write(moduleDir string) error {
 	return os.Rename(tmp.Name(), filepath.Join(moduleDir, ManifestFile))
 }
 
-// OriginalRoot is the original's repository as an absolute path.
+// OriginalRoot is the original's repository as an absolute path. Root is relative to the module
+// folder when the module is inside the repository, and absolute when it is outside it.
 func (m *Manifest) OriginalRoot(moduleDir string) (string, error) {
+	if filepath.IsAbs(filepath.FromSlash(m.Root)) {
+		return filepath.Clean(filepath.FromSlash(m.Root)), nil
+	}
 	return filepath.Abs(filepath.Join(moduleDir, m.Root))
 }

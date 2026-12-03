@@ -142,8 +142,10 @@ type RecordOutcome struct {
 	Generated      int
 	PerFunction    map[string]int
 	RegexFunctions []string
-	TimedOut       []recording.Left
-	Dropped        []Dropped
+	// Decoded are the functions that decode a parameter, with it: `payloadDate (`raw`)`.
+	Decoded  []string
+	TimedOut []recording.Left
+	Dropped  []Dropped
 	// Pinned is the clock and seed the recording ran with, when it is pinned.
 	Pinned *pin.Pin
 	// Helper is the port's pinned helper when this run wrote it (pin.HelperPath).
@@ -251,7 +253,7 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 	}
 	out := &RecordOutcome{
 		Path: filepath.Join(moduleDir, core.CasesFile), Traps: plan.Traps, FromFile: plan.FromFile,
-		Generated: len(plan.Inputs), PerFunction: map[string]int{}, RegexFunctions: plan.RegexFunctions,
+		Generated: len(plan.Inputs), PerFunction: map[string]int{}, RegexFunctions: plan.RegexFunctions, Decoded: plan.Decoded,
 		Pinned: pinned,
 	}
 	var buf bytes.Buffer

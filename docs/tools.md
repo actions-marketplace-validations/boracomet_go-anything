@@ -34,6 +34,7 @@ Write the port module of one unit, `<root>/go/<unit>-go/`: go.mod, go-anything.j
 | `keep` | string[] |  | Exports to keep in the original: `name` or `name: reason`. |
 | `batch` | string[] |  | Batch classes, `function:param`: the function runs over many `param` values kept in Go, on all cores, in one call. A `<Function>Index` type in port/port.go replaces the default per-item loop. |
 | `as_json` | string[] |  | Type parameters the app only fills with data (`T` in `paginate<T>(items: T[])`): bridged as JSON values instead of keeping the export in the original. |
+| `end_state` | string |  | What the bindings are for once the port is done; ask the user before bridging. replace: the original is deleted after cut-over. bindings: callers keep importing it for good, so the bindings are public API. scaffold: the bindings are deleted at cut-over. |
 
 ## Regenerate bindings
 

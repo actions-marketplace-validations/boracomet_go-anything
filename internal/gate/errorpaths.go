@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 )
 
@@ -83,7 +84,7 @@ func failingExports(m *core.Manifest, raised []RaiseSite, cases []core.Case) map
 	out := map[string]bool{}
 	for _, e := range m.Exports {
 		if failed[e.Name] || raises[e.Name] {
-			out[GoName(e.Name)] = true
+			out[codegen.ExportGoName(m, e.Name)] = true
 		}
 	}
 	return out

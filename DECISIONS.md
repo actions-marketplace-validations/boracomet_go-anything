@@ -93,3 +93,54 @@ rebuild, and those live in the port modules. `GOCACHE` is the one place `clean` 
 every Go project on the machine uses it, which is exactly why the reference asks for `--force`
 before it empties a `CARGO_TARGET_DIR` that other projects may share, so the same flag guards it
 here.
+
+## 9. A C unit keeps its C spelling where two names would become one Go name
+
+**Decision.** A C function's Go port is named by the usual rule (`foo_bar` is `FooBar`), except
+when two exports of one C unit would get the same Go name (`fooBar` and `foo_bar`): then each of
+them keeps its C name with the first letter upper-cased (`FooBar` and `Foo_bar`). `bridge`,
+`refresh`, `record` and `gate` all name the port's functions through `codegen.ExportGoName`.
+TS/JS, Python and the other languages still refuse such a pair with the `--keep` way out.
+
+**Why.** rust-anything ports a C function under its own C name, so a C unit with both spellings
+bridges (`tests/overloads.rs` `a_c_unit_keeps_its_c_names_so_camel_and_snake_spellings_are_fine`).
+A Go function must start with an upper-case letter to be exported, so the C name cannot be kept
+as it is; upper-casing only the first letter keeps two distinct C names distinct. It is used only
+on a clash, so the ports already written for C units (the ffmpeg demos) keep their names.
+staticcheck's underscore check (ST1003) is not among the checks `gate` runs.
+
+## 10. A port module outside its repository names the repository by its absolute path
+
+**Decision.** `go-anything.json`'s `root` is relative to the module folder when the module is
+inside the repository it ports (`../..`), and absolute when it is outside it (`bridge --out`
+elsewhere). `core.Manifest.OriginalRoot`, `map` and the TS/JS wrapper read both.
+
+**Why.** The reference writes the relative root only where it is portable (`relative_root`
+returns `None` outside the repository, bridge.rs:3009): a relative path that climbs out of the
+repository ties the module to one layout of folders without saying so, while the absolute path
+says plainly that this module works on this machine only.
+
+## 11. `bridge --end-state` is kept in the manifest
+
+**Decision.** `go-anything.json` has an optional `end_state` (`replace`, `bindings` or
+`scaffold`), written only by `bridge --end-state` (and the MCP `bridge` tool's `end_state`), and
+read by `report` for the card's "End state" row.
+
+**Why.** It is the reference's `Manifest::end_state` (`tests/end_state.rs`): what the bindings are
+for once the port is done is a decision of the person porting, asked before bridging, and the
+report shows it to reviewers. It is a new optional field of a shared contract in `internal/core`;
+a manifest without it reads and writes as before.
+
+## 12. The `--json` contract lives in `cmd_json.go`, and stderr keeps go-anything's prefix
+
+**Decision.** `--version` prints `go-anything <version>` and `--version --json` prints
+`{name, version, schemas}`; under `--json` (or `--json-events`) a command that fails prints
+`{"schema": "go-anything/error@1", "error": {"code", "message"}}` on stdout and exits 2. Both are
+attached to the root from `internal/cli/cmd_json.go` through `Register` (a version template and a
+persistent pre-run that wraps the command's `RunE`). The error line on stderr stays
+`go-anything: <message>`, not the reference's `error: <message>`; the MCP server reads either.
+
+**Why.** Tools reading `--json` must never parse a sentence from stderr (src/main.rs
+`wants_json`, `error_code`, `version_json`). The repository keeps `internal/cli/root.go`, where
+`Execute` writes the stderr line, to the integrator, so the stderr prefix is the one part not
+changed here (`TestParityCLIAFailureUnderJSONIsJSONOnStdout` still skips on it alone).

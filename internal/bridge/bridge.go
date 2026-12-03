@@ -391,7 +391,7 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 	if err != nil {
 		return nil, err
 	}
-	rel, err := filepath.Rel(out, root)
+	rel, err := manifestRoot(out, root)
 	if err != nil {
 		return nil, err
 	}
@@ -819,4 +819,30 @@ func count(n int, noun string) string {
 		return "1 " + noun
 	}
 	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+// SetEndState records what the unit's bindings are for once the port is done in its manifest,
+// keeping the rest of it (rust-anything's `set_end_state`).
+func SetEndState(moduleDir, endState string) error {
+	m, err := core.ReadManifest(moduleDir)
+	if err != nil {
+		return err
+	}
+	m.EndState = endState
+	return m.Write(moduleDir)
+}
+
+// manifestRoot is how the manifest of a module in moduleDir names the repository at root: `../..`
+// for <root>/go/x-go, so a module kept inside the repository it ports works in any clone; the
+// absolute root for a module outside it, where only an absolute path says where the repository
+// is (rust-anything's `relative_root`, which gives None there).
+func manifestRoot(moduleDir, root string) (string, error) {
+	inside, err := filepath.Rel(root, moduleDir)
+	if err != nil {
+		return "", err
+	}
+	if inside != ".." && !strings.HasPrefix(inside, ".."+string(filepath.Separator)) {
+		return filepath.Rel(moduleDir, root)
+	}
+	return root, nil
 }

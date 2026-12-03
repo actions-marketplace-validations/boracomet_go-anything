@@ -10,6 +10,8 @@ import (
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/lang"
+	"github.com/boracomet/go-anything/internal/lang/ts"
 )
 
 // Input is one call to make: a function and its arguments, with Python keyword arguments; or a
@@ -61,6 +63,10 @@ type Generated struct {
 	// RegexFunctions are functions in files that use regexes: their string parameters got the
 	// regex traps too.
 	RegexFunctions []string
+	// Decoded are the TS/JS functions that decode a parameter (`payloadDate (`raw`)`): generated
+	// strings rarely reach what the decoded content decides, so `record` points them at
+	// `--inputs` (rust-anything's `Generated::decoded`).
+	Decoded []string
 }
 
 // Plan is every input `record` runs for a port module: `count` generated per function plus its
@@ -74,6 +80,7 @@ func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generat
 	}
 	g := &Generated{}
 	regexFiles := map[string]bool{}
+	decodedFiles := map[string][]lang.Decoded{}
 	pyTypes := map[string][]LocalType{}
 	for _, f := range m.Exports {
 		regex, seen := regexFiles[f.File]
@@ -81,6 +88,18 @@ func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generat
 			text, _ := os.ReadFile(filepath.Join(root, f.File))
 			regex = UsesRegex(m.Language, string(text))
 			regexFiles[f.File] = regex
+			if m.Language == core.LangTS {
+				decodedFiles[f.File] = ts.ScanFile(f.File, string(text)).Decoded
+			}
+		}
+		var decoded []string
+		for _, d := range decodedFiles[f.File] {
+			if d.Function == f.Name {
+				decoded = append(decoded, "`"+d.Param+"`")
+			}
+		}
+		if len(decoded) > 0 {
+			g.Decoded = append(g.Decoded, f.Name+" ("+strings.Join(decoded, ", ")+")")
 		}
 		hasString := false
 		for _, p := range f.Params {

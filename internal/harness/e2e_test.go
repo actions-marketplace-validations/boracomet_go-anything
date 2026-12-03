@@ -32,6 +32,12 @@ func need(t *testing.T, tools ...string) {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Skipf("%s is not installed", tool)
 		}
+		// macOS ships `java` and `javac` that only ask for a JDK to be installed.
+		if tool == "java" || tool == "javac" {
+			if err := exec.Command(tool, "-version").Run(); err != nil {
+				t.Skipf("%s does not run: %v", tool, err)
+			}
+		}
 	}
 }
 

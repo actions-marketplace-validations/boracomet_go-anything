@@ -203,7 +203,7 @@ func portLacks(moduleDir string, m *core.Manifest) map[string]bool {
 	}
 	lacking := map[string]bool{}
 	for _, e := range m.Exports {
-		if !defined[codegen.GoExported(e.Name)] {
+		if !defined[codegen.ExportGoName(m, e.Name)] {
 			lacking[e.Name] = true
 		}
 	}

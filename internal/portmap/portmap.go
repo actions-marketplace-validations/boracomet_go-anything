@@ -183,7 +183,11 @@ func Map(root string, extra []string) (*PortMap, error) {
 			_ = json.Unmarshal(data, &raw)
 			foreign := false
 			if raw.Root != "" {
-				if resolved, err := canonical(filepath.Join(dir, raw.Root)); err == nil {
+				at := filepath.FromSlash(raw.Root)
+				if !filepath.IsAbs(at) {
+					at = filepath.Join(dir, at)
+				}
+				if resolved, err := canonical(at); err == nil {
 					foreign = resolved != root
 				}
 			}

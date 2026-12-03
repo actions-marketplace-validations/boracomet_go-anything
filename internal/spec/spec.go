@@ -198,6 +198,8 @@ func Tools() []Tool {
 					Description: "Batch classes, `function:param`: the function runs over many `param` values kept in Go, on all cores, in one call. A `<Function>Index` type in port/port.go replaces the default per-item loop."},
 				{Name: "as_json", Kind: Strings, Flag: "as-json",
 					Description: "Type parameters the app only fills with data (`T` in `paginate<T>(items: T[])`): bridged as JSON values instead of keeping the export in the original."},
+				{Name: "end_state", Kind: String, Flag: "end-state", Enum: core.EndStates,
+					Description: "What the bindings are for once the port is done; ask the user before bridging. replace: the original is deleted after cut-over. bindings: callers keep importing it for good, so the bindings are public API. scaffold: the bindings are deleted at cut-over."},
 			},
 		},
 		{

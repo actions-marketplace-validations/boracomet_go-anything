@@ -103,7 +103,7 @@ func AddBatches(moduleDir string, specs []string) (*Refreshed, error) {
 	var dropped []core.Kept
 	for i := range m.Exports {
 		e := &m.Exports[i]
-		goName := codegen.GoExported(e.Name)
+		goName := codegen.ExportGoName(m, e.Name)
 		ft, ok := funcs[goName]
 		if !ok {
 			dropped = append(dropped, core.Kept{Name: e.Name, File: e.File, Line: e.Line, Reason: fmt.Sprintf("not in %s (no func %s): its calls go to the original", core.PortFile, goName)})

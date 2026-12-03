@@ -511,7 +511,7 @@ func (b *limitedBuffer) Write(p []byte) (int, error) {
 func shape(tool spec.Tool, res result) (jsonv.Value, error) {
 	if res.exit != 0 {
 		if tool.JSON {
-			if value, err := jsonv.Parse([]byte(res.stdout)); err == nil && value.Kind() == jsonv.Object {
+			if value, err := jsonv.Parse([]byte(res.stdout)); err == nil && value.Kind() == jsonv.Object && !isErrorJSON(value) {
 				if err := liftRefusedForObligations(tool.Name, value); err != nil {
 					return jsonv.Value{}, err
 				}
@@ -570,6 +570,13 @@ func liftRefusedForObligations(name string, value jsonv.Value) error {
 	return fmt.Errorf("app lift is refused, the obligations are not settled; every blocker:\n%s", strings.Join(lines, "\n"))
 }
 
+// isErrorJSON says whether a command's JSON is the failure it printed under --json
+// (go-anything/error@1), not its answer: the failure is then said by its message.
+func isErrorJSON(value jsonv.Value) bool {
+	schema, ok := value.Get("schema")
+	return ok && schema.Kind() == jsonv.String && schema.Str() == core.Name+"/error@1"
+}
+
 // failureText is what a failed command said, without the "go-anything: " the command line puts
 // in front of an error, so the text matches the same error read anywhere else.
 func failureText(tool spec.Tool, res result) string {
@@ -577,7 +584,7 @@ func failureText(tool spec.Tool, res result) string {
 	if text == "" {
 		text = strings.TrimSpace(res.stdout)
 	}
-	text = strings.TrimPrefix(text, core.Name+": ")
+	text = strings.TrimPrefix(strings.TrimPrefix(text, core.Name+": "), "error: ")
 	if text == "" {
 		text = fmt.Sprintf("`%s %s` exited with status %d", core.Name, strings.Join(tool.Command, " "), res.exit)
 	}

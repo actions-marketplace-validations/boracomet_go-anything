@@ -110,7 +110,7 @@ func Run(ctx context.Context, opts Options) (*card.Card, error) {
 		Cases: diff.Total, Matched: diff.Passed, Accepted: diff.Accepted,
 		Comparison: comparison(moduleDir, m, len(known)), Notes: notes,
 		Measured: bench != nil, Speedup: card.Geomean(bench), Bench: bench,
-		FallbackCases: fallback, Enabled: enabled,
+		FallbackCases: fallback, Enabled: enabled, EndState: m.EndState,
 		Machine:      Machine(),
 		MarkdownPath: filepath.Join(out, "REPORT.md"), SVGPath: filepath.Join(out, "card.svg"),
 	}
