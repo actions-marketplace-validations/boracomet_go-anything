@@ -206,6 +206,9 @@ func kotlinCompile(r Run, port bool) (string, error) {
 	} else {
 		inputs = append(inputs, sources...)
 	}
+	// The key is the inputs' contents and their paths relative to the original or the port module:
+	// what the jar holds depends on nothing else, so a copy of the module (selftest's planted ports)
+	// reuses a jar another copy compiled, through the shared cache below.
 	h := sha256.New()
 	h.Write([]byte(driver))
 	for _, f := range inputs {
@@ -213,7 +216,14 @@ func kotlinCompile(r Run, port bool) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		fmt.Fprintf(h, "\x00%s\x00%d\x00", f, len(data))
+		name := filepath.Base(f)
+		for _, base := range []string{root, r.ModuleDir, dir} {
+			if rel, err := filepath.Rel(base, f); err == nil && !strings.HasPrefix(rel, "..") {
+				name = filepath.ToSlash(rel)
+				break
+			}
+		}
+		fmt.Fprintf(h, "\x00%s\x00%d\x00", name, len(data))
 		h.Write(data)
 	}
 	key := hex.EncodeToString(h.Sum(nil))
@@ -225,6 +235,14 @@ func kotlinCompile(r Run, port bool) (string, error) {
 		}
 	}
 	_ = os.Remove(keyFile)
+	shared := kotlinSharedJar(key)
+	if shared != "" {
+		if data, err := os.ReadFile(shared); err == nil {
+			if err := os.WriteFile(jar, data, 0o644); err == nil {
+				return jar, os.WriteFile(keyFile, []byte(key), 0o644)
+			}
+		}
+	}
 	mainFile := filepath.Join(dir, "GoAnythingDriver.kt")
 	if err := os.WriteFile(mainFile, []byte(driver), 0o644); err != nil {
 		return "", err
@@ -244,5 +262,31 @@ func kotlinCompile(r Run, port bool) (string, error) {
 		}
 		return "", fmt.Errorf("%s failed (%v):\n%s", what, err, lastLines(string(output), 30))
 	}
+	if shared != "" {
+		if data, err := os.ReadFile(jar); err == nil && os.MkdirAll(filepath.Dir(shared), 0o755) == nil {
+			tmp := fmt.Sprintf("%s.%d.tmp", shared, os.Getpid())
+			if os.WriteFile(tmp, data, 0o644) == nil {
+				_ = os.Rename(tmp, shared)
+			}
+		}
+	}
 	return jar, os.WriteFile(keyFile, []byte(key), 0o644)
+}
+
+// kotlinSharedJar is where a compiled driver jar is kept for any port module whose inputs have the
+// same key: <user cache>/go-anything/kotlin/<key>.jar, or $GO_ANYTHING_KOTLIN_CACHE/<key>.jar
+// ("off" turns it off). "" when there is no cache folder.
+func kotlinSharedJar(key string) string {
+	dir := os.Getenv("GO_ANYTHING_KOTLIN_CACHE")
+	if dir == "off" {
+		return ""
+	}
+	if dir == "" {
+		base, err := os.UserCacheDir()
+		if err != nil {
+			return ""
+		}
+		dir = filepath.Join(base, "go-anything", "kotlin")
+	}
+	return filepath.Join(dir, key+".jar")
 }
