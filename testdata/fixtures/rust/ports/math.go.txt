@@ -1,0 +1,79 @@
+// Package port is the Go port of `src/math.rs` (Rust).
+package port
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"strconv"
+	"strings"
+)
+
+// CheckedSum is the port of `checked_sum` (src/math.rs:4): an i32 sum that panics on overflow,
+// as the original does with overflow checks on.
+func CheckedSum(a int64, b int64) (int64, error) {
+	sum := a + b
+	if sum < math.MinInt32 || sum > math.MaxInt32 {
+		return 0, errors.New("panic: attempt to add with overflow")
+	}
+	return sum, nil
+}
+
+// Mean is the port of `mean` (src/math.rs:9).
+func Mean(xs []float64) (float64, error) {
+	if len(xs) == 0 {
+		return 0, errors.New("Err: mean of no values")
+	}
+	sum := 0.0
+	for _, x := range xs {
+		sum += x
+	}
+	return sum / float64(len(xs)), nil
+}
+
+// ParseLevel is the port of `parse_level` (src/math.rs:17): a u8 from text, at most 9.
+func ParseLevel(s string) (int64, error) {
+	text := strings.TrimSpace(s)
+	if strings.HasPrefix(text, "+") {
+		text = text[1:]
+		if strings.HasPrefix(text, "+") || strings.HasPrefix(text, "-") {
+			return 0, fmt.Errorf("Err: not a level: %s", rustDebug(s))
+		}
+	}
+	level, err := strconv.ParseUint(text, 10, 8)
+	if err != nil || text == "" || strings.HasPrefix(text, "-") {
+		return 0, fmt.Errorf("Err: not a level: %s", rustDebug(s))
+	}
+	if level > 9 {
+		return 0, fmt.Errorf("Err: level %d is above 9", level)
+	}
+	return int64(level), nil
+}
+
+// rustDebug is Rust's {:?} of a string: quoted, with its escapes.
+func rustDebug(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '"':
+			b.WriteString(`\"`)
+		case '\\':
+			b.WriteString(`\\`)
+		case '\n':
+			b.WriteString(`\n`)
+		case '\r':
+			b.WriteString(`\r`)
+		case '\t':
+			b.WriteString(`\t`)
+		default:
+			if r < 0x20 || r == 0x7f {
+				fmt.Fprintf(&b, `\u{%x}`, r)
+			} else {
+				b.WriteRune(r)
+			}
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
+}
