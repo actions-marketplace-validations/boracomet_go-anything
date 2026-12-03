@@ -106,16 +106,19 @@ func testCommand(id, name, site string) command {
 // registry is `serve` and `db` with `db migrate`, a global `--verbose`/`-v`, `--port`/`-p` and
 // `--host` for `serve`, `--steps` for `db migrate`.
 func registry() ([]command, []declared) {
-	return []command{
+	// Two variables, not one return of two literals: gofmt 1.25 and 1.27 indent that differently.
+	commands := []command{
 		testCommand("command:a#serve", "serve", "a"),
 		testCommand("command:a#db", "db", "a"),
 		testCommand("command:a#db migrate", "db migrate", "a"),
-	}, []declared{
+	}
+	flags := []declared{
 		decl(nil, "a", "--verbose", "-v"),
 		decl(sp("serve"), "a", "--port", "-p"),
 		decl(sp("serve"), "a", "--host"),
 		decl(sp("db migrate"), "a", "--steps"),
 	}
+	return commands, flags
 }
 
 func read(commands []command, flags []declared, args ...string) string {
