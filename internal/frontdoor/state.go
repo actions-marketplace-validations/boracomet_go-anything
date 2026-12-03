@@ -119,6 +119,17 @@ func (s *State) saveIn(appDir string) error {
 }
 
 // packageName is the binary's name: lower case, letters, digits, `-` and `_`.
+// moduleName is the front door's module path: the binary's name, unless the go command reserves
+// that name as a package pattern (`go build tool` means the toolchain's tools, not a module
+// named tool); then it gets a first path element of its own and keeps the name last.
+func moduleName(binary string) string {
+	switch binary {
+	case "all", "cmd", "std", "tool", "work":
+		return "frontdoor/" + binary
+	}
+	return binary
+}
+
 func packageName(name string) string {
 	var b strings.Builder
 	for _, r := range name {

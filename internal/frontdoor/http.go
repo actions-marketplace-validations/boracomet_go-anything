@@ -250,6 +250,7 @@ package original
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"net"
@@ -284,6 +285,18 @@ type Original struct {
 }
 
 var started atomic.Bool
+
+// readTimeout bounds each read from the original, not the whole answer: a long answer streams
+// through for as long as it keeps coming.
+const readTimeout = 60 * time.Second
+
+// idleConn is a connection to the original whose every read gives up after readTimeout.
+type idleConn struct{ net.Conn }
+
+func (c idleConn) Read(b []byte) (int, error) {
+	_ = c.SetReadDeadline(time.Now().Add(readTimeout))
+	return c.Conn.Read(b)
+}
 
 // freePort is a port free on both loopback addresses.
 func freePort() int {
@@ -321,8 +334,14 @@ func Start() *Original {
 	client := &http.Client{
 		Transport: &http.Transport{
 			Proxy:                 nil,
-			DialContext:           (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
-			ResponseHeaderTimeout: 60 * time.Second,
+			DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+				c, err := (&net.Dialer{Timeout: 10 * time.Second}).DialContext(ctx, network, addr)
+				if err != nil {
+					return nil, err
+				}
+				return idleConn{c}, nil
+			},
+			ResponseHeaderTimeout: readTimeout,
 			DisableCompression:    true,
 		},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -379,6 +398,8 @@ start:
 			}
 			select {
 			case <-done:
+				// What the original started goes with it, on every way out.
+				signalGroup(cmd, syscall.SIGKILL, true)
 				if taken(port) && attempt < 3 {
 					continue start
 				}

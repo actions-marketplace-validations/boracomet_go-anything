@@ -227,8 +227,20 @@ func (s *escapeScan) scan(dirs []string) (failures, warnings []string) {
 					warnings = append(warnings, fmt.Sprintf("%s: starts the process `%s`: the lifted binary needs it installed (the original hidden replay below ran it)", at, program))
 				}
 			}
+			// The front door's fallback package, by the name this file imports it under.
+			var fallback *regexp.Regexp
+			fallbackName := ""
+			for p, n := range names {
+				if (p == "original" || strings.HasSuffix(p, "/original")) && n != "_" && n != "." {
+					fallback, fallbackName = regexp.MustCompile(`\b`+regexp.QuoteMeta(n)+`\.`), n
+				}
+			}
+			code := strings.Split(codeOnly(source), "\n")
 			for n, line := range all {
 				at := fmt.Sprintf("%s/%s:%d", dirName, rel, n+1)
+				if fallback != nil && n < len(code) && fallback.MatchString(code[n]) {
+					failures = append(failures, fmt.Sprintf("%s: still calls `%s.`: answer the case in Go", at, fallbackName))
+				}
 				if (repoPath != "" && strings.Contains(line, repoPath)) || strings.Contains(line, "GO_ANYTHING_REPO") {
 					failures = append(failures, at+": builds a path into the repository the original lives in: the lifted binary must not read it")
 				}

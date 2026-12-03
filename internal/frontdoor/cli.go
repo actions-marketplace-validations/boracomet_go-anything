@@ -379,6 +379,10 @@ func runOriginal(args []string, input []byte) int {
 	// The original never sees the variables the front door consumed: it could write into the
 	// same files.
 	cmd.Env = environ(journalEnv, fallbackLog)
+	// Python on Windows writes its console's code page to a pipe unless told otherwise.
+	if _, set := os.LookupEnv("PYTHONIOENCODING"); runtime.GOOS == "windows" && !set && isPython(run[0]) {
+		cmd.Env = append(cmd.Env, "PYTHONIOENCODING=utf-8")
+	}
 	cmd.Stdin = os.Stdin
 	if input != nil {
 		cmd.Stdin = bytes.NewReader(input)
@@ -390,6 +394,18 @@ func runOriginal(args []string, input []byte) int {
 		return 127
 	}
 	return exitCode(cmd.ProcessState)
+}
+
+// isPython says the program is Python by its name, in any case: python, python3, py.
+func isPython(program string) bool {
+	stem := filepath.Base(strings.ReplaceAll(program, "\\", "/"))
+	stem = strings.TrimSuffix(stem, filepath.Ext(stem))
+	for _, candidate := range []string{"python", "python3", "py"} {
+		if strings.EqualFold(stem, candidate) {
+			return true
+		}
+	}
+	return false
 }
 
 // exitCode is the code the original exited with, 128 + the signal that stopped it.

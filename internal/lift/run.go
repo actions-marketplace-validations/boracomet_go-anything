@@ -81,6 +81,39 @@ func Lift(opts Options) (*Outcome, error) {
 		return nil, err
 	}
 	defer unlock()
+	out, err := lift(repo, opts)
+	if err != nil || !out.Lifted {
+		return out, err
+	}
+	entry := audit.Entry{Command: "app lift", Change: "lift", Units: out.Units}
+	if out.Replay != nil {
+		entry.Cases = &audit.Count{Matched: out.Replay.Passed, Total: out.Replay.Total}
+	}
+	if err := audit.Record(repo, opts.Version, entry); err != nil {
+		// The commit stays pending: the next lift finishes it and logs it.
+		fmt.Fprintf(os.Stderr, "warning: the audit log was not written: %v; %s stays until a lift is logged\n", err, CommitFile)
+		return out, nil
+	}
+	finishCommit(repo)
+	return out, nil
+}
+
+func lift(repo string, opts Options) (*Outcome, error) {
+	// A commit that stopped part way is finished first.
+	if j, err := loadCommit(repo); err != nil {
+		return nil, err
+	} else if j != nil {
+		binary, state, err := commit(repo, j)
+		if err != nil {
+			return nil, err
+		}
+		out := &Outcome{Lifted: true, Blockers: []string{}, Units: []string{}, Removed: relativeTo(repo, j.Removed), Binary: binary, Replay: j.Replay,
+			Checklist: []Item{item("commit", Pass, "finished a lift that stopped while it copied the checked modules into go/")}}
+		for _, u := range state.Units {
+			out.Units = append(out.Units, u.Module)
+		}
+		return out, nil
+	}
 	if err := RefuseLeftover(repo); err != nil {
 		return nil, err
 	}
@@ -129,7 +162,7 @@ func Lift(opts Options) (*Outcome, error) {
 		units = append(units, unitDir{u, dir})
 	}
 	main, _ := os.ReadFile(filepath.Join(appDir, "main.go"))
-	if string(main) != frontdoor.GeneratedMain(state) && strings.Contains(codeOnly(string(main)), "original.") {
+	if !frontdoor.IsGeneratedMain(string(main), state) && strings.Contains(codeOnly(string(main)), "original.") {
 		blockers = append(blockers, "main.go was changed and still calls the original: remove the `original` import, `original.ReportFallbacks()` and `original.Run` by hand, then lift again")
 	}
 
@@ -158,12 +191,20 @@ func Lift(opts Options) (*Outcome, error) {
 		if opts.Version != "" {
 			gopts.Version = opts.Version
 		}
-		g, err := gate.Run(contextBackground(), u.dir, gopts, gate.DefaultDeps())
-		if err != nil {
-			return nil, err
+		// A unit `bridge` made is gated; one written by hand (no manifest) gets what can be
+		// checked without a recording: gofmt, vet, its tests and no stub left.
+		var failed []string
+		if _, err := os.Stat(filepath.Join(u.dir, core.ManifestFile)); err == nil {
+			g, err := gate.Run(contextBackground(), u.dir, gopts, gate.DefaultDeps())
+			if err != nil {
+				return nil, err
+			}
+			failed = g.Failed
+		} else {
+			failed = gate.UnitChecksFailed(contextBackground(), u.dir)
 		}
-		if !g.Passed {
-			blockers = append(blockers, fmt.Sprintf("%s: gate fails (%s): run `%s gate %s`", u.unit.Module, strings.Join(g.Failed, ", "), core.Name, u.dir))
+		if len(failed) > 0 {
+			blockers = append(blockers, fmt.Sprintf("%s: gate fails (%s): run `%s gate %s`", u.unit.Module, strings.Join(failed, ", "), core.Name, u.dir))
 		}
 	}
 	blockers = append(blockers, obligationBlockers(repo, opts.Repo)...)
@@ -193,6 +234,23 @@ func Lift(opts Options) (*Outcome, error) {
 			return nil, err
 		}
 		stagedUnits = append(stagedUnits, staged{u.dir, to})
+	}
+	// The modules the units and the app require from a folder under go/ go with them.
+	roots := []string{appDir}
+	for _, u := range units {
+		roots = append(roots, u.dir)
+	}
+	var stagedDeps []staged
+	for _, dep := range pathDependencies(roots, goDir) {
+		rel, _ := filepath.Rel(goDir, dep)
+		to := filepath.Join(stage, core.GoDir, rel)
+		if err := app.CopyTree(dep, to); err != nil {
+			return nil, err
+		}
+		if err := StripUnit(to); err != nil {
+			return nil, err
+		}
+		stagedDeps = append(stagedDeps, staged{dep, to})
 	}
 	if err := frontdoor.LiftApp(stageApp, state); err != nil {
 		return nil, err
@@ -255,39 +313,22 @@ func Lift(opts Options) (*Outcome, error) {
 		return out, nil
 	}
 
-	// Every check passed: the checked copy replaces go/app and the units.
-	var removed []string
+	// Every check passed: the checked copy replaces go/app and the units, through a journal.
 	syncs := [][2]string{{stageApp, appDir}}
-	for _, s := range stagedUnits {
+	for _, s := range append(stagedUnits, stagedDeps...) {
 		syncs = append(syncs, [2]string{s.staged, s.dir})
 	}
-	for _, s := range syncs {
-		gone, err := sync(s[0], s[1])
-		if err != nil {
-			return nil, fmt.Errorf("copying the lifted app into %s (the checked copy is in %s): %w", s[1], stage, err)
-		}
-		for _, g := range gone {
-			if rel, err := filepath.Rel(repo, g); err == nil {
-				removed = append(removed, filepath.ToSlash(rel))
-			}
-		}
+	j := &commitJournal{Stage: stage, Syncs: syncs, Removed: []string{}, Replay: replay}
+	if err := j.save(repo); err != nil {
+		return nil, err
 	}
-	state.Lifted = true
-	binary, err := frontdoor.Build(repo, state)
+	binary, state, err := commit(repo, j)
 	if err != nil {
 		return nil, err
 	}
-	os.RemoveAll(stage)
-	out := &Outcome{Lifted: true, Blockers: []string{}, Checklist: checklist, Removed: removed, Binary: binary, Replay: replay}
+	out := &Outcome{Lifted: true, Blockers: []string{}, Checklist: checklist, Units: []string{}, Removed: relativeTo(repo, j.Removed), Binary: binary, Replay: replay}
 	for _, u := range state.Units {
 		out.Units = append(out.Units, u.Module)
-	}
-	entry := audit.Entry{Command: "app lift", Change: "lift", Units: out.Units}
-	if replay != nil {
-		entry.Cases = &audit.Count{Matched: replay.Passed, Total: replay.Total}
-	}
-	if err := audit.Record(repo, opts.Version, entry); err != nil {
-		fmt.Fprintf(os.Stderr, "warning: the audit log was not written: %v\n", err)
 	}
 	return out, nil
 }

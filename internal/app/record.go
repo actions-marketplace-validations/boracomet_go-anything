@@ -14,6 +14,7 @@ import (
 	"slices"
 
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -359,9 +360,8 @@ func takeRecordLock(repo string) (*recordLock, error) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return nil, fmt.Errorf("creating %s: %w", dir, err)
 	}
-	ignore := filepath.Join(dir, ".gitignore")
-	if _, err := os.Stat(ignore); errors.Is(err, fs.ErrNotExist) {
-		os.WriteFile(ignore, []byte("/.gitignore\n/app-record.lock\n"), 0o644)
+	if st, err := os.Lstat(dir); err != nil || !st.IsDir() {
+		return nil, fmt.Errorf("%s must be a directory", dir)
 	}
 	f, err := os.OpenFile(filepath.Join(dir, "app-record.lock"), os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
@@ -371,7 +371,72 @@ func takeRecordLock(repo string) (*recordLock, error) {
 		f.Close()
 		return nil, err
 	}
-	return &recordLock{f}, nil
+	l := &recordLock{f}
+	if err := ignoreRecordFiles(filepath.Join(dir, ".gitignore")); err != nil {
+		l.release()
+		return nil, err
+	}
+	return l, nil
+}
+
+// recordIgnoreRules keep the lock, the ignore file and a repair staged beside it (by process ID
+// and sequence) out of git.
+const recordIgnoreRules = "/.gitignore\n/app-record.lock\n/.gitignore.go-anything.[0-9]*.[0-9]*.tmp\n"
+
+var ignoreSeq atomic.Int64
+
+// ignoreRecordFiles writes the ignore rules, or adds the ones a previous write left out; the
+// recording lock serializes the repair. A file that is not a regular one is refused, untouched.
+func ignoreRecordFiles(path string) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err == nil {
+		_, err = f.WriteString(recordIgnoreRules)
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			return fmt.Errorf("writing %s: %w", path, err)
+		}
+		return nil
+	}
+	if !errors.Is(err, fs.ErrExist) {
+		return fmt.Errorf("creating %s: %w", path, err)
+	}
+	if st, err := os.Lstat(path); err != nil || !st.Mode().IsRegular() {
+		return fmt.Errorf("%s must be a regular file", path)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	have := map[string]bool{}
+	for _, line := range bytes.Split(content, []byte("\n")) {
+		have[string(bytes.TrimSuffix(line, []byte("\r")))] = true
+	}
+	grown := append([]byte(nil), content...)
+	for _, rule := range strings.Split(strings.TrimSuffix(recordIgnoreRules, "\n"), "\n") {
+		if have[rule] {
+			continue
+		}
+		if len(grown) > 0 && grown[len(grown)-1] != '\n' {
+			grown = append(grown, '\n')
+		}
+		grown = append(grown, rule...)
+		grown = append(grown, '\n')
+	}
+	if len(grown) == len(content) {
+		return nil
+	}
+	tmp := fmt.Sprintf("%s.go-anything.%d.%d.tmp", path, os.Getpid(), ignoreSeq.Add(1))
+	if err := os.WriteFile(tmp, grown, 0o644); err != nil {
+		os.Remove(tmp)
+		return fmt.Errorf("writing %s: %w", tmp, err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		return fmt.Errorf("replacing %s: %w", path, err)
+	}
+	return nil
 }
 
 func (l *recordLock) release() {

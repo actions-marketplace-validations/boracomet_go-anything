@@ -66,12 +66,14 @@ func appRecordCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "record [repo] -- <command that runs the original>",
-		Short: "Run the original CLI on cases (its own examples, --inputs, semantic traps), twice each, and store them in <repo>/go/app-cases/",
-		Long: `app record runs the original on the examples in its own docs (` + "`$ tool ...`" + ` lines in its
-Markdown and shell files), the --inputs JSONL lines and the semantic traps, twice each, and
+		Short: "Run the original CLI or server on cases (its own examples, --inputs, semantic traps), twice each, and store them in <repo>/go/app-cases/: trycmd files for a CLI, HTTP cases in `http/` for a server",
+		Long: `app record runs the original CLI or server on the examples in its own docs (` + "`$ tool ...`" + `
+lines in its Markdown and shell files), the --inputs JSONL lines and the semantic traps, twice each, and
 stores what each run did as trycmd files in <repo>/go/app-cases/: the exit code, stdout,
-stderr, the files it wrote and removed. What differs between the two runs becomes a ` + "`[..]`" + `
-wildcard (or ` + "`...`" + ` for a different number of lines); --normalize names what changes on purpose.
+stderr, the files it wrote and removed. With --http the original is a server and the cases are
+requests, stored as HTTP cases in ` + "`http/`" + `: status, headers and body. What differs between
+the two runs becomes a ` + "`[..]`" + ` wildcard (or ` + "`...`" + ` for a different number of lines);
+--normalize names what changes on purpose.
 ` + "`" + core.Name + ` app record . -- python3 cli.py` + "`",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			repo, run, err := repoAndRun(cmd, args)

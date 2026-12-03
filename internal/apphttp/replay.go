@@ -99,9 +99,9 @@ func loadSpec(dir, path string) (*spec, error) {
 		if filepath.IsAbs(rel) || slices.Contains(strings.Split(filepath.ToSlash(rel), "/"), "..") {
 			return nil, fmt.Errorf("%s: request.body_file `%s` must be a relative path under http/", path, rel)
 		}
-		raw, err := os.ReadFile(filepath.Join(dir, rel))
+		raw, err := readBodyFile(dir, path, rel)
 		if err != nil {
-			return nil, fmt.Errorf("%s: reading request.body_file `%s`: %w", path, rel, err)
+			return nil, err
 		}
 		req.Body, req.BodyBase64 = fromBodyBytes(raw)
 	}
@@ -128,6 +128,30 @@ func loadSpec(dir, path string) (*spec, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// readBodyFile reads a case's `body_file`: a regular file under http/, a symbolic link
+// included.
+func readBodyFile(dir, path, rel string) ([]byte, error) {
+	root, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		return nil, fmt.Errorf("%s: resolving the http case directory: %w", path, err)
+	}
+	real, err := filepath.EvalSymlinks(filepath.Join(dir, rel))
+	if err != nil {
+		return nil, fmt.Errorf("%s: reading request.body_file `%s`: %w", path, rel, err)
+	}
+	if inside, err := filepath.Rel(root, real); err != nil || inside == ".." || strings.HasPrefix(inside, ".."+string(filepath.Separator)) {
+		return nil, fmt.Errorf("%s: request.body_file `%s` escapes http/", path, rel)
+	}
+	if st, err := os.Stat(real); err != nil || !st.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s: request.body_file `%s` is not a regular file", path, rel)
+	}
+	raw, err := os.ReadFile(real)
+	if err != nil {
+		return nil, fmt.Errorf("%s: reading request.body_file `%s`: %w", path, rel, err)
+	}
+	return raw, nil
 }
 
 // loadSpecs are the cases in name order, the order recording sent them in: `add` before
