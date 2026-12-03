@@ -25,6 +25,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/boracomet/go-anything/internal/core"
 	toml "github.com/pelletier/go-toml/v2"
 	sitter "github.com/tree-sitter/go-tree-sitter"
 
@@ -696,4 +697,19 @@ func mfReadInside(root, path string) (string, bool) {
 		return "", false
 	}
 	return string(data), true
+}
+
+func init() {
+	obligations.RegisterEntryReader(core.LangPython, func(root string, ws *lang.Workspace, files []string, declared []obligations.DeclaredEntry) obligations.Entries {
+		var d []DeclaredEntry
+		for _, e := range declared {
+			d = append(d, DeclaredEntry{Name: e.Name, Path: e.Path, Evidence: e.Evidence})
+		}
+		m := ReadManifestEntries(root, ws, files, d)
+		out := obligations.Entries{Files: m.Files, CLI: m.CLI}
+		for _, g := range m.Gaps {
+			out.Gaps = append(out.Gaps, obligations.EntryGap{Families: g.Families, Site: g.Site, Reason: g.Reason})
+		}
+		return out
+	})
 }
