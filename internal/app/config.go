@@ -95,8 +95,28 @@ func NewConfig(name string) *Config {
 // IsServer reports a server recording.
 func (c *Config) IsServer() bool { return len(c.HTTP) > 0 && string(c.HTTP) != "null" }
 
-// Dir is the cases folder of a repository.
-func Dir(repo string) string { return filepath.Join(repo, filepath.FromSlash(CasesDir)) }
+// SpecCasesDir is the cases folder of an app started spec first (`new`): the user's approved
+// examples, in the same format as a recording.
+const SpecCasesDir = "spec/cases"
+
+// IsNewApp says whether root is an app started by `new` (rust-anything's `spec::is_new_app`):
+// its cases are in spec/cases, and it has no recording of an original.
+func IsNewApp(root string) bool {
+	st, err := os.Stat(filepath.Join(root, filepath.FromSlash(SpecCasesDir), ConfigFile))
+	if err != nil || !st.Mode().IsRegular() {
+		return false
+	}
+	st, err = os.Stat(filepath.Join(root, filepath.FromSlash(CasesDir)))
+	return err != nil || !st.IsDir()
+}
+
+// Dir is the cases folder of a repository: spec/cases for an app started by `new`.
+func Dir(repo string) string {
+	if IsNewApp(repo) {
+		return filepath.Join(repo, filepath.FromSlash(SpecCasesDir))
+	}
+	return filepath.Join(repo, filepath.FromSlash(CasesDir))
+}
 
 // LoadConfig reads the saved settings; nil when there are none.
 func LoadConfig(repo string) (*Config, error) {
