@@ -31,18 +31,25 @@ func (phpSource) Grammar(path string) (syntax.Grammar, bool) {
 	return syntax.PHP, strings.ToLower(filepath.Ext(path)) == ".php"
 }
 
-var phpInclude = regexp.MustCompile(`(?i)\b(?:require|include)(?:_once)?\s*\(?\s*(?:__DIR__\s*\.\s*)?['"]([^'"$]+)['"]`)
+var phpInclude = regexp.MustCompile(`(?i)\b(?:require|include)(?:_once)?\s*\(?\s*(__DIR__\s*\.\s*)?['"]([^'"$]+)['"]`)
 
-// phpImports finds the repository files a PHP file requires or includes by a literal path. A path
-// that starts with `/` after `__DIR__` is relative to the file's folder.
+// phpImports finds the repository files a PHP file requires or includes by a literal path:
+// `__DIR__ . '/x.php'` and `'./x.php'` are relative to the file's folder. A bare `'x.php'` is
+// looked up on the include path, which a static reader cannot know: it is tried in the file's
+// folder, as PHP does after the include path.
 func phpImports(file, text string) []string {
 	here := filepath.Dir(file)
 	var found []string
 	for _, c := range phpInclude.FindAllStringSubmatch(text, -1) {
-		rel := strings.TrimPrefix(c[1], "./")
-		candidate := rel
-		if !filepath.IsAbs(rel) {
-			candidate = filepath.Join(here, strings.TrimPrefix(rel, "/"))
+		path := c[2]
+		var candidate string
+		switch {
+		case c[1] != "":
+			candidate = filepath.Join(here, path)
+		case filepath.IsAbs(path):
+			candidate = path
+		default:
+			candidate = filepath.Join(here, path)
 		}
 		if isFile(candidate) {
 			found = append(found, candidate)
