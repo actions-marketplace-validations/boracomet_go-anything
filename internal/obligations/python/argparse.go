@@ -374,8 +374,8 @@ func (c *ctx) addArgument(call, receiver *sitter.Node) {
 		}
 		return
 	}
-	c.found(obligations.Flag, decl.name, at, nil, decl.detail)
-	if c.onceUnderFunction(call) {
+	c.foundIn(obligations.Flag, decl.name, at, nil, decl.detail)
+	if c.oncePerFunction(call) {
 		reason := byOther
 		if v.kind == valueParam {
 			reason = byParameter
@@ -472,7 +472,7 @@ func (c *ctx) addParser(call, receiver *sitter.Node) {
 		return
 	}
 	detail := c.aliases(a, at)
-	c.found(obligations.Command, parent.child(name), at, nil, detail)
+	c.foundIn(obligations.Command, parent.child(name), at, nil, detail)
 	if !parent.certain {
 		c.unresolved(obligations.Command, at,
 			"command is added to subparsers that are not created in this file; its parent command is not known")
@@ -561,7 +561,7 @@ func (c *ctx) argparseFinish() {
 			k := emittedKey{scopeKey, scope != nil, d.name}
 			if !emitted[k] {
 				emitted[k] = true
-				c.found(obligations.Flag, d.name, d.line, scope, d.detail)
+				c.foundIn(obligations.Flag, d.name, d.line, scope, d.detail)
 			}
 		}
 	}

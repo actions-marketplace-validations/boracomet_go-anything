@@ -67,7 +67,7 @@ const (
 	specArgument
 )
 
-type spec struct {
+type typerSpec struct {
 	kind specKind
 	call *sitter.Node
 }
@@ -238,7 +238,7 @@ func (c *ctx) typerRun(call *sitter.Node) {
 		return
 	}
 	for _, flag := range c.typerFlags(function) {
-		c.found(obligations.Flag, flag.name, flag.line, nil, flag.detail)
+		c.foundIn(obligations.Flag, flag.name, flag.line, nil, flag.detail)
 	}
 }
 
@@ -394,7 +394,7 @@ func (c *ctx) isContext(annotation *sitter.Node) bool {
 
 // parameterSpec: `typer.Option(...)` or `typer.Argument(...)` in the default value or in
 // `Annotated[...]`. Without them, a default value makes an option and its absence an argument.
-func (c *ctx) parameterSpec(annotation, def *sitter.Node) spec {
+func (c *ctx) parameterSpec(annotation, def *sitter.Node) typerSpec {
 	var candidates []*sitter.Node
 	if def != nil {
 		candidates = append(candidates, def)
@@ -418,15 +418,15 @@ func (c *ctx) parameterSpec(annotation, def *sitter.Node) spec {
 		}
 		switch [2]string{head(q), last(q)} {
 		case [2]string{"typer", "Option"}:
-			return spec{specOption, node}
+			return typerSpec{specOption, node}
 		case [2]string{"typer", "Argument"}:
-			return spec{specArgument, node}
+			return typerSpec{specArgument, node}
 		}
 	}
 	if def != nil {
-		return spec{kind: specOption}
+		return typerSpec{kind: specOption}
 	}
-	return spec{kind: specArgument}
+	return typerSpec{kind: specArgument}
 }
 
 func (c *ctx) parameterFlag(name string, annotation, def, call *sitter.Node, at int) (flagDecl, bool) {
@@ -528,7 +528,7 @@ func (c *ctx) typerFinish() {
 			scope = sp(strings.Join(path, " "))
 		}
 		for _, flag := range app.callbacks {
-			c.found(obligations.Flag, flag.name, flag.line, scope, flag.detail)
+			c.foundIn(obligations.Flag, flag.name, flag.line, scope, flag.detail)
 		}
 		for _, command := range app.commands {
 			full := strings.Join(append(append([]string(nil), path...), command.name), " ")
@@ -538,11 +538,11 @@ func (c *ctx) typerFinish() {
 			case single:
 				sc = sp(full)
 			default:
-				c.found(obligations.Command, full, command.line, nil, nil)
+				c.foundIn(obligations.Command, full, command.line, nil, nil)
 				sc = sp(full)
 			}
 			for _, flag := range command.flags {
-				c.found(obligations.Flag, flag.name, flag.line, sc, flag.detail)
+				c.foundIn(obligations.Flag, flag.name, flag.line, sc, flag.detail)
 			}
 		}
 	}
@@ -566,7 +566,7 @@ func (c *ctx) typerLinkFound(state *typerState, link typerLink) {
 		return
 	}
 	full := append(typerPathOf(state, link.parent), name)
-	c.found(obligations.Command, strings.Join(full, " "), link.line, nil, nil)
+	c.foundIn(obligations.Command, strings.Join(full, " "), link.line, nil, nil)
 	if sub == nil || sub.external {
 		c.unresolved(obligations.Command, link.line,
 			fmt.Sprintf("sub-application \"%s\" commands are nested; listed commands under it are relative", name))

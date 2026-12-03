@@ -14,8 +14,6 @@ import (
 	"github.com/boracomet/go-anything/internal/obligations"
 )
 
-func run(source string) obligations.Surface { return surface("app.py", source) }
-
 // foundIDs are the items found for a family, `scope/name`, sorted.
 func foundIDs(source string, family obligations.Family) []string {
 	out := []string{}

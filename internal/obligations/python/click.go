@@ -497,7 +497,7 @@ func (c *ctx) clickEnvvars(a args, at int) {
 	}
 	if names, ok := literalStrings(node, c.src); ok {
 		for _, name := range names {
-			c.found(obligations.Env, name, at, nil, sp("option envvar"))
+			c.foundIn(obligations.Env, name, at, nil, sp("option envvar"))
 		}
 		return
 	}
@@ -641,10 +641,10 @@ func (c *ctx) clickFinish() {
 			scope = sp(p)
 		}
 		if !isRoot(index) && !isLoose(index) {
-			c.found(obligations.Command, p, object.line, nil, object.detail)
+			c.foundIn(obligations.Command, p, object.line, nil, object.detail)
 		}
 		for _, flag := range object.flags {
-			c.found(obligations.Flag, flag.name, flag.line, scope, flag.detail)
+			c.foundIn(obligations.Flag, flag.name, flag.line, scope, flag.detail)
 		}
 	}
 	for _, f := range foreign {
@@ -661,7 +661,7 @@ func (c *ctx) clickFinish() {
 		if parent != "" {
 			name = parent + " " + added.name
 		}
-		c.found(obligations.Command, name, added.line, nil, nil)
+		c.foundIn(obligations.Command, name, added.line, nil, nil)
 	}
 }
 

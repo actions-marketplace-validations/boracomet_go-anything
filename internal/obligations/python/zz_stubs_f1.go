@@ -16,29 +16,13 @@ func (c *ctx) routeConstructorReference(n *sitter.Node, q string)              {
 func (c *ctx) routesCall(call *sitter.Node)                                    {}
 func (c *ctx) routeDecorated(def *sitter.Node, decorators []*sitter.Node)      {}
 func (c *ctx) routeAliasAssign(left, right *sitter.Node, plain, target string) {}
+func (c *ctx) moduleAssignment(name string) *sitter.Node                       { return nil }
 func (c *ctx) provenOther(n *sitter.Node) bool                                 { return false }
 func (c *ctx) rawCallable(n *sitter.Node)                                      {}
 func (c *ctx) rawServerClass(n *sitter.Node)                                   {}
 func (c *ctx) mountsFinish()                                                   {}
 func (c *ctx) configCall(call *sitter.Node)                                    {}
 func (c *ctx) configFinish()                                                   {}
-
-// argparse.rs / argv.rs / click.rs / typer.rs (F3)
-func (c *ctx) argparseCall(call *sitter.Node)                             {}
-func (c *ctx) argparseFinish()                                            {}
-func (c *ctx) methodValue(call *sitter.Node) (value, bool)                { return value{}, false }
-func (c *ctx) clickClass(n *sitter.Node)                                  {}
-func (c *ctx) clickCall(call *sitter.Node)                                {}
-func (c *ctx) clickDecorated(def *sitter.Node, decorators []*sitter.Node) {}
-func (c *ctx) clickImported() bool                                        { return false }
-func (c *ctx) clickFinish()                                               {}
-func (c *ctx) typerCall(call *sitter.Node)                                {}
-func (c *ctx) typerDecorated(def *sitter.Node, decorators []*sitter.Node) {}
-func (c *ctx) typerApp(key string, call *sitter.Node)                     {}
-func (c *ctx) typerFinish()                                               {}
-func (c *ctx) argvParseCall(call *sitter.Node)                            {}
-func (c *ctx) argvReference(n *sitter.Node)                               {}
-func (c *ctx) argvFinish()                                                {}
 
 // env.rs / expand.rs / libs.rs / hand.rs / leak.rs (F5)
 func (c *ctx) factoryCall(call *sitter.Node)             {}

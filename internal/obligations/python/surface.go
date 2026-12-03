@@ -62,8 +62,6 @@ var otherServers = []string{
 // routeModules are the modules that define routes a detector can read.
 var routeModules = []string{"flask", "fastapi", "starlette", "aiohttp", "django", "quart"}
 
-const autoEnvvar = "options are read from environment variables under auto_envvar_prefix; their names are not enumerated"
-
 func in(list []string, s string) bool {
 	for _, x := range list {
 		if x == s {
@@ -164,11 +162,11 @@ func newCtx(root *sitter.Node, src []byte) *ctx {
 
 // --- cmd ---
 
-func rootCmd() cmd { return cmd{certain: true} }
+func cmdRoot() cmd { return cmd{certain: true} }
 
 // elsewhere is a parser that comes from elsewhere (parameter, import): its place is not known
 // here.
-func elsewhere() cmd { return cmd{} }
+func cmdElsewhere() cmd { return cmd{} }
 
 // scope is the command path as the scope of a flag; nil for the root.
 func (m cmd) scope() *string { return m.path }
@@ -951,7 +949,7 @@ func constructed(q string, call int) (variable, bool) {
 	h, l := head(q), last(q)
 	switch {
 	case h == "argparse" && l == "ArgumentParser":
-		return variable{kind: varParser, cmd: rootCmd(), id: call}, true
+		return variable{kind: varParser, cmd: cmdRoot(), id: call}, true
 	case h == "typer" && l == "Typer":
 		return variable{kind: varTyper}, true
 	case (h == "flask" || h == "quart") && (l == "Flask" || l == "Quart" || l == "Blueprint"):
@@ -1003,3 +1001,6 @@ func clip(text string) string {
 	}
 	return flat
 }
+
+// sp is a pointer to a string.
+func sp(s string) *string { return &s }
