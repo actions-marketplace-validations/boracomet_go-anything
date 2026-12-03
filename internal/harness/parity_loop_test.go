@@ -338,7 +338,7 @@ func TestParityLoopDiffRejectsAnEmptyRecording(t *testing.T) {
 	if err != nil {
 		t.Fatalf("diff of an empty recording: %v", err)
 	}
-	t.Skipf("PENDING (harness): diff of an empty cases.jsonl answers %d/%d cases matched with problems %q instead of failing with \"no recorded cases to compare; run `record` first\"; rust-anything src/harness.rs:1736", d.Passed, d.Total, d.Problems)
+	t.Fatalf("diff of an empty cases.jsonl answers %d/%d cases matched with problems %q instead of failing with \"no recorded cases to compare; run `record` first\"; rust-anything src/harness.rs:1736", d.Passed, d.Total, d.Problems)
 }
 
 // loop.rs `record_and_diff_catch_a_behavior_change`: 120 generated cases per function, the
@@ -570,7 +570,7 @@ func TestParityLoopRecordFollowsBundlerStyleImports(t *testing.T) {
 	dir := ploopBridge(t, bridge.Options{Root: repo, Unit: "packages/a/src/fs.ts"}).ModuleDir
 	rec, err := harness.Record(context.Background(), dir, harness.RecordOptions{Cases: 5})
 	if err != nil {
-		t.Skipf("PENDING (harness): record cannot load a unit that imports `./util.js` for util.ts: the resolver of driver.mjs appends extensions to a failed specifier but never substitutes .js with .ts (nor .mjs/.cjs with .mts/.cts) as TypeScript's bundler resolution does; rust-anything src/harness.rs (RECORD_JS resolver); error: %.300s", err)
+		t.Fatalf("record cannot load a unit that imports `./util.js` for util.ts: the resolver of driver.mjs appends extensions to a failed specifier but never substitutes .js with .ts (nor .mjs/.cjs with .mts/.cts) as TypeScript's bundler resolution does; rust-anything src/harness.rs (RECORD_JS resolver); error: %.300s", err)
 	}
 	if rec.Cases-rec.Traps != 5 || rec.Errors != rec.Cases {
 		t.Fatalf("%+v", rec)
@@ -630,7 +630,7 @@ func ploopRecordOne(t *testing.T, repo, unit string, cases int, pending string) 
 	dir := ploopBridge(t, bridge.Options{Root: repo, Unit: unit}).ModuleDir
 	rec, err := harness.Record(context.Background(), dir, harness.RecordOptions{Cases: cases})
 	if err != nil {
-		t.Skipf("%s; error: %.300s", pending, err)
+		t.Fatalf("%s; error: %.300s", strings.TrimPrefix(pending, "PENDING (harness): "), err)
 	}
 	return rec, ploopRead(t, filepath.Join(dir, core.CasesFile))
 }

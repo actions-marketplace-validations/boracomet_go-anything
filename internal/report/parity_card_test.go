@@ -49,7 +49,7 @@ func TestParityReportOnABuiltPortWritesMarkdownAndSVGAndReflectsEnable(t *testin
 		t.Fatalf("refresh of a port that drops a function: %v", err)
 	}
 	if c, err := report.Run(context.Background(), report.Options{ModuleDir: mod, Out: t.TempDir()}); err != nil || c.FallbackCases == 0 {
-		t.Skipf("PENDING (harness/report): refresh now binds only what port.go defines and leaves parse_kv to the original (fixed in internal/bridge), but the report counts %d fallback cases and %d of %d matched (%v): the wrapper calls the original for parse_kv and diff sees its answers as the port's; the reference counts them as fallback (`parse_kv: return (no response)`), tests/card.rs:171", c.FallbackCases, c.Matched, c.Cases, err)
+		t.Fatalf("refresh now binds only what port.go defines and leaves parse_kv to the original (fixed in internal/bridge), but the report counts %d fallback cases and %d of %d matched (%v): the wrapper calls the original for parse_kv and diff sees its answers as the port's; the reference counts them as fallback (`parse_kv: return (no response)`), tests/card.rs:171", c.FallbackCases, c.Matched, c.Cases, err)
 	}
 	prpReportReflectsEnable(t, mod, "`parse_kv: return (no response)`", true)
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/doctor"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	tslang "github.com/boracomet/go-anything/internal/lang/ts"
 	"github.com/boracomet/go-anything/internal/mismatch"
 	"github.com/boracomet/go-anything/internal/pin"
 )
@@ -46,6 +47,59 @@ func (tsDriver) Command(r Run) (string, []string) {
 	return "node", args
 }
 
+// tsResolveEnv is what driver.mjs's resolve hook reads to load the original as the app's build
+// does: GO_ANYTHING_PATHS, the tsconfig `paths` of the unit's files as [[pattern, [absolute
+// targets]]], and GO_ANYTHING_WORKSPACE, the repository's packages as {name: source folder}, so
+// a package imported by name loads from source when it has no build output (rust-anything's
+// alias_env and workspace_env).
+func tsResolveEnv(m *core.Manifest, root string) []string {
+	var aliases [][2]any
+	seen := map[string]bool{}
+	files := []string{}
+	for _, e := range m.Exports {
+		files = append(files, e.File)
+	}
+	for _, c := range m.Classes {
+		files = append(files, c.File)
+	}
+	for _, f := range files {
+		dir := ""
+		if i := strings.LastIndex(f, "/"); i >= 0 {
+			dir = f[:i]
+		}
+		for _, e := range tslang.NearestAliases(root, dir).Entries {
+			if seen[e.Pattern] {
+				continue
+			}
+			seen[e.Pattern] = true
+			var targets []string
+			for _, t := range e.Targets {
+				targets = append(targets, filepath.Join(root, filepath.FromSlash(t)))
+			}
+			aliases = append(aliases, [2]any{e.Pattern, targets})
+		}
+	}
+	packages := map[string]string{}
+	if ws, err := tslang.Discover(root); err == nil && ws != nil {
+		for _, p := range ws.Packages {
+			if p.Dir == "" || p.Name == "" {
+				continue
+			}
+			src := p.SrcRoot
+			if src == "" {
+				src = p.Dir
+			}
+			packages[p.Name] = filepath.Join(root, filepath.FromSlash(src))
+		}
+	}
+	a, _ := json.Marshal(aliases)
+	w, _ := json.Marshal(packages)
+	if aliases == nil {
+		a = []byte("[]")
+	}
+	return []string{"GO_ANYTHING_PATHS=" + string(a), "GO_ANYTHING_WORKSPACE=" + string(w)}
+}
+
 // stripTypesArgs are what node needs to import a .ts original: nothing from 22.18 and 23.6, which
 // strip types by default, `--experimental-strip-types` on 22.6 to 22.17 and 23.0 to 23.5.
 var stripTypesArgs = sync.OnceValue(func() []string {
@@ -53,10 +107,16 @@ var stripTypesArgs = sync.OnceValue(func() []string {
 	if err != nil {
 		return nil
 	}
+	var args []string
 	if v, ok := doctor.ParseVersion(string(out)); ok && needsStripTypesFlag(v) {
-		return []string{"--experimental-strip-types", "--no-warnings=ExperimentalWarning"}
+		args = append(args, "--experimental-strip-types", "--no-warnings=ExperimentalWarning")
 	}
-	return nil
+	// Where node can transform TS, not only strip it, an original with parameter properties or
+	// enums loads too (rust-anything's transform_flag). Node 26 no longer has the flag.
+	if exec.Command("node", "--experimental-transform-types", "--no-warnings", "-e", "0").Run() == nil {
+		args = append(args, "--experimental-transform-types")
+	}
+	return args
 })
 
 // needsStripTypesFlag is whether node at version v strips types only with the flag.

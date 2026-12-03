@@ -175,6 +175,16 @@ func Record(ctx context.Context, moduleDir string, opts RecordOptions) (*RecordO
 			return nil, err
 		}
 	}
+	if opts.Cases == 0 && opts.Inputs == "" {
+		// As a bad flag: before the folder is read (recording.Plan says the same later).
+		return nil, fmt.Errorf("`--cases 0` records nothing: pass --cases 1 or more, or give cases with --inputs or --from-tests")
+	}
+	// Another run (fuzz, enable, a diff) reads or writes the recording: wait for it.
+	ctx, unlock, err := recording.LockRecording(ctx, moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	m, err := core.ReadManifest(moduleDir)
 	if err != nil {
 		return nil, err
@@ -414,6 +424,8 @@ type Outcome struct {
 	UncheckedMessages int
 	// Stamp is the time, schema and port version of a `diff`, the version taken before it ran.
 	Stamp state.Stamp
+	// Trend is the cases matching after each change to port/ (`diff` only).
+	Trend *Trend
 }
 
 // Report is the outcome as core.DiffReport.
@@ -460,9 +472,17 @@ func Diff(ctx context.Context, moduleDir string, o core.DiffOptions) (*Outcome, 
 	if err != nil {
 		return nil, err
 	}
+	ctx, unlock, err := recording.LockRecording(ctx, moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	defer unlock()
 	cases, err := core.ReadCases(moduleDir)
 	if err != nil {
 		return nil, err
+	}
+	if len(cases) == 0 {
+		return nil, fmt.Errorf("no recorded cases to compare; run `%s record %s` first", core.Name, moduleDir)
 	}
 	if err := checkBuilt(moduleDir, m); err != nil {
 		return nil, err
@@ -498,6 +518,7 @@ func Diff(ctx context.Context, moduleDir string, o core.DiffOptions) (*Outcome, 
 	if _, err := os.Stat(filepath.Join(moduleDir, core.RecordedFromFile)); err != nil {
 		out.Problems = append(out.Problems, fmt.Sprintf("%s is missing, so the recording cannot be verified: record again", core.RecordedFromFile))
 	}
+	out.Trend = track(moduleDir, out.Passed, out.Total)
 	keepLast(moduleDir, out, checked)
 	return out, nil
 }

@@ -58,7 +58,7 @@ func TestParityNativeUnportedStubsNeverMatchInTypeScript(t *testing.T) {
 	root := pnatCopyDir(t, "analyze/classes")
 	dir := pnatBridge(t, root, "src/stats.ts", bridge.Options{Name: "stats-go"})
 	if _, err := harness.Record(context.Background(), dir, harness.RecordOptions{Cases: 20}); err != nil && strings.Contains(err.Error(), "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX") {
-		t.Skip("PENDING (harness): the TS recorder loads the original with node's type stripping, which refuses tests/fixtures/classes/src/stats.ts (`constructor(private readonly separator: string = '\\n')`: ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX, a parameter property needs transforming, not stripping), so the reference's fixture cannot be recorded; .ref tests/native.rs:1017-1025")
+		t.Skip("PENDING (node): the harness passes --experimental-transform-types where node has it (rust-anything's transform_flag), but this node does not (node 26 removed it), and its type stripping refuses tests/fixtures/classes/src/stats.ts (`constructor(private readonly separator: string = '\\n')`: ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX, a parameter property needs transforming, not stripping), so the reference's fixture cannot be recorded; .ref tests/native.rs:1017-1025")
 	}
 	pnatStubsFail(t, root, "src/stats.ts", "stats-go")
 }

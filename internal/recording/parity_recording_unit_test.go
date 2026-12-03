@@ -86,7 +86,7 @@ func TestParityASettingThatCannotBePutBackIsPartOfTheError(t *testing.T) {
 		t.Fatalf("the error does not carry both the failure and the setting: %s", msg)
 	}
 	if !strings.Contains(msg, "not put back") {
-		t.Skip("PENDING (pin): a setting that cannot be put back is reported as the bare write error (" + msg + "), without saying it was not put back; recording.rs:735-743")
+		t.Fatal("a setting that cannot be put back is reported as the bare write error (" + msg + "), without saying it was not put back; recording.rs:735-743")
 	}
 }
 
@@ -621,7 +621,7 @@ func TestParityAPortStallsAfterChangesThatGainNothing(t *testing.T) {
 		last = precUDiffPrints(t, dir, k, fmt.Sprintf("flat %d", i))
 	}
 	if !strings.Contains(last, "Stalled") {
-		t.Skip("PENDING (harness/cli): `diff` keeps no trend of the port's attempts and never says a port stalled; recording.rs:853-938, harness.rs:1765, main.rs:1726")
+		t.Fatal("`diff` keeps no trend of the port's attempts and never says a port stalled; recording.rs:853-938, harness.rs:1765, main.rs:1726")
 	}
 	if last = precUDiffPrints(t, dir, 4, "gain"); strings.Contains(last, "Stalled") {
 		t.Errorf("a gain still stalled:\n%s", last)
@@ -647,6 +647,6 @@ func TestParityRerunningDiffOnAnUnchangedPortIsNotAnAttempt(t *testing.T) {
 		last = precUDiffPrints(t, dir, 2, v)
 	}
 	if !strings.Contains(last, "Stalled") {
-		t.Skip("PENDING (harness/cli): `diff` keeps no trend of the port's attempts and never says a port stalled; recording.rs:868-881, harness.rs:1765, main.rs:1726")
+		t.Fatal("`diff` keeps no trend of the port's attempts and never says a port stalled; recording.rs:868-881, harness.rs:1765, main.rs:1726")
 	}
 }

@@ -100,7 +100,7 @@ func TestParityRecordWaitsWhileAFuzzRoundHoldsTheRecording(t *testing.T) {
 		t.Fatalf("record: %d cases, %v", cases, err)
 	}
 	if !waited {
-		t.Skip("PENDING (harness, fuzz): record never takes the recording lock (.go-anything/recording.lock is taken only by fuzz's recovery, and a fuzz round does not hold it), so record runs while another run holds the recording; tests/recording_races.rs:68-82, src/fuzz.rs RecordingLock")
+		t.Fatal("record never takes the recording lock (.go-anything/recording.lock is taken only by fuzz's recovery, and a fuzz round does not hold it), so record runs while another run holds the recording; tests/recording_races.rs:68-82, src/fuzz.rs RecordingLock")
 	}
 }
 
@@ -124,7 +124,7 @@ func TestParityDiffWaitsWhileAFuzzRoundHoldsTheRecording(t *testing.T) {
 		t.Fatalf("the port was never built: %v", err)
 	}
 	if !waited {
-		t.Skip("PENDING (harness, fuzz): diff never takes the recording lock, so it reads the recording while another run holds it; tests/recording_races.rs:84-110, src/fuzz.rs RecordingLock")
+		t.Fatal("diff never takes the recording lock, so it reads the recording while another run holds it; tests/recording_races.rs:84-110, src/fuzz.rs RecordingLock")
 	}
 }
 

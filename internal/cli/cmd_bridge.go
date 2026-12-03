@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -429,6 +430,14 @@ func printDiff(w io.Writer, d *harness.Outcome, redact bool) {
 		fmt.Fprintf(w, "%d/%d cases match exactly, %d more accepted as known differences (%s)\n", d.Passed-d.Accepted, d.Total, d.Accepted, core.KnownDiffsFile)
 	} else {
 		fmt.Fprintf(w, "%d/%d cases match\n", d.Passed, d.Total)
+	}
+	if t := d.Trend; t != nil && t.Stalled {
+		shown := make([]string, len(t.Passed))
+		for i, p := range t.Passed {
+			shown[i] = strconv.Itoa(p)
+		}
+		fmt.Fprintf(w, "Stalled: the last %d changes to %s gained no matching case (%s of %d). Stop and look at the remaining mismatches with a person, or keep these functions in the original for now.\n",
+			harness.StallAfter, core.PortFile, strings.Join(shown, ", "), t.Total)
 	}
 	for _, e := range d.StaleKnown {
 		fmt.Fprintf(w, "Known diff no longer happens, remove it from %s: %s\n", core.KnownDiffsFile, recording.EntryLabel(e))

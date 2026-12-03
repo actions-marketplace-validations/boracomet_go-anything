@@ -8,6 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,6 +20,7 @@ import (
 	"time"
 
 	"github.com/boracomet/go-anything/internal/build"
+	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/enable/block"
 	"github.com/boracomet/go-anything/internal/jsonv"
@@ -99,6 +103,33 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 		box = &process.Sandbox{ReadOnly: root, Scratch: scratch, Writable: []string{work}}
 	}
 	out := make([]outcome, len(inputs))
+	if s == port {
+		// A function port.go does not define is left to the original by its wrapper (`refresh`
+		// binds what the port has): its calls are the port's missing function, not answers of
+		// the port, and fall back.
+		if lacking := portLacks(moduleDir, m); len(lacking) > 0 {
+			var asked []recording.Input
+			var at []int
+			for i, in := range inputs {
+				if in.Class == "" && lacking[in.Fn] {
+					out[i] = outcome{Result: jsonv.ObjectValue(jsonv.Member{Key: "missing", Value: jsonv.BoolValue(true)})}
+					continue
+				}
+				asked = append(asked, in)
+				at = append(at, i)
+			}
+			if len(asked) < len(inputs) {
+				got, err := runSide(ctx, moduleDir, m, s, asked, nodeArgs)
+				if err != nil {
+					return nil, err
+				}
+				for k, o := range got {
+					out[at[k]] = o
+				}
+				return out, nil
+			}
+		}
+	}
 	// replay are the inputs earlier drivers ran, in order: a driver started after one stopped
 	// runs them again first, its answers to them unused, so the code's state is what one process
 	// running every input in order gives it (rust-anything's `record_cases`).
@@ -120,7 +151,7 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 		}
 		name, args := drv.Command(Run{Mode: string(s), Script: driver, Inputs: inputsFile, ModuleDir: moduleDir, Manifest: m,
 			RuntimeArgs: nodeArgs, Before: runExtras(ctx).before})
-		run := driverRun{name: name, args: args, dir: root, env: sideEnv(m, s), pinned: pinned, sandbox: box}
+		run := driverRun{name: name, args: args, dir: root, env: sideEnv(m, s, root), pinned: pinned, sandbox: box}
 		next, err := runDriver(ctx, run, len(cases), func(i int, o outcome) {
 			if i >= skip {
 				out[start+i-skip] = o
@@ -144,6 +175,39 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 		start += next - skip
 	}
 	return out, nil
+}
+
+// portLacks are the unit's functions port/ defines no func for (none when port/ cannot be read:
+// the build then says why).
+func portLacks(moduleDir string, m *core.Manifest) map[string]bool {
+	defined := map[string]bool{}
+	dir := filepath.Join(moduleDir, filepath.Dir(core.PortFile))
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	fset := token.NewFileSet()
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".go") || strings.HasSuffix(e.Name(), "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(fset, filepath.Join(dir, e.Name()), nil, parser.SkipObjectResolution)
+		if err != nil {
+			return nil
+		}
+		for _, d := range f.Decls {
+			if fd, ok := d.(*ast.FuncDecl); ok && fd.Recv == nil {
+				defined[fd.Name.Name] = true
+			}
+		}
+	}
+	lacking := map[string]bool{}
+	for _, e := range m.Exports {
+		if !defined[codegen.GoExported(e.Name)] {
+			lacking[e.Name] = true
+		}
+	}
+	return lacking
 }
 
 // writeInputs writes a driver's inputs to a file of its own in the work folder: two runs at once
@@ -221,11 +285,15 @@ func sandboxed(ctx context.Context) bool {
 // its files rebind the ported functions to the Go port, and a measurement of the original must
 // reach the original, so the unit's switch is set to `original`. Only here: `record`, `diff`,
 // `gate`'s held-out inputs and everything else that runs the original go through runSide.
-func sideEnv(m *core.Manifest, s side) []string {
+func sideEnv(m *core.Manifest, s side, root string) []string {
 	if s != original {
 		return nil
 	}
-	return []string{block.KillSwitch(m.ModuleName) + "=original"}
+	env := []string{block.KillSwitch(m.ModuleName) + "=original"}
+	if m.Language == core.LangTS {
+		env = append(env, tsResolveEnv(m, root)...)
+	}
+	return env
 }
 
 // driverRun is one driver process to start: the program and its arguments, its folder, the

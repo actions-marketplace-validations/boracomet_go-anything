@@ -303,7 +303,7 @@ func TestParityRecordingCountZeroWithoutInputsIsRefusedAndKeepsTheCases(t *testi
 		t.Errorf("a bridged module: %v", err)
 	}
 	if err := refused(t.TempDir()); err != nil {
-		t.Skipf("PENDING (harness/cli record): `record --count 0` on a folder without a manifest fails on the manifest instead of saying it records nothing (%v): the check comes after go-anything.json is read; rust-anything src/main.rs:1380-1384", err)
+		t.Fatalf("`record --count 0` on a folder without a manifest fails on the manifest instead of saying it records nothing (%v): the check comes after go-anything.json is read; rust-anything src/main.rs:1380-1384", err)
 	}
 }
 
