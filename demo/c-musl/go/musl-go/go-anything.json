@@ -1,0 +1,91 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "musl/",
+  "language": "c",
+  "kind": "cshared",
+  "module_name": "musl-go",
+  "exports": [
+    {
+      "name": "atoi",
+      "file": "musl/atoi.c",
+      "line": 4,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "atol",
+      "file": "musl/atol.c",
+      "line": 4,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "atoll",
+      "file": "musl/atoll.c",
+      "line": 4,
+      "params": [
+        {
+          "name": "s",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "strverscmp",
+      "file": "musl/strverscmp.c",
+      "line": 5,
+      "params": [
+        {
+          "name": "l0",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "r0",
+          "ts_type": "pybytes",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [],
+  "batches": null
+}

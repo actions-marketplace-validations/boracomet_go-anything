@@ -1,0 +1,14 @@
+{
+  "unit": "musl/",
+  "files": 5,
+  "fingerprint": "f8b2fb7ed1820f1d",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 1310,
+  "cases_hash": "759f2d1ee2c46b43",
+  "generated": 1310,
+  "dropped": 0
+}
