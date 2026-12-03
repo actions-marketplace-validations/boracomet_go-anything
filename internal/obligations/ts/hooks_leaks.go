@@ -54,17 +54,86 @@ func (c *collector) leakEnvAliases() map[string]bool { return nil }
 // reference's `is_env_object`. Owner: env.go. False: never.
 func (c *collector) leakIsEnvObject(n *sitter.Node) bool { return false }
 
-// leakParserIdent: a variable that holds the parser, or the `program` imported from commander
-// (`parser_ident`). Owner: cli.go. False: never.
-func (c *collector) leakParserIdent(name string) bool { return false }
+// leakParserBuilders are the commander methods that return the parser: a stand-in for the
+// reference's BUILDERS (cli.go owns the full list, with yargs').
+var leakParserBuilders = []string{"command", "addCommand", "option", "requiredOption", "addOption", "argument", "description", "name", "alias", "version", "action", "allowUnknownOption", "passThroughOptions"}
+
+// leakParserIdent: the `program` imported from commander, or a variable that holds the parser
+// (`parser_ident`). Owner: cli.go (parserValues). The default knows only the import: the
+// variables that hold a parser are cli.go's state.
+func (c *collector) leakParserIdent(name string) bool {
+	if c.bindings.isAmbiguous(name) {
+		return false
+	}
+	pkg, imported, ok := c.imports.localOf(name)
+	return ok && containsStr(commanderPackages, pkg) && imported == "program"
+}
 
 // leakParserNew: `new Command(...)` in a file that imports commander (`parser_new`). Owner: cli.go.
-func (c *collector) leakParserNew(n *sitter.Node) bool { return false }
+func (c *collector) leakParserNew(n *sitter.Node) bool {
+	if !c.libs.commander {
+		return false
+	}
+	name, ok := c.lastName(field(n, "constructor"))
+	return ok && name == "Command"
+}
 
 // leakParserCall: `createCommand(...)`, `yargs(...)`, or a method that returns the parser, called on
-// it (`parser_call`). Owner: cli.go.
-func (c *collector) leakParserCall(n *sitter.Node, depth int) bool { return false }
+// it (`parser_call`). Owner: cli.go. The default reads the commander forms that need no variable.
+func (c *collector) leakParserCall(n *sitter.Node, depth int) bool {
+	if depth > maxDepth {
+		return false
+	}
+	if m, ok := c.method(n); ok {
+		r := inner(receiver(n))
+		if !containsStr(leakParserBuilders, m) || r == nil {
+			return false
+		}
+		switch r.Kind() {
+		case "new_expression":
+			return c.leakParserNew(r)
+		case "call_expression":
+			return c.leakParserCall(r, depth+1)
+		case "identifier":
+			return c.leakParserIdent(c.nodeText(r))
+		}
+		return false
+	}
+	name, ok := c.ident(callee(n))
+	if !ok {
+		return false
+	}
+	pkg, imported, found := c.imports.localOf(name)
+	return found && ((containsStr(commanderPackages, pkg) && imported == "createCommand") || (pkg == "yargs" && imported == ""))
+}
 
 // leakParserRoot: an expression that returns a commander or yargs object at the foot of its chain
-// (`parser_root`). Owner: cli.go. False: never.
-func (c *collector) leakParserRoot(n *sitter.Node, depth int) bool { return false }
+// (`parser_root`). Owner: cli.go (parser_vars: the variables at the root of which a parser is
+// found, which the default does not know).
+func (c *collector) leakParserRoot(n *sitter.Node, depth int) bool {
+	if depth > maxDepth {
+		return false
+	}
+	n = inner(n)
+	if n == nil {
+		return false
+	}
+	isParserPackage := func(pkg string) bool { return containsStr(commanderPackages, pkg) || pkg == "yargs" }
+	if name, ok := c.ident(n); ok {
+		pkg, found := c.imports.packageFor(name)
+		return found && isParserPackage(pkg)
+	}
+	switch n.Kind() {
+	case "new_expression":
+		return c.leakParserRoot(field(n, "constructor"), depth+1)
+	case "call_expression":
+		if spec, ok := c.requireCall(n); ok {
+			return isParserPackage(packageOf(spec))
+		}
+		return c.leakParserRoot(callee(n), depth+1)
+	}
+	if m := asMember(n); m != nil {
+		return c.leakParserRoot(object(m), depth+1)
+	}
+	return false
+}
