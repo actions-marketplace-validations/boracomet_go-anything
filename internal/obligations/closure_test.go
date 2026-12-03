@@ -202,7 +202,9 @@ func TestAnUnreadableLinkThatLeavesTheRepositoryIsASiteAndNotRead(t *testing.T) 
 			t.Errorf("a link out of the repository was read: %s", g)
 		}
 	}
-	if !anyContains(sitesOf(l, obligations.Export), "the file is a link that leaves the repository; it is not read") {
+	// Discovery lists only real files, so a link nothing imports is the "symlinked file(s) are not
+	// read" site; one that an import names is the "leaves the repository" one.
+	if s := sitesOf(l, obligations.Export); !anyContains(s, "symlinked file(s) are not read") && !anyContains(s, "the file is a link that leaves the repository; it is not read") {
 		t.Errorf("sites: %v", sitesOf(l, obligations.Export))
 	}
 }

@@ -477,7 +477,7 @@ func Build(root string, opts Options) (*Ledger, error) {
 			hasServer = hasServer || e.Kind == "server"
 		}
 	}
-	if hasCLI && shape == "library" {
+	if report.WholeApp == nil && hasCLI {
 		shape = "cli"
 	}
 	return assemble(inv, &app{lang: l, shape: shape, detectors: detectors, hasCLI: hasCLI, hasServer: hasServer}), nil

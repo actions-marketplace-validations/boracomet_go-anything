@@ -29,6 +29,10 @@ func (f *File) Tree() (*syntax.Tree, error) {
 	if !f.parsed {
 		f.parsed = true
 		g, ok := GrammarOf(f.Path)
+		if !ok && f.Lang == core.LangPython {
+			// A script with no extension and a Python shebang, named by a manifest.
+			g, ok = syntax.Python, true
+		}
 		if !ok {
 			f.treeErr = fmt.Errorf("no grammar for %s", f.Path)
 		} else {
