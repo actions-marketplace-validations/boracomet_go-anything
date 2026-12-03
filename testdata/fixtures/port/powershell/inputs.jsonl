@@ -1,0 +1,8 @@
+{"fn": "Get-WordCount", "args": ["to be or TO be"]}
+{"fn": "Measure-Mean", "args": [[]]}
+{"fn": "Get-Initials", "args": [["ann", "bob"], true]}
+{"fn": "Get-Initials", "args": [["ann"], false]}
+{"fn": "Test-Equal", "args": ["Straße", "STRASSE"]}
+{"fn": "Test-Equal", "args": ["Hello", "hELLO"]}
+{"fn": "ConvertTo-Slug", "args": ["", "-", 0]}
+{"fn": "ConvertTo-Slug", "args": ["Hello, World", {"$undefined": true}, 8]}

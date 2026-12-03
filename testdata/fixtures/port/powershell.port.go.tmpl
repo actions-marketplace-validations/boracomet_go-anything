@@ -1,0 +1,146 @@
+// Package port is the Go port of `TextTools.psm1`, translated from rust-anything's port of the
+// same fixture (tests/powershell.rs).
+package port
+
+import (
+	"errors"
+	"strings"
+	"unicode"
+	"unicode/utf16"
+
+	"texttools_go/goany"
+)
+
+const nullCall = "System.Management.Automation.RuntimeException: You cannot call a method on a null-valued expression."
+
+// lower and upper map one character as .NET's invariant culture does: to one character, or not
+// at all (İ lowers to two characters elsewhere; ı and ſ upper-case to I and S elsewhere).
+func lower(c rune) rune {
+	if c == 0x130 {
+		return c
+	}
+	return unicode.ToLower(c)
+}
+
+func upper(c rune) rune {
+	if c == 0x131 || c == 0x17f {
+		return c
+	}
+	return unicode.ToUpper(c)
+}
+
+func mapRunes(s string, f func(rune) rune) string {
+	var b strings.Builder
+	for _, c := range s {
+		b.WriteRune(f(c))
+	}
+	return b.String()
+}
+
+// callerView is what a PowerShell caller sees of an array: nothing for none, the item for one.
+func callerView(v goany.Value) goany.Value {
+	if v.Kind() == goany.KindArray && len(v.Items()) < 2 {
+		if len(v.Items()) == 0 {
+			return goany.Null()
+		}
+		return v.Items()[0]
+	}
+	return v
+}
+
+func ConvertToSlug(text string, separator string, maxLength int64) (string, error) {
+	lowered := mapRunes(text, lower)
+	var replaced strings.Builder
+	inRun := false
+	for _, c := range lowered {
+		if (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'){{IDOT}} {
+			replaced.WriteRune(c)
+			inRun = false
+		} else if !inRun {
+			replaced.WriteString(separator)
+			inRun = true
+		}
+	}
+	slug := strings.TrimFunc(replaced.String(), func(c rune) bool { return strings.ContainsRune(separator, c) })
+	units := utf16.Encode([]rune(slug))
+	if maxLength > 0 && int64(len(units)) > maxLength {
+		return string(utf16.Decode(units[:maxLength])), nil
+	}
+	return slug, nil
+}
+
+func GetWordCount(text string) (goany.Value, error) {
+	type entry struct {
+		key, folded string
+		n           int64
+	}
+	var counts []*entry
+	for _, word := range strings.FieldsFunc(text, unicode.IsSpace) {
+		key := mapRunes(word, lower)
+		folded := mapRunes(key, upper)
+		found := false
+		for _, e := range counts {
+			if e.folded == folded {
+				e.key = key
+				e.n++
+				found = true
+				break
+			}
+		}
+		if !found {
+			counts = append(counts, &entry{key, folded, 1})
+		}
+	}
+	var members []goany.Member
+	for _, e := range counts {
+		members = append(members, goany.Member{Key: e.key, Value: goany.Int(e.n)})
+	}
+	return goany.Object(members...), nil
+}
+
+func MeasureMean(values *[]float64) (float64, error) {
+	var xs []float64
+	if values != nil {
+		xs = *values
+	}
+	if len(xs) == 0 {
+		return 0, errors.New("System.ArgumentException: mean of nothing")
+	}
+	sum := 0.0
+	for _, v := range xs {
+		sum += v
+	}
+	return sum / float64(len(xs)), nil
+}
+
+func GetInitials(names *[]string, up bool) (goany.Value, error) {
+	var out []goany.Value
+	if names != nil {
+		for _, n := range *names {
+			units := utf16.Encode([]rune(n))
+			if len(units) == 0 {
+				continue
+			}
+			s := string(utf16.Decode(units[:1]))
+			if up {
+				s = mapRunes(s, upper)
+			}
+			out = append(out, goany.Str(s))
+		}
+	}
+	return callerView(goany.Array(out...)), nil
+}
+
+func TestEqual(a string, b string) (bool, error) {
+	return {{EQUAL}}, nil
+}
+
+func GetSetting(settings goany.Value, name string, default_ goany.Value) (goany.Value, error) {
+	if settings.Kind() != goany.KindObject {
+		return goany.Value{}, errors.New(nullCall)
+	}
+	if v, ok := settings.Get(name); ok {
+		return callerView(v), nil
+	}
+	return callerView(default_), nil
+}
