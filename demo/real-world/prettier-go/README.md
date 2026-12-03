@@ -38,6 +38,23 @@ Prettier's error messages with their code frames are not ported, ADR-005). The 1
 for a file with no known type ("No parser could be inferred") and the 51 that format non-ASCII
 Markdown and YAML are answered in Go.
 
+### The fallbacks next to rust-anything's
+
+rust-anything replayed 17,224 cases at 7.9% fallback (mostly Prettier's own fixtures with option
+variants); this corpus is 413 cases at 16.5%, where the 300 traps weigh far more. By category:
+
+| What goes to Prettier | rust-anything (Prettier 3.6.2) | prettier-go (Prettier 3.10.1) |
+| --- | --- | --- |
+| Syntax errors, the original's error messages | left to Prettier ("errors stay on Prettier"): 379 parse errors and the traps | left to Prettier: 62 traps |
+| "No parser could be inferred" traps | left to Prettier (200 traps) | answered in Go (187 traps) |
+| Real files Prettier rejects | none: all 59 real files formatted (3.6.2 accepted `import ... assert`) | 3 (Prettier 3.10.1's Babel rejects `assert`); left to Prettier as an error |
+| Markdown code blocks in HTML, or in code the parser cannot read | left to Prettier ("the rest have HTML code blocks, or embedded code oxc does not parse") | left to Prettier: 3 files |
+| Embedded CSS/GraphQL/HTML/Markdown in templates, config files, other flags | left to Prettier | left to Prettier (none in this corpus) |
+
+So what still falls back is what rust-anything also left to Prettier; neither port ran
+`app lift`, which needs a fallback rate of zero and would leave every unported input (HTML, Vue,
+config files, any syntax error) without an answer.
+
 ## The port
 
 | Package (`go/format-go/port/`) | Ports | Lines of Go | Checked against Prettier (development sets, `scripts/expect.mjs`) |
