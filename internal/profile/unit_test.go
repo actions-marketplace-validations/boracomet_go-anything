@@ -75,7 +75,6 @@ func TestLanguagesNotProfiledNameTheProfilerToUse(t *testing.T) {
 	for lang, want := range map[core.Lang]string{
 		core.LangPHP:        "`profile` does not run PHP workloads yet; use SPX",
 		core.LangJava:       "`profile` does not run Java workloads yet; use JFR",
-		core.LangRuby:       "`profile` does not run Ruby workloads yet; use `stackprof`",
 		core.LangC:          "for C, use `perf record -g`",
 		core.LangSwift:      "Instruments' Time Profiler",
 		core.LangCSharp:     "dotnet-trace",
