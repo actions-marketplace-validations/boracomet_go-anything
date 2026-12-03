@@ -1,0 +1,41 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/go/print-doc.ts",
+  "language": "ts",
+  "kind": "cshared",
+  "module_name": "print-doc-go",
+  "exports": [
+    {
+      "name": "printDocToString",
+      "file": "src/go/print-doc.ts",
+      "line": 8,
+      "params": [
+        {
+          "name": "doc",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "options",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "mutates": [
+        "doc"
+      ]
+    }
+  ],
+  "classes": [],
+  "kept": [],
+  "batches": null,
+  "messages": true
+}
