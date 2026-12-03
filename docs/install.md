@@ -64,7 +64,7 @@ when a required item is missing. Its output on the machine in STATUS, on 2026-12
   it is.
 - **swiftc, for a Swift original.** `doctor` expects 5.9 or newer (Xcode, or a toolchain from
   swift.org). Optional in the same way: `record` and `diff` compile the Swift driver with it.
-- **dotnet, for a C# original.** `doctor` expects the .NET SDK 8 or newer (`brew install --cask dotnet-sdk`). Optional in the same way: `record` and `diff` compile the C# driver with `dotnet build`, and the wrapper loads the Go library with P/Invoke.
+- **dotnet, for a C# original.** `doctor` expects 8 or newer (the .NET SDK: `brew install --cask dotnet-sdk`). Optional in the same way: `record` and `diff` compile the C# driver with `dotnet build`, and the wrapper loads the Go library with P/Invoke.
 - **staticcheck and govulncheck, optional.** `gate` runs each of them when it is installed; a govulncheck
   finding only warns. Both come from `go install`, which `doctor` prints for each.
 
