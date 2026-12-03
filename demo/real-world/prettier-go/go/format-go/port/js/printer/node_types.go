@@ -65,10 +65,6 @@ func isOptionalTupleMember(n *ast.Node) bool {
 	return n != nil && (n.Type == "TSOptionalType" || (n.Type == "TupleTypeElement" && n.B("optional")))
 }
 
-func isBigIntLiteral(n *ast.Node) bool {
-	return n != nil && (n.Type == "BigIntLiteral" || (n.Type == "Literal" && n.S("bigint") != ""))
-}
-
 func isBooleanLiteral(n *ast.Node) bool {
 	if n == nil {
 		return false

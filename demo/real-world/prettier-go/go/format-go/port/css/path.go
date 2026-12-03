@@ -39,14 +39,6 @@ func (p *astPath) previous() *node {
 	return f.arr[f.index-1]
 }
 
-func (p *astPath) next() *node {
-	f := p.top()
-	if !f.inArr || f.index+1 >= len(f.arr) {
-		return nil
-	}
-	return f.arr[f.index+1]
-}
-
 func (p *astPath) isLast() bool {
 	f := p.top()
 	return f.inArr && f.index == len(f.arr)-1

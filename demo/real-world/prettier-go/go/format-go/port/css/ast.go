@@ -35,7 +35,7 @@ type raws struct {
 	// postcss-values-parser
 	quote string
 	// postcss-selector-parser
-	insensitive, unquoted string
+	insensitive string
 }
 
 type lineCol struct{ line, column int }
@@ -68,8 +68,6 @@ type node struct {
 	parent                                      *node
 	srcStart, srcEnd                            int // postcss offsets, -1 if none
 	hasSource                                   bool
-	inputLen                                    int // postcss-less: len of the input the node was made with
-	lessEndInputLen                             int
 
 	// postcss-values-parser
 	group          *node
@@ -96,9 +94,6 @@ type node struct {
 	spacesBefore  string
 	spacesAfter   string
 	trailingComma bool
-
-	// postcss-media-query-parser
-	before, after string
 
 	// Prettier's loc (source.startOffset / endOffset)
 	startOffset, endOffset int

@@ -13,9 +13,8 @@ import (
 )
 
 type astLoader struct {
-	dec    *json.Decoder
-	u16    []int // UTF-16 offset -> byte offset
-	maxU16 int
+	dec *json.Decoder
+	u16 []int // UTF-16 offset -> byte offset
 }
 
 func newU16ToByte(text string) []int {

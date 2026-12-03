@@ -80,7 +80,11 @@ func hasTrailingField(t string) bool {
 
 type unsupported struct{ msg string }
 
-func fail(format string, args ...any) { panic(unsupported{fmt.Sprintf(format, args...)}) }
+func fail(format string, args ...any) {
+	// The port of a JavaScript `throw`: Doc recovers it and returns the error.
+	err := unsupported{fmt.Sprintf(format, args...)}
+	panic(err)
+}
 
 type tctx struct {
 	text     string

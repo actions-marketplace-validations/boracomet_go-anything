@@ -132,7 +132,11 @@ type comment struct {
 // parseError aborts parsing (TypeScript would report a diagnostic; typescript-estree throws).
 type parseError struct{ msg string }
 
-func fail(msg string) { panic(parseError{msg}) }
+func fail(msg string) {
+	// The port of a JavaScript `throw`: Doc recovers it and returns the error.
+	err := parseError{msg}
+	panic(err)
+}
 
 type scanState struct {
 	pos, start, fullStart int
@@ -210,8 +214,6 @@ func (s *scanner) dropCommentsFrom(pos int) {
 		s.comments = s.comments[:len(s.comments)-1]
 	}
 }
-
-func (s *scanner) tokenText() string { return s.src[s.start:s.pos] }
 
 // scan is scanner.scan(): skips trivia (recording comments) and scans one token.
 func (s *scanner) scan() tok {

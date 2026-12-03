@@ -56,12 +56,6 @@ func isJSSpace(c byte) bool {
 	return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f'
 }
 
-func skipWhitespace(text string, i int, backwards bool) int {
-	// /\s/ also matches non-ASCII spaces; treat bytes >= 0x80 as non-space (conservative for
-	// what callers use it for).
-	return skipChars(text, i, backwards, isJSSpace)
-}
-
 func skipSpaces(text string, i int, backwards bool) int {
 	return skipChars(text, i, backwards, func(c byte) bool { return c == ' ' || c == '\t' })
 }

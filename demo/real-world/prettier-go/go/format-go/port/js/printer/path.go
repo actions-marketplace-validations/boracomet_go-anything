@@ -100,15 +100,6 @@ func (p *AstPath) Grandparent() *ast.Node { return p.GetNode(2) }
 // GetParentNode is path.getParentNode(count).
 func (p *AstPath) GetParentNode(count int) *ast.Node { return p.GetNode(count + 1) }
 
-// keyAt returns the name of the frame count levels up.
-func (p *AstPath) keyAt(count int) (string, int) {
-	i := len(p.stack) - 1 - count
-	if i < 0 {
-		return "", -1
-	}
-	return p.stack[i].name, p.stack[i].index
-}
-
 // field returns the value of field name on n: comments are n.Comments.
 func field(n *ast.Node, name string) (*ast.Node, []*ast.Node, bool) {
 	if n == nil {

@@ -24,7 +24,11 @@ type vtok struct {
 
 type valueError struct{ msg string }
 
-func throwValue(msg string) { panic(&valueError{msg}) }
+func throwValue(msg string) {
+	// The port of a JavaScript `throw`: Doc recovers it and returns the error.
+	err := &valueError{msg}
+	panic(err)
+}
 
 func isAlphaNum(b byte) bool {
 	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
@@ -299,7 +303,6 @@ func (p *vParser) tok(i int) *vtok {
 
 func (p *vParser) curr() *vtok  { return p.tok(p.position) }
 func (p *vParser) nextT() *vtok { return p.tok(p.position + 1) }
-func (p *vParser) prevT() *vtok { return p.tok(p.position - 1) }
 
 func mustTok(t *vtok) *vtok {
 	if t == nil {

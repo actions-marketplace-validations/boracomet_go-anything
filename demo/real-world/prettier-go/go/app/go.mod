@@ -3,3 +3,7 @@
 module prettier
 
 go 1.25
+
+require format_go v0.0.0
+
+replace format_go => ../format-go

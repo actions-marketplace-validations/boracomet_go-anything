@@ -28,7 +28,11 @@ type cssSyntaxError struct{ msg string }
 
 func (e *cssSyntaxError) Error() string { return "CssSyntaxError: " + e.msg }
 
-func throwCSS(msg string) { panic(&cssSyntaxError{msg}) }
+func throwCSS(msg string) {
+	// The port of a JavaScript `throw`: Doc recovers it and returns the error.
+	err := &cssSyntaxError{msg}
+	panic(err)
+}
 
 type tokenizer struct {
 	css      string

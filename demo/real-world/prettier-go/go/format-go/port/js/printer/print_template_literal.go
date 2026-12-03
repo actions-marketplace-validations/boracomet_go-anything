@@ -270,30 +270,6 @@ func (p *printer) printTemplateExpressions() []D {
 	return p.path.Map(func(int) any { return p.printTemplateExpression(true) }, name)
 }
 
-func (p *printer) printEmbeddedTemplateExpressions() []D {
-	return p.path.Map(func(int) any { return p.printTemplateExpression(false) }, "expressions")
-}
-
-var escapeTemplateRe = regexp.MustCompile("(\\\\*)`")
-
-func escapeTemplateCharacters(d D, raw bool) D {
-	return doc.MapDoc(d, func(cur D) D {
-		if s, ok := cur.(string); ok {
-			if raw {
-				return escapeTemplateRe.ReplaceAllString(s, "$1$1\\`")
-			}
-			return uncookTemplateElementValue(s)
-		}
-		return cur
-	})
-}
-
-var uncookTemplateRe = regexp.MustCompile("([\\\\`]|\\$\\{)")
-
-func uncookTemplateElementValue(cookedValue string) string {
-	return uncookTemplateRe.ReplaceAllString(cookedValue, `\$1`)
-}
-
 // jestEachTriggerRegex: describe.each`table`(name, fn), describe.only.each, describe.skip.each,
 // test.each, test.only.each, test.skip.each (https://github.com/facebook/jest/pull/6102).
 var jestEachTriggerRegex = regexp.MustCompile(`^[fx]?(?:describe|it|test)$`)

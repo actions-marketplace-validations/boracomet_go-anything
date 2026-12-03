@@ -46,8 +46,7 @@ func Run(_ string, _ *cli.Matches) int {
 		if strings.Contains(filepath.Base(abs), ".") || exists(abs) {
 			return original.Run(args)
 		}
-		input, _ := io.ReadAll(os.Stdin)
-		_ = input
+		_, _ = io.Copy(io.Discard, os.Stdin)
 		fmt.Fprintf(os.Stderr, "[error] No parser could be inferred for file \"%s\".\n", abs)
 		return 2
 	}
@@ -75,7 +74,6 @@ func parseArgs(args []string) (*options.Options, string, bool) {
 	file := ""
 	value := func(i *int, a string) (string, bool) {
 		if name, v, ok := strings.Cut(a, "="); ok && strings.HasPrefix(name, "--") {
-			_ = name
 			return v, true
 		}
 		if *i+1 >= len(args) {

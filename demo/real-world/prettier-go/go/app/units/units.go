@@ -2,7 +2,23 @@
 // go-anything.json; it is rewritten on every wire.
 package units
 
-import "prettier/cli"
+import (
+	"os"
+
+	"prettier/cli"
+	"prettier/units/format"
+)
+
+// sentToOriginal: `GO_ANYTHING_UNIT_<NAME>=original` sends that unit back to the original.
+func sentToOriginal(unit string) bool { return os.Getenv("GO_ANYTHING_UNIT_"+unit) == "original" }
 
 // Dispatch runs a wired command; false when no unit answers it.
-func Dispatch(_ string, _ *cli.Matches) (int, bool) { return 0, false }
+func Dispatch(command string, matches *cli.Matches) (int, bool) {
+	switch command {
+	case "prettier":
+		if !sentToOriginal("FORMAT") {
+			return format.Run(command, matches), true
+		}
+	}
+	return 0, false
+}

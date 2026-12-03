@@ -43,7 +43,9 @@ type printer struct {
 }
 
 func (p *printer) unsupported(format string, args ...any) {
-	panic(unsupportedPanic{options.Unsupported(format, args...)})
+	// The port of a JavaScript `throw`: Doc recovers it and returns the error.
+	err := unsupportedPanic{options.Unsupported(format, args...)}
+	panic(err)
 }
 
 // Doc returns the doc Prettier's estree printer builds for the program (comments attached

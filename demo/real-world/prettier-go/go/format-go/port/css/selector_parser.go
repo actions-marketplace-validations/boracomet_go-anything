@@ -20,7 +20,11 @@ type stok struct {
 
 type selectorError struct{ msg string }
 
-func throwSel(msg string) { panic(&selectorError{msg}) }
+func throwSel(msg string) {
+	// The port of a JavaScript `throw`: Doc recovers it and returns the error.
+	err := &selectorError{msg}
+	panic(err)
+}
 
 func selectorTokenize(css string) []*stok {
 	var tokens []*stok

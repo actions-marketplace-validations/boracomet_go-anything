@@ -447,7 +447,7 @@ func (p *printer) printJsxAttribute() D {
 			q := string(quote)
 			res = p.path.Call(func() any {
 				return p.printComments(doc.ReplaceEndOfLine(q+final+q, doc.Literalline))
-			}, "value").(D)
+			}, "value")
 		} else {
 			res = p.print("value")
 		}
@@ -642,7 +642,7 @@ func (p *printer) printJsxSpreadAttributeOrChild() D {
 			doc.IndentB([]D{doc.Softline, p.printComments(printed)}),
 			doc.Softline,
 		})
-	}, key).(D)
+	}, key)
 	return []D{"{", inner, "}"}
 }
 

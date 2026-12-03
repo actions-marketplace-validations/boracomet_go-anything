@@ -1,0 +1,6 @@
+[[size]]
+adr = "ADR-007"
+date = "2026-12-04"
+reason = "the unit is a 4-line adapter over the npm package prettier, which gate does not count; the port is about 1x the Prettier source and bundled parsers it covers"
+unit = "src/go/format.ts"
+max = 20000

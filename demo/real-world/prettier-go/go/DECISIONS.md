@@ -53,3 +53,19 @@ be inferred", which needs no parser.
 ## ADR-006: Equivalence bar
 Status: accepted (2026-12-04)
 Decision: byte-identical stdout, stderr and exit code (rust-anything's ADR-006).
+
+## ADR-007: Allow `src/go/format.ts` a port up to 20,000x its lines
+Status: accepted (2026-12-04)
+Context: the unit is `src/go/format.ts`, a 4-line adapter that calls `format()` of the npm
+package `prettier`. `gate`'s `size` check counts the lines of the unit and of the files it
+loads inside the repository; Prettier is in `node_modules`, so it counts 4 lines, and any port
+of format() is thousands of times larger. The real comparison: the port is about 45,000 to
+55,000 lines of Go for the parts of Prettier it covers (src/document, src/main, src/common,
+src/utilities and src/language-{js,css,yaml,graphql,markdown,json}: 35,463 non-blank lines of
+JavaScript at tag 3.10.1) plus the parsers Prettier bundles and the port carries (a
+JavaScript/TypeScript parser where Prettier uses typescript-estree over TypeScript's own
+parser, postcss with its SCSS, Less, value, selector and media query parsers, yaml and
+yaml-unist-parser, graphql-js, Babel's JSON path, remark-parse with its plugins): about 1x.
+Decision: `gate` passes the `size` check for `src/go/format.ts` up to 20,000x its lines.
+Consequences: the check guards nothing for this unit; the recorded cases, the ports' own tests
+against Prettier and the replay of the CLI cases are what check it.

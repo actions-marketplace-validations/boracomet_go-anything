@@ -331,23 +331,6 @@ func getVisitorChildren(n *ast.Node) []*ast.Node {
 	return out
 }
 
-// hasNode is has-node.js.
-func hasNode(n *ast.Node, pred func(*ast.Node) bool) bool {
-	if pred(n) {
-		return true
-	}
-	queue := []*ast.Node{n}
-	for i := 0; i < len(queue); i++ {
-		for _, c := range getVisitorChildren(queue[i]) {
-			if pred(c) {
-				return true
-			}
-			queue = append(queue, c)
-		}
-	}
-	return false
-}
-
 func stripChainElementWrappers(n *ast.Node) *ast.Node {
 	for isChainElementWrapper(n) {
 		n = n.N("expression")

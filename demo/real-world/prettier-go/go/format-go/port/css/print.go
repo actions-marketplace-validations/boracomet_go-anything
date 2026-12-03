@@ -57,7 +57,11 @@ func (pr *printer) mapChildren(arr []*node, key string, f func(i int) doc.Doc) [
 	return out
 }
 
-func unsupported(format string, a ...any) { panic(unsupportedPanic(sprintf(format, a...))) }
+func unsupported(format string, a ...any) {
+	// The port of a JavaScript `throw`: Doc recovers it and returns the error.
+	err := unsupportedPanic(sprintf(format, a...))
+	panic(err)
+}
 
 func sprintf(format string, a ...any) string {
 	if len(a) == 0 {
@@ -65,8 +69,6 @@ func sprintf(format string, a ...any) string {
 	}
 	return options.Unsupported(format, a...).Error()
 }
-
-var reInlineCommentLastLine = regexp.MustCompile(`//`)
 
 func lastLineHasInlineComment(text string) bool {
 	i := strings.LastIndexAny(text, "\n\r")

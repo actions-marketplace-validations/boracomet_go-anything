@@ -147,7 +147,7 @@ func (p *printer) printKey() D {
 		}
 		// JSON.stringify of an identifier name or a number string needs no escapes.
 		printed := printString(`"`+s+`"`, p.o.SingleQuote)
-		return p.path.Call(func() any { return p.printComments(printed) }, property).(D)
+		return p.path.Call(func() any { return p.printComments(printed) }, property)
 	}
 
 	if p.shouldUnquoteKey() {
@@ -157,7 +157,7 @@ func (p *printer) printKey() D {
 		if value != "" && value[0] >= '0' && value[0] <= '9' {
 			printed = printNumber(value)
 		}
-		return p.path.Call(func() any { return p.printComments(printed) }, property).(D)
+		return p.path.Call(func() any { return p.printComments(printed) }, property)
 	}
 
 	return p.print(property)
