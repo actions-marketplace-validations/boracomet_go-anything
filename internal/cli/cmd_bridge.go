@@ -409,7 +409,10 @@ func diffCmd() *cobra.Command {
 				printDiff(w, d, redact)
 			}
 			if d.Failed > 0 || len(d.Problems) > 0 {
-				return Verdict("%d of %d cases differ%s", d.Failed, d.Total, problemSuffix(d))
+				return Verdict("%d of %d cases differ%s%s", d.Failed, d.Total, harness.BatchFailureSuffix(d.Batches), problemSuffix(d))
+			}
+			if d.BatchesFailed() {
+				return Verdict("%d/%d cases match, but a batch index does not%s", d.Passed, d.Total, harness.BatchFailureSuffix(d.Batches))
 			}
 			return nil
 		},
@@ -447,6 +450,18 @@ func printDiff(w io.Writer, d *harness.Outcome, redact bool) {
 		fmt.Fprintf(w, "%d/%d cases match exactly, %d more accepted as known differences (%s)\n", d.Passed-d.Accepted, d.Total, d.Accepted, core.KnownDiffsFile)
 	} else {
 		fmt.Fprintf(w, "%d/%d cases match\n", d.Passed, d.Total)
+	}
+	for _, b := range d.Batches {
+		fmt.Fprintln(w, b.Line())
+		for i, m := range b.Mismatches {
+			if i == shownMismatches {
+				break
+			}
+			if redact {
+				m = harness.RedactBatchMismatch(m)
+			}
+			fmt.Fprintf(w, "  %s\n", harness.BatchMismatchLine(m))
+		}
 	}
 	if t := d.Trend; t != nil && t.Stalled {
 		shown := make([]string, len(t.Passed))
@@ -590,6 +605,13 @@ func printDiffJSON(w io.Writer, d *harness.Outcome, redact bool) error {
 		)},
 		jsonv.Member{Key: "recording", Value: jsonv.ObjectValue(jsonv.Member{Key: "problems", Value: jsonv.ArrayValue(problems...)})},
 	)
+	if len(d.Batches) > 0 {
+		batches := make([]jsonv.Value, len(d.Batches))
+		for i, b := range d.Batches {
+			batches[i] = b.Value(redact)
+		}
+		out = jsonv.ObjectValue(append(out.Members(), jsonv.Member{Key: "batches", Value: jsonv.ArrayValue(batches...)})...)
+	}
 	var buf bytes.Buffer
 	if err := json.Indent(&buf, out.Append(nil), "", "  "); err != nil {
 		return err

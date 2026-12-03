@@ -41,9 +41,9 @@ go-anything doctor            # checks the runtimes your original needs, with th
 
 > [!WARNING]
 > Recording runs the original's real code. Work on a copy, and point a server at a test database.
-> `record --sandbox` and `app record --sandbox` are planned to run it with no network, the repository
-> read-only and a CPU limit (sandbox-exec on macOS, bubblewrap on Linux; `doctor` will check for it).
-> Until they exist, there is no sandbox (see [STATUS](docs/STATUS.md)).
+> `record --sandbox` runs it with no network, the repository read-only and a CPU limit
+> (sandbox-exec on macOS, bubblewrap on Linux); without the flag there is no sandbox. What has been run
+> on which system is in [STATUS](docs/STATUS.md).
 
 > [!TIP]
 > **Agents:** read [skills/go-anything/SKILL.md](skills/go-anything/SKILL.md) for the install steps, every command and the porting workflow.
@@ -60,7 +60,7 @@ go-anything doctor            # checks the runtimes your original needs, with th
 
 **What `app lift` waits for.** `go-anything obligations <repo>` lists what the original offers (exports, commands, flags, routes, environment variables, the places it fails on purpose), and `--evidence` links each item to the recorded cases that exercise it. `obligations --check` says what still blocks `app lift`: an item no case exercises, a family nobody attested, an expected file with a `...` line, a fallback the front door took that no case explains. Only exports can be listed in full; the rest is what the detectors recognise, and a person attests it (`obligations attest`) or waives an item with a reason (`obligations waive`); each decision writes an ADR. The MCP server offers `obligations`, `obligations_check` and `obligations_fallbacks`; the first two only read, the third writes only when given `write` or `inputs`, and none of them waives, attests or binds a case to an obligation: deciding is left to you. A port made with an earlier release stops at its next `app lift` until `obligations <repo> --check` lists nothing.
 
-**The original keeps changing?** `app drift` replays the original against its recording and lists what now answers differently, and the [GitHub Action](docs/install.md#planned) (planned) runs `gate` on every push.
+**The original keeps changing?** `app drift` replays the original against its recording and lists what now answers differently, and the [GitHub Action](docs/install.md#github-action) runs `gate` on every push.
 
 **You make the calls.** When you correct the port's behavior, `rules --add "<rule>"` keeps it, and every later agent prompt includes it. Everything go-anything generates lives in `<repo>/go/`; `enable` edits the original's files with one removable block, and `setup` writes your agents' config.
 
@@ -76,16 +76,16 @@ go-anything doctor            # checks the runtimes your original needs, with th
 
 | Language | Status | Checked on |
 | --- | --- | --- |
-| TypeScript/JavaScript | Tested | this repository's fixtures; [ts-textkit](demo/ts-textkit/README.md) (2,379/2,379 cases) |
-| Python | Tested | this repository's fixtures; [py-textkit](demo/py-textkit/README.md) (2,416/2,416 cases) |
+| TypeScript/JavaScript | Tested | this repository's fixtures; [ts-textkit](demo/ts-textkit/README.md) (2,379/2,379 cases), npm [ms](demo/js-ms/README.md) (3,176/3,176) |
+| Python | Tested | this repository's fixtures; [py-textkit](demo/py-textkit/README.md) (2,416/2,416 cases), CPython's [colorsys](demo/py-colorsys/README.md) (8,048/8,048) |
 | Rust | Tested | this repository's fixtures; [strsim](demo/rust-strsim/README.md) (944/944 cases) |
 | Ruby | Tested | this repository's fixtures; [shellwords](demo/ruby-shellwords/README.md) (671/671 cases) |
-| Java | Planned | nothing yet |
+| Java | Tested | this repository's fixtures; the [JDK's URLEncoder, URLDecoder and Integer](demo/java-jdk/README.md) (1,666/1,666 cases) |
 | C | Tested | this repository's fixtures; four functions of [musl](demo/c-musl/README.md) (1,310/1,310 cases) |
-| C# | Planned | nothing yet |
+| C# | Tested | this repository's fixtures; [Google.Protobuf's size computations](demo/csharp-protobuf/README.md) (2,995/2,995 cases) |
 | PHP | Tested | this repository's fixtures; [XML_Util](demo/php-xml-util/README.md) (2,244/2,244 cases) |
-| Kotlin | Planned | nothing yet |
-| PowerShell | Planned | nothing yet |
+| Kotlin | Tested | this repository's fixtures; [string-similarity-kotlin](demo/kotlin-string-similarity/README.md) (1,815/1,815 cases) |
+| PowerShell | Tested | this repository's fixtures; three [dbatools](demo/powershell-dbatools/README.md) helpers (166/166 cases) |
 | Swift | Tested | this repository's fixtures; [argparse strings](demo/swift-argparse-strings/README.md) (759/759 cases) |
 
 **Verified** means ported end to end on real code someone else wrote; **Tested** means covered by this repository's tests on fixtures. No language is verified yet. Every run, with dates and how it was checked: [docs/STATUS.md](docs/STATUS.md).

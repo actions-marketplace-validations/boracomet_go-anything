@@ -12,9 +12,9 @@ been run on the code it is in.
 | M1 | The unit loop by hand for Python and TypeScript/JavaScript functions: `analyze`, `bridge`, `build`, `record`, `diff`, `gate`, `selftest`, `doctor`, `rules`, `log` | works end to end: two ports pass `gate`; parity with every reference test has not been audited |
 | M2 | The rest of the unit loop: `refresh`, `fuzz`, `bench`, `shadow`, `enable`/`disable`, `report`, `map`, `clean`; classes and methods; batches | done, with what is listed under "Not yet" |
 | M3 | One-command loop and coding agents: `profile`, `go`, `setup`, `mcp` | done: `profile`, `go`, `setup`, `mcp`; `go` has not been run with a real coding agent |
-| M4 | Whole apps: `app record`, `front-door`, `wire`, `replay`, `lift`, `drift`, `obligations` | in progress: `app record`/`replay` (CLIs and `--http` servers), `app front-door`, `app wire`, `app drift`, `app lift`, `obligations`, `new`, `spec check` and `package` are merged; `app shadow` is not built |
-| M5 | More source languages, one at a time: Ruby, Java, C, PHP, C#, Kotlin, PowerShell, Swift, Rust | Ruby, C, Rust, PHP and Swift have plugins and demos; Java, C#, Kotlin and PowerShell are planned. See [languages](languages.md) |
-| M6 | Distribution: npm package, GitHub Action, release builds, `package`, evals | planned |
+| M4 | Whole apps: `app record`, `front-door`, `wire`, `replay`, `lift`, `drift`, `obligations` | in progress: `app record`/`replay` (CLIs and `--http` servers), `app front-door`, `app wire`, `app drift`, `app lift`, `obligations`, `new`, `spec check`, `package` and `app shadow` are merged |
+| M5 | More source languages, one at a time: Ruby, Java, C, PHP, C#, Kotlin, PowerShell, Swift, Rust | all eleven have plugins and a demo that passes `gate` (Java, Kotlin, C# and PowerShell since 2026-12-04). See [languages](languages.md) |
+| M6 | Distribution: npm package, GitHub Action, release builds, `package`, evals | GitHub Action, release builds and `package` done (v0.1.0); the npm package is written and not published |
 
 The full plan, with the reference modules each milestone ports, is in [PLAN.md](../PLAN.md).
 

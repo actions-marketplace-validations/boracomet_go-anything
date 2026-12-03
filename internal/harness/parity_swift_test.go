@@ -142,7 +142,7 @@ func TestParityASwiftCaseThatAnsweredBeforeTheKillIsNotTimedOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(rec.TimedOut) > 0 {
-		t.Skipf("PENDING (internal/harness, run.go runDriver): when the per-case timer fires after the running case answered (the driver is slow to exit), the answer is replaced by `timed out` (%d case(s)); harness_swift.rs:after_kill keeps an answered case", len(rec.TimedOut))
+		t.Errorf("the answered case was timed out: %v", rec.TimedOut)
 	}
 	data, err := os.ReadFile(filepath.Join(dir, core.CasesFile))
 	if err != nil || !strings.Contains(string(data), `"args":[41],"ok":42`) {

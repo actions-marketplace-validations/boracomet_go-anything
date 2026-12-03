@@ -15,7 +15,8 @@ import (
 )
 
 // The batch check with the real bridge, harness, python3 and node: a batch over the default
-// index and over the port's own pass; a planted index that answers something else than calling
+// index is not checked (the recorded cases check it), one over the port's own passes; a planted
+// index that answers something else than calling
 // the function once per item (a wrong value, a wrong order, a wrong rank, a wrong error) fails;
 // so does a port whose index the manifest does not record.
 
@@ -100,15 +101,24 @@ func runBatchCheck(t *testing.T, dir string) Check {
 	return *c
 }
 
-func TestBatchCheckPassesTheDefaultIndexAndThePortsOwn(t *testing.T) {
+func TestBatchCheckLeavesOutTheDefaultIndexAndPassesThePortsOwn(t *testing.T) {
 	for _, f := range batchFixtures() {
 		t.Run(string(f.lang), func(t *testing.T) {
 			dir := batchModule(t, f)
 			port := batchTemplate(t, f.port)
 			setPort(t, dir, port)
+			m, err := core.ReadManifest(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c := batchCheck(context.Background(), dir, m, nil, Options{}); c != nil {
+				t.Fatalf("the default index was checked: %+v", c)
+			}
+			index := strings.ReplaceAll(batchTemplate(t, "batch.index.go.tmpl"), "{{EMPTY}}", "")
+			setPort(t, dir, port+index)
 			c := runBatchCheck(t, dir)
-			if !c.Passed() || !strings.Contains(c.Detail, "Batch ScoreDefaultIndex (score): ") || !strings.Contains(c.Detail, "rank checks match") || !strings.Contains(c.Detail, "fresh items answer as the port called once per item") {
-				t.Fatalf("%s\n%s", c.Detail, c.Fix)
+			if !c.Passed() || !strings.Contains(c.Detail, "Batch ScoreIndex (score): ") || !strings.Contains(c.Detail, "rank checks match") || !strings.Contains(c.Detail, "fresh items answer as the port called once per item") {
+				t.Fatalf("the port's own index: %s\n%s", c.Detail, c.Fix)
 			}
 			if strings.Contains(c.Detail, " 0/0 cases") {
 				t.Errorf("nothing was checked: %s", c.Detail)
@@ -120,11 +130,6 @@ func TestBatchCheckPassesTheDefaultIndexAndThePortsOwn(t *testing.T) {
 						t.Errorf("the check program was left behind: %s", e.Name())
 					}
 				}
-			}
-			index := strings.ReplaceAll(batchTemplate(t, "batch.index.go.tmpl"), "{{EMPTY}}", "")
-			setPort(t, dir, port+index)
-			if c := runBatchCheck(t, dir); !c.Passed() || !strings.Contains(c.Detail, "Batch ScoreIndex (score): ") {
-				t.Fatalf("the port's own index: %s", c.Detail)
 			}
 		})
 	}
@@ -183,7 +188,7 @@ func TestBatchCheckRefusesAnIndexTheManifestDoesNotRecord(t *testing.T) {
 func TestGateRunsTheBatchCheck(t *testing.T) {
 	f := batchFixtures()[1]
 	dir := batchModule(t, f)
-	setPort(t, dir, batchTemplate(t, f.port))
+	setPort(t, dir, batchTemplate(t, f.port)+strings.ReplaceAll(batchTemplate(t, "batch.index.go.tmpl"), "{{EMPTY}}", ""))
 	out, err := Run(context.Background(), dir, Options{HeldOutCases: 0, NoAudit: true}, Deps{})
 	if err != nil {
 		t.Fatal(err)
