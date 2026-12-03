@@ -1,0 +1,6 @@
+[[size]]
+adr = "ADR-001"
+date = "2026-12-03"
+reason = "npm ms is plain JavaScript: typeof, truthiness, Math.round's tie toward +inf, ECMAScript's String(number), JSON.stringify with JavaScript's key order, the regex's ASCII-only /i and the 100 UTF-16-unit limit have no Go standard library counterpart; the port carries them"
+unit = "ms.js"
+max = 5
