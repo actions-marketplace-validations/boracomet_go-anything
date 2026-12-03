@@ -1,5 +1,7 @@
 # Checks every push and pull request: formatting, vet and the tests, on Linux and macOS.
-# Python and Node are set up because the tests of later milestones run the original with them.
+# Python and Node are set up because the tests of later milestones run the original with them, and
+# a JDK of 22 or newer because the Java and Kotlin wrappers call Go through the FFM API (the
+# runners' own JDKs are older).
 name: ci
 
 on:
@@ -32,6 +34,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
 
       - name: gofmt
         run: |

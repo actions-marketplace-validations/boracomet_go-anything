@@ -13,6 +13,7 @@ import (
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/doctor"
 	_ "github.com/boracomet/go-anything/internal/languages"
 	"github.com/boracomet/go-anything/internal/shadow"
 )
@@ -24,6 +25,9 @@ func TestKotlinShadowComparesAndReturnsTheOriginal(t *testing.T) {
 		if _, err := exec.LookPath(tool); err != nil || testing.Short() {
 			t.Skip("needs kotlinc, java and go")
 		}
+	}
+	if why := doctor.JDKTooOld("java"); why != "" {
+		t.Skip(why)
 	}
 	src := filepath.Join("..", "..", "testdata", "fixtures", "kotlin")
 	repo := filepath.Join(t.TempDir(), "repo")

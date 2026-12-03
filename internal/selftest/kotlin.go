@@ -1,6 +1,9 @@
 package selftest
 
-import "github.com/boracomet/go-anything/internal/core"
+import (
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/doctor"
+)
 
 func init() {
 	registerOriginal(spec{
@@ -15,6 +18,9 @@ func init() {
 				return "kotlinc missing (Kotlin)"
 			case !onPath("java"):
 				return "java missing (Kotlin)"
+			}
+			if why := doctor.JDKTooOld("java"); why != "" {
+				return why + " (Kotlin)"
 			}
 			return ""
 		},
