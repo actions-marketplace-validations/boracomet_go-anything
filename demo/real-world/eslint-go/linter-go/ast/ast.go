@@ -178,6 +178,8 @@ type Node struct {
 	Param     *Node
 	// YieldExpression: delegate.
 	Delegate bool
+	// ForOfStatement: await.
+	Await bool
 
 	// Import/Export declarations: source, specifiers, attributes, declaration; ImportExpression:
 	// source, options. ExportAllDeclaration: exported. Specifiers: local, imported, exported.

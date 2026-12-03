@@ -157,6 +157,7 @@ func decodeNode(v any) (*Node, error) {
 	n.Shorthand = b("shorthand")
 	n.Static = b("static")
 	n.Delegate = b("delegate")
+	n.Await = b("await")
 	n.SelfClosing = b("selfClosing")
 	n.Kind = str(m["kind"])
 	n.SourceType = str(m["sourceType"])
