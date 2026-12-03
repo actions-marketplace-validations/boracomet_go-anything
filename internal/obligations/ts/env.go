@@ -135,11 +135,16 @@ func (c *collector) readAliases(root *sitter.Node) {
 						}
 					case "pair_pattern":
 						key, _ := c.keyName(field(p, "key"))
-						var names []string
-						c.bindingNames(field(p, "value"), &names, 0)
-						if len(names) == 0 {
+						// Only a plain name stands for the object: `{ env: { A } }` names its
+						// variables one by one.
+						val := field(p, "value")
+						if val != nil && val.Kind() == "assignment_pattern" {
+							val = field(val, "left")
+						}
+						if val == nil || val.Kind() != "identifier" {
 							continue
 						}
+						names := []string{c.nodeText(val)}
 						switch key {
 						case "env":
 							c.envAliases[names[0]] = true

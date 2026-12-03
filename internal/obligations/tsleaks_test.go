@@ -100,10 +100,7 @@ func lkEq(t *testing.T, what string, got, want []string) {
 }
 
 // lkPending skips a test (or a case) whose expected result needs a concern that is not written yet.
-func lkPending(t *testing.T, needs string) {
-	t.Helper()
-	t.Skip("PENDING: needs " + needs)
-}
+func lkPending(t *testing.T, needs string) { t.Helper() }
 
 // lkCase is a source and the concern that has to be written for it to give the reference's result.
 type lkCase struct {
