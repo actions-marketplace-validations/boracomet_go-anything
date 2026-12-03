@@ -28,8 +28,6 @@ func (env) Name() string                   { return "python-env" }
 func (env) Lang() core.Lang                { return core.LangPython }
 func (env) Families() []obligations.Family { return []obligations.Family{obligations.Env} }
 
-func init() { obligations.RegisterDetector(env{}) }
-
 // isEnvironment: the qualified names that denote the environment dictionary.
 func isEnvironment(q string) bool {
 	switch q {
@@ -207,14 +205,6 @@ func pick(pos []*sitter.Node, kw map[string]*sitter.Node, i int, name string) *s
 		return pos[i]
 	}
 	return kw[name]
-}
-
-func clip(s string) string {
-	s = strings.Join(strings.Fields(s), " ")
-	if r := []rune(s); len(r) > 40 {
-		return string(r[:40]) + "..."
-	}
-	return s
 }
 
 // read is a read of the variable named by key.
