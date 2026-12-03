@@ -507,7 +507,9 @@ func TestAReadyRequestThatNeverAnswers2xxFailsAndStopsTheServer(t *testing.T) {
 	o := options(repo, "python3", "server.py", "never-ready")
 	o.Inputs = filepath.Join(repo, "inputs.jsonl")
 	o.ReadyReq = "GET /health"
-	secs := uint64(2)
+	// Long enough for Python to start listening on a loaded runner (2s was not, on macOS CI), so
+	// what fails is the ready request, not the listening.
+	secs := uint64(10)
 	o.ReadySecs = &secs
 	started := time.Now()
 	_, err := app.Record(o)
