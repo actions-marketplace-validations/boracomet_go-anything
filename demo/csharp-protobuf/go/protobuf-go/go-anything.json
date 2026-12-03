@@ -1,0 +1,339 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+  "language": "csharp",
+  "kind": "cshared",
+  "module_name": "protobuf-go",
+  "exports": [
+    {
+      "name": "ComputeDoubleSize",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 30,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ComputeFloatSize",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 39,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ComputeInt64Size",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 57,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ComputeInt32Size",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 66,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ComputeFixed32Size",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 92,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ComputeBoolSize",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 101,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ComputeStringSize",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 110,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ComputeUInt32Size",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 148,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ComputeEnumSize",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 158,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ComputeSFixed32Size",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 168,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ComputeSFixed64Size",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 177,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ComputeSInt32Size",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 186,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ComputeSInt64Size",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 195,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ComputeLengthSize",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 204,
+      "params": [
+        {
+          "name": "length",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ComputeRawVarint32Size",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 212,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ComputeTagSize",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 280,
+      "params": [
+        {
+          "name": "fieldNumber",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [
+    {
+      "name": "ComputeUInt64Size",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 48,
+      "reason": "uses `ulong`, wider than a JSON-safe integer"
+    },
+    {
+      "name": "ComputeFixed64Size",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 83,
+      "reason": "uses `ulong`, wider than a JSON-safe integer"
+    },
+    {
+      "name": "ComputeGroupSize",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 120,
+      "reason": "uses the type `IMessage`"
+    },
+    {
+      "name": "ComputeMessageSize",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 129,
+      "reason": "uses the type `IMessage`"
+    },
+    {
+      "name": "ComputeBytesSize",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 139,
+      "reason": "uses the type `ByteString`, which is not a plain record or class (generic, inherited, with constructor arguments, public fields, or declared twice)"
+    },
+    {
+      "name": "ComputeRawVarint64Size",
+      "file": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+      "line": 236,
+      "reason": "uses `ulong`, wider than a JSON-safe integer"
+    }
+  ],
+  "batches": null,
+  "messages": true
+}

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The caller: compiled with the original (dotnet build) or with the Go port's wrapper in its
+       place (dotnet build -p:GoPort=true); Program.cs is the same file both times. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <UseSharedCompilation>false</UseSharedCompilation>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../src/Google.Protobuf/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(GoPort)' == 'true'">
+    <Compile Include="../go/protobuf-go/cs/ProtobufGo.cs" />
+    <!-- The Go library next to the app, where .NET looks for a [DllImport] library. -->
+    <None Include="../go/protobuf-go/build/libprotobuf_go.*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(GoPort)' == 'true'">
+    <DefineConstants>$(DefineConstants);GO_PORT</DefineConstants>
+  </PropertyGroup>
+</Project>

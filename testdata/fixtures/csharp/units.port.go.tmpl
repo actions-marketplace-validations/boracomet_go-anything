@@ -1,0 +1,136 @@
+// Package port is the Go port of `src/Geometry.cs` (C#), for the C# end-to-end test: the
+// placeholders hold the correct code, and the test fills them with wrong code to plant bugs.
+package port
+
+import (
+	"errors"
+	"math"
+	"strings"
+	"unicode"
+	"unicode/utf16"
+
+	"geometry_go/goany"
+)
+
+var errNull = errors.New("System.NullReferenceException: Object reference not set to an instance of an object.")
+
+// num is a double property of a record: 0 when the JSON left it out, as System.Text.Json does.
+func num(v goany.Value, key string) float64 {
+	x, ok := v.Get(key)
+	if !ok {
+		return 0
+	}
+	// INFALLIBLE: the wrapper sends a Point, whose properties are doubles
+	f, _ := goany.Float64(x)
+	return f
+}
+
+func point(x, y float64) goany.Value {
+	return goany.Object(goany.Member{Key: "X", Value: goany.Float(x)}, goany.Member{Key: "Y", Value: goany.Float(y)})
+}
+
+func Distance(a goany.Value, b goany.Value) (float64, error) {
+	if a.IsNull() || b.IsNull() {
+		return 0, errNull
+	}
+	dx := num(a, "X") - num(b, "X")
+	dy := num(a, "Y") - num(b, "Y")
+	// float64() keeps Go from fusing the multiply and the add, which .NET does not.
+	return math.Sqrt(float64(dx*dx) + float64(dy*dy)), nil
+}
+
+func Midpoint(a goany.Value, b goany.Value) (goany.Value, error) {
+	if a.IsNull() || b.IsNull() {
+		return goany.Null(), errNull
+	}
+	return point((num(a, "X")+num(b, "X"))/2, (num(a, "Y")+num(b, "Y"))/2), nil
+}
+
+func Total(box goany.Value) (int64, error) {
+	if box.IsNull() {
+		return 0, errNull
+	}
+	sizes, ok := box.Get("Sizes")
+	if !ok {
+		return 0, nil
+	}
+	if sizes.IsNull() {
+		return 0, errNull
+	}
+	var total int32
+	for _, s := range sizes.Items() {
+		// INFALLIBLE: the wrapper sends a Box, whose Sizes are ints
+		n, _ := goany.Int64(s)
+		sum := total + int32(n)
+		if {{OVERFLOW}} {
+			return 0, errors.New("System.OverflowException: Arithmetic operation resulted in an overflow.")
+		}
+		total = sum
+	}
+	return int64(total), nil
+}
+
+func Mean(xs []float64) (float64, error) {
+	if len(xs) == 0 {
+		return 0, errors.New("{{MEAN_ERROR}}: mean of nothing")
+	}
+	sum := 0.0
+	for _, x := range xs {
+		sum += x
+	}
+	return sum / float64(len(xs)), nil
+}
+
+func Clamp(value int64, lo int64, hi int64) (int64, error) {
+	if lo > hi {
+		return 0, errors.New("System.ArgumentException: lo is above hi")
+	}
+	return max(lo, min(hi, value)){{CLAMP}}, nil
+}
+
+func Words(text string) ([]string, error) {
+	out := []string{}
+	for _, w := range strings.Split(text, " ") {
+		if w != "" {
+			out = append(out, w)
+		}
+	}
+	return out, nil
+}
+
+func CountWords(text string) (*goany.Map[int64], error) {
+	counts := goany.NewMap[int64]()
+	words, _ := Words(text)
+	for _, w := range words {
+		n, _ := counts.Get(w)
+		counts.Set(w, n+1)
+	}
+	return counts, nil
+}
+
+// FirstIndex counts in UTF-16 code units, as C#'s IndexOf does.
+func FirstIndex(text string, needle string) (*int64, error) {
+	t, n := utf16.Encode([]rune(text)), utf16.Encode([]rune(needle))
+	for i := 0; i+len(n) <= len(t); i++ {
+		match := true
+		for j := range n {
+			if t[i+j] != n[j] {
+				match = false
+				break
+			}
+		}
+		if match {
+			at := int64({{INDEX}})
+			return &at, nil
+		}
+	}
+	return nil, nil
+}
+
+func Digit(s string) (int64, error) {
+	units := utf16.Encode([]rune(s))
+	if len(units) == 1 && unicode.IsDigit(rune(units[0])) {
+		return int64(units[0]) - '0', nil
+	}
+	return 0, errors.New("Acme.Geo.Geometry+ParseException: not a digit")
+}
