@@ -1,6 +1,7 @@
 package effects
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -9,6 +10,10 @@ import (
 	"mime/quotedprintable"
 	"strings"
 	"unicode/utf8"
+
+	"golang.org/x/text/encoding"
+	"golang.org/x/text/encoding/htmlindex"
+	"golang.org/x/text/encoding/unicode"
 )
 
 const maxDepth = 16
@@ -237,11 +242,18 @@ func decodeHeaderValue(input string) string {
 	}
 	for rest != "" {
 		if cs, data, after, ok := parseEncodedWord(rest); ok {
-			if !strings.EqualFold(pendingCS, cs) {
+			// ISO-2022-JP is stateful: joining two of its words puts their escape sequences
+			// back to back, so each word decodes on its own.
+			if isISO2022JP(cs) {
 				flush()
-				pendingCS = cs
+				out.WriteString(decodeCharset(data, cs))
+			} else {
+				if !strings.EqualFold(pendingCS, cs) {
+					flush()
+					pendingCS = cs
+				}
+				pending = append(pending, data...)
 			}
-			pending = append(pending, data...)
 			rest = after
 			ws := len(rest) - len(strings.TrimLeft(rest, " \t"))
 			if ws > 0 {
@@ -263,6 +275,15 @@ func decodeHeaderValue(input string) string {
 	}
 	flush()
 	return out.String()
+}
+
+func isISO2022JP(charset string) bool {
+	enc, err := htmlindex.Get(charset)
+	if err != nil {
+		return false
+	}
+	name, _ := htmlindex.Name(enc)
+	return name == "iso-2022-jp"
 }
 
 // parseEncodedWord reads `=?charset?B|Q?text?=` at the start of s.
@@ -390,9 +411,38 @@ func decodeCharset(b []byte, charset string) string {
 		}
 		return undecoded(b, "utf-8")
 	}
-	// A charset this parser does not decode: the bytes themselves, so two different texts never
-	// read as the same one.
-	return undecoded(b, cs)
+	enc, err := htmlindex.Get(cs)
+	if err != nil || enc == encoding.Replacement {
+		// A charset this parser does not know (or WHATWG's replacement encoding, which would turn
+		// every byte into U+FFFD): the bytes themselves, so two different texts never read as
+		// the same one.
+		return undecoded(b, cs)
+	}
+	orig := b
+	if name, _ := htmlindex.Name(enc); name == "utf-16le" || name == "utf-16be" {
+		// A `utf-16` label takes its byte order from the BOM (RFC 2781). Only the UTF-16 BOMs
+		// are read: a UTF-8 BOM is data here.
+		order := unicode.LittleEndian
+		if name == "utf-16be" {
+			order = unicode.BigEndian
+		}
+		switch {
+		case len(b) >= 2 && b[0] == 0xff && b[1] == 0xfe:
+			order, b = unicode.LittleEndian, b[2:]
+		case len(b) >= 2 && b[0] == 0xfe && b[1] == 0xff:
+			order, b = unicode.BigEndian, b[2:]
+		}
+		enc = unicode.UTF16(order, unicode.IgnoreBOM)
+		if len(b)%2 != 0 {
+			return undecoded(orig, cs)
+		}
+	}
+	text, err := enc.NewDecoder().Bytes(b)
+	if err != nil || bytes.ContainsRune(text, utf8.RuneError) {
+		// Malformed input: the bytes, rather than a replacement character.
+		return undecoded(orig, cs)
+	}
+	return string(text)
 }
 
 func undecoded(b []byte, charset string) string {

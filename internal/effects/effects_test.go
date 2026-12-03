@@ -200,7 +200,7 @@ func TestFormatEmail(t *testing.T) {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
 	}
 	// An unknown charset gives its bytes, so two different texts never read as the same.
-	if got := decodeCharset([]byte{0x82, 0xa0}, "shift_jis"); got != "[shift_jis bytes: 82a0]" {
+	if got := decodeCharset([]byte{0x82, 0xa0}, "x-no-such-charset"); got != "[x-no-such-charset bytes: 82a0]" {
 		t.Fatal(got)
 	}
 	if got := decodeCharset([]byte{0x80}, "windows-1252"); got != "€" {
