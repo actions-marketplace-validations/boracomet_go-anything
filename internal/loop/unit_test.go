@@ -68,11 +68,10 @@ func TestTheOutermostPortableFunctionWithArgumentsWins(t *testing.T) {
 	}
 }
 
-// go.rs `a_loop_the_profile_batches_is_bridged_with_its_batch`: batches are not built here, so
-// the pick keeps the advice and says it is bridged alone.
+// go.rs `a_loop_the_profile_batches_is_bridged_with_its_batch`.
 func TestALoopTheProfileBatchesKeepsItsBatchAdvice(t *testing.T) {
 	p := mustPick(t, report(hot("main", 99, true, nil, nil), hot("levenshtein", 85, true, []string{"a", "b"}, strp("levenshtein:b"))), "")
-	if p.Batch == nil || *p.Batch != "levenshtein:b" || !strings.Contains(p.Why, "--batch levenshtein:b") || !strings.Contains(p.Why, "bridged alone") {
+	if p.Batch == nil || *p.Batch != "levenshtein:b" || !strings.Contains(p.Why, "so it is bridged with `--batch levenshtein:b`") {
 		t.Errorf("%+v", p)
 	}
 }
@@ -205,7 +204,7 @@ func TestAgentsRunHeadlessAndOthersAsGiven(t *testing.T) {
 // go.rs `a_slower_port_stays_off_and_says_where_the_speed_is`.
 func TestASlowerPortSaysWhereTheSpeedIs(t *testing.T) {
 	batched := SlowerAdvice(mustPick(t, report(hot("score", 85, true, []string{"q", "text"}, strp("score:text"))), ""), 0.13)
-	for _, want := range []string{"7.7x slower", "`score:text`", "`main` (app.py:9)"} {
+	for _, want := range []string{"7.7x slower", "`ScoreBatch`", "`main` (app.py:9)"} {
 		if !strings.Contains(batched, want) {
 			t.Errorf("%q not in %s", want, batched)
 		}

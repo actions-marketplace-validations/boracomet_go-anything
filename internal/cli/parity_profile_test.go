@@ -16,9 +16,6 @@ import (
 func TestParityProfileAndGoHelpOnlyListTheProfiledLanguages(t *testing.T) {
 	for _, sub := range []string{"profile", "go"} {
 		t.Run(sub, func(t *testing.T) {
-			if sub == "go" {
-				t.Skip("PENDING (internal/cli cmd_go.go, owner of `go`): `go --help` says `--lang` takes ts or python; the Ruby profiler (internal/profile/ruby.go) runs Ruby workloads and `profile --help` lists ruby")
-			}
 			out, err := measureRun(t, sub, "--help")
 			if err != nil {
 				t.Fatalf("%s --help failed: %v", sub, err)
