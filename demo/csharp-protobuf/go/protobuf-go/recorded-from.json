@@ -1,0 +1,14 @@
+{
+  "unit": "src/Google.Protobuf/CodedOutputStream.ComputeSize.cs",
+  "files": 3,
+  "fingerprint": "1b9cdfe85ef463ec",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true
+  },
+  "cases": 2995,
+  "cases_hash": "0925fd162f6d9c91",
+  "generated": 2995,
+  "dropped": 0
+}
