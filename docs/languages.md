@@ -5,7 +5,7 @@ page says what each source language's plugin supports; the details per language 
 `skills/go-anything/languages/<language>.md`, which agents read before a port.
 
 `analyze` detects the language from the repository, and `--lang` picks it by hand. `bridge` and
-`record` take the same flag when the detection is not what you want. Seven source languages have a
+`record` take the same flag when the detection is not what you want. Eleven source languages have a
 plugin under `internal/lang/`:
 
 | Language | `--lang` | Unit | The port's wrapper |
@@ -17,6 +17,10 @@ plugin under `internal/lang/`:
 | Rust | `rust` | one `.rs` file of a library crate | a crate in the port module's `rust/` folder that answers through `dlopen` |
 | PHP | `php` | a `.php` file | a JSON dispatcher over PHP's FFI extension (`php/<module>.php`) |
 | Swift | `swift` | a `.swift` file's top-level functions | a JSON entry point over the C ABI (`swift/<Name>.swift`) |
+| Java | `java` | a `.java` file or package | Java classes with the original's names and signatures, calling the library through the FFM API (`java/`, Java 22 or newer) |
+| Kotlin | `kotlin` | a `.kt` file or folder | the original file with each ported body calling the library through FFM (`kotlin/`, Java 22 or newer) |
+| C# | `csharp` | a `.cs` file's `public static` methods | a JSON dispatcher over P/Invoke (`cs/<Module>.cs`, `<namespace>.Go` classes) |
+| PowerShell | `powershell` | a `.ps1` or `.psm1` file's functions | a JSON dispatcher over P/Invoke, declared with Reflection.Emit (`ps/<module>.ps1`) |
 
 TypeScript and JavaScript share one plugin: `--lang ts` covers both `.ts` and `.js` files, and
 JavaScript types come from JSDoc tags. Types come from the source; [Types](types.md) lists what each
@@ -199,9 +203,12 @@ toolchain).
 - **Tested on** one fixture and one small library (`demo/swift-argparse-strings`), not on a library
   in production.
 
-## Not built yet
+## Java, Kotlin, C# and PowerShell
 
-Java, C#, Kotlin and PowerShell have no plugin: they are planned for M5 in the order of
-[PLAN.md](../PLAN.md#milestones). `--lang` accepts every planned language (`ts`, `python`, `c`,
-`ruby`, `java`, `kotlin`, `php`, `csharp`, `powershell`, `swift`, `rust`), but a language without a
-plugin answers "not implemented"; the help text of `analyze` still names only `python` and `ts`.
+What each of them keeps in the original, how its wrapper is loaded and which commands it has are in
+the skill pages the agents read: [Java](../skills/go-anything/languages/java.md),
+[Kotlin](../skills/go-anything/languages/kotlin.md), [C#](../skills/go-anything/languages/csharp.md)
+and [PowerShell](../skills/go-anything/languages/powershell.md). Each is tested on fixtures and one
+library: `demo/java-jdk`, `demo/kotlin-string-similarity`, `demo/csharp-protobuf` and
+`demo/powershell-dbatools`.
+

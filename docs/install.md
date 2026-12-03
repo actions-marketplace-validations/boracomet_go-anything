@@ -117,14 +117,25 @@ To serve the tools to any other MCP client, run `go-anything mcp`. It speaks MCP
 `initialize` with the tools, the prompts and resources, and the skills extension. Every tool, its
 parameters and what it may touch is in [tools](tools.md).
 
+## GitHub Action
+
+The repository is also an action that builds each port module and runs `gate` on it, and fails the
+job when one fails:
+
+```yaml
+- uses: boracomet/go-anything@v0.1.0
+  with:
+    modules: go/my-port-go
+    version: v0.1.0
+```
+
+Release binaries for macOS, Linux and Windows are on the
+[releases page](https://github.com/boracomet/go-anything/releases), with their SHA-256 sums.
+
 ## Planned
 
-- **An npm package** that installs the same command without a Go toolchain (milestone M6).
-- **A GitHub Action** that runs `gate` on each port module and fails the job when one fails (milestone M6).
-  This repository's own CI runs `gofmt`, `go vet`, `go test` and the two demos on Ubuntu, but it is not an
-  action others can use yet.
-- **Release builds** of the binary for each platform, made by `package` (milestone M6). `package` is not
-  built.
+- **An npm package** that installs the same command without a Go toolchain (milestone M6). The package
+  is written but not published.
 
 These follow the milestones in [PLAN.md](../PLAN.md#milestones).
 
