@@ -90,6 +90,8 @@ func canonical(name string) string {
 	switch name {
 	case "node_arg":
 		return "node_args"
+	case "arg": // app record's --arg, the tool's args
+		return "args"
 	case "crate", "crate_dir":
 		return "module"
 	}
