@@ -69,11 +69,12 @@ func healthy() *fakeMachine {
 	// platform, so the machine stays healthy as languages register theirs.
 	for _, l := range Tools.Languages() {
 		spec, _ := Tools.Lookup(l)
-		if _, ok := m.answers[spec.program("darwin")+" --version"]; ok {
+		args := " " + strings.Join(spec.args, " ")
+		if _, ok := m.answers[spec.program("darwin")+args]; ok {
 			continue
 		}
 		for _, goos := range []string{"darwin", "linux", "windows"} {
-			m.answers[spec.program(goos)+" --version"] = answer{out: spec.name + " " + spec.minimum.String()}
+			m.answers[spec.program(goos)+args] = answer{out: spec.name + " " + spec.minimum.String()}
 		}
 	}
 	return m

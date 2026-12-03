@@ -1,0 +1,189 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/main/kotlin/com/aallam/similarity/Facade.kt",
+  "language": "kotlin",
+  "kind": "cshared",
+  "module_name": "string-similarity-go",
+  "exports": [
+    {
+      "name": "levenshtein",
+      "file": "src/main/kotlin/com/aallam/similarity/Facade.kt",
+      "line": 8,
+      "params": [
+        {
+          "name": "first",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "second",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "limit",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "Int.MAX_VALUE"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "normalizedLevenshtein",
+      "file": "src/main/kotlin/com/aallam/similarity/Facade.kt",
+      "line": 11,
+      "params": [
+        {
+          "name": "first",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "second",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "damerauLevenshtein",
+      "file": "src/main/kotlin/com/aallam/similarity/Facade.kt",
+      "line": 14,
+      "params": [
+        {
+          "name": "first",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "second",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "optimalStringAlignment",
+      "file": "src/main/kotlin/com/aallam/similarity/Facade.kt",
+      "line": 17,
+      "params": [
+        {
+          "name": "first",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "second",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "lcsLength",
+      "file": "src/main/kotlin/com/aallam/similarity/Facade.kt",
+      "line": 20,
+      "params": [
+        {
+          "name": "first",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "second",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "lcsDistance",
+      "file": "src/main/kotlin/com/aallam/similarity/Facade.kt",
+      "line": 23,
+      "params": [
+        {
+          "name": "first",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "second",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "jaroWinkler",
+      "file": "src/main/kotlin/com/aallam/similarity/Facade.kt",
+      "line": 26,
+      "params": [
+        {
+          "name": "first",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "second",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [],
+  "batches": null,
+  "messages": true
+}
