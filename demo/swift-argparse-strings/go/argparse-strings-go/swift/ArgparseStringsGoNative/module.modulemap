@@ -1,0 +1,5 @@
+module ArgparseStringsGoNative {
+    header "go_anything.h"
+    link "argparse_strings_go"
+    export *
+}

@@ -1,0 +1,395 @@
+{"fn": "wrapped", "args": ["", 10, 0]}
+{"fn": "wrapped", "args": ["", 5, 2]}
+{"fn": "wrapped", "args": ["", 80, 0]}
+{"fn": "wrapped", "args": ["", 12, 4]}
+{"fn": "wrapped", "args": ["", 1, 0]}
+{"fn": "wrapped", "args": ["", 3, 3]}
+{"fn": "wrapped", "args": ["", 0, 0]}
+{"fn": "wrapped", "args": ["", -1, 0]}
+{"fn": "wrapped", "args": ["", 6, 6]}
+{"fn": "indentingEachLine", "args": ["", 0]}
+{"fn": "hangingIndentingEachLine", "args": ["", 0]}
+{"fn": "indentingEachLine", "args": ["", 2]}
+{"fn": "hangingIndentingEachLine", "args": ["", 2]}
+{"fn": "indentingEachLine", "args": ["", 4]}
+{"fn": "hangingIndentingEachLine", "args": ["", 4]}
+{"fn": "indentingEachLine", "args": ["", -1]}
+{"fn": "hangingIndentingEachLine", "args": ["", -1]}
+{"fn": "wrapped", "args": ["a", 10, 0]}
+{"fn": "wrapped", "args": ["a", 5, 2]}
+{"fn": "wrapped", "args": ["a", 80, 0]}
+{"fn": "wrapped", "args": ["a", 12, 4]}
+{"fn": "wrapped", "args": ["a", 1, 0]}
+{"fn": "wrapped", "args": ["a", 3, 3]}
+{"fn": "wrapped", "args": ["a", 0, 0]}
+{"fn": "wrapped", "args": ["a", -1, 0]}
+{"fn": "wrapped", "args": ["a", 6, 6]}
+{"fn": "indentingEachLine", "args": ["a", 0]}
+{"fn": "hangingIndentingEachLine", "args": ["a", 0]}
+{"fn": "indentingEachLine", "args": ["a", 2]}
+{"fn": "hangingIndentingEachLine", "args": ["a", 2]}
+{"fn": "indentingEachLine", "args": ["a", 4]}
+{"fn": "hangingIndentingEachLine", "args": ["a", 4]}
+{"fn": "indentingEachLine", "args": ["a", -1]}
+{"fn": "hangingIndentingEachLine", "args": ["a", -1]}
+{"fn": "wrapped", "args": ["hello world", 10, 0]}
+{"fn": "wrapped", "args": ["hello world", 5, 2]}
+{"fn": "wrapped", "args": ["hello world", 80, 0]}
+{"fn": "wrapped", "args": ["hello world", 12, 4]}
+{"fn": "wrapped", "args": ["hello world", 1, 0]}
+{"fn": "wrapped", "args": ["hello world", 3, 3]}
+{"fn": "wrapped", "args": ["hello world", 0, 0]}
+{"fn": "wrapped", "args": ["hello world", -1, 0]}
+{"fn": "wrapped", "args": ["hello world", 6, 6]}
+{"fn": "indentingEachLine", "args": ["hello world", 0]}
+{"fn": "hangingIndentingEachLine", "args": ["hello world", 0]}
+{"fn": "indentingEachLine", "args": ["hello world", 2]}
+{"fn": "hangingIndentingEachLine", "args": ["hello world", 2]}
+{"fn": "indentingEachLine", "args": ["hello world", 4]}
+{"fn": "hangingIndentingEachLine", "args": ["hello world", 4]}
+{"fn": "indentingEachLine", "args": ["hello world", -1]}
+{"fn": "hangingIndentingEachLine", "args": ["hello world", -1]}
+{"fn": "wrapped", "args": ["the quick brown fox jumps over the lazy dog", 10, 0]}
+{"fn": "wrapped", "args": ["the quick brown fox jumps over the lazy dog", 5, 2]}
+{"fn": "wrapped", "args": ["the quick brown fox jumps over the lazy dog", 80, 0]}
+{"fn": "wrapped", "args": ["the quick brown fox jumps over the lazy dog", 12, 4]}
+{"fn": "wrapped", "args": ["the quick brown fox jumps over the lazy dog", 1, 0]}
+{"fn": "wrapped", "args": ["the quick brown fox jumps over the lazy dog", 3, 3]}
+{"fn": "wrapped", "args": ["the quick brown fox jumps over the lazy dog", 0, 0]}
+{"fn": "wrapped", "args": ["the quick brown fox jumps over the lazy dog", -1, 0]}
+{"fn": "wrapped", "args": ["the quick brown fox jumps over the lazy dog", 6, 6]}
+{"fn": "indentingEachLine", "args": ["the quick brown fox jumps over the lazy dog", 0]}
+{"fn": "hangingIndentingEachLine", "args": ["the quick brown fox jumps over the lazy dog", 0]}
+{"fn": "indentingEachLine", "args": ["the quick brown fox jumps over the lazy dog", 2]}
+{"fn": "hangingIndentingEachLine", "args": ["the quick brown fox jumps over the lazy dog", 2]}
+{"fn": "indentingEachLine", "args": ["the quick brown fox jumps over the lazy dog", 4]}
+{"fn": "hangingIndentingEachLine", "args": ["the quick brown fox jumps over the lazy dog", 4]}
+{"fn": "indentingEachLine", "args": ["the quick brown fox jumps over the lazy dog", -1]}
+{"fn": "hangingIndentingEachLine", "args": ["the quick brown fox jumps over the lazy dog", -1]}
+{"fn": "wrapped", "args": ["line one\nline two\n\nline four", 10, 0]}
+{"fn": "wrapped", "args": ["line one\nline two\n\nline four", 5, 2]}
+{"fn": "wrapped", "args": ["line one\nline two\n\nline four", 80, 0]}
+{"fn": "wrapped", "args": ["line one\nline two\n\nline four", 12, 4]}
+{"fn": "wrapped", "args": ["line one\nline two\n\nline four", 1, 0]}
+{"fn": "wrapped", "args": ["line one\nline two\n\nline four", 3, 3]}
+{"fn": "wrapped", "args": ["line one\nline two\n\nline four", 0, 0]}
+{"fn": "wrapped", "args": ["line one\nline two\n\nline four", -1, 0]}
+{"fn": "wrapped", "args": ["line one\nline two\n\nline four", 6, 6]}
+{"fn": "indentingEachLine", "args": ["line one\nline two\n\nline four", 0]}
+{"fn": "hangingIndentingEachLine", "args": ["line one\nline two\n\nline four", 0]}
+{"fn": "indentingEachLine", "args": ["line one\nline two\n\nline four", 2]}
+{"fn": "hangingIndentingEachLine", "args": ["line one\nline two\n\nline four", 2]}
+{"fn": "indentingEachLine", "args": ["line one\nline two\n\nline four", 4]}
+{"fn": "hangingIndentingEachLine", "args": ["line one\nline two\n\nline four", 4]}
+{"fn": "indentingEachLine", "args": ["line one\nline two\n\nline four", -1]}
+{"fn": "hangingIndentingEachLine", "args": ["line one\nline two\n\nline four", -1]}
+{"fn": "wrapped", "args": ["emoji 👍🏽 and 🇹🇷 flags", 10, 0]}
+{"fn": "wrapped", "args": ["emoji 👍🏽 and 🇹🇷 flags", 5, 2]}
+{"fn": "wrapped", "args": ["emoji 👍🏽 and 🇹🇷 flags", 80, 0]}
+{"fn": "wrapped", "args": ["emoji 👍🏽 and 🇹🇷 flags", 12, 4]}
+{"fn": "wrapped", "args": ["emoji 👍🏽 and 🇹🇷 flags", 1, 0]}
+{"fn": "wrapped", "args": ["emoji 👍🏽 and 🇹🇷 flags", 3, 3]}
+{"fn": "wrapped", "args": ["emoji 👍🏽 and 🇹🇷 flags", 0, 0]}
+{"fn": "wrapped", "args": ["emoji 👍🏽 and 🇹🇷 flags", -1, 0]}
+{"fn": "wrapped", "args": ["emoji 👍🏽 and 🇹🇷 flags", 6, 6]}
+{"fn": "indentingEachLine", "args": ["emoji 👍🏽 and 🇹🇷 flags", 0]}
+{"fn": "hangingIndentingEachLine", "args": ["emoji 👍🏽 and 🇹🇷 flags", 0]}
+{"fn": "indentingEachLine", "args": ["emoji 👍🏽 and 🇹🇷 flags", 2]}
+{"fn": "hangingIndentingEachLine", "args": ["emoji 👍🏽 and 🇹🇷 flags", 2]}
+{"fn": "indentingEachLine", "args": ["emoji 👍🏽 and 🇹🇷 flags", 4]}
+{"fn": "hangingIndentingEachLine", "args": ["emoji 👍🏽 and 🇹🇷 flags", 4]}
+{"fn": "indentingEachLine", "args": ["emoji 👍🏽 and 🇹🇷 flags", -1]}
+{"fn": "hangingIndentingEachLine", "args": ["emoji 👍🏽 and 🇹🇷 flags", -1]}
+{"fn": "wrapped", "args": ["éclair au café", 10, 0]}
+{"fn": "wrapped", "args": ["éclair au café", 5, 2]}
+{"fn": "wrapped", "args": ["éclair au café", 80, 0]}
+{"fn": "wrapped", "args": ["éclair au café", 12, 4]}
+{"fn": "wrapped", "args": ["éclair au café", 1, 0]}
+{"fn": "wrapped", "args": ["éclair au café", 3, 3]}
+{"fn": "wrapped", "args": ["éclair au café", 0, 0]}
+{"fn": "wrapped", "args": ["éclair au café", -1, 0]}
+{"fn": "wrapped", "args": ["éclair au café", 6, 6]}
+{"fn": "indentingEachLine", "args": ["éclair au café", 0]}
+{"fn": "hangingIndentingEachLine", "args": ["éclair au café", 0]}
+{"fn": "indentingEachLine", "args": ["éclair au café", 2]}
+{"fn": "hangingIndentingEachLine", "args": ["éclair au café", 2]}
+{"fn": "indentingEachLine", "args": ["éclair au café", 4]}
+{"fn": "hangingIndentingEachLine", "args": ["éclair au café", 4]}
+{"fn": "indentingEachLine", "args": ["éclair au café", -1]}
+{"fn": "hangingIndentingEachLine", "args": ["éclair au café", -1]}
+{"fn": "wrapped", "args": ["日本語のテキスト です", 10, 0]}
+{"fn": "wrapped", "args": ["日本語のテキスト です", 5, 2]}
+{"fn": "wrapped", "args": ["日本語のテキスト です", 80, 0]}
+{"fn": "wrapped", "args": ["日本語のテキスト です", 12, 4]}
+{"fn": "wrapped", "args": ["日本語のテキスト です", 1, 0]}
+{"fn": "wrapped", "args": ["日本語のテキスト です", 3, 3]}
+{"fn": "wrapped", "args": ["日本語のテキスト です", 0, 0]}
+{"fn": "wrapped", "args": ["日本語のテキスト です", -1, 0]}
+{"fn": "wrapped", "args": ["日本語のテキスト です", 6, 6]}
+{"fn": "indentingEachLine", "args": ["日本語のテキスト です", 0]}
+{"fn": "hangingIndentingEachLine", "args": ["日本語のテキスト です", 0]}
+{"fn": "indentingEachLine", "args": ["日本語のテキスト です", 2]}
+{"fn": "hangingIndentingEachLine", "args": ["日本語のテキスト です", 2]}
+{"fn": "indentingEachLine", "args": ["日本語のテキスト です", 4]}
+{"fn": "hangingIndentingEachLine", "args": ["日本語のテキスト です", 4]}
+{"fn": "indentingEachLine", "args": ["日本語のテキスト です", -1]}
+{"fn": "hangingIndentingEachLine", "args": ["日本語のテキスト です", -1]}
+{"fn": "wrapped", "args": ["a  b   c", 10, 0]}
+{"fn": "wrapped", "args": ["a  b   c", 5, 2]}
+{"fn": "wrapped", "args": ["a  b   c", 80, 0]}
+{"fn": "wrapped", "args": ["a  b   c", 12, 4]}
+{"fn": "wrapped", "args": ["a  b   c", 1, 0]}
+{"fn": "wrapped", "args": ["a  b   c", 3, 3]}
+{"fn": "wrapped", "args": ["a  b   c", 0, 0]}
+{"fn": "wrapped", "args": ["a  b   c", -1, 0]}
+{"fn": "wrapped", "args": ["a  b   c", 6, 6]}
+{"fn": "indentingEachLine", "args": ["a  b   c", 0]}
+{"fn": "hangingIndentingEachLine", "args": ["a  b   c", 0]}
+{"fn": "indentingEachLine", "args": ["a  b   c", 2]}
+{"fn": "hangingIndentingEachLine", "args": ["a  b   c", 2]}
+{"fn": "indentingEachLine", "args": ["a  b   c", 4]}
+{"fn": "hangingIndentingEachLine", "args": ["a  b   c", 4]}
+{"fn": "indentingEachLine", "args": ["a  b   c", -1]}
+{"fn": "hangingIndentingEachLine", "args": ["a  b   c", -1]}
+{"fn": "wrapped", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 10, 0]}
+{"fn": "wrapped", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 5, 2]}
+{"fn": "wrapped", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 80, 0]}
+{"fn": "wrapped", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 12, 4]}
+{"fn": "wrapped", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 1, 0]}
+{"fn": "wrapped", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 3, 3]}
+{"fn": "wrapped", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 0, 0]}
+{"fn": "wrapped", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", -1, 0]}
+{"fn": "wrapped", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 6, 6]}
+{"fn": "indentingEachLine", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 0]}
+{"fn": "hangingIndentingEachLine", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 0]}
+{"fn": "indentingEachLine", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 2]}
+{"fn": "hangingIndentingEachLine", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 2]}
+{"fn": "indentingEachLine", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 4]}
+{"fn": "hangingIndentingEachLine", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 4]}
+{"fn": "indentingEachLine", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", -1]}
+{"fn": "hangingIndentingEachLine", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", -1]}
+{"fn": "wrapped", "args": ["trailing space ", 10, 0]}
+{"fn": "wrapped", "args": ["trailing space ", 5, 2]}
+{"fn": "wrapped", "args": ["trailing space ", 80, 0]}
+{"fn": "wrapped", "args": ["trailing space ", 12, 4]}
+{"fn": "wrapped", "args": ["trailing space ", 1, 0]}
+{"fn": "wrapped", "args": ["trailing space ", 3, 3]}
+{"fn": "wrapped", "args": ["trailing space ", 0, 0]}
+{"fn": "wrapped", "args": ["trailing space ", -1, 0]}
+{"fn": "wrapped", "args": ["trailing space ", 6, 6]}
+{"fn": "indentingEachLine", "args": ["trailing space ", 0]}
+{"fn": "hangingIndentingEachLine", "args": ["trailing space ", 0]}
+{"fn": "indentingEachLine", "args": ["trailing space ", 2]}
+{"fn": "hangingIndentingEachLine", "args": ["trailing space ", 2]}
+{"fn": "indentingEachLine", "args": ["trailing space ", 4]}
+{"fn": "hangingIndentingEachLine", "args": ["trailing space ", 4]}
+{"fn": "indentingEachLine", "args": ["trailing space ", -1]}
+{"fn": "hangingIndentingEachLine", "args": ["trailing space ", -1]}
+{"fn": "wrapped", "args": [" leading", 10, 0]}
+{"fn": "wrapped", "args": [" leading", 5, 2]}
+{"fn": "wrapped", "args": [" leading", 80, 0]}
+{"fn": "wrapped", "args": [" leading", 12, 4]}
+{"fn": "wrapped", "args": [" leading", 1, 0]}
+{"fn": "wrapped", "args": [" leading", 3, 3]}
+{"fn": "wrapped", "args": [" leading", 0, 0]}
+{"fn": "wrapped", "args": [" leading", -1, 0]}
+{"fn": "wrapped", "args": [" leading", 6, 6]}
+{"fn": "indentingEachLine", "args": [" leading", 0]}
+{"fn": "hangingIndentingEachLine", "args": [" leading", 0]}
+{"fn": "indentingEachLine", "args": [" leading", 2]}
+{"fn": "hangingIndentingEachLine", "args": [" leading", 2]}
+{"fn": "indentingEachLine", "args": [" leading", 4]}
+{"fn": "hangingIndentingEachLine", "args": [" leading", 4]}
+{"fn": "indentingEachLine", "args": [" leading", -1]}
+{"fn": "hangingIndentingEachLine", "args": [" leading", -1]}
+{"fn": "wrapped", "args": ["tab\tseparated words here", 10, 0]}
+{"fn": "wrapped", "args": ["tab\tseparated words here", 5, 2]}
+{"fn": "wrapped", "args": ["tab\tseparated words here", 80, 0]}
+{"fn": "wrapped", "args": ["tab\tseparated words here", 12, 4]}
+{"fn": "wrapped", "args": ["tab\tseparated words here", 1, 0]}
+{"fn": "wrapped", "args": ["tab\tseparated words here", 3, 3]}
+{"fn": "wrapped", "args": ["tab\tseparated words here", 0, 0]}
+{"fn": "wrapped", "args": ["tab\tseparated words here", -1, 0]}
+{"fn": "wrapped", "args": ["tab\tseparated words here", 6, 6]}
+{"fn": "indentingEachLine", "args": ["tab\tseparated words here", 0]}
+{"fn": "hangingIndentingEachLine", "args": ["tab\tseparated words here", 0]}
+{"fn": "indentingEachLine", "args": ["tab\tseparated words here", 2]}
+{"fn": "hangingIndentingEachLine", "args": ["tab\tseparated words here", 2]}
+{"fn": "indentingEachLine", "args": ["tab\tseparated words here", 4]}
+{"fn": "hangingIndentingEachLine", "args": ["tab\tseparated words here", 4]}
+{"fn": "indentingEachLine", "args": ["tab\tseparated words here", -1]}
+{"fn": "hangingIndentingEachLine", "args": ["tab\tseparated words here", -1]}
+{"fn": "wrapped", "args": ["a\r\nb c\r\nd", 10, 0]}
+{"fn": "wrapped", "args": ["a\r\nb c\r\nd", 5, 2]}
+{"fn": "wrapped", "args": ["a\r\nb c\r\nd", 80, 0]}
+{"fn": "wrapped", "args": ["a\r\nb c\r\nd", 12, 4]}
+{"fn": "wrapped", "args": ["a\r\nb c\r\nd", 1, 0]}
+{"fn": "wrapped", "args": ["a\r\nb c\r\nd", 3, 3]}
+{"fn": "wrapped", "args": ["a\r\nb c\r\nd", 0, 0]}
+{"fn": "wrapped", "args": ["a\r\nb c\r\nd", -1, 0]}
+{"fn": "wrapped", "args": ["a\r\nb c\r\nd", 6, 6]}
+{"fn": "indentingEachLine", "args": ["a\r\nb c\r\nd", 0]}
+{"fn": "hangingIndentingEachLine", "args": ["a\r\nb c\r\nd", 0]}
+{"fn": "indentingEachLine", "args": ["a\r\nb c\r\nd", 2]}
+{"fn": "hangingIndentingEachLine", "args": ["a\r\nb c\r\nd", 2]}
+{"fn": "indentingEachLine", "args": ["a\r\nb c\r\nd", 4]}
+{"fn": "hangingIndentingEachLine", "args": ["a\r\nb c\r\nd", 4]}
+{"fn": "indentingEachLine", "args": ["a\r\nb c\r\nd", -1]}
+{"fn": "hangingIndentingEachLine", "args": ["a\r\nb c\r\nd", -1]}
+{"fn": "wrapped", "args": ["ünïcödé straße", 10, 0]}
+{"fn": "wrapped", "args": ["ünïcödé straße", 5, 2]}
+{"fn": "wrapped", "args": ["ünïcödé straße", 80, 0]}
+{"fn": "wrapped", "args": ["ünïcödé straße", 12, 4]}
+{"fn": "wrapped", "args": ["ünïcödé straße", 1, 0]}
+{"fn": "wrapped", "args": ["ünïcödé straße", 3, 3]}
+{"fn": "wrapped", "args": ["ünïcödé straße", 0, 0]}
+{"fn": "wrapped", "args": ["ünïcödé straße", -1, 0]}
+{"fn": "wrapped", "args": ["ünïcödé straße", 6, 6]}
+{"fn": "indentingEachLine", "args": ["ünïcödé straße", 0]}
+{"fn": "hangingIndentingEachLine", "args": ["ünïcödé straße", 0]}
+{"fn": "indentingEachLine", "args": ["ünïcödé straße", 2]}
+{"fn": "hangingIndentingEachLine", "args": ["ünïcödé straße", 2]}
+{"fn": "indentingEachLine", "args": ["ünïcödé straße", 4]}
+{"fn": "hangingIndentingEachLine", "args": ["ünïcödé straße", 4]}
+{"fn": "indentingEachLine", "args": ["ünïcödé straße", -1]}
+{"fn": "hangingIndentingEachLine", "args": ["ünïcödé straße", -1]}
+{"fn": "convertedToSnakeCase", "args": ["", "_"]}
+{"fn": "convertedToSnakeCase", "args": ["", "-"]}
+{"fn": "convertedToSnakeCase", "args": ["", ""]}
+{"fn": "convertedToSnakeCase", "args": ["", "😀"]}
+{"fn": "convertedToSnakeCase", "args": ["a", "_"]}
+{"fn": "convertedToSnakeCase", "args": ["a", "-"]}
+{"fn": "convertedToSnakeCase", "args": ["a", ""]}
+{"fn": "convertedToSnakeCase", "args": ["a", "😀"]}
+{"fn": "convertedToSnakeCase", "args": ["myProperty", "_"]}
+{"fn": "convertedToSnakeCase", "args": ["myProperty", "-"]}
+{"fn": "convertedToSnakeCase", "args": ["myProperty", ""]}
+{"fn": "convertedToSnakeCase", "args": ["myProperty", "😀"]}
+{"fn": "convertedToSnakeCase", "args": ["myURLProperty", "_"]}
+{"fn": "convertedToSnakeCase", "args": ["myURLProperty", "-"]}
+{"fn": "convertedToSnakeCase", "args": ["myURLProperty", ""]}
+{"fn": "convertedToSnakeCase", "args": ["myURLProperty", "😀"]}
+{"fn": "convertedToSnakeCase", "args": ["URLSession", "_"]}
+{"fn": "convertedToSnakeCase", "args": ["URLSession", "-"]}
+{"fn": "convertedToSnakeCase", "args": ["URLSession", ""]}
+{"fn": "convertedToSnakeCase", "args": ["URLSession", "😀"]}
+{"fn": "convertedToSnakeCase", "args": ["HTTPServer2Go", "_"]}
+{"fn": "convertedToSnakeCase", "args": ["HTTPServer2Go", "-"]}
+{"fn": "convertedToSnakeCase", "args": ["HTTPServer2Go", ""]}
+{"fn": "convertedToSnakeCase", "args": ["HTTPServer2Go", "😀"]}
+{"fn": "convertedToSnakeCase", "args": ["ABC", "_"]}
+{"fn": "convertedToSnakeCase", "args": ["ABC", "-"]}
+{"fn": "convertedToSnakeCase", "args": ["ABC", ""]}
+{"fn": "convertedToSnakeCase", "args": ["ABC", "😀"]}
+{"fn": "convertedToSnakeCase", "args": ["already_snake", "_"]}
+{"fn": "convertedToSnakeCase", "args": ["already_snake", "-"]}
+{"fn": "convertedToSnakeCase", "args": ["already_snake", ""]}
+{"fn": "convertedToSnakeCase", "args": ["already_snake", "😀"]}
+{"fn": "convertedToSnakeCase", "args": ["Hello World", "_"]}
+{"fn": "convertedToSnakeCase", "args": ["Hello World", "-"]}
+{"fn": "convertedToSnakeCase", "args": ["Hello World", ""]}
+{"fn": "convertedToSnakeCase", "args": ["Hello World", "😀"]}
+{"fn": "convertedToSnakeCase", "args": ["ÄpfelÖl", "_"]}
+{"fn": "convertedToSnakeCase", "args": ["ÄpfelÖl", "-"]}
+{"fn": "convertedToSnakeCase", "args": ["ÄpfelÖl", ""]}
+{"fn": "convertedToSnakeCase", "args": ["ÄpfelÖl", "😀"]}
+{"fn": "convertedToSnakeCase", "args": ["İstanbul", "_"]}
+{"fn": "convertedToSnakeCase", "args": ["İstanbul", "-"]}
+{"fn": "convertedToSnakeCase", "args": ["İstanbul", ""]}
+{"fn": "convertedToSnakeCase", "args": ["İstanbul", "😀"]}
+{"fn": "convertedToSnakeCase", "args": ["ΣΑΣ", "_"]}
+{"fn": "convertedToSnakeCase", "args": ["ΣΑΣ", "-"]}
+{"fn": "convertedToSnakeCase", "args": ["ΣΑΣ", ""]}
+{"fn": "convertedToSnakeCase", "args": ["ΣΑΣ", "😀"]}
+{"fn": "convertedToSnakeCase", "args": ["camelCase_withUnderscore", "_"]}
+{"fn": "convertedToSnakeCase", "args": ["camelCase_withUnderscore", "-"]}
+{"fn": "convertedToSnakeCase", "args": ["camelCase_withUnderscore", ""]}
+{"fn": "convertedToSnakeCase", "args": ["camelCase_withUnderscore", "😀"]}
+{"fn": "convertedToSnakeCase", "args": ["x-Y", "_"]}
+{"fn": "convertedToSnakeCase", "args": ["x-Y", "-"]}
+{"fn": "convertedToSnakeCase", "args": ["x-Y", ""]}
+{"fn": "convertedToSnakeCase", "args": ["x-Y", "😀"]}
+{"fn": "convertedToSnakeCase", "args": ["NSURLConnection", "_"]}
+{"fn": "convertedToSnakeCase", "args": ["NSURLConnection", "-"]}
+{"fn": "convertedToSnakeCase", "args": ["NSURLConnection", ""]}
+{"fn": "convertedToSnakeCase", "args": ["NSURLConnection", "😀"]}
+{"fn": "convertedToSnakeCase", "args": ["éAccent", "_"]}
+{"fn": "convertedToSnakeCase", "args": ["éAccent", "-"]}
+{"fn": "convertedToSnakeCase", "args": ["éAccent", ""]}
+{"fn": "convertedToSnakeCase", "args": ["éAccent", "😀"]}
+{"fn": "editDistance", "args": ["kitten", "sitting"]}
+{"fn": "editDistance", "args": ["sitting", "kitten"]}
+{"fn": "editDistance", "args": ["bar", "baz"]}
+{"fn": "editDistance", "args": ["baz", "bar"]}
+{"fn": "editDistance", "args": ["", ""]}
+{"fn": "editDistance", "args": ["", ""]}
+{"fn": "editDistance", "args": ["", "abc"]}
+{"fn": "editDistance", "args": ["abc", ""]}
+{"fn": "editDistance", "args": ["abc", ""]}
+{"fn": "editDistance", "args": ["", "abc"]}
+{"fn": "editDistance", "args": ["same", "same"]}
+{"fn": "editDistance", "args": ["same", "same"]}
+{"fn": "editDistance", "args": ["flaw", "lawn"]}
+{"fn": "editDistance", "args": ["lawn", "flaw"]}
+{"fn": "editDistance", "args": ["é", "é"]}
+{"fn": "editDistance", "args": ["é", "é"]}
+{"fn": "editDistance", "args": ["👍🏽", "👍"]}
+{"fn": "editDistance", "args": ["👍", "👍🏽"]}
+{"fn": "editDistance", "args": ["🇹🇷", "🇹🇷🇹🇷"]}
+{"fn": "editDistance", "args": ["🇹🇷🇹🇷", "🇹🇷"]}
+{"fn": "editDistance", "args": ["ünï", "uni"]}
+{"fn": "editDistance", "args": ["uni", "ünï"]}
+{"fn": "editDistance", "args": ["日本語", "日本"]}
+{"fn": "editDistance", "args": ["日本", "日本語"]}
+{"fn": "editDistance", "args": ["Saturday", "Sunday"]}
+{"fn": "editDistance", "args": ["Sunday", "Saturday"]}
+{"fn": "editDistance", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]}
+{"fn": "editDistance", "args": ["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}
+{"fn": "editDistance", "args": ["prefix-common-suffix", "prefix-other-suffix"]}
+{"fn": "editDistance", "args": ["prefix-other-suffix", "prefix-common-suffix"]}
+{"fn": "editDistance", "args": ["ΣΑΣ", "σασ"]}
+{"fn": "editDistance", "args": ["σασ", "ΣΑΣ"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["", "my"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["", ""]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["", "X"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["", "é"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["hello", "my"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["hello", ""]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["hello", "X"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["hello", "é"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["hello_there", "my"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["hello_there", ""]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["hello_there", "X"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["hello_there", "é"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["hello-there", "my"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["hello-there", ""]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["hello-there", "X"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["hello-there", "é"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["helloThere", "my"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["helloThere", ""]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["helloThere", "X"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["helloThere", "é"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["Hello", "my"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["Hello", ""]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["Hello", "X"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["Hello", "é"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["HELLO", "my"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["HELLO", ""]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["HELLO", "X"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["HELLO", "é"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["a_b-c", "my"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["a_b-c", ""]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["a_b-c", "X"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["a_b-c", "é"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["éclair", "my"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["éclair", ""]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["éclair", "X"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["éclair", "é"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["ÉCLAIR", "my"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["ÉCLAIR", ""]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["ÉCLAIR", "X"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["ÉCLAIR", "é"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["1abc", "my"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["1abc", ""]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["1abc", "X"]}
+{"fn": "addingPrefixWithAutodetectedStyle", "args": ["1abc", "é"]}
