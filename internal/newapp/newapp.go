@@ -74,6 +74,9 @@ func checkName(name string) (string, error) {
 	if !nameRe.MatchString(name) {
 		return "", fmt.Errorf("`%s` is not a module name: use letters, digits, `-` and `_`, starting with a letter (pass --name)", name)
 	}
+	if slices.Contains([]string{"all", "cmd", "std", "tool", "work", "main", "test", "builtin"}, strings.ToLower(name)) {
+		return "", fmt.Errorf("`%s` is a name the go command reserves (a package pattern or the standard library's): pick another (pass --name)", name)
+	}
 	return name, nil
 }
 

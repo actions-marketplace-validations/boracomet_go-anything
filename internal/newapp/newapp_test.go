@@ -164,6 +164,9 @@ func TestANameGoWouldRefuseIsRefusedBeforeAnyFileIsWritten(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
 		t.Fatal("go.mod was written")
 	}
+	if _, err := New(dir, "tool"); err == nil || !strings.Contains(err.Error(), "reserves") {
+		t.Fatalf("tool is a package pattern of the go command: %v", err)
+	}
 	if _, err := New(dir, "fast"); err != nil {
 		t.Fatal(err)
 	}
