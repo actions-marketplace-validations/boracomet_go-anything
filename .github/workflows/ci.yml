@@ -13,6 +13,7 @@ jobs:
   test:
     name: test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
@@ -46,8 +47,10 @@ jobs:
 
       - name: go test
         # The suite records and replays real servers and toolchains; on a hosted runner one package
-        # can take longer than go test's default of ten minutes.
-        run: go test -timeout 30m ./...
+        # can take longer than go test's default of ten minutes. selftest plants wrong ports in
+        # every language the runner has a toolchain for (the macOS image has the JDK, .NET and
+        # pwsh), which alone takes about half an hour.
+        run: go test -timeout 75m ./...
 
   demos:
     # The two ports under demo/ taken through build, diff, gate and their unchanged callers.
