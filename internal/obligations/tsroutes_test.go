@@ -1129,7 +1129,7 @@ func TestRoutesAnExpressAppWithADynamicPathIsPartialAndNamesTheSite(t *testing.T
 	}
 }
 
-func TestRoutesMountedUnderAConstantOrAnArrayPrefixLeaveSites(t *testing.T) {
+func TestRoutesMountedUnderAConstantOrAnArrayPrefixLeaveSitesInline(t *testing.T) {
 	l := build(t, tsRepo(t, map[string]string{
 		"src/app.js": `const express = require('express');
 const { execSync } = require('child_process');
