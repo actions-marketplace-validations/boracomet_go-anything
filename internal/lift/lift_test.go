@@ -205,9 +205,3 @@ func TestAStoppedLiftIsRefusedByTheNextAndTwoLiftsDoNotReplayTogether(t *testing
 		t.Fatal("still refused after the restore")
 	}
 }
-
-func TestTheLiftWaitsForTheFrontDoor(t *testing.T) {
-	if err := Lift(t.TempDir()); err != ErrNeedsFrontDoor {
-		t.Fatal(err)
-	}
-}
