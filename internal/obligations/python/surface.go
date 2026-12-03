@@ -219,7 +219,7 @@ func (c *ctx) varKey(n *sitter.Node) string {
 		return plain
 	}
 	if scope, ok := c.scopes.binding(base, c.src); ok {
-		return fmt.Sprintf("%s@%d", plain, scope)
+		return fmt.Sprintf("%s@%s", plain, scope)
 	}
 	return plain
 }
