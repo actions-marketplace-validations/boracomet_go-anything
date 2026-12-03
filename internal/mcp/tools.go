@@ -181,6 +181,12 @@ func (s *Server) run(ctx context.Context, name string, args map[string]any) (jso
 	if err != nil {
 		return jsonv.Value{}, err
 	}
+	if name == "obligations_check" {
+		// An open registry is the normal answer, not an error (the command exits 1 for it), and the
+		// answer carries more than the command prints: read in-process.
+		repo, _ := args["repo"].(string)
+		return obligationsCheck(repo)
+	}
 	res, err := s.execute(ctx, argv)
 	if err != nil {
 		return jsonv.Value{}, err
@@ -202,7 +208,7 @@ func commandLine(tool spec.Tool, args map[string]any) ([]string, error) {
 			return nil, fmt.Errorf("`%s` is not an argument of `%s`; its arguments are %s", key, tool.Name, strings.Join(names, ", "))
 		}
 	}
-	argv := append([]string(nil), tool.Command...)
+	argv := append(append([]string(nil), tool.Command...), tool.Fixed...)
 	positional := make([]string, 0, 2)
 	var rest []string
 	hasRest := false
@@ -365,7 +371,14 @@ func encode(p spec.Param, v any) ([]string, error) {
 			if !ok {
 				return nil, fmt.Errorf("`%s` must be an array of strings", p.Name)
 			}
-			words = append(words, flag+"="+text)
+			if p.Pos > 0 {
+				words = append(words, text)
+			} else {
+				words = append(words, flag+"="+text)
+			}
+		}
+		if p.Required && len(words) == 0 {
+			return nil, fmt.Errorf("`%s` needs at least one item", p.Name)
 		}
 		return words, nil
 	}

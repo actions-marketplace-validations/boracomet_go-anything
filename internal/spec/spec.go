@@ -67,6 +67,9 @@ type Tool struct {
 	Command []string
 	Hints   Hints
 	Params  []Param
+	// Fixed are options the tool always runs the command with, after the command path:
+	// `obligations --check`.
+	Fixed []string
 	// JSON tools run with `--json` and answer with what the command printed.
 	JSON bool
 	// CLIOnly lists the options of the command no argument stands for: the terminal needs them
@@ -122,8 +125,6 @@ type Pending struct {
 // NotOffered lists every tool of rust-anything 5.1.1's server that go-anything does not offer
 // yet. [Tools] and NotOffered together name all 31 of them.
 var NotOffered = []Pending{
-	{"obligations_check", "obligations --check", "M4", "src/obligations/"},
-	{"obligations_fallbacks", "obligations fallbacks", "M4", "src/obligations/"},
 	{"app_lift", "app lift", "M4", "src/lift.rs"},
 	{"new", "new", "M4", "src/spec.rs"},
 	{"spec_check", "spec check", "M4", "src/spec.rs"},
@@ -405,7 +406,7 @@ func Tools() []Tool {
 		{
 			Name: "obligations", Title: "List what the original offers", Command: []string{"obligations"}, JSON: true,
 			Hints:   Hints{ReadOnly: true, Idempotent: true},
-			CLIOnly: []string{"write"},
+			CLIOnly: []string{"write", "check"},
 			Description: "List what the original offers, read from its source: exports, commands, flags, routes, environment " +
 				"variables and the places where it fails on purpose (schema go-anything/obligations@1). Read-only: nothing " +
 				"is written and nothing runs. Do not conclude that the original is listed in full: only exports can be " +
@@ -417,6 +418,48 @@ func Tools() []Tool {
 				{Name: "repo", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
 				{Name: "lang", Kind: String, Flag: "lang", Enum: []string{"python", "ts"},
 					Description: "Source language; detected from the repository when omitted."},
+				{Name: "evidence", Kind: Boolean, Flag: "evidence",
+					Description: "Return the evidence (go-anything/evidence@1) instead of the ledger: each obligation linked to the recorded cases that exercise it, and the ones no case exercises with a candidate input."},
+			},
+		},
+		{
+			Name: "obligations_check", Title: "Check what blocks the lift", Command: []string{"obligations"}, Fixed: []string{"--check"}, JSON: true,
+			Hints:   Hints{ReadOnly: true, Idempotent: true},
+			CLIOnly: []string{"lang", "write", "check", "evidence"},
+			Description: "Say what blocks app_lift in a repository: obligations no recorded case exercises, families that are not " +
+				"complete and that nobody attested, expected-output files with a `...` line, and fallbacks no case or registry " +
+				"entry explains. Returns the standing (go-anything/standing@1) plus `clear`, `lift_blockers` (one sentence per " +
+				"group, with the command that unblocks it) and `closed_by_binding`: the obligations a person closed by hand in " +
+				"go/obligations-bindings.toml, with no ADR and whatever case they named (report them next to `waived` and " +
+				"`attested`). An open registry is the normal answer, not an error; a decisions or bindings file that cannot be " +
+				"read is an error. Read-only. `clear: true` means no listed blocker is left, not that the original was listed " +
+				"in full (an attestation is a person's word) nor that the port is right. Waiving an obligation, attesting a " +
+				"family and binding cases to an obligation by hand are decisions for a person, so there is no tool for them: " +
+				"ask the user, and never run `go-anything obligations waive` or `attest`, or write a binding, on your own to " +
+				"make this clear.",
+			Params: []Param{
+				{Name: "repo", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
+			},
+		},
+		{
+			Name: "obligations_fallbacks", Title: "Sort the front door's fallbacks", Command: []string{"obligations", "fallbacks"}, JSON: true,
+			Description: "Read the fallback journals a generated front door wrote (set GO_ANYTHING_JOURNAL to a file when running " +
+				"it) and sort each distinct command line or request: refused by the original, already recorded, explained by the " +
+				"registry, or outside the registry (go-anything/fallbacks@1). With `write`, the entries outside the registry are " +
+				"stored in go/obligations-fallbacks.jsonl, where app_lift stops on them until a case is recorded; that file holds " +
+				"command lines as typed, so the user should review it before committing. With `inputs`, a new file of " +
+				"app_record `inputs` lines is created (never overwritten), wherever the caller names it, outside the repository " +
+				"included, as the CLI does. Without `write` and `inputs` the tool only reads. A journal with a bad line is " +
+				"refused whole. Do not conclude from an empty report that nothing is missing: a journal holds only what the " +
+				"runs it came from did, and a stdin or a body is never in it.",
+			Params: []Param{
+				{Name: "repo", Kind: String, Required: true, Flag: "repo", Description: "Repository root."},
+				{Name: "journals", Kind: Strings, Required: true, Pos: 1,
+					Description: "Journal files (JSON lines), as the CLI takes them: absolute, or relative to the server's working directory."},
+				{Name: "write", Kind: Boolean, Flag: "write",
+					Description: "Store the entries outside the registry in go/obligations-fallbacks.jsonl."},
+				{Name: "inputs", Kind: String, Flag: "inputs",
+					Description: "File to create with the `app_record` inputs lines for the entries outside the registry and the ones a case would cover: absolute, or relative to the server's working directory; the folder must exist and the file must not."},
 			},
 		},
 		{

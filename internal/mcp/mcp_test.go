@@ -124,7 +124,7 @@ func structured(t *testing.T, m map[string]any) map[string]any {
 }
 
 var wantTools = []string{"analyze", "bridge", "refresh", "record", "build", "diff", "profile", "go", "enable", "disable", "report",
-	"bench", "fuzz", "shadow", "map", "obligations", "log", "rules", "package", "gate", "selftest", "app_record", "app_replay",
+	"bench", "fuzz", "shadow", "map", "obligations", "obligations_check", "obligations_fallbacks", "log", "rules", "package", "gate", "selftest", "app_record", "app_replay",
 	"app_drift", "app_front_door", "app_wire"}
 
 func TestInitializeAndToolList(t *testing.T) {
@@ -598,5 +598,59 @@ func TestTheServerSpeaksOverARealPipe(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
 	if len(lines) != 2 || !strings.Contains(lines[1], `"name":"analyze"`) {
 		t.Fatalf("%s", out)
+	}
+}
+
+func TestObligationsToolsOnARealRepository(t *testing.T) {
+	repo := t.TempDir()
+	if err := copyTree("../../testdata/fixtures/obligations/ts", repo); err != nil {
+		t.Fatal(err)
+	}
+	q := func(v string) string { return string(mustJSON(v)) }
+	journal := filepath.Join(t.TempDir(), "journal.jsonl")
+	if err := os.WriteFile(journal, []byte("{\"v\":1,\"kind\":\"cli\",\"args\":[\"build\",\"--out\",\"d\"],\"status\":0}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repo, "go", "app"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "go", "app", "go-anything.json"), []byte(`{"schema":"t","name":"t","commands":[],"kind":"cli"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := session(t, Config{},
+		callLine(1, "obligations", `{"repo":`+q(repo)+`,"evidence":true}`),
+		callLine(2, "obligations_check", `{"repo":`+q(repo)+`}`),
+		callLine(3, "obligations_fallbacks", `{"repo":`+q(repo)+`,"journals":[`+q(journal)+`]}`),
+		callLine(4, "obligations_check", `{"repo":`+q(repo)+`,"waive":["x"]}`),
+		callLine(5, "obligations_fallbacks", `{"repo":`+q(repo)+`}`))
+	if ev := structured(t, got["1"]); ev["schema"] != "go-anything/evidence@1" || resultOf(t, got["1"])["isError"] != false {
+		t.Fatalf("evidence: %v", got["1"])
+	}
+	// An open registry is the normal answer, not an error.
+	check := structured(t, got["2"])
+	if resultOf(t, got["2"])["isError"] != false || check["schema"] != "go-anything/standing@1" || check["clear"] != false {
+		t.Fatalf("check: %v", got["2"])
+	}
+	if lines, ok := check["lift_blockers"].([]any); !ok || len(lines) == 0 || !strings.Contains(lines[0].(string), "obligations waive") {
+		t.Fatalf("lift_blockers: %v", check["lift_blockers"])
+	}
+	if _, ok := check["closed_by_binding"].([]any); !ok {
+		t.Fatalf("closed_by_binding: %v", check)
+	}
+	// The journal is read; nothing is written without `write` and `inputs`.
+	if fb := structured(t, got["3"]); fb["schema"] != "go-anything/fallbacks@1" || resultOf(t, got["3"])["isError"] != false {
+		t.Fatalf("fallbacks: %v", got["3"])
+	}
+	if _, err := os.Stat(filepath.Join(repo, "go", "obligations-fallbacks.jsonl")); err == nil {
+		t.Fatal("the fallbacks tool wrote without `write`")
+	}
+	// Wrong arguments are refused by name, and no tool waives or attests.
+	if resultOf(t, got["4"])["isError"] != true || resultOf(t, got["5"])["isError"] != true {
+		t.Fatalf("%v %v", got["4"], got["5"])
+	}
+	for _, name := range []string{"obligations_waive", "obligations_attest", "waive", "attest"} {
+		if _, ok := New(Config{}).tool(name); ok {
+			t.Errorf("there is a tool named %s", name)
+		}
 	}
 }

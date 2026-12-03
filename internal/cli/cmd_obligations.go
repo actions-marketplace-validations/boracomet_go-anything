@@ -1,13 +1,18 @@
 package cli
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/obligations"
+	"github.com/boracomet/go-anything/internal/obligations/evidence"
+	"github.com/boracomet/go-anything/internal/obligations/standing"
 
 	// The detectors of the registry: each registers itself from init.
 	_ "github.com/boracomet/go-anything/internal/obligations/python"
@@ -23,6 +28,8 @@ func newObligationsCmd() *cobra.Command {
 		language string
 		write    bool
 		asJSON   bool
+		check    bool
+		withEvid bool
 	)
 	cmd := &cobra.Command{
 		Use:   "obligations [repo]",
@@ -31,15 +38,52 @@ func newObligationsCmd() *cobra.Command {
 environment variables and the places where it fails on purpose. A family that could not be
 listed in full says so, and only exports are ever called complete: commands, flags, routes and
 environment variables list what the detectors recognise, for a person to attest; a family no
-detector reads is unknown, never none-found. Inventory only: the exit status is 0.`,
+detector reads is unknown, never none-found. Inventory only: the exit status is 0, except with
+--check.
+
+--evidence links each obligation to the recorded cases that exercise it and lists the ones with no
+case, each with a candidate input (--json: schema ` + evidence.EvidenceSchema + `; --write also writes
+` + evidence.EvidenceFile + `). Only recorded files are read and nothing runs.
+
+--check says what blocks ` + "`app lift`" + ` and how to unblock it, and exits 1 when anything does: an
+obligation no recorded case exercises that nobody waived, a family that is not complete and that
+nobody attested (or whose attestation no longer matches the ledger), an expected output file with a
+` + "`...`" + ` line that matches any number of lines or that cannot be opened, and an entry of
+` + standing.FallbacksFile + ` that no recorded case, no registry entry and no waiver covers. It is an
+error when ` + evidence.BindingsFile + ` or ` + standing.DecisionsFile + ` is invalid. With --json it prints the
+standing (schema ` + standing.StandingSchema + `).
+
+` + "`obligations waive`" + ` and ` + "`obligations attest`" + ` record the decisions that --check asks for; they are a
+person's to make.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			repo := "."
 			if len(args) == 1 {
 				repo = args[0]
 			}
+			if check && (language != "" || write || withEvid) {
+				return fmt.Errorf("--check cannot be used with --lang, --write or --evidence")
+			}
 			if asJSON && write {
 				return fmt.Errorf("--json and --write cannot be used together")
+			}
+			if check {
+				found, err := standing.Check(repo)
+				if err != nil {
+					return err
+				}
+				out := cmd.OutOrStdout()
+				if asJSON {
+					if err := printJSON(out, found); err != nil {
+						return err
+					}
+				} else if _, err := fmt.Fprint(out, standing.Text(found)); err != nil {
+					return err
+				}
+				if found.Blocks() {
+					return Verdict("%d item(s) block `app lift`: see above", found.BlockingCount())
+				}
+				return nil
 			}
 			if language != "" && !validLang(language) {
 				return fmt.Errorf("invalid value %q for '--lang <LANG>' (possible values: %s)", language, langNames())
@@ -55,6 +99,36 @@ detector reads is unknown, never none-found. Inventory only: the exit status is 
 				return fmt.Errorf("listing the obligations of %s: %w", repo, err)
 			}
 			out := cmd.OutOrStdout()
+			if withEvid {
+				found, err := evidence.Compute(repo, ledger)
+				if err != nil {
+					return err
+				}
+				switch {
+				case write:
+					target, err := obligations.Write(repo, ledger)
+					if err != nil {
+						return err
+					}
+					fmt.Fprintf(out, "Wrote %s\n", target)
+					target, err = evidence.WriteEvidence(repo, found)
+					if err != nil {
+						return err
+					}
+					fmt.Fprintf(out, "Wrote %s\n", target)
+				case asJSON:
+					data, err := found.JSON()
+					if err != nil {
+						return err
+					}
+					_, err = out.Write(data)
+					return err
+				default:
+					_, err = fmt.Fprint(out, evidence.Text(found))
+					return err
+				}
+				return nil
+			}
 			switch {
 			case asJSON:
 				data, err := ledger.JSON()
@@ -79,5 +153,123 @@ detector reads is unknown, never none-found. Inventory only: the exit status is 
 	f.StringVar(&language, "lang", "", "Source language (python, ts); detected from the repository when omitted")
 	f.BoolVar(&write, "write", false, "Write the ledger to "+obligations.LedgerFile+" in the repository instead of printing it")
 	f.BoolVar(&asJSON, "json", false, "Print the machine-readable ledger (schema `"+obligations.Schema+"`)")
+	f.BoolVar(&withEvid, "evidence", false, "Link each obligation to the recorded cases that exercise it, and list the ones with no case")
+	f.BoolVar(&check, "check", false, "Say what blocks `app lift` and how to unblock it; exit 1 when anything does")
+	cmd.AddCommand(newWaiveCmd(), newAttestCmd(), newFallbacksCmd())
+	return cmd
+}
+
+func newWaiveCmd() *cobra.Command {
+	var reason, repo string
+	cmd := &cobra.Command{
+		Use:   "waive <id>... --reason <why>",
+		Short: "Waive obligations no recorded case exercises, with the reason (a person's decision)",
+		Long: `Waives obligations no recorded case exercises, with the reason: it writes an ADR in ` + standing.ADRFile + `
+and an entry in ` + standing.DecisionsFile + `. An item is an exact id or a pattern with *, expanded now
+into the ids that block today. It refuses (and writes nothing) an item that is not blocking, that is
+already waived, or that names a file that could not be opened, and a reason that is empty or on
+several lines.`,
+		Args: cobra.MinimumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			done, err := standing.Waive(repo, args, reason)
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			fmt.Fprintf(out, "Waived %d under %s, written in %s and %s:\n", len(done.Items), done.ADR, standing.ADRFile, standing.DecisionsFile)
+			for _, id := range done.Items {
+				fmt.Fprintf(out, "  %s\n", id)
+			}
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&reason, "reason", "", "Why these obligations need no recorded case; it goes in the ADR")
+	cmd.Flags().StringVar(&repo, "repo", ".", "Repository root")
+	_ = cmd.MarkFlagRequired("reason")
+	return cmd
+}
+
+func newAttestCmd() *cobra.Command {
+	var reason, repo string
+	cmd := &cobra.Command{
+		Use:   "attest <family>... --reason <why>",
+		Short: "Attest families the ledger cannot prove complete, with the reason (a person's decision)",
+		Long: `Attests families the ledger cannot prove complete, with the reason: it writes an ADR and an entry
+that holds the state and a fingerprint of the family, so it stops holding when the ledger of that
+family changes. It refuses a family that is complete, one already attested with the current ledger,
+and an empty reason. Families: export, command, flag, route, env or error-path.`,
+		Args: cobra.MinimumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			families := make([]obligations.Family, len(args))
+			for i, a := range args {
+				f, err := obligations.ParseFamily(a)
+				if err != nil {
+					return err
+				}
+				families[i] = f
+			}
+			done, err := standing.Attest(repo, families, reason)
+			if err != nil {
+				return err
+			}
+			names := make([]string, len(done.Families))
+			for i, f := range done.Families {
+				names[i] = f.Label()
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "Attested %s under %s, written in %s and %s.\n", strings.Join(names, ", "), done.ADR, standing.ADRFile, standing.DecisionsFile)
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&reason, "reason", "", "Why a person vouches for the listed family; it goes in the ADR")
+	cmd.Flags().StringVar(&repo, "repo", ".", "Repository root")
+	_ = cmd.MarkFlagRequired("reason")
+	return cmd
+}
+
+func newFallbacksCmd() *cobra.Command {
+	var (
+		repo, inputs  string
+		write, asJSON bool
+	)
+	cmd := &cobra.Command{
+		Use:   "fallbacks <journal>...",
+		Short: "Sort what the generated front door handed back to the original",
+		Long: `Reads the fallback journals a generated front door wrote (set ` + "`GO_ANYTHING_FALLBACK_JOURNAL`" + ` to a
+file when running it) and sorts each distinct command line or request: refused by the original
+(counted, not blocking), already recorded, explained by the registry, or outside the registry. A
+journal with a bad line is refused whole, with every fault and its file:line.
+
+--write stores the entries outside the registry in ` + standing.FallbacksFile + `, where ` + "`app lift`" + ` stops on them
+until a case is recorded, the registry explains them, or ` + "`waive`" + ` lifts them; that file holds command
+lines as typed, so review it before committing. --inputs writes the lines ` + "`app record --inputs`" + ` reads
+for the entries outside the registry and for the explained ones a case would cover; a stdin or a
+body is never in the journal, so such an entry is listed to be completed by hand.`,
+		Args: cobra.MinimumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			report, err := standing.RunFallbacks(standing.FallbacksOptions{Repo: repo, Journals: args, Write: write, Inputs: inputs})
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			if asJSON {
+				var buf bytes.Buffer
+				enc := json.NewEncoder(&buf)
+				enc.SetEscapeHTML(false)
+				enc.SetIndent("", "  ")
+				if err := enc.Encode(report); err != nil {
+					return err
+				}
+				_, err = out.Write(buf.Bytes())
+				return err
+			}
+			_, err = fmt.Fprint(out, standing.FallbacksText(report))
+			return err
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&repo, "repo", ".", "Repository root")
+	f.BoolVar(&write, "write", false, "Store the entries outside the registry in "+standing.FallbacksFile)
+	f.StringVar(&inputs, "inputs", "", "Write `app record --inputs` lines to this file")
+	f.BoolVar(&asJSON, "json", false, "Print the machine-readable report (schema `"+standing.FallbacksSchema+"`)")
 	return cmd
 }

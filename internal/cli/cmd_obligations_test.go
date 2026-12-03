@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -150,5 +151,132 @@ func copyObligationsFixture(t *testing.T, from, to string) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// obligationsRepo is a copy of the TS fixture, to decide things in.
+func obligationsRepo(t *testing.T) string {
+	t.Helper()
+	repo := t.TempDir()
+	copyTree(t, filepath.Join(obligationsFixtures, "ts"), repo)
+	return repo
+}
+
+func TestObligationsCheckBlocksUntilAPersonDecidesAndThenAttestationsGoStale(t *testing.T) {
+	repo := obligationsRepo(t)
+	out, err := switchRun("obligations", repo, "--check")
+	var v verdict
+	if !errors.As(err, &v) || !strings.Contains(out, "block `app lift`") || !strings.Contains(out, "Obligations with no recorded case") ||
+		!strings.Contains(out, "Families nobody has attested") {
+		t.Fatalf("check on an undecided repository: %v\n%s", err, out)
+	}
+	for _, args := range [][]string{{"--lang", "ts"}, {"--write"}, {"--evidence"}} {
+		if _, err := switchRun(append([]string{"obligations", repo, "--check"}, args...)...); err == nil || !strings.Contains(err.Error(), "--check cannot be used with") {
+			t.Errorf("--check with %v: %v", args, err)
+		}
+	}
+
+	var standing struct {
+		Schema   string
+		Blocking struct {
+			Uncovered []struct{ ID string }
+			Families  []struct{ Family string }
+		}
+	}
+	out, _ = switchRun("obligations", repo, "--check", "--json")
+	if err := json.Unmarshal([]byte(out), &standing); err != nil || standing.Schema != "go-anything/standing@1" ||
+		len(standing.Blocking.Uncovered) == 0 || len(standing.Blocking.Families) == 0 {
+		t.Fatalf("%v\n%s", err, out)
+	}
+
+	// A reason is required, a pattern is expanded now, and an id that does not block is refused.
+	if _, err := switchRun("obligations", "waive", "export:*", "--repo", repo); err == nil {
+		t.Error("waive without a reason")
+	}
+	if _, err := switchRun("obligations", "waive", "export:nothing#here", "--reason", "x", "--repo", repo); err == nil {
+		t.Error("waive of an id that blocks nothing")
+	}
+	out, err = switchRun("obligations", "waive", "export:*", "--reason", "no case needed for these", "--repo", repo)
+	if err != nil || !strings.Contains(out, "Waived ") || !strings.Contains(out, "go/DECISIONS.md") {
+		t.Fatalf("waive: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(repo, "go", "obligations-decisions.toml")); err != nil {
+		t.Fatal(err)
+	}
+	// Every other family: a person signs for what the ledger cannot see.
+	for _, f := range standing.Blocking.Families {
+		if _, err := switchRun("obligations", "attest", f.Family, "--reason", "read by hand", "--repo", repo); err != nil {
+			t.Fatalf("attest %s: %v", f.Family, err)
+		}
+	}
+	if _, err := switchRun("obligations", "attest", "export", "--reason", "x", "--repo", repo); err == nil {
+		t.Error("attest of a complete family")
+	}
+	out, err = switchRun("obligations", repo, "--check")
+	if err != nil && !errors.As(err, &v) {
+		t.Fatalf("check after the decisions: %v\n%s", err, out)
+	}
+
+	// Changing what the ledger lists makes the attestation stale: the family blocks again.
+	if err := os.WriteFile(filepath.Join(repo, "src", "extra_env.ts"), []byte("export const home = process.env.EXTRA_HOME_VARIABLE\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err = switchRun("obligations", repo, "--check")
+	if !errors.As(err, &v) || !strings.Contains(out, "so the attestation no longer holds") {
+		t.Fatalf("a stale attestation: %v\n%s", err, out)
+	}
+}
+
+func TestObligationsEvidenceAndFallbacksOnTheCommandLine(t *testing.T) {
+	repo := obligationsRepo(t)
+	out, err := switchRun("obligations", repo, "--evidence", "--json")
+	if err != nil || !strings.Contains(out, `"schema": "go-anything/evidence@1"`) {
+		t.Fatalf("evidence --json: %v\n%s", err, out)
+	}
+	out, err = switchRun("obligations", repo, "--evidence", "--write")
+	if err != nil || !strings.Contains(out, "go/OBLIGATIONS.evidence.json") {
+		t.Fatalf("evidence --write: %v\n%s", err, out)
+	}
+	for _, f := range []string{"go/OBLIGATIONS.json", "go/OBLIGATIONS.evidence.json"} {
+		if _, err := os.Stat(filepath.Join(repo, f)); err != nil {
+			t.Errorf("%s: %v", f, err)
+		}
+	}
+
+	// The front door does not exist yet: its state file is made by hand, as is a journal.
+	if err := os.MkdirAll(filepath.Join(repo, "go", "app"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "go", "app", "go-anything.json"), []byte(`{"schema":"t","name":"t","commands":[],"kind":"cli"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	journal := filepath.Join(t.TempDir(), "journal.jsonl")
+	if err := os.WriteFile(journal, []byte("{\"v\":1,\"kind\":\"cli\",\"args\":[\"build\",\"--out\",\"d\"],\"status\":0}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err = switchRun("obligations", "fallbacks", journal, "--repo", repo, "--json")
+	if err != nil || !strings.Contains(out, `"schema": "go-anything/fallbacks@1"`) {
+		t.Fatalf("fallbacks: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(repo, "go", "obligations-fallbacks.jsonl")); err == nil {
+		t.Fatal("fallbacks wrote without --write")
+	}
+	inputs := filepath.Join(t.TempDir(), "inputs.jsonl")
+	if out, err = switchRun("obligations", "fallbacks", journal, "--repo", repo, "--write", "--inputs", inputs); err != nil {
+		t.Fatalf("fallbacks --write: %v\n%s", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(repo, "go", "obligations-fallbacks.jsonl")); err != nil {
+		t.Fatal("--write stored nothing: ", err)
+	}
+	if _, err := os.Stat(inputs); err != nil {
+		t.Fatal("--inputs wrote nothing: ", err)
+	}
+	// A stored entry nothing explains blocks the lift.
+	out, err = switchRun("obligations", repo, "--check")
+	if !strings.Contains(out, "Fallbacks to the original that nothing explains") {
+		t.Fatalf("a stored fallback does not block: %v\n%s", err, out)
+	}
+	if _, err := switchRun("obligations", "fallbacks", filepath.Join(t.TempDir(), "missing.jsonl"), "--repo", repo); err == nil {
+		t.Error("a journal that does not exist")
 	}
 }
