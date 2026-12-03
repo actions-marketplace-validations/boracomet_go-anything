@@ -4,6 +4,7 @@ package port
 import (
 	"errors"
 	"math"
+	"math/big"
 	"sort"
 	"strings"
 	"unicode"
@@ -97,17 +98,44 @@ func PageCount(total int64, perPage int64) (int64, error) {
 	if perPage <= 0 {
 		return 0, errors.New("ArgumentError: per_page must be positive")
 	}
-	n := -total
-	q := n / perPage
-	if (n%perPage != 0) && ((n < 0) != (perPage < 0)) {
-		q--
+	// -total overflows for the least int64: Ruby's integers do not.
+	n := new(big.Int).Neg(big.NewInt(total))
+	q := new(big.Int).Div(n, big.NewInt(perPage)) // Euclidean: the floor for a positive divisor
+	if (n.Sign() < 0) != (perPage < 0) && new(big.Int).Mod(n, big.NewInt(perPage)).Sign() != 0 && perPage < 0 {
+		q.Add(q, big.NewInt(1))
 	}
-	return -q, nil
+	return new(big.Int).Neg(q).Int64(), nil
 }
 
 // Mean is the port of `mean`: `values.sum / values.size`, Ruby's Array#sum (Integers summed
 // exactly, Floats with Kahan-Babuska compensation) and Integer or Float division.
 func Mean(values goany.Value) (goany.Value, error) {
+	switch values.Kind() {
+	case goany.KindNull:
+		return goany.Null(), errors.New("NoMethodError: undefined method 'empty?' for nil")
+	case goany.KindString:
+		// String#empty?, then String#sum: a 16-bit checksum of the bytes, over the characters.
+		text, _ := values.AsString()
+		if text == "" {
+			return goany.Null(), nil
+		}
+		var sum int64
+		for i := 0; i < len(text); i++ {
+			sum += int64(text[i])
+		}
+		return goany.Int((sum & 0xFFFF) / int64(utf8.RuneCountInString(text))), nil
+	case goany.KindObject:
+		if _, marker := values.Get("$num"); !marker && values.Len() == 0 {
+			return goany.Null(), nil
+		}
+		if values.Len() > 0 && values.Members()[0].Key[0] != '$' {
+			return goany.Null(), errors.New("TypeError: Array can't be coerced into Integer")
+		}
+		return goany.Null(), errors.New("NoMethodError: undefined method 'empty?'")
+	case goany.KindArray:
+	default:
+		return goany.Null(), errors.New("NoMethodError: undefined method 'empty?'")
+	}
 	items := values.Items()
 	if len(items) == 0 {
 		return goany.Null(), nil
@@ -117,6 +145,9 @@ func Mean(values goany.Value) (goany.Value, error) {
 	for ; i < len(items); i++ {
 		lit := items[i].Literal()
 		if items[i].Kind() != goany.KindNumber || strings.ContainsAny(lit, ".eE") {
+			if items[i].Kind() != goany.KindNumber && items[i].Kind() != goany.KindObject {
+				return goany.Null(), errors.New("TypeError: the item can't be coerced into Integer")
+			}
 			break
 		}
 		x, _ := items[i].AsInt()
@@ -132,6 +163,9 @@ func Mean(values goany.Value) (goany.Value, error) {
 	}
 	f, c := float64(n), 0.0
 	for ; i < len(items); i++ {
+		if items[i].Kind() != goany.KindNumber && items[i].Kind() != goany.KindObject {
+			return goany.Null(), errors.New("TypeError: the item can't be coerced into Float")
+		}
 		x, err := goany.Float64(items[i])
 		if err != nil {
 			return goany.Null(), errors.New("TypeError: " + err.Error())
