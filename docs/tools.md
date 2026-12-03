@@ -379,14 +379,43 @@ Runs the original's code or commands.
 | `build` | string |  | Build to check; defaults to go/app, built with go build, when it has a go.mod. |
 | `timeout` | integer |  | Seconds before a run is killed (default: the one saved by `app record`, 30 seconds unless it was changed). |
 
+## Scaffold Go front door
+
+Tool `app_front_door` · CLI `go-anything app front-door`
+
+Scaffold `<repo>/go/app`, the Go entry point for a CLI or server: for a CLI, a parser for the recorded commands and flags, every command running the original with the same argv, stdin and env; for a server, a net/http server that starts the original on a port of its own and proxies every route no unit answers. Each fallback is counted and journaled (GO_ANYTHING_FALLBACK_JOURNAL). Builds it and replays the cases: 100% passed at 100% fallback. Needs app_record first; never overwrites go/app.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repo` | string | yes | Repository root. |
+| `check` | boolean |  | Build and replay (default true). |
+| `commands` | string[] |  | Explicit CLI subcommands (skips command inference from recorded cases). |
+
+## Wire unit into app
+
+Tool `app_wire` · CLI `go-anything app wire`
+
+After a unit passes gate, hand its commands (or a server's routes) to its port: makes go/app require the port module, writes a glue stub (`units/<unit>/<unit>.go`, yours to write: read the arguments or the request, call `<module>/port`, answer what the original answers), regenerates the routing with a kill switch `GO_ANYTHING_UNIT_<NAME>=original`, then builds and replays. Run it again after writing the glue: 100% passed and a lower fallback rate.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repo` | string | yes | Repository root. |
+| `unit` | string | yes | Port module folder, its name under go/, or the unit id it was bridged from. |
+| `commands` | string[] |  | Commands the unit answers; kept from the last wire when omitted. |
+| `routes` | string[] |  | Servers: routes the unit answers: "GET /users/{id}", "/path" for any method, "*" for everything else; kept from the last wire when omitted. |
+| `skip_gate` | boolean |  | Do not run gate on the unit first. |
+| `check` | boolean |  | Build and replay (default true). |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.
 
 | Reference tool | Command | Milestone |
 | --- | --- | --- |
-| `app_front_door` | `go-anything app front-door` | M4 |
-| `app_wire` | `go-anything app wire` | M4 |
 | `obligations_check` | `go-anything obligations --check` | M4 |
 | `obligations_fallbacks` | `go-anything obligations fallbacks` | M4 |
 | `app_lift` | `go-anything app lift` | M4 |

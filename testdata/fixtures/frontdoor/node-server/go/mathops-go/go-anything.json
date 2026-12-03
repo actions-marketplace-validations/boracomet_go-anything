@@ -1,0 +1,55 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "mathops.ts",
+  "language": "ts",
+  "kind": "cshared",
+  "module_name": "mathops-go",
+  "exports": [
+    {
+      "name": "add",
+      "file": "mathops.ts",
+      "line": 3,
+      "params": [
+        {
+          "name": "a",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "b",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "greet",
+      "file": "mathops.ts",
+      "line": 7,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [],
+  "batches": null
+}
