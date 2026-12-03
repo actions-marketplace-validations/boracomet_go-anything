@@ -40,6 +40,28 @@ demo/ts-textkit/check.sh  # needs node
   must. List each change in the pull request, and say why.
 - A command registers itself from its own `internal/cli/cmd_<area>.go` with `cli.Register`.
 
+## Open the pull request
+
+You don't need to ask before opening a pull request for a bug fix. For a bigger change (a new
+language, a new command, a change to a check), open an issue first so we can agree on the shape.
+
+Fork the repository, make the change on a branch, and run the checks of
+[Before a change](#before-a-change). Then:
+
+- Say what was wrong, how to reproduce it, and how the change fixes it.
+- Link the issue (`Fixes #123`).
+- Note anything you couldn't test (another OS, a runtime you don't have).
+- Keep it to one change: two fixes are easier to review as two pull requests.
+
+CI runs `gofmt`, `go vet` and `go test` on Ubuntu and macOS, and the demos on Ubuntu. CI's
+`gofmt` is the one of the Go version in `go.mod`; a newer Go's `gofmt` can format a few lines
+differently, so if CI disagrees with your machine, run the older one. For a first-time contributor,
+GitHub waits for a maintainer to approve the CI run, so expect a short delay before the checks start.
+
+Only a maintainer merges. Pull requests are merged with their commits kept, so your history stays
+yours. If a change needs small adjustments, a maintainer may add a commit on top rather than ask
+for another round.
+
 ## Licensing
 
 go-anything is a derived work of rust-anything and is licensed under MIT OR Apache-2.0. Keep

@@ -4,9 +4,8 @@ Back to the [README](README.md).
 
 ## Supported versions
 
-go-anything has no release yet: there is no tagged version, and `go install ...@latest` resolves to the newest
-commit of the default branch. Fixes go to the default branch. Once releases exist, the latest release is the
-supported one, and older releases are not.
+The latest release is the supported one; older releases are not. Fixes go to the default branch and ship
+in the next release.
 
 ## Reporting a vulnerability
 
@@ -36,7 +35,7 @@ These are in scope:
 - The `setup` command writing settings for your coding agents: a change to a file it does not own, or a
   backup it fails to make.
 - The `mcp` server doing more than the tool call asked for.
-- The release pipeline, once it exists: a published binary or package that does not match the tagged
+- The release pipeline: a published binary or package that does not match the tagged
   source.
 
 ## Disclosure
