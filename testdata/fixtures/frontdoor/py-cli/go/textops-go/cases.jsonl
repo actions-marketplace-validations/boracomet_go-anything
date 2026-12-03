@@ -1,0 +1,422 @@
+{"fn":"exclaim","args":["tab\tseparated{name} has {count} items"],"ok":"tab\tseparated{name} has {count} items!","post":true}
+{"fn":"exclaim","args":["a.b.c"],"ok":"a.b.c!","post":true}
+{"fn":"exclaim","args":["日本語のテキストhello"],"ok":"日本語のテキストhello!","post":true}
+{"fn":"exclaim","args":["a:b:c"],"ok":"a:b:c!","post":true}
+{"fn":"exclaim","args":[".leading"],"ok":".leading!","post":true}
+{"fn":"exclaim","args":["line1\nline2a..b"],"ok":"line1\nline2a..b!","post":true}
+{"fn":"exclaim","args":["src/a/b.ts"],"ok":"src/a/b.ts!","post":true}
+{"fn":"exclaim","args":["  padded  "],"ok":"  padded  !","post":true}
+{"fn":"exclaim","args":["😀a😀b😀c"],"ok":"😀a😀b😀c!","post":true}
+{"fn":"exclaim","args":["ns:key.path"],"ok":"ns:key.path!","post":true}
+{"fn":"exclaim","args":["hello"],"ok":"hello!","post":true}
+{"fn":"exclaim","args":["ns:key.pathsrc/a/b.ts"],"ok":"ns:key.pathsrc/a/b.ts!","post":true}
+{"fn":"exclaim","args":["ékey_name-1"],"ok":"ékey_name-1!","post":true}
+{"fn":"exclaim","args":["a..btab\tseparated"],"ok":"a..btab\tseparated!","post":true}
+{"fn":"exclaim","args":["😀"],"ok":"😀!","post":true}
+{"fn":"exclaim","args":[""],"ok":"!","post":true}
+{"fn":"exclaim","args":["tab\tseparated"],"ok":"tab\tseparated!","post":true}
+{"fn":"exclaim","args":["Hello World"],"ok":"Hello World!","post":true}
+{"fn":"exclaim","args":["trailing."],"ok":"trailing.!","post":true}
+{"fn":"exclaim","args":["emoji 👍🏽 mix"],"ok":"emoji 👍🏽 mix!","post":true}
+{"fn":"exclaim","args":["İstanbulHello World"],"ok":"İstanbulHello World!","post":true}
+{"fn":"exclaim","args":["trailing.日本語のテキスト"],"ok":"trailing.日本語のテキスト!","post":true}
+{"fn":"exclaim","args":["日本語のテキスト"],"ok":"日本語のテキスト!","post":true}
+{"fn":"exclaim","args":["İstanbultab\tseparated"],"ok":"İstanbultab\tseparated!","post":true}
+{"fn":"exclaim","args":["./x/**/*.json"],"ok":"./x/**/*.json!","post":true}
+{"fn":"exclaim","args":["line1\nline2"],"ok":"line1\nline2!","post":true}
+{"fn":"exclaim","args":["a"],"ok":"a!","post":true}
+{"fn":"exclaim","args":[":ΣΊΣΥΦΟΣ"],"ok":":ΣΊΣΥΦΟΣ!","post":true}
+{"fn":"exclaim","args":["İstanbul"],"ok":"İstanbul!","post":true}
+{"fn":"exclaim","args":["aa😀b😀c"],"ok":"aa😀b😀c!","post":true}
+{"fn":"exclaim","args":["ΣΊΣΥΦΟΣab"],"ok":"ΣΊΣΥΦΟΣab!","post":true}
+{"fn":"exclaim","args":["é"],"ok":"é!","post":true}
+{"fn":"exclaim","args":["日本語のテキストhello world"],"ok":"日本語のテキストhello world!","post":true}
+{"fn":"exclaim","args":["HELLO"],"ok":"HELLO!","post":true}
+{"fn":"exclaim","args":["{name} has {count} items  padded  "],"ok":"{name} has {count} items  padded  !","post":true}
+{"fn":"exclaim","args":["a.b.ca😀b😀c"],"ok":"a.b.ca😀b😀c!","post":true}
+{"fn":"exclaim","args":["ünïcödé"],"ok":"ünïcödé!","post":true}
+{"fn":"exclaim","args":["ΣΊΣΥΦΟΣ"],"ok":"ΣΊΣΥΦΟΣ!","post":true}
+{"fn":"exclaim","args":["ab"],"ok":"ab!","post":true}
+{"fn":"exclaim","args":["./x/**/*.jsona..b"],"ok":"./x/**/*.jsona..b!","post":true}
+{"fn":"exclaim","args":["emoji 👍🏽 mix﻿bom"],"ok":"emoji 👍🏽 mix﻿bom!","post":true}
+{"fn":"exclaim","args":["a..bab"],"ok":"a..bab!","post":true}
+{"fn":"exclaim","args":["a..b"],"ok":"a..b!","post":true}
+{"fn":"exclaim","args":["./x/**/*.jsona.b.c"],"ok":"./x/**/*.jsona.b.c!","post":true}
+{"fn":"exclaim","args":["abc"],"ok":"abc!","post":true}
+{"fn":"exclaim","args":["a:b:ca.b.c"],"ok":"a:b:ca.b.c!","post":true}
+{"fn":"exclaim","args":["é😀"],"ok":"é😀!","post":true}
+{"fn":"exclaim","args":["{name} has {count} items"],"ok":"{name} has {count} items!","post":true}
+{"fn":"exclaim","args":["Hello Worldhello world"],"ok":"Hello Worldhello world!","post":true}
+{"fn":"exclaim","args":[":"],"ok":":!","post":true}
+{"fn":"exclaim","args":["key_name-1"],"ok":"key_name-1!","post":true}
+{"fn":"exclaim","args":["﻿bom"],"ok":"﻿bom!","post":true}
+{"fn":"exclaim","args":["日本語のテキスト:"],"ok":"日本語のテキスト:!","post":true}
+{"fn":"exclaim","args":["straße"],"ok":"straße!","post":true}
+{"fn":"exclaim","args":[".leadingline1\nline2"],"ok":".leadingline1\nline2!","post":true}
+{"fn":"exclaim","args":["a😀b😀c"],"ok":"a😀b😀c!","post":true}
+{"fn":"exclaim","args":["hellons:key.path"],"ok":"hellons:key.path!","post":true}
+{"fn":"exclaim","args":["a..b日本語のテキスト"],"ok":"a..b日本語のテキスト!","post":true}
+{"fn":"exclaim","args":["hello world"],"ok":"hello world!","post":true}
+{"fn":"exclaim","args":["İstanbula..b"],"ok":"İstanbula..b!","post":true}
+{"fn":"exclaim","args":["a..bhello world"],"ok":"a..bhello world!","post":true}
+{"fn":"exclaim","args":["a:b:ca:b:c"],"ok":"a:b:ca:b:c!","post":true}
+{"fn":"exclaim","args":["Hello Worldtab\tseparated"],"ok":"Hello Worldtab\tseparated!","post":true}
+{"fn":"exclaim","args":["HELLOİstanbul"],"ok":"HELLOİstanbul!","post":true}
+{"fn":"exclaim","args":["abİstanbul"],"ok":"abİstanbul!","post":true}
+{"fn":"exclaim","args":["./x/**/*.json:"],"ok":"./x/**/*.json:!","post":true}
+{"fn":"exclaim","args":["a😀b😀ctrailing."],"ok":"a😀b😀ctrailing.!","post":true}
+{"fn":"exclaim","args":["emoji 👍🏽 mixa"],"ok":"emoji 👍🏽 mixa!","post":true}
+{"fn":"exclaim","args":["ünïcödéHELLO"],"ok":"ünïcödéHELLO!","post":true}
+{"fn":"exclaim","args":["abcünïcödé"],"ok":"abcünïcödé!","post":true}
+{"fn":"exclaim","args":["key_name-1a:b:c"],"ok":"key_name-1a:b:c!","post":true}
+{"fn":"exclaim","args":["a:b:cemoji 👍🏽 mix"],"ok":"a:b:cemoji 👍🏽 mix!","post":true}
+{"fn":"exclaim","args":["line1\nline2hello world"],"ok":"line1\nline2hello world!","post":true}
+{"fn":"exclaim","args":["./x/**/*.jsonsrc/a/b.ts"],"ok":"./x/**/*.jsonsrc/a/b.ts!","post":true}
+{"fn":"exclaim","args":["HELLO{name} has {count} items"],"ok":"HELLO{name} has {count} items!","post":true}
+{"fn":"exclaim","args":["ΣΊΣΥΦΟΣ:"],"ok":"ΣΊΣΥΦΟΣ:!","post":true}
+{"fn":"exclaim","args":["😀a..b"],"ok":"😀a..b!","post":true}
+{"fn":"exclaim","args":["hello😀"],"ok":"hello😀!","post":true}
+{"fn":"exclaim","args":["ns:key.pathemoji 👍🏽 mix"],"ok":"ns:key.pathemoji 👍🏽 mix!","post":true}
+{"fn":"exclaim","args":["hello worldé"],"ok":"hello worldé!","post":true}
+{"fn":"exclaim","args":["hello worldtrailing."],"ok":"hello worldtrailing.!","post":true}
+{"fn":"exclaim","args":["emoji 👍🏽 mixabc"],"ok":"emoji 👍🏽 mixabc!","post":true}
+{"fn":"exclaim","args":["ΣΊΣΥΦΟΣ日本語のテキスト"],"ok":"ΣΊΣΥΦΟΣ日本語のテキスト!","post":true}
+{"fn":"exclaim","args":["﻿bomstraße"],"ok":"﻿bomstraße!","post":true}
+{"fn":"exclaim","args":["abΣΊΣΥΦΟΣ"],"ok":"abΣΊΣΥΦΟΣ!","post":true}
+{"fn":"exclaim","args":["hello worldkey_name-1"],"ok":"hello worldkey_name-1!","post":true}
+{"fn":"exclaim","args":["HELLO😀"],"ok":"HELLO😀!","post":true}
+{"fn":"exclaim","args":["trailing.tab\tseparated"],"ok":"trailing.tab\tseparated!","post":true}
+{"fn":"exclaim","args":[".leadingtab\tseparated"],"ok":".leadingtab\tseparated!","post":true}
+{"fn":"exclaim","args":["a.b.cünïcödé"],"ok":"a.b.cünïcödé!","post":true}
+{"fn":"exclaim","args":["HELLOemoji 👍🏽 mix"],"ok":"HELLOemoji 👍🏽 mix!","post":true}
+{"fn":"exclaim","args":["src/a/b.tskey_name-1"],"ok":"src/a/b.tskey_name-1!","post":true}
+{"fn":"exclaim","args":["é./x/**/*.json"],"ok":"é./x/**/*.json!","post":true}
+{"fn":"exclaim","args":["ΣΊΣΥΦΟΣstraße"],"ok":"ΣΊΣΥΦΟΣstraße!","post":true}
+{"fn":"exclaim","args":["ünïcödéemoji 👍🏽 mix"],"ok":"ünïcödéemoji 👍🏽 mix!","post":true}
+{"fn":"exclaim","args":["a..b😀"],"ok":"a..b😀!","post":true}
+{"fn":"exclaim","args":["a{name} has {count} items"],"ok":"a{name} has {count} items!","post":true}
+{"fn":"exclaim","args":["a.b.cHELLO"],"ok":"a.b.cHELLO!","post":true}
+{"fn":"exclaim","args":["tab\tseparatedemoji 👍🏽 mix"],"ok":"tab\tseparatedemoji 👍🏽 mix!","post":true}
+{"fn":"exclaim","args":["hello worldtab\tseparated"],"ok":"hello worldtab\tseparated!","post":true}
+{"fn":"exclaim","args":["a😀b😀cHELLO"],"ok":"a😀b😀cHELLO!","post":true}
+{"fn":"exclaim","args":["src/a/b.tsΣΊΣΥΦΟΣ"],"ok":"src/a/b.tsΣΊΣΥΦΟΣ!","post":true}
+{"fn":"exclaim","args":["İstanbulé"],"ok":"İstanbulé!","post":true}
+{"fn":"exclaim","args":["hello﻿bom"],"ok":"hello﻿bom!","post":true}
+{"fn":"exclaim","args":["key_name-1a"],"ok":"key_name-1a!","post":true}
+{"fn":"exclaim","args":["a.b.chello world"],"ok":"a.b.chello world!","post":true}
+{"fn":"exclaim","args":["😀ünïcödé"],"ok":"😀ünïcödé!","post":true}
+{"fn":"exclaim","args":["hello world./x/**/*.json"],"ok":"hello world./x/**/*.json!","post":true}
+{"fn":"exclaim","args":["a..bΣΊΣΥΦΟΣ"],"ok":"a..bΣΊΣΥΦΟΣ!","post":true}
+{"fn":"exclaim","args":["ns:key.pathabc"],"ok":"ns:key.pathabc!","post":true}
+{"fn":"exclaim","args":["abcemoji 👍🏽 mix"],"ok":"abcemoji 👍🏽 mix!","post":true}
+{"fn":"exclaim","args":["ünïcödésrc/a/b.ts"],"ok":"ünïcödésrc/a/b.ts!","post":true}
+{"fn":"exclaim","args":[".leadingemoji 👍🏽 mix"],"ok":".leadingemoji 👍🏽 mix!","post":true}
+{"fn":"exclaim","args":["aé"],"ok":"aé!","post":true}
+{"fn":"exclaim","args":["helloünïcödé"],"ok":"helloünïcödé!","post":true}
+{"fn":"exclaim","args":["hellotab\tseparated"],"ok":"hellotab\tseparated!","post":true}
+{"fn":"exclaim","args":["ns:key.patha"],"ok":"ns:key.patha!","post":true}
+{"fn":"exclaim","args":[":Hello World"],"ok":":Hello World!","post":true}
+{"fn":"exclaim","args":["key_name-1  padded  "],"ok":"key_name-1  padded  !","post":true}
+{"fn":"exclaim","args":["ΣΊΣΥΦΟΣ  padded  "],"ok":"ΣΊΣΥΦΟΣ  padded  !","post":true}
+{"fn":"exclaim","args":["a..bé"],"ok":"a..bé!","post":true}
+{"fn":"exclaim","args":["hellostraße"],"ok":"hellostraße!","post":true}
+{"fn":"exclaim","args":["İstanbulabc"],"ok":"İstanbulabc!","post":true}
+{"fn":"exclaim","args":["key_name-1:"],"ok":"key_name-1:!","post":true}
+{"fn":"exclaim","args":[".leading{name} has {count} items"],"ok":".leading{name} has {count} items!","post":true}
+{"fn":"exclaim","args":["Hello Worldhello"],"ok":"Hello Worldhello!","post":true}
+{"fn":"exclaim","args":["abhello"],"ok":"abhello!","post":true}
+{"fn":"exclaim","args":["éhello"],"ok":"éhello!","post":true}
+{"fn":"exclaim","args":[".leadingİstanbul"],"ok":".leadingİstanbul!","post":true}
+{"fn":"exclaim","args":["﻿boma.b.c"],"ok":"﻿boma.b.c!","post":true}
+{"fn":"exclaim","args":["a..btrailing."],"ok":"a..btrailing.!","post":true}
+{"fn":"exclaim","args":["é.leading"],"ok":"é.leading!","post":true}
+{"fn":"exclaim","args":["ns:key.path:"],"ok":"ns:key.path:!","post":true}
+{"fn":"exclaim","args":["src/a/b.tshello"],"ok":"src/a/b.tshello!","post":true}
+{"fn":"exclaim","args":["a..bline1\nline2"],"ok":"a..bline1\nline2!","post":true}
+{"fn":"exclaim","args":["ababc"],"ok":"ababc!","post":true}
+{"fn":"exclaim","args":["trailing.ünïcödé"],"ok":"trailing.ünïcödé!","post":true}
+{"fn":"exclaim","args":["😀src/a/b.ts"],"ok":"😀src/a/b.ts!","post":true}
+{"fn":"exclaim","args":["a.b.c.leading"],"ok":"a.b.c.leading!","post":true}
+{"fn":"exclaim","args":["😀abc"],"ok":"😀abc!","post":true}
+{"fn":"exclaim","args":["src/a/b.tstrailing."],"ok":"src/a/b.tstrailing.!","post":true}
+{"fn":"exclaim","args":["src/a/b.ts😀"],"ok":"src/a/b.ts😀!","post":true}
+{"fn":"exclaim","args":["ΣΊΣΥΦΟΣa..b"],"ok":"ΣΊΣΥΦΟΣa..b!","post":true}
+{"fn":"exclaim","args":["abcsrc/a/b.ts"],"ok":"abcsrc/a/b.ts!","post":true}
+{"fn":"exclaim","args":["trailing.HELLO"],"ok":"trailing.HELLO!","post":true}
+{"fn":"exclaim","args":["a.b.c./x/**/*.json"],"ok":"a.b.c./x/**/*.json!","post":true}
+{"fn":"exclaim","args":["line1\nline2straße"],"ok":"line1\nline2straße!","post":true}
+{"fn":"exclaim","args":[":{name} has {count} items"],"ok":":{name} has {count} items!","post":true}
+{"fn":"exclaim","args":["abcline1\nline2"],"ok":"abcline1\nline2!","post":true}
+{"fn":"exclaim","args":["key_name-1straße"],"ok":"key_name-1straße!","post":true}
+{"fn":"exclaim","args":["straßesrc/a/b.ts"],"ok":"straßesrc/a/b.ts!","post":true}
+{"fn":"exclaim","args":["日本語のテキストünïcödé"],"ok":"日本語のテキストünïcödé!","post":true}
+{"fn":"exclaim","args":["HELLOab"],"ok":"HELLOab!","post":true}
+{"fn":"exclaim","args":["astraße"],"ok":"astraße!","post":true}
+{"fn":"exclaim","args":["key_name-1ns:key.path"],"ok":"key_name-1ns:key.path!","post":true}
+{"fn":"exclaim","args":[".leadinga"],"ok":".leadinga!","post":true}
+{"fn":"exclaim","args":["line1\nline2ünïcödé"],"ok":"line1\nline2ünïcödé!","post":true}
+{"fn":"exclaim","args":[".leading:"],"ok":".leading:!","post":true}
+{"fn":"exclaim","args":["Hello World:"],"ok":"Hello World:!","post":true}
+{"fn":"exclaim","args":["tab\tseparatedünïcödé"],"ok":"tab\tseparatedünïcödé!","post":true}
+{"fn":"exclaim","args":["straßeabc"],"ok":"straßeabc!","post":true}
+{"fn":"exclaim","args":["﻿bomtab\tseparated"],"ok":"﻿bomtab\tseparated!","post":true}
+{"fn":"exclaim","args":[":./x/**/*.json"],"ok":":./x/**/*.json!","post":true}
+{"fn":"exclaim","args":["abc{name} has {count} items"],"ok":"abc{name} has {count} items!","post":true}
+{"fn":"exclaim","args":["straßestraße"],"ok":"straßestraße!","post":true}
+{"fn":"exclaim","args":["a日本語のテキスト"],"ok":"a日本語のテキスト!","post":true}
+{"fn":"exclaim","args":["﻿bomİstanbul"],"ok":"﻿bomİstanbul!","post":true}
+{"fn":"exclaim","args":["tab\tseparatedΣΊΣΥΦΟΣ"],"ok":"tab\tseparatedΣΊΣΥΦΟΣ!","post":true}
+{"fn":"exclaim","args":["  padded    padded  "],"ok":"  padded    padded  !","post":true}
+{"fn":"exclaim","args":["straße  padded  "],"ok":"straße  padded  !","post":true}
+{"fn":"exclaim","args":["HELLOsrc/a/b.ts"],"ok":"HELLOsrc/a/b.ts!","post":true}
+{"fn":"exclaim","args":["emoji 👍🏽 mixns:key.path"],"ok":"emoji 👍🏽 mixns:key.path!","post":true}
+{"fn":"exclaim","args":["ésrc/a/b.ts"],"ok":"ésrc/a/b.ts!","post":true}
+{"fn":"exclaim","args":["日本語のテキストab"],"ok":"日本語のテキストab!","post":true}
+{"fn":"exclaim","args":["ΣΊΣΥΦΟΣΣΊΣΥΦΟΣ"],"ok":"ΣΊΣΥΦΟΣΣΊΣΥΦΟΣ!","post":true}
+{"fn":"exclaim","args":[".leadinga.b.c"],"ok":".leadinga.b.c!","post":true}
+{"fn":"exclaim","args":["helloa😀b😀c"],"ok":"helloa😀b😀c!","post":true}
+{"fn":"exclaim","args":["  padded  ﻿bom"],"ok":"  padded  ﻿bom!","post":true}
+{"fn":"exclaim","args":[":abc"],"ok":":abc!","post":true}
+{"fn":"exclaim","args":["{name} has {count} itemsa😀b😀c"],"ok":"{name} has {count} itemsa😀b😀c!","post":true}
+{"fn":"exclaim","args":["😀a:b:c"],"ok":"😀a:b:c!","post":true}
+{"fn":"exclaim","args":["./x/**/*.json./x/**/*.json"],"ok":"./x/**/*.json./x/**/*.json!","post":true}
+{"fn":"exclaim","args":["{name} has {count} itemsab"],"ok":"{name} has {count} itemsab!","post":true}
+{"fn":"exclaim","args":["ΣΊΣΥΦΟΣtrailing."],"ok":"ΣΊΣΥΦΟΣtrailing.!","post":true}
+{"fn":"exclaim","args":["emoji 👍🏽 mixemoji 👍🏽 mix"],"ok":"emoji 👍🏽 mixemoji 👍🏽 mix!","post":true}
+{"fn":"exclaim","args":["İstanbulns:key.path"],"ok":"İstanbulns:key.path!","post":true}
+{"fn":"exclaim","args":["helloΣΊΣΥΦΟΣ"],"ok":"helloΣΊΣΥΦΟΣ!","post":true}
+{"fn":"exclaim","args":["src/a/b.tsstraße"],"ok":"src/a/b.tsstraße!","post":true}
+{"fn":"exclaim","args":["ünïcödéab"],"ok":"ünïcödéab!","post":true}
+{"fn":"exclaim","args":["key_name-1ΣΊΣΥΦΟΣ"],"ok":"key_name-1ΣΊΣΥΦΟΣ!","post":true}
+{"fn":"exclaim","args":["hello worldİstanbul"],"ok":"hello worldİstanbul!","post":true}
+{"fn":"exclaim","args":["﻿bom{name} has {count} items"],"ok":"﻿bom{name} has {count} items!","post":true}
+{"fn":"exclaim","args":["./x/**/*.jsonΣΊΣΥΦΟΣ"],"ok":"./x/**/*.jsonΣΊΣΥΦΟΣ!","post":true}
+{"fn":"exclaim","args":["hello world😀"],"ok":"hello world😀!","post":true}
+{"fn":"exclaim","args":["{name} has {count} items😀"],"ok":"{name} has {count} items😀!","post":true}
+{"fn":"exclaim","args":["ünïcödé{name} has {count} items"],"ok":"ünïcödé{name} has {count} items!","post":true}
+{"fn":"exclaim","args":["ünïcödéline1\nline2"],"ok":"ünïcödéline1\nline2!","post":true}
+{"fn":"exclaim","args":["Hello Worldline1\nline2"],"ok":"Hello Worldline1\nline2!","post":true}
+{"fn":"exclaim","args":[":src/a/b.ts"],"ok":":src/a/b.ts!","post":true}
+{"fn":"exclaim","args":["emoji 👍🏽 mix:"],"ok":"emoji 👍🏽 mix:!","post":true}
+{"fn":"exclaim","args":["héllo wörld"],"ok":"héllo wörld!","post":true}
+{"fn":"exclaim","args":["👍🏽 thumbs"],"ok":"👍🏽 thumbs!","post":true}
+{"fn":"exclaim","args":["日本語"],"ok":"日本語!","post":true}
+{"fn":"exclaim","args":["ılık ırmak"],"ok":"ılık ırmak!","post":true}
+{"fn":"exclaim","args":["👨‍👩‍👧 family"],"ok":"👨‍👩‍👧 family!","post":true}
+{"fn":"exclaim","args":["a b"],"ok":"a b!","post":true}
+{"fn":"exclaim","args":["a😀b"],"ok":"a😀b!","post":true}
+{"fn":"exclaim","args":["a²b x½ y①"],"ok":"a²b x½ y①!","post":true}
+{"fn":"exclaim","args":["aⅠb Ⅻ"],"ok":"aⅠb Ⅻ!","post":true}
+{"fn":"exclaim","args":["a𐐀b 𝐀bc"],"ok":"a𐐀b 𝐀bc!","post":true}
+{"fn":"exclaim","args":["कि ٣٤"],"ok":"कि ٣٤!","post":true}
+{"fn":"reverse_words","args":["ns:key.pathline1\nline2"],"ok":"ns:key.pathline1\nline2","post":true}
+{"fn":"reverse_words","args":[":"],"ok":":","post":true}
+{"fn":"reverse_words","args":[".leading"],"ok":".leading","post":true}
+{"fn":"reverse_words","args":["abc"],"ok":"abc","post":true}
+{"fn":"reverse_words","args":["trailing."],"ok":"trailing.","post":true}
+{"fn":"reverse_words","args":["İstanbul"],"ok":"İstanbul","post":true}
+{"fn":"reverse_words","args":[""],"ok":"","post":true}
+{"fn":"reverse_words","args":["{name} has {count} items"],"ok":"items {count} has {name}","post":true}
+{"fn":"reverse_words","args":["日本語のテキスト"],"ok":"日本語のテキスト","post":true}
+{"fn":"reverse_words","args":["ab"],"ok":"ab","post":true}
+{"fn":"reverse_words","args":["line1\nline2key_name-1"],"ok":"line1\nline2key_name-1","post":true}
+{"fn":"reverse_words","args":["é"],"ok":"é","post":true}
+{"fn":"reverse_words","args":["key_name-1"],"ok":"key_name-1","post":true}
+{"fn":"reverse_words","args":["a:b:c"],"ok":"a:b:c","post":true}
+{"fn":"reverse_words","args":["trailing.é"],"ok":"trailing.é","post":true}
+{"fn":"reverse_words","args":["﻿bom"],"ok":"﻿bom","post":true}
+{"fn":"reverse_words","args":["a..b"],"ok":"a..b","post":true}
+{"fn":"reverse_words","args":["a.b.c"],"ok":"a.b.c","post":true}
+{"fn":"reverse_words","args":["line1\nline2"],"ok":"line1\nline2","post":true}
+{"fn":"reverse_words","args":["ΣΊΣΥΦΟΣsrc/a/b.ts"],"ok":"ΣΊΣΥΦΟΣsrc/a/b.ts","post":true}
+{"fn":"reverse_words","args":["emoji 👍🏽 mix"],"ok":"mix 👍🏽 emoji","post":true}
+{"fn":"reverse_words","args":["abcΣΊΣΥΦΟΣ"],"ok":"abcΣΊΣΥΦΟΣ","post":true}
+{"fn":"reverse_words","args":["hello"],"ok":"hello","post":true}
+{"fn":"reverse_words","args":["a:b:cHello World"],"ok":"World a:b:cHello","post":true}
+{"fn":"reverse_words","args":["./x/**/*.json"],"ok":"./x/**/*.json","post":true}
+{"fn":"reverse_words","args":["  padded  "],"ok":"  padded  ","post":true}
+{"fn":"reverse_words","args":["a:b:ckey_name-1"],"ok":"a:b:ckey_name-1","post":true}
+{"fn":"reverse_words","args":["a..ba:b:c"],"ok":"a..ba:b:c","post":true}
+{"fn":"reverse_words","args":["ΣΊΣΥΦΟΣ"],"ok":"ΣΊΣΥΦΟΣ","post":true}
+{"fn":"reverse_words","args":["straße"],"ok":"straße","post":true}
+{"fn":"reverse_words","args":["ns:key.patha:b:c"],"ok":"ns:key.patha:b:c","post":true}
+{"fn":"reverse_words","args":["abHello World"],"ok":"World abHello","post":true}
+{"fn":"reverse_words","args":["😀"],"ok":"😀","post":true}
+{"fn":"reverse_words","args":["a😀b😀c"],"ok":"a😀b😀c","post":true}
+{"fn":"reverse_words","args":["src/a/b.ts"],"ok":"src/a/b.ts","post":true}
+{"fn":"reverse_words","args":["key_name-1a..b"],"ok":"key_name-1a..b","post":true}
+{"fn":"reverse_words","args":["./x/**/*.jsoné"],"ok":"./x/**/*.jsoné","post":true}
+{"fn":"reverse_words","args":["straße  padded  "],"ok":"  padded  straße","post":true}
+{"fn":"reverse_words","args":["ünïcödé"],"ok":"ünïcödé","post":true}
+{"fn":"reverse_words","args":["😀trailing."],"ok":"😀trailing.","post":true}
+{"fn":"reverse_words","args":["a..bHELLO"],"ok":"a..bHELLO","post":true}
+{"fn":"reverse_words","args":["a:"],"ok":"a:","post":true}
+{"fn":"reverse_words","args":["Hello World"],"ok":"World Hello","post":true}
+{"fn":"reverse_words","args":["abc:"],"ok":"abc:","post":true}
+{"fn":"reverse_words","args":["hello world"],"ok":"world hello","post":true}
+{"fn":"reverse_words","args":["a"],"ok":"a","post":true}
+{"fn":"reverse_words","args":["a:b:ca.b.c"],"ok":"a:b:ca.b.c","post":true}
+{"fn":"reverse_words","args":["abline1\nline2"],"ok":"abline1\nline2","post":true}
+{"fn":"reverse_words","args":["HELLO"],"ok":"HELLO","post":true}
+{"fn":"reverse_words","args":["aünïcödé"],"ok":"aünïcödé","post":true}
+{"fn":"reverse_words","args":["line1\nline2HELLO"],"ok":"line1\nline2HELLO","post":true}
+{"fn":"reverse_words","args":["ns:key.path"],"ok":"ns:key.path","post":true}
+{"fn":"reverse_words","args":["a.b.chello"],"ok":"a.b.chello","post":true}
+{"fn":"reverse_words","args":["é  padded  "],"ok":"  padded  é","post":true}
+{"fn":"reverse_words","args":["İstanbul😀"],"ok":"İstanbul😀","post":true}
+{"fn":"reverse_words","args":["é😀"],"ok":"é😀","post":true}
+{"fn":"reverse_words","args":["./x/**/*.jsona"],"ok":"./x/**/*.jsona","post":true}
+{"fn":"reverse_words","args":["ΣΊΣΥΦΟΣns:key.path"],"ok":"ΣΊΣΥΦΟΣns:key.path","post":true}
+{"fn":"reverse_words","args":["{name} has {count} items{name} has {count} items"],"ok":"items {count} has items{name} {count} has {name}","post":true}
+{"fn":"reverse_words","args":["key_name-1ns:key.path"],"ok":"key_name-1ns:key.path","post":true}
+{"fn":"reverse_words","args":["﻿bomünïcödé"],"ok":"﻿bomünïcödé","post":true}
+{"fn":"reverse_words","args":["tab\tseparatedline1\nline2"],"ok":"tab\tseparatedline1\nline2","post":true}
+{"fn":"reverse_words","args":["ΣΊΣΥΦΟΣHELLO"],"ok":"ΣΊΣΥΦΟΣHELLO","post":true}
+{"fn":"reverse_words","args":["a.b.c:"],"ok":"a.b.c:","post":true}
+{"fn":"reverse_words","args":["tab\tseparated"],"ok":"tab\tseparated","post":true}
+{"fn":"reverse_words","args":["日本語のテキストabc"],"ok":"日本語のテキストabc","post":true}
+{"fn":"reverse_words","args":["straßekey_name-1"],"ok":"straßekey_name-1","post":true}
+{"fn":"reverse_words","args":["ünïcödéns:key.path"],"ok":"ünïcödéns:key.path","post":true}
+{"fn":"reverse_words","args":["é.leading"],"ok":"é.leading","post":true}
+{"fn":"reverse_words","args":["helloHello World"],"ok":"World helloHello","post":true}
+{"fn":"reverse_words","args":["Hello World.leading"],"ok":"World.leading Hello","post":true}
+{"fn":"reverse_words","args":["İstanbulabc"],"ok":"İstanbulabc","post":true}
+{"fn":"reverse_words","args":["HELLOab"],"ok":"HELLOab","post":true}
+{"fn":"reverse_words","args":["a.b.csrc/a/b.ts"],"ok":"a.b.csrc/a/b.ts","post":true}
+{"fn":"reverse_words","args":["abünïcödé"],"ok":"abünïcödé","post":true}
+{"fn":"reverse_words","args":["ΣΊΣΥΦΟΣ  padded  "],"ok":"  padded  ΣΊΣΥΦΟΣ","post":true}
+{"fn":"reverse_words","args":["Hello WorldΣΊΣΥΦΟΣ"],"ok":"WorldΣΊΣΥΦΟΣ Hello","post":true}
+{"fn":"reverse_words","args":["trailing.a"],"ok":"trailing.a","post":true}
+{"fn":"reverse_words","args":["hello worldΣΊΣΥΦΟΣ"],"ok":"worldΣΊΣΥΦΟΣ hello","post":true}
+{"fn":"reverse_words","args":["straßeünïcödé"],"ok":"straßeünïcödé","post":true}
+{"fn":"reverse_words","args":["a:b:cns:key.path"],"ok":"a:b:cns:key.path","post":true}
+{"fn":"reverse_words","args":["ΣΊΣΥΦΟΣa"],"ok":"ΣΊΣΥΦΟΣa","post":true}
+{"fn":"reverse_words","args":["ΣΊΣΥΦΟΣİstanbul"],"ok":"ΣΊΣΥΦΟΣİstanbul","post":true}
+{"fn":"reverse_words","args":["HELLOünïcödé"],"ok":"HELLOünïcödé","post":true}
+{"fn":"reverse_words","args":["trailing.emoji 👍🏽 mix"],"ok":"mix 👍🏽 trailing.emoji","post":true}
+{"fn":"reverse_words","args":["HELLOhello world"],"ok":"world HELLOhello","post":true}
+{"fn":"reverse_words","args":["Hello Worlda:b:c"],"ok":"Worlda:b:c Hello","post":true}
+{"fn":"reverse_words","args":["﻿bomHELLO"],"ok":"﻿bomHELLO","post":true}
+{"fn":"reverse_words","args":[":ΣΊΣΥΦΟΣ"],"ok":":ΣΊΣΥΦΟΣ","post":true}
+{"fn":"reverse_words","args":[".leading﻿bom"],"ok":".leading﻿bom","post":true}
+{"fn":"reverse_words","args":["key_name-1ab"],"ok":"key_name-1ab","post":true}
+{"fn":"reverse_words","args":["{name} has {count} itemshello world"],"ok":"world itemshello {count} has {name}","post":true}
+{"fn":"reverse_words","args":["./x/**/*.jsonHello World"],"ok":"World ./x/**/*.jsonHello","post":true}
+{"fn":"reverse_words","args":["hello worlda:b:c"],"ok":"worlda:b:c hello","post":true}
+{"fn":"reverse_words","args":["hello world  padded  "],"ok":"  padded  world hello","post":true}
+{"fn":"reverse_words","args":["😀./x/**/*.json"],"ok":"😀./x/**/*.json","post":true}
+{"fn":"reverse_words","args":["line1\nline2Hello World"],"ok":"World line1\nline2Hello","post":true}
+{"fn":"reverse_words","args":["straße😀"],"ok":"straße😀","post":true}
+{"fn":"reverse_words","args":["hello worldkey_name-1"],"ok":"worldkey_name-1 hello","post":true}
+{"fn":"reverse_words","args":["😀abc"],"ok":"😀abc","post":true}
+{"fn":"reverse_words","args":["éa:b:c"],"ok":"éa:b:c","post":true}
+{"fn":"reverse_words","args":["ns:key.pathab"],"ok":"ns:key.pathab","post":true}
+{"fn":"reverse_words","args":[":a"],"ok":":a","post":true}
+{"fn":"reverse_words","args":["  padded  ﻿bom"],"ok":"﻿bom  padded  ","post":true}
+{"fn":"reverse_words","args":["abca:b:c"],"ok":"abca:b:c","post":true}
+{"fn":"reverse_words","args":["ns:key.pathtrailing."],"ok":"ns:key.pathtrailing.","post":true}
+{"fn":"reverse_words","args":["  padded  HELLO"],"ok":"HELLO  padded  ","post":true}
+{"fn":"reverse_words","args":["aba"],"ok":"aba","post":true}
+{"fn":"reverse_words","args":["trailing.hello world"],"ok":"world trailing.hello","post":true}
+{"fn":"reverse_words","args":["ΣΊΣΥΦΟΣtab\tseparated"],"ok":"ΣΊΣΥΦΟΣtab\tseparated","post":true}
+{"fn":"reverse_words","args":["éa..b"],"ok":"éa..b","post":true}
+{"fn":"reverse_words","args":["😀a:b:c"],"ok":"😀a:b:c","post":true}
+{"fn":"reverse_words","args":["abhello world"],"ok":"world abhello","post":true}
+{"fn":"reverse_words","args":[".leadingemoji 👍🏽 mix"],"ok":"mix 👍🏽 .leadingemoji","post":true}
+{"fn":"reverse_words","args":["key_name-1é"],"ok":"key_name-1é","post":true}
+{"fn":"reverse_words","args":["./x/**/*.jsonns:key.path"],"ok":"./x/**/*.jsonns:key.path","post":true}
+{"fn":"reverse_words","args":["line1\nline2ΣΊΣΥΦΟΣ"],"ok":"line1\nline2ΣΊΣΥΦΟΣ","post":true}
+{"fn":"reverse_words","args":["emoji 👍🏽 mixa"],"ok":"mixa 👍🏽 emoji","post":true}
+{"fn":"reverse_words","args":["src/a/b.ts﻿bom"],"ok":"src/a/b.ts﻿bom","post":true}
+{"fn":"reverse_words","args":["ünïcödé日本語のテキスト"],"ok":"ünïcödé日本語のテキスト","post":true}
+{"fn":"reverse_words","args":["line1\nline2a😀b😀c"],"ok":"line1\nline2a😀b😀c","post":true}
+{"fn":"reverse_words","args":[":src/a/b.ts"],"ok":":src/a/b.ts","post":true}
+{"fn":"reverse_words","args":["{name} has {count} items日本語のテキスト"],"ok":"items日本語のテキスト {count} has {name}","post":true}
+{"fn":"reverse_words","args":["﻿bomΣΊΣΥΦΟΣ"],"ok":"﻿bomΣΊΣΥΦΟΣ","post":true}
+{"fn":"reverse_words","args":["ns:key.path﻿bom"],"ok":"ns:key.path﻿bom","post":true}
+{"fn":"reverse_words","args":["trailing.hello"],"ok":"trailing.hello","post":true}
+{"fn":"reverse_words","args":["ünïcödéhello"],"ok":"ünïcödéhello","post":true}
+{"fn":"reverse_words","args":[":line1\nline2"],"ok":":line1\nline2","post":true}
+{"fn":"reverse_words","args":["hello world日本語のテキスト"],"ok":"world日本語のテキスト hello","post":true}
+{"fn":"reverse_words","args":["a..b./x/**/*.json"],"ok":"a..b./x/**/*.json","post":true}
+{"fn":"reverse_words","args":["İstanbula.b.c"],"ok":"İstanbula.b.c","post":true}
+{"fn":"reverse_words","args":["﻿bom﻿bom"],"ok":"﻿bom﻿bom","post":true}
+{"fn":"reverse_words","args":["tab\tseparated﻿bom"],"ok":"tab\tseparated﻿bom","post":true}
+{"fn":"reverse_words","args":[":😀"],"ok":":😀","post":true}
+{"fn":"reverse_words","args":["abc日本語のテキスト"],"ok":"abc日本語のテキスト","post":true}
+{"fn":"reverse_words","args":["::"],"ok":"::","post":true}
+{"fn":"reverse_words","args":["src/a/b.ts  padded  "],"ok":"  padded  src/a/b.ts","post":true}
+{"fn":"reverse_words","args":["aba:b:c"],"ok":"aba:b:c","post":true}
+{"fn":"reverse_words","args":["trailing.tab\tseparated"],"ok":"trailing.tab\tseparated","post":true}
+{"fn":"reverse_words","args":["HELLOé"],"ok":"HELLOé","post":true}
+{"fn":"reverse_words","args":["ésrc/a/b.ts"],"ok":"ésrc/a/b.ts","post":true}
+{"fn":"reverse_words","args":["  padded  emoji 👍🏽 mix"],"ok":"mix 👍🏽 emoji  padded  ","post":true}
+{"fn":"reverse_words","args":["src/a/b.tsHELLO"],"ok":"src/a/b.tsHELLO","post":true}
+{"fn":"reverse_words","args":["{name} has {count} itemsa.b.c"],"ok":"itemsa.b.c {count} has {name}","post":true}
+{"fn":"reverse_words","args":["  padded  ./x/**/*.json"],"ok":"./x/**/*.json  padded  ","post":true}
+{"fn":"reverse_words","args":["  padded  ΣΊΣΥΦΟΣ"],"ok":"ΣΊΣΥΦΟΣ  padded  ","post":true}
+{"fn":"reverse_words","args":[".leadinga😀b😀c"],"ok":".leadinga😀b😀c","post":true}
+{"fn":"reverse_words","args":["a😀b😀c﻿bom"],"ok":"a😀b😀c﻿bom","post":true}
+{"fn":"reverse_words","args":["ΣΊΣΥΦΟΣ./x/**/*.json"],"ok":"ΣΊΣΥΦΟΣ./x/**/*.json","post":true}
+{"fn":"reverse_words","args":["  padded  {name} has {count} items"],"ok":"items {count} has {name}  padded  ","post":true}
+{"fn":"reverse_words","args":["日本語のテキスト﻿bom"],"ok":"日本語のテキスト﻿bom","post":true}
+{"fn":"reverse_words","args":["src/a/b.tsa..b"],"ok":"src/a/b.tsa..b","post":true}
+{"fn":"reverse_words","args":["😀line1\nline2"],"ok":"😀line1\nline2","post":true}
+{"fn":"reverse_words","args":["{name} has {count} itemsa:b:c"],"ok":"itemsa:b:c {count} has {name}","post":true}
+{"fn":"reverse_words","args":["a.b.c.leading"],"ok":"a.b.c.leading","post":true}
+{"fn":"reverse_words","args":["﻿bomline1\nline2"],"ok":"﻿bomline1\nline2","post":true}
+{"fn":"reverse_words","args":["src/a/b.tsstraße"],"ok":"src/a/b.tsstraße","post":true}
+{"fn":"reverse_words","args":["straße日本語のテキスト"],"ok":"straße日本語のテキスト","post":true}
+{"fn":"reverse_words","args":["hello worldline1\nline2"],"ok":"worldline1\nline2 hello","post":true}
+{"fn":"reverse_words","args":["😀😀"],"ok":"😀😀","post":true}
+{"fn":"reverse_words","args":["{name} has {count} items﻿bom"],"ok":"items﻿bom {count} has {name}","post":true}
+{"fn":"reverse_words","args":[".leadinga"],"ok":".leadinga","post":true}
+{"fn":"reverse_words","args":["{name} has {count} items  padded  "],"ok":"  padded  items {count} has {name}","post":true}
+{"fn":"reverse_words","args":["hellotrailing."],"ok":"hellotrailing.","post":true}
+{"fn":"reverse_words","args":["a..btrailing."],"ok":"a..btrailing.","post":true}
+{"fn":"reverse_words","args":["ΣΊΣΥΦΟΣa😀b😀c"],"ok":"ΣΊΣΥΦΟΣa😀b😀c","post":true}
+{"fn":"reverse_words","args":["日本語のテキスト./x/**/*.json"],"ok":"日本語のテキスト./x/**/*.json","post":true}
+{"fn":"reverse_words","args":["hello﻿bom"],"ok":"hello﻿bom","post":true}
+{"fn":"reverse_words","args":["  padded  key_name-1"],"ok":"key_name-1  padded  ","post":true}
+{"fn":"reverse_words","args":["key_name-1a"],"ok":"key_name-1a","post":true}
+{"fn":"reverse_words","args":["ababc"],"ok":"ababc","post":true}
+{"fn":"reverse_words","args":["line1\nline2emoji 👍🏽 mix"],"ok":"mix 👍🏽 line1\nline2emoji","post":true}
+{"fn":"reverse_words","args":["line1\nline2a.b.c"],"ok":"line1\nline2a.b.c","post":true}
+{"fn":"reverse_words","args":["ΣΊΣΥΦΟΣ:"],"ok":"ΣΊΣΥΦΟΣ:","post":true}
+{"fn":"reverse_words","args":["Hello Worldhello"],"ok":"Worldhello Hello","post":true}
+{"fn":"reverse_words","args":["a..b{name} has {count} items"],"ok":"items {count} has a..b{name}","post":true}
+{"fn":"reverse_words","args":["line1\nline2./x/**/*.json"],"ok":"line1\nline2./x/**/*.json","post":true}
+{"fn":"reverse_words","args":["trailing.abc"],"ok":"trailing.abc","post":true}
+{"fn":"reverse_words","args":["trailing.{name} has {count} items"],"ok":"items {count} has trailing.{name}","post":true}
+{"fn":"reverse_words","args":["  padded  trailing."],"ok":"trailing.  padded  ","post":true}
+{"fn":"reverse_words","args":["ΣΊΣΥΦΟΣline1\nline2"],"ok":"ΣΊΣΥΦΟΣline1\nline2","post":true}
+{"fn":"reverse_words","args":["hello worldabc"],"ok":"worldabc hello","post":true}
+{"fn":"reverse_words","args":["ΣΊΣΥΦΟΣa..b"],"ok":"ΣΊΣΥΦΟΣa..b","post":true}
+{"fn":"reverse_words","args":[".leading日本語のテキスト"],"ok":".leading日本語のテキスト","post":true}
+{"fn":"reverse_words","args":["abcİstanbul"],"ok":"abcİstanbul","post":true}
+{"fn":"reverse_words","args":["ΣΊΣΥΦΟΣa:b:c"],"ok":"ΣΊΣΥΦΟΣa:b:c","post":true}
+{"fn":"reverse_words","args":["helloline1\nline2"],"ok":"helloline1\nline2","post":true}
+{"fn":"reverse_words","args":["😀HELLO"],"ok":"😀HELLO","post":true}
+{"fn":"reverse_words","args":["éns:key.path"],"ok":"éns:key.path","post":true}
+{"fn":"reverse_words","args":["日本語のテキストa😀b😀c"],"ok":"日本語のテキストa😀b😀c","post":true}
+{"fn":"reverse_words","args":["﻿bom日本語のテキスト"],"ok":"﻿bom日本語のテキスト","post":true}
+{"fn":"reverse_words","args":["key_name-1ünïcödé"],"ok":"key_name-1ünïcödé","post":true}
+{"fn":"reverse_words","args":["ΣΊΣΥΦΟΣhello world"],"ok":"world ΣΊΣΥΦΟΣhello","post":true}
+{"fn":"reverse_words","args":[".leadingHello World"],"ok":"World .leadingHello","post":true}
+{"fn":"reverse_words","args":["😀  padded  "],"ok":"  padded  😀","post":true}
+{"fn":"reverse_words","args":["HELLO:"],"ok":"HELLO:","post":true}
+{"fn":"reverse_words","args":["﻿bomtrailing."],"ok":"﻿bomtrailing.","post":true}
+{"fn":"reverse_words","args":["src/a/b.tsHello World"],"ok":"World src/a/b.tsHello","post":true}
+{"fn":"reverse_words","args":["key_name-1日本語のテキスト"],"ok":"key_name-1日本語のテキスト","post":true}
+{"fn":"reverse_words","args":[".leading  padded  "],"ok":"  padded  .leading","post":true}
+{"fn":"reverse_words","args":["héllo wörld"],"ok":"wörld héllo","post":true}
+{"fn":"reverse_words","args":["👍🏽 thumbs"],"ok":"thumbs 👍🏽","post":true}
+{"fn":"reverse_words","args":["日本語"],"ok":"日本語","post":true}
+{"fn":"reverse_words","args":["ılık ırmak"],"ok":"ırmak ılık","post":true}
+{"fn":"reverse_words","args":["👨‍👩‍👧 family"],"ok":"family 👨‍👩‍👧","post":true}
+{"fn":"reverse_words","args":["a b"],"ok":"a b","post":true}
+{"fn":"reverse_words","args":["a😀b"],"ok":"a😀b","post":true}
+{"fn":"reverse_words","args":["a²b x½ y①"],"ok":"y① x½ a²b","post":true}
+{"fn":"reverse_words","args":["aⅠb Ⅻ"],"ok":"Ⅻ aⅠb","post":true}
+{"fn":"reverse_words","args":["a𐐀b 𝐀bc"],"ok":"𝐀bc a𐐀b","post":true}
+{"fn":"reverse_words","args":["कि ٣٤"],"ok":"٣٤ कि","post":true}

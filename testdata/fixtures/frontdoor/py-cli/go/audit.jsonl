@@ -1,0 +1,1 @@
+{"time":"2026-12-03T06:40:05Z","command":"gate","change":"gate","unit":"textops.py","module":"textops-go","module_dir":"go/textops-go","cases":{"matched":422,"total":422},"gate":{"passed":true,"checks_passed":20,"checks":20},"version":"0.0.0-dev","commit":"71428ec64015a6989067527c2a45f371ac3f4361"}

@@ -1,0 +1,8 @@
+{"name": "exclaim-hello", "args": ["exclaim", "hello", "world"]}
+{"name": "exclaim-empty", "args": ["exclaim"]}
+{"name": "exclaim-unicode", "args": ["exclaim", "héllo", "👍🏽"]}
+{"name": "reverse-three", "args": ["reverse", "one", "two", "three"]}
+{"name": "reverse-spaces", "args": ["reverse", "a  b"]}
+{"name": "stats-two", "args": ["stats", "ab", "cd"]}
+{"name": "no-command", "args": []}
+{"name": "unknown-command", "args": ["shout", "x"]}

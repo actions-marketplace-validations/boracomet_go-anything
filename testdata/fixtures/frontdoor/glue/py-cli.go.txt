@@ -1,0 +1,33 @@
+// Package textops is the glue from the front door to `textops_go`: the words after the command,
+// joined by spaces as cli.py joins them, through the port, printed with a newline.
+package textops
+
+import (
+	"fmt"
+	"os"
+	"strings"
+
+	"textops/cli"
+	"textops_go/port"
+)
+
+// Run answers command.
+func Run(command string, matches *cli.Matches) int {
+	text := strings.Join(matches.Args, " ")
+	var (
+		out string
+		err error
+	)
+	switch command {
+	case "exclaim":
+		out, err = port.Exclaim(text)
+	default:
+		out, err = port.ReverseWords(text)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	fmt.Println(out)
+	return 0
+}

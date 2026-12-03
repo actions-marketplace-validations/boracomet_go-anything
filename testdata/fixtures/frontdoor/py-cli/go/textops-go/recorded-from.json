@@ -1,0 +1,14 @@
+{
+  "unit": "textops.py",
+  "files": 1,
+  "fingerprint": "e0a14c5b96e89566",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 422,
+  "cases_hash": "fec360ec01e87f07",
+  "generated": 422,
+  "dropped": 0
+}

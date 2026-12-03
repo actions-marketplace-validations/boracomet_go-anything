@@ -1,0 +1,49 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "textops.py",
+  "language": "python",
+  "kind": "cshared",
+  "module_name": "textops-go",
+  "exports": [
+    {
+      "name": "exclaim",
+      "file": "textops.py",
+      "line": 4,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "reverse_words",
+      "file": "textops.py",
+      "line": 8,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [],
+  "batches": null
+}
