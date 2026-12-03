@@ -198,7 +198,7 @@ func (o SourceOriginal) RaiseSites(m *core.Manifest, moduleDir string) ([]RaiseS
 			return nil, err
 		}
 		lines := strings.Split(string(src), "\n")
-		funcs := functionNodes(tree)
+		funcs := functionNodesFor(lang, tree)
 		for _, e := range byFile[rel] {
 			fn := pickFunction(funcs, e)
 			if fn == nil {
