@@ -11,7 +11,7 @@ import (
 )
 
 // The tests of rust-anything's src/profile.rs and tests/profile.rs that had no Go port yet. The
-// table is in docs/parity/plan-profile.md.
+// table is in docs/parity/plan.md.
 
 // pickable is what `go` (internal/loop, `crosses` and `eligible`) asks of a hot row before it
 // picks it: exported by a portable unit, able to cross the bridge, with arguments to record, and

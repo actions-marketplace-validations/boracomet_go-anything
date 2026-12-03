@@ -11,7 +11,7 @@ import (
 )
 
 // Ports of go.rs unit tests the older unit_test.go did not carry. The table is in
-// docs/parity/plan-loop.md.
+// docs/parity/plan.md.
 
 func parityJSON(t *testing.T, text string) jsonv.Value {
 	t.Helper()

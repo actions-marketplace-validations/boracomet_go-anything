@@ -8,7 +8,7 @@ import (
 )
 
 // The tests of rust-anything's tests/profile.rs that run the command line. The table is in
-// docs/parity/plan-profile.md.
+// docs/parity/plan.md.
 
 // tests/profile.rs `profile_and_go_help_only_list_the_five_profiled_languages`. The reference
 // profiles ts, python, go, java and ruby; go-anything profiles ts, python and ruby (Go is the

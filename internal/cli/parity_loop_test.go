@@ -1,7 +1,7 @@
 package cli
 
 // Ports of rust-anything's tests/loop.rs (the bridge, record, diff and shadow loop on fixture
-// repositories) that no Go test carried yet. docs/parity/plan-loop.md lists every reference test
+// repositories) that no Go test carried yet. docs/parity/plan.md lists every reference test
 // and what it became. Identifiers start with `ploop` so that other slices' files in this package
 // cannot collide with them.
 //
