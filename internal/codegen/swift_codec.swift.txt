@@ -1,0 +1,307 @@
+// `String.range(of:)` for error messages is Foundation's, so the file imports it rather than
+// leaving the caller to.
+import Foundation
+
+fileprivate indirect enum GAJSON {
+    case null
+    case bool(Bool)
+    case int(Int)
+    case uint(UInt64)
+    case double(Double)
+    case string(String)
+    case array([GAJSON])
+    case object([(String, GAJSON)])
+}
+
+fileprivate struct GAJSONError: Error, CustomStringConvertible {
+    let description: String
+    init(_ description: String) { self.description = description }
+}
+
+fileprivate struct GAParser {
+    let bytes: [UInt8]
+    var i = 0
+
+    init(_ text: String) { bytes = Array(text.utf8) }
+
+    mutating func parse() throws -> GAJSON {
+        skip()
+        let v = try value()
+        skip()
+        guard i == bytes.count else { throw GAJSONError("trailing text in JSON") }
+        return v
+    }
+
+    mutating func skip() {
+        while i < bytes.count, bytes[i] == 0x20 || bytes[i] == 0x0a || bytes[i] == 0x0d || bytes[i] == 0x09 {
+            i += 1
+        }
+    }
+
+    mutating func word(_ w: String, _ v: GAJSON) throws -> GAJSON {
+        let w = Array(w.utf8)
+        guard i + w.count <= bytes.count, Array(bytes[i..<i + w.count]) == w else {
+            throw GAJSONError("bad JSON literal")
+        }
+        i += w.count
+        return v
+    }
+
+    mutating func value() throws -> GAJSON {
+        guard i < bytes.count else { throw GAJSONError("unexpected end of JSON") }
+        switch bytes[i] {
+        case UInt8(ascii: "n"): return try word("null", .null)
+        case UInt8(ascii: "t"): return try word("true", .bool(true))
+        case UInt8(ascii: "f"): return try word("false", .bool(false))
+        case UInt8(ascii: "\""): return .string(try string())
+        case UInt8(ascii: "["):
+            i += 1
+            var items: [GAJSON] = []
+            skip()
+            if i < bytes.count, bytes[i] == UInt8(ascii: "]") { i += 1; return .array(items) }
+            while true {
+                skip()
+                items.append(try value())
+                skip()
+                guard i < bytes.count else { throw GAJSONError("unexpected end of JSON") }
+                i += 1
+                if bytes[i - 1] == UInt8(ascii: "]") { return .array(items) }
+                guard bytes[i - 1] == UInt8(ascii: ",") else { throw GAJSONError("expected , or ]") }
+            }
+        case UInt8(ascii: "{"):
+            i += 1
+            var pairs: [(String, GAJSON)] = []
+            skip()
+            if i < bytes.count, bytes[i] == UInt8(ascii: "}") { i += 1; return .object(pairs) }
+            while true {
+                skip()
+                let key = try string()
+                skip()
+                guard i < bytes.count, bytes[i] == UInt8(ascii: ":") else { throw GAJSONError("expected :") }
+                i += 1
+                skip()
+                pairs.append((key, try value()))
+                skip()
+                guard i < bytes.count else { throw GAJSONError("unexpected end of JSON") }
+                i += 1
+                if bytes[i - 1] == UInt8(ascii: "}") { return .object(pairs) }
+                guard bytes[i - 1] == UInt8(ascii: ",") else { throw GAJSONError("expected , or }") }
+            }
+        default:
+            return try number()
+        }
+    }
+
+    mutating func hex4() throws -> UInt32 {
+        guard i + 4 <= bytes.count, let n = UInt32(String(decoding: bytes[i..<i + 4], as: UTF8.self), radix: 16) else {
+            throw GAJSONError("bad \\u escape")
+        }
+        i += 4
+        return n
+    }
+
+    mutating func string() throws -> String {
+        guard i < bytes.count, bytes[i] == UInt8(ascii: "\"") else { throw GAJSONError("expected a string") }
+        i += 1
+        var out: [UInt8] = []
+        while i < bytes.count {
+            let c = bytes[i]
+            i += 1
+            if c == UInt8(ascii: "\"") { return String(decoding: out, as: UTF8.self) }
+            guard c == UInt8(ascii: "\\") else { out.append(c); continue }
+            guard i < bytes.count else { break }
+            let e = bytes[i]
+            i += 1
+            switch e {
+            case UInt8(ascii: "n"): out.append(0x0a)
+            case UInt8(ascii: "t"): out.append(0x09)
+            case UInt8(ascii: "r"): out.append(0x0d)
+            case UInt8(ascii: "b"): out.append(0x08)
+            case UInt8(ascii: "f"): out.append(0x0c)
+            case UInt8(ascii: "u"):
+                var code = try hex4()
+                if (0xD800...0xDBFF).contains(code), i + 1 < bytes.count,
+                   bytes[i] == UInt8(ascii: "\\"), bytes[i + 1] == UInt8(ascii: "u") {
+                    let save = i
+                    i += 2
+                    let low = try hex4()
+                    if (0xDC00...0xDFFF).contains(low) {
+                        code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00)
+                    } else {
+                        i = save
+                    }
+                }
+                let scalar = Unicode.Scalar(code) ?? "\u{FFFD}"
+                out.append(contentsOf: Array(String(Character(scalar)).utf8))
+            default: out.append(e)
+            }
+        }
+        throw GAJSONError("unterminated string")
+    }
+
+    mutating func number() throws -> GAJSON {
+        let start = i
+        while i < bytes.count, "+-0123456789.eE".utf8.contains(bytes[i]) { i += 1 }
+        let text = String(decoding: bytes[start..<i], as: UTF8.self)
+        if !text.utf8.contains(where: { $0 == UInt8(ascii: ".") || $0 == UInt8(ascii: "e") || $0 == UInt8(ascii: "E") }) {
+            if let n = Int(text) { return .int(n) }
+            // Above `Int.max`: Swift `UInt64` and `UInt` cross as JSON numbers like every other integer.
+            if let u = UInt64(text) { return .uint(u) }
+        }
+        guard let d = Double(text) else { throw GAJSONError("bad JSON number `\(text)`") }
+        return .double(d)
+    }
+}
+
+fileprivate func gaQuote(_ s: String) -> String {
+    var out = ""
+    gaQuote(s, &out)
+    return out
+}
+
+fileprivate func gaQuote(_ s: String, _ out: inout String) {
+    out += "\""
+    for u in s.unicodeScalars {
+        switch u {
+        case "\"": out += "\\\""
+        case "\\": out += "\\\\"
+        case "\n": out += "\\n"
+        case "\r": out += "\\r"
+        case "\t": out += "\\t"
+        default:
+            if u.value < 0x20 {
+                let hex = String(u.value, radix: 16)
+                out += "\\u" + String(repeating: "0", count: 4 - hex.count) + hex
+            } else {
+                out.unicodeScalars.append(u)
+            }
+        }
+    }
+    out += "\""
+}
+
+fileprivate func gaWrite(_ v: GAJSON, _ out: inout String) {
+    switch v {
+    case .null: out += "null"
+    case .bool(let b): out += b ? "true" : "false"
+    case .int(let n): out += String(n)
+    case .uint(let u): out += String(u)
+    case .double(let d):
+        if d.isNaN {
+            out += "{\"$num\":\"NaN\"}"
+        } else if d.isInfinite {
+            out += d > 0 ? "{\"$num\":\"Infinity\"}" : "{\"$num\":\"-Infinity\"}"
+        } else if d == 0 && d.sign == .minus {
+            out += "{\"$num\":\"-0\"}"
+        } else {
+            out += "\(d)"
+        }
+    case .string(let s): gaQuote(s, &out)
+    case .array(let items):
+        out += "["
+        for (k, item) in items.enumerated() {
+            if k > 0 { out += "," }
+            gaWrite(item, &out)
+        }
+        out += "]"
+    case .object(let pairs):
+        out += "{"
+        for (k, (key, item)) in pairs.enumerated() {
+            if k > 0 { out += "," }
+            gaQuote(key, &out)
+            out += ":"
+            gaWrite(item, &out)
+        }
+        out += "}"
+    }
+}
+
+fileprivate func gaText(_ v: GAJSON) -> String {
+    var out = ""
+    gaWrite(v, &out)
+    return out
+}
+
+fileprivate protocol GACodable {
+    init(gaJSON: GAJSON) throws
+    var gaJSON: GAJSON { get }
+}
+
+extension Int: GACodable {
+    fileprivate init(gaJSON v: GAJSON) throws {
+        guard case .int(let n) = v else { throw GAJSONError("expected an integer") }
+        self = n
+    }
+    fileprivate var gaJSON: GAJSON { .int(self) }
+}
+
+__INTS__
+extension Double: GACodable {
+    fileprivate init(gaJSON v: GAJSON) throws {
+        switch v {
+        case .double(let d): self = d
+        case .int(let n): self = Double(n)
+        case .uint(let u): self = Double(u)
+        case .object(let pairs) where pairs.count == 1 && pairs[0].0 == "$num":
+            switch pairs[0].1 {
+            case .string("NaN"): self = .nan
+            case .string("Infinity"): self = .infinity
+            case .string("-Infinity"): self = -.infinity
+            case .string("-0"): self = -0.0
+            default: throw GAJSONError("expected a number")
+            }
+        default: throw GAJSONError("expected a number")
+        }
+    }
+    fileprivate var gaJSON: GAJSON { .double(self) }
+}
+
+extension Float: GACodable {
+    fileprivate init(gaJSON v: GAJSON) throws { self = Float(try Double(gaJSON: v)) }
+    fileprivate var gaJSON: GAJSON { .double(Double(self)) }
+}
+
+extension Bool: GACodable {
+    fileprivate init(gaJSON v: GAJSON) throws {
+        guard case .bool(let b) = v else { throw GAJSONError("expected a boolean") }
+        self = b
+    }
+    fileprivate var gaJSON: GAJSON { .bool(self) }
+}
+
+extension String: GACodable {
+    fileprivate init(gaJSON v: GAJSON) throws {
+        guard case .string(let s) = v else { throw GAJSONError("expected a string") }
+        self = s
+    }
+    fileprivate var gaJSON: GAJSON { .string(self) }
+}
+
+extension Optional: GACodable where Wrapped: GACodable {
+    fileprivate init(gaJSON v: GAJSON) throws {
+        if case .null = v { self = nil } else { self = try Wrapped(gaJSON: v) }
+    }
+    fileprivate var gaJSON: GAJSON { map { $0.gaJSON } ?? .null }
+}
+
+extension Array: GACodable where Element: GACodable {
+    fileprivate init(gaJSON v: GAJSON) throws {
+        guard case .array(let items) = v else { throw GAJSONError("expected an array") }
+        self = try items.map { try Element(gaJSON: $0) }
+    }
+    fileprivate var gaJSON: GAJSON { .array(map { $0.gaJSON }) }
+}
+
+extension Dictionary: GACodable where Key == String, Value: GACodable {
+    fileprivate init(gaJSON v: GAJSON) throws {
+        guard case .object(let pairs) = v else { throw GAJSONError("expected an object") }
+        var out: [String: Value] = [:]
+        for (k, x) in pairs { out[k] = try Value(gaJSON: x) }
+        self = out
+    }
+    fileprivate var gaJSON: GAJSON {
+        .object(keys.sorted().map { ($0, self[$0]!.gaJSON) })
+    }
+}
+
+fileprivate func gaDecode<T: GACodable>(_ v: GAJSON) throws -> T { try T(gaJSON: v) }

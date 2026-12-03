@@ -1,0 +1,6 @@
+[[size]]
+adr = "ADR-001"
+date = "2026-12-03"
+reason = "the unit's own file only calls the 195-line StringExtensions.swift it replaces; Swift counts and compares Strings by grapheme cluster and canonical equivalence, which Go's standard library does not"
+unit = "Sources/ArgumentParserStrings/Functions.swift"
+max = 11

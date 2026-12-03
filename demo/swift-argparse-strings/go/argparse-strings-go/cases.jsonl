@@ -1,0 +1,759 @@
+{"fn":"wrapped","args":["line1\nline2",42,1],"ok":" line1\n line2","post":true}
+{"fn":"wrapped","args":["aa.b.c",255,1],"ok":" aa.b.c","post":true}
+{"fn":"wrapped","args":["日本語のテキスト",255,-100],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"wrapped","args":["./x/**/*.json😀",2,-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"wrapped","args":["abc",42,1],"ok":" abc","post":true}
+{"fn":"wrapped","args":["",-2147483648,7],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["HELLOa:b:c",9223372036854775807,0],"ok":"HELLOa:b:c","post":true}
+{"fn":"wrapped","args":["HELLO",2,1],"ok":" HELLO","post":true}
+{"fn":"wrapped","args":["hello",1,0],"ok":"hello","post":true}
+{"fn":"wrapped","args":["abkey_name-1",42,0],"ok":"abkey_name-1","post":true}
+{"fn":"wrapped","args":["./x/**/*.json",2147483647,-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"wrapped","args":["ab",-100,7],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["ab",-2147483648,-100],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["straße",0,9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"wrapped","args":["é",0,255],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["key_name-1",255,2147483647],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"wrapped","args":["tab\tseparated",0,100],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["ns:key.path",9223372036854775807,2],"ok":"  ns:key.path","post":true}
+{"fn":"wrapped","args":["😀",7,7],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":[".leading",2,100],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["src/a/b.ts",-1,100],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["İstanbul",-2147483648,7],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["straße",2147483647,9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"wrapped","args":["ΣΊΣΥΦΟΣ",0,7],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["a.b.c",42,1],"ok":" a.b.c","post":true}
+{"fn":"wrapped","args":["src/a/b.ts",255,42],"ok":"                                          src/a/b.ts","post":true}
+{"fn":"wrapped","args":["straßehello",42,2],"ok":"  straßehello","post":true}
+{"fn":"wrapped","args":["hello world",2,-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"wrapped","args":["{name} has {count} items",0,9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"wrapped","args":["ns:key.path",1,7],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["héllo wörld",42,1],"ok":" héllo wörld","post":true}
+{"fn":"wrapped","args":["👍🏽 thumbs",42,1],"ok":" 👍🏽 thumbs","post":true}
+{"fn":"wrapped","args":["日本語",42,1],"ok":" 日本語","post":true}
+{"fn":"wrapped","args":["",42,1],"ok":"","post":true}
+{"fn":"wrapped","args":["é",42,1],"ok":" é","post":true}
+{"fn":"wrapped","args":["İstanbul",42,1],"ok":" İstanbul","post":true}
+{"fn":"wrapped","args":["straße",42,1],"ok":" straße","post":true}
+{"fn":"wrapped","args":["ılık ırmak",42,1],"ok":" ılık ırmak","post":true}
+{"fn":"wrapped","args":["👨‍👩‍👧 family",42,1],"ok":" 👨‍👩‍👧 family","post":true}
+{"fn":"wrapped","args":["a b",42,1],"ok":" a b","post":true}
+{"fn":"wrapped","args":["ΣΊΣΥΦΟΣ",42,1],"ok":" ΣΊΣΥΦΟΣ","post":true}
+{"fn":"wrapped","args":["a😀b",42,1],"ok":" a😀b","post":true}
+{"fn":"wrapped","args":["﻿bom",42,1],"ok":" ﻿bom","post":true}
+{"fn":"wrapped","args":["a²b x½ y①",42,1],"ok":" a²b x½ y①","post":true}
+{"fn":"wrapped","args":["aⅠb Ⅻ",42,1],"ok":" aⅠb Ⅻ","post":true}
+{"fn":"wrapped","args":["a𐐀b 𝐀bc",42,1],"ok":" a𐐀b 𝐀bc","post":true}
+{"fn":"wrapped","args":["कि ٣٤",42,1],"ok":" कि ٣٤","post":true}
+{"fn":"wrapped","args":["line1\nline2",-7,1],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["line1\nline2",-1,1],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["line1\nline2",0,1],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["line1\nline2",2147483648,1],"ok":" line1\n line2","post":true}
+{"fn":"wrapped","args":["line1\nline2",-2147483649,1],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["line1\nline2",9007199254740993,1],"ok":" line1\n line2","post":true}
+{"fn":"wrapped","args":["line1\nline2",9223372036854775807,1],"ok":" line1\n line2","post":true}
+{"fn":"wrapped","args":["line1\nline2",-9223372036854775808,1],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"wrapped","args":["line1\nline2",42,-7],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"wrapped","args":["line1\nline2",42,-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"wrapped","args":["line1\nline2",42,0],"ok":"line1\nline2","post":true}
+{"fn":"wrapped","args":["line1\nline2",42,2147483648],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"wrapped","args":["line1\nline2",42,-2147483649],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"wrapped","args":["line1\nline2",42,9007199254740993],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"wrapped","args":["line1\nline2",42,9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"wrapped","args":["line1\nline2",42,-9223372036854775808],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:","key_name-1"],"ok":"./x/**/*.json:","post":true}
+{"fn":"convertedToSnakeCase","args":["😀","ns:key.path"],"ok":"😀","post":true}
+{"fn":"convertedToSnakeCase","args":["a..b","a😀b😀c"],"ok":"a..b","post":true}
+{"fn":"convertedToSnakeCase","args":["a:b:c","trailing."],"ok":"a:b:c","post":true}
+{"fn":"convertedToSnakeCase","args":["key_name-1","trailing."],"ok":"key_name-1","post":true}
+{"fn":"convertedToSnakeCase","args":["  padded  ","  "],"ok":"  padded  ","post":true}
+{"fn":"convertedToSnakeCase","args":["straße","tab\tseparated"],"ok":"straße","post":true}
+{"fn":"convertedToSnakeCase","args":["テキス","é日本語のテキスト"],"ok":"テキス","post":true}
+{"fn":"convertedToSnakeCase","args":["a.b.c","./x/**/*.json"],"ok":"a.b.c","post":true}
+{"fn":"convertedToSnakeCase","args":["straße","a😀b😀c"],"ok":"straße","post":true}
+{"fn":"convertedToSnakeCase","args":["src/a/b.ts","src/a/b.ts{name} has {count} items"],"ok":"src/a/b.ts","post":true}
+{"fn":"convertedToSnakeCase","args":["﻿bom","ns:key.path"],"ok":"﻿bom","post":true}
+{"fn":"convertedToSnakeCase","args":[":",":"],"ok":":","post":true}
+{"fn":"convertedToSnakeCase","args":["trailing.a😀b😀c","😀c"],"ok":"trailing.a😀b😀c","post":true}
+{"fn":"convertedToSnakeCase","args":["éİstanbul","日本語のテキストkey_name-1"],"ok":"é日i̇stanbul","post":true}
+{"fn":"convertedToSnakeCase","args":["a","a"],"ok":"a","post":true}
+{"fn":"convertedToSnakeCase","args":["é","trailing..leading"],"ok":"é","post":true}
+{"fn":"convertedToSnakeCase","args":["a:b:c","abc"],"ok":"a:b:c","post":true}
+{"fn":"convertedToSnakeCase","args":["a..b","hello:"],"ok":"a..b","post":true}
+{"fn":"convertedToSnakeCase","args":["HELLO","HELLO"],"ok":"hello","post":true}
+{"fn":"convertedToSnakeCase","args":["ünïcödé","ünïcödé"],"ok":"ünïcödé","post":true}
+{"fn":"convertedToSnakeCase","args":[":",""],"ok":":","post":true}
+{"fn":"convertedToSnakeCase","args":["straße{name} has {count} items","ΣΊΣΥΦΟΣ"],"ok":"straße{name} has {count} items","post":true}
+{"fn":"convertedToSnakeCase","args":[".leadingline1\nline2","line1\nline2"],"ok":".leadingline1\nline2","post":true}
+{"fn":"convertedToSnakeCase","args":["😀B😀","a😀b😀c"],"ok":"😀ab😀","post":true}
+{"fn":"convertedToSnakeCase","args":["straße","./x/**/*.jsonİstanbul"],"ok":"straße","post":true}
+{"fn":"convertedToSnakeCase","args":["日本語のテキスト","a😀b😀c"],"ok":"日本語のテキスト","post":true}
+{"fn":"convertedToSnakeCase","args":["éhello","  padded  "],"ok":"éhello","post":true}
+{"fn":"convertedToSnakeCase","args":["é","a..b"],"ok":"é","post":true}
+{"fn":"convertedToSnakeCase","args":["hello worldkey_name-1","a.b.c"],"ok":"hello worldkey_name-1","post":true}
+{"fn":"convertedToSnakeCase","args":["héllo wörld","key_name-1"],"ok":"héllo wörld","post":true}
+{"fn":"convertedToSnakeCase","args":["👍🏽 thumbs","key_name-1"],"ok":"👍🏽 thumbs","post":true}
+{"fn":"convertedToSnakeCase","args":["日本語","key_name-1"],"ok":"日本語","post":true}
+{"fn":"convertedToSnakeCase","args":["","key_name-1"],"ok":"","post":true}
+{"fn":"convertedToSnakeCase","args":["é","key_name-1"],"ok":"é","post":true}
+{"fn":"convertedToSnakeCase","args":["İstanbul","key_name-1"],"ok":"i̇stanbul","post":true}
+{"fn":"convertedToSnakeCase","args":["straße","key_name-1"],"ok":"straße","post":true}
+{"fn":"convertedToSnakeCase","args":["ılık ırmak","key_name-1"],"ok":"ılık ırmak","post":true}
+{"fn":"convertedToSnakeCase","args":["👨‍👩‍👧 family","key_name-1"],"ok":"👨‍👩‍👧 family","post":true}
+{"fn":"convertedToSnakeCase","args":["a b","key_name-1"],"ok":"a b","post":true}
+{"fn":"convertedToSnakeCase","args":["ΣΊΣΥΦΟΣ","key_name-1"],"ok":"σίσυφοσ","post":true}
+{"fn":"convertedToSnakeCase","args":["a😀b","key_name-1"],"ok":"a😀b","post":true}
+{"fn":"convertedToSnakeCase","args":["﻿bom","key_name-1"],"ok":"﻿bom","post":true}
+{"fn":"convertedToSnakeCase","args":["a²b x½ y①","key_name-1"],"ok":"a²b x½ y①","post":true}
+{"fn":"convertedToSnakeCase","args":["aⅠb Ⅻ","key_name-1"],"ok":"akⅰb kⅻ","post":true}
+{"fn":"convertedToSnakeCase","args":["a𐐀b 𝐀bc","key_name-1"],"ok":"ak𐐨b k𝐀bc","post":true}
+{"fn":"convertedToSnakeCase","args":["कि ٣٤","key_name-1"],"ok":"कि ٣٤","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:","héllo wörld"],"ok":"./x/**/*.json:","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:","👍🏽 thumbs"],"ok":"./x/**/*.json:","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:","日本語"],"ok":"./x/**/*.json:","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:",""],"ok":"./x/**/*.json:","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:","é"],"ok":"./x/**/*.json:","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:","İstanbul"],"ok":"./x/**/*.json:","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:","straße"],"ok":"./x/**/*.json:","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:","ılık ırmak"],"ok":"./x/**/*.json:","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:","👨‍👩‍👧 family"],"ok":"./x/**/*.json:","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:","a b"],"ok":"./x/**/*.json:","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:","ΣΊΣΥΦΟΣ"],"ok":"./x/**/*.json:","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:","a😀b"],"ok":"./x/**/*.json:","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:","﻿bom"],"ok":"./x/**/*.json:","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:","a²b x½ y①"],"ok":"./x/**/*.json:","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:","aⅠb Ⅻ"],"ok":"./x/**/*.json:","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:","a𐐀b 𝐀bc"],"ok":"./x/**/*.json:","post":true}
+{"fn":"convertedToSnakeCase","args":["./x/**/*.json:","कि ٣٤"],"ok":"./x/**/*.json:","post":true}
+{"fn":"editDistance","args":["a..b","line1\nline2"],"ok":11,"post":true}
+{"fn":"editDistance","args":["a.b.cé","a😀b😀c"],"ok":3,"post":true}
+{"fn":"editDistance","args":["a😀b😀c","emoji 👍🏽 mix"],"ok":11,"post":true}
+{"fn":"editDistance","args":["straße",""],"ok":6,"post":true}
+{"fn":"editDistance","args":["İstanbulemoji 👍🏽 mix","a😀b😀c"],"ok":17,"post":true}
+{"fn":"editDistance","args":["HELLO",".leading"],"ok":8,"post":true}
+{"fn":"editDistance","args":["{name} has {count} itemsline1\nline2","a"],"ok":34,"post":true}
+{"fn":"editDistance","args":["hello","ΣΊΣΥΦΟΣ"],"ok":7,"post":true}
+{"fn":"editDistance","args":["tab\tseparated","ab"],"ok":11,"post":true}
+{"fn":"editDistance","args":[":","a..bkey_name-1"],"ok":14,"post":true}
+{"fn":"editDistance","args":["  padded  .leading","HELLO"],"ok":18,"post":true}
+{"fn":"editDistance","args":["src/a/b.tsline1\nline2","HELLO"],"ok":21,"post":true}
+{"fn":"editDistance","args":["日本語のテキスト","é"],"ok":8,"post":true}
+{"fn":"editDistance","args":["hello world","日本語のテキスト"],"ok":11,"post":true}
+{"fn":"editDistance","args":["emoji 👍🏽 mix","tab\tseparatedhello"],"ok":17,"post":true}
+{"fn":"editDistance","args":["trailing.","a"],"ok":8,"post":true}
+{"fn":"editDistance","args":["ding",".leading"],"ok":4,"post":true}
+{"fn":"editDistance","args":["a..b","A.."],"ok":2,"post":true}
+{"fn":"editDistance","args":["src/a/b.ts","./x/**/*.json"],"ok":9,"post":true}
+{"fn":"editDistance","args":["é",".leading"],"ok":8,"post":true}
+{"fn":"editDistance","args":["a😀b😀c","日本語のテキスト"],"ok":8,"post":true}
+{"fn":"editDistance","args":["hello world","a..bemoji 👍🏽 mix"],"ok":13,"post":true}
+{"fn":"editDistance","args":["ed","tab\tseparated"],"ok":11,"post":true}
+{"fn":"editDistance","args":["key_name-1","a..b"],"ok":9,"post":true}
+{"fn":"editDistance","args":["日本語のテキスト","ΣΊΣΥΦΟΣ{name} has {count} items"],"ok":31,"post":true}
+{"fn":"editDistance","args":["ΣΊΣΥΦΟΣhello world","./x/**/*.json"],"ok":17,"post":true}
+{"fn":"editDistance","args":["a.b.c","HELLO"],"ok":5,"post":true}
+{"fn":"editDistance","args":["😀","😀"],"ok":0,"post":true}
+{"fn":"editDistance","args":["HELLO","a:b:c"],"ok":5,"post":true}
+{"fn":"editDistance","args":["./x/**/*.json","ünïcödé"],"ok":13,"post":true}
+{"fn":"editDistance","args":["héllo wörld","line1\nline2"],"ok":11,"post":true}
+{"fn":"editDistance","args":["👍🏽 thumbs","line1\nline2"],"ok":11,"post":true}
+{"fn":"editDistance","args":["日本語","line1\nline2"],"ok":11,"post":true}
+{"fn":"editDistance","args":["","line1\nline2"],"ok":11,"post":true}
+{"fn":"editDistance","args":["é","line1\nline2"],"ok":11,"post":true}
+{"fn":"editDistance","args":["İstanbul","line1\nline2"],"ok":11,"post":true}
+{"fn":"editDistance","args":["straße","line1\nline2"],"ok":10,"post":true}
+{"fn":"editDistance","args":["ılık ırmak","line1\nline2"],"ok":11,"post":true}
+{"fn":"editDistance","args":["👨‍👩‍👧 family","line1\nline2"],"ok":10,"post":true}
+{"fn":"editDistance","args":["a b","line1\nline2"],"ok":11,"post":true}
+{"fn":"editDistance","args":["ΣΊΣΥΦΟΣ","line1\nline2"],"ok":11,"post":true}
+{"fn":"editDistance","args":["a😀b","line1\nline2"],"ok":11,"post":true}
+{"fn":"editDistance","args":["﻿bom","line1\nline2"],"ok":11,"post":true}
+{"fn":"editDistance","args":["a²b x½ y①","line1\nline2"],"ok":11,"post":true}
+{"fn":"editDistance","args":["aⅠb Ⅻ","line1\nline2"],"ok":11,"post":true}
+{"fn":"editDistance","args":["a𐐀b 𝐀bc","line1\nline2"],"ok":11,"post":true}
+{"fn":"editDistance","args":["कि ٣٤","line1\nline2"],"ok":11,"post":true}
+{"fn":"editDistance","args":["a..b","héllo wörld"],"ok":11,"post":true}
+{"fn":"editDistance","args":["a..b","👍🏽 thumbs"],"ok":7,"post":true}
+{"fn":"editDistance","args":["a..b","日本語"],"ok":4,"post":true}
+{"fn":"editDistance","args":["a..b",""],"ok":4,"post":true}
+{"fn":"editDistance","args":["a..b","é"],"ok":4,"post":true}
+{"fn":"editDistance","args":["a..b","İstanbul"],"ok":7,"post":true}
+{"fn":"editDistance","args":["a..b","straße"],"ok":6,"post":true}
+{"fn":"editDistance","args":["a..b","ılık ırmak"],"ok":10,"post":true}
+{"fn":"editDistance","args":["a..b","👨‍👩‍👧 family"],"ok":7,"post":true}
+{"fn":"editDistance","args":["a..b","a b"],"ok":2,"post":true}
+{"fn":"editDistance","args":["a..b","ΣΊΣΥΦΟΣ"],"ok":7,"post":true}
+{"fn":"editDistance","args":["a..b","a😀b"],"ok":2,"post":true}
+{"fn":"editDistance","args":["a..b","﻿bom"],"ok":4,"post":true}
+{"fn":"editDistance","args":["a..b","a²b x½ y①"],"ok":8,"post":true}
+{"fn":"editDistance","args":["a..b","aⅠb Ⅻ"],"ok":4,"post":true}
+{"fn":"editDistance","args":["a..b","a𐐀b 𝐀bc"],"ok":5,"post":true}
+{"fn":"editDistance","args":["a..b","कि ٣٤"],"ok":4,"post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","hello world"],"ok":"hello world-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["abc","b"],"ok":"b-abc","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["a😀b😀c","trailing."],"ok":"trailing.-a😀b😀c","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["a😀b😀c","a.b.cünïcödé"],"ok":"a.b.cünïcödé-a😀b😀c","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["ns:key.path","aa.b.c"],"ok":"aa.b.c-ns:key.path","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["ns:key.path","a😀b😀cline1\nline2"],"ok":"a😀b😀cline1\nline2-ns:key.path","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["b","a..b"],"ok":"a..b-b","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["aline1\nline2","ünïcödé"],"ok":"ünïcödé-aline1\nline2","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":[":","trailing."],"ok":"trailing.-:","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":[":","  padded  "],"ok":"  padded  -:","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["a..b","Hello World"],"ok":"Hello World-a..b","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["﻿bom",".leading"],"ok":".leading-﻿bom","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["  padded  ","./x/**/*.json"],"ok":"./x/**/*.json-  padded  ","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["  padded  ","tab\tseparated"],"ok":"tab\tseparated-  padded  ","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["  padded  ","Hello World"],"ok":"Hello World-  padded  ","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["abc","./x/**/*.json"],"ok":"./x/**/*.json-abc","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["ÜN","ünïcödé"],"ok":"ünïcödé-ÜN","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["./x/**/*.json","HELLO"],"ok":"HELLO-./x/**/*.json","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":[".leading","hello"],"ok":"hello-.leading","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["a:b:c","😀"],"ok":"😀-a:b:c","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["hello world","emoji 👍🏽 mix"],"ok":"emoji 👍🏽 mix-hello world","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["hello","a.b.c"],"ok":"a.b.c-hello","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["hello","src/a/b.ts"],"ok":"src/a/b.ts-hello","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["./x/**/*.json","a..b"],"ok":"a..b-./x/**/*.json","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["a..b","./x/**/*.json"],"ok":"./x/**/*.json-a..b","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":[".leading","a:b:c"],"ok":"a:b:c-.leading","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["a..b","aİstanbul"],"ok":"aİstanbul-a..b","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["b😀","a😀b😀c"],"ok":"a😀b😀c-b😀","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["","a:b:c"],"ok":"a:b:c-","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["abc","tab\tseparated"],"ok":"tab\tseparated-abc","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["héllo wörld","hello world"],"ok":"hello world-héllo wörld","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["👍🏽 thumbs","hello world"],"ok":"hello world-👍🏽 thumbs","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["日本語","hello world"],"ok":"hello world-日本語","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["","hello world"],"ok":"hello world-","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["é","hello world"],"ok":"hello world-é","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["İstanbul","hello world"],"ok":"hello world-İstanbul","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["straße","hello world"],"ok":"hello world-straße","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["ılık ırmak","hello world"],"ok":"hello world-ılık ırmak","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["👨‍👩‍👧 family","hello world"],"ok":"hello world-👨‍👩‍👧 family","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["a b","hello world"],"ok":"hello world-a b","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["ΣΊΣΥΦΟΣ","hello world"],"ok":"hello world-ΣΊΣΥΦΟΣ","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["a😀b","hello world"],"ok":"hello world-a😀b","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["﻿bom","hello world"],"ok":"hello world-﻿bom","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["a²b x½ y①","hello world"],"ok":"hello world-a²b x½ y①","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["aⅠb Ⅻ","hello world"],"ok":"hello worldAⅠb Ⅻ","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["a𐐀b 𝐀bc","hello world"],"ok":"hello worldA𐐀b 𝐀bc","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["कि ٣٤","hello world"],"ok":"hello world-कि ٣٤","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","héllo wörld"],"ok":"héllo wörld-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","👍🏽 thumbs"],"ok":"👍🏽 thumbs-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","日本語"],"ok":"日本語-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO",""],"ok":"-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","é"],"ok":"é-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","İstanbul"],"ok":"İstanbul-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","straße"],"ok":"straße-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","ılık ırmak"],"ok":"ılık ırmak-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","👨‍👩‍👧 family"],"ok":"👨‍👩‍👧 family-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","a b"],"ok":"a b-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","ΣΊΣΥΦΟΣ"],"ok":"ΣΊΣΥΦΟΣ-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","a😀b"],"ok":"a😀b-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","﻿bom"],"ok":"﻿bom-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","a²b x½ y①"],"ok":"a²b x½ y①-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","aⅠb Ⅻ"],"ok":"aⅠb Ⅻ-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","a𐐀b 𝐀bc"],"ok":"a𐐀b 𝐀bc-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","कि ٣٤"],"ok":"कि ٣٤-HELLO","post":true}
+{"fn":"indentingEachLine","args":["a😀b😀c",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["key_name-1emoji 👍🏽 mix",100],"ok":"                                                                                                    key_name-1emoji 👍🏽 mix","post":true}
+{"fn":"indentingEachLine","args":[".leading{name} has {count} items",0],"ok":".leading{name} has {count} items","post":true}
+{"fn":"indentingEachLine","args":[":",255],"ok":"                                                                                                                                                                                                                                                               :","post":true}
+{"fn":"indentingEachLine","args":["😀",255],"ok":"                                                                                                                                                                                                                                                               😀","post":true}
+{"fn":"indentingEachLine","args":["😀",100],"ok":"                                                                                                    😀","post":true}
+{"fn":"indentingEachLine","args":["src/a/b.ts",2],"ok":"  src/a/b.ts","post":true}
+{"fn":"indentingEachLine","args":["src/a/b.ts",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["日本語のテキスト",2147483647],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["abc",-2147483648],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["tab\tseparated",100],"ok":"                                                                                                    tab\tseparated","post":true}
+{"fn":"indentingEachLine","args":["ünïcödé:",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["tab\tseparated",-2147483648],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["é",2],"ok":"  é","post":true}
+{"fn":"indentingEachLine","args":["HELLO",255],"ok":"                                                                                                                                                                                                                                                               HELLO","post":true}
+{"fn":"indentingEachLine","args":["abc",42],"ok":"                                          abc","post":true}
+{"fn":"indentingEachLine","args":["./x/**/*.json",2147483647],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["a.b.c",100],"ok":"                                                                                                    a.b.c","post":true}
+{"fn":"indentingEachLine","args":["Hello World",-2147483648],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["emoji 👍🏽 mix",255],"ok":"                                                                                                                                                                                                                                                               emoji 👍🏽 mix","post":true}
+{"fn":"indentingEachLine","args":["Hello World",2],"ok":"  Hello World","post":true}
+{"fn":"indentingEachLine","args":["abstraße",42],"ok":"                                          abstraße","post":true}
+{"fn":"indentingEachLine","args":["a.b.c",255],"ok":"                                                                                                                                                                                                                                                               a.b.c","post":true}
+{"fn":"indentingEachLine","args":["{name} has {count} itemsΣΊΣΥΦΟΣ",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["ns:key.path",1],"ok":" ns:key.path","post":true}
+{"fn":"indentingEachLine","args":["日本語のテキスト",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["ab",7],"ok":"       ab","post":true}
+{"fn":"indentingEachLine","args":["emoji 👍🏽 mix",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["😀abc",2],"ok":"  😀abc","post":true}
+{"fn":"indentingEachLine","args":["HELLOhello",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["héllo wörld",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["👍🏽 thumbs",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["日本語",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["é",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["İstanbul",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["straße",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["ılık ırmak",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["👨‍👩‍👧 family",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["a b",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["ΣΊΣΥΦΟΣ",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["a😀b",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["﻿bom",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["a²b x½ y①",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["aⅠb Ⅻ",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["a𐐀b 𝐀bc",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["कि ٣٤",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["a😀b😀c",-7],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["a😀b😀c",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["a😀b😀c",0],"ok":"a😀b😀c","post":true}
+{"fn":"indentingEachLine","args":["a😀b😀c",2147483648],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["a😀b😀c",-2147483649],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["a😀b😀c",9007199254740993],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["a😀b😀c",-9223372036854775808],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["ékey_name-1",100],"ok":"ékey_name-1","post":true}
+{"fn":"hangingIndentingEachLine","args":["straße",2147483647],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["abc",1],"ok":"abc","post":true}
+{"fn":"hangingIndentingEachLine","args":["",255],"ok":"","post":true}
+{"fn":"hangingIndentingEachLine","args":["a..b",7],"ok":"a..b","post":true}
+{"fn":"hangingIndentingEachLine","args":[".leading",-1],"ok":".leading","post":true}
+{"fn":"hangingIndentingEachLine","args":["ns:key.path",7],"ok":"ns:key.path","post":true}
+{"fn":"hangingIndentingEachLine","args":["  padded  a..b",0],"ok":"  padded  a..b","post":true}
+{"fn":"hangingIndentingEachLine","args":["ünïcödé",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["  padded  {name} has {count} items",2147483647],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["﻿bomünïcödé",7],"ok":"﻿bomünïcödé","post":true}
+{"fn":"hangingIndentingEachLine","args":["Hello World",2],"ok":"Hello World","post":true}
+{"fn":"hangingIndentingEachLine","args":["HELLO",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["key_name-1",2147483647],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["src/a/b.tskey_name-1",-100],"ok":"src/a/b.tskey_name-1","post":true}
+{"fn":"hangingIndentingEachLine","args":["tab\tseparated",255],"ok":"tab\tseparated","post":true}
+{"fn":"hangingIndentingEachLine","args":["ns:key.path  padded  ",2],"ok":"ns:key.path  padded  ","post":true}
+{"fn":"hangingIndentingEachLine","args":["a",2],"ok":"a","post":true}
+{"fn":"hangingIndentingEachLine","args":["ΣΊΣΥΦΟΣa..b",2147483647],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["a.b.c",7],"ok":"a.b.c","post":true}
+{"fn":"hangingIndentingEachLine","args":["ab日本語のテキスト",2],"ok":"ab日本語のテキスト","post":true}
+{"fn":"hangingIndentingEachLine","args":["Hello World",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["  padded  ./x/**/*.json",-100],"ok":"  padded  ./x/**/*.json","post":true}
+{"fn":"hangingIndentingEachLine","args":["a.b.c",-100],"ok":"a.b.c","post":true}
+{"fn":"hangingIndentingEachLine","args":["key_name-1",1],"ok":"key_name-1","post":true}
+{"fn":"hangingIndentingEachLine","args":["a..b",255],"ok":"a..b","post":true}
+{"fn":"hangingIndentingEachLine","args":["tab\tseparated",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["./x/**/*.json",42],"ok":"./x/**/*.json","post":true}
+{"fn":"hangingIndentingEachLine","args":["hello",-2147483648],"ok":"hello","post":true}
+{"fn":"hangingIndentingEachLine","args":["{name} has {count} items",1],"ok":"{name} has {count} items","post":true}
+{"fn":"hangingIndentingEachLine","args":["héllo wörld",100],"ok":"héllo wörld","post":true}
+{"fn":"hangingIndentingEachLine","args":["👍🏽 thumbs",100],"ok":"👍🏽 thumbs","post":true}
+{"fn":"hangingIndentingEachLine","args":["日本語",100],"ok":"日本語","post":true}
+{"fn":"hangingIndentingEachLine","args":["",100],"ok":"","post":true}
+{"fn":"hangingIndentingEachLine","args":["é",100],"ok":"é","post":true}
+{"fn":"hangingIndentingEachLine","args":["İstanbul",100],"ok":"İstanbul","post":true}
+{"fn":"hangingIndentingEachLine","args":["straße",100],"ok":"straße","post":true}
+{"fn":"hangingIndentingEachLine","args":["ılık ırmak",100],"ok":"ılık ırmak","post":true}
+{"fn":"hangingIndentingEachLine","args":["👨‍👩‍👧 family",100],"ok":"👨‍👩‍👧 family","post":true}
+{"fn":"hangingIndentingEachLine","args":["a b",100],"ok":"a b","post":true}
+{"fn":"hangingIndentingEachLine","args":["ΣΊΣΥΦΟΣ",100],"ok":"ΣΊΣΥΦΟΣ","post":true}
+{"fn":"hangingIndentingEachLine","args":["a😀b",100],"ok":"a😀b","post":true}
+{"fn":"hangingIndentingEachLine","args":["﻿bom",100],"ok":"﻿bom","post":true}
+{"fn":"hangingIndentingEachLine","args":["a²b x½ y①",100],"ok":"a²b x½ y①","post":true}
+{"fn":"hangingIndentingEachLine","args":["aⅠb Ⅻ",100],"ok":"aⅠb Ⅻ","post":true}
+{"fn":"hangingIndentingEachLine","args":["a𐐀b 𝐀bc",100],"ok":"a𐐀b 𝐀bc","post":true}
+{"fn":"hangingIndentingEachLine","args":["कि ٣٤",100],"ok":"कि ٣٤","post":true}
+{"fn":"hangingIndentingEachLine","args":["ékey_name-1",-7],"ok":"ékey_name-1","post":true}
+{"fn":"hangingIndentingEachLine","args":["ékey_name-1",-1],"ok":"ékey_name-1","post":true}
+{"fn":"hangingIndentingEachLine","args":["ékey_name-1",0],"ok":"ékey_name-1","post":true}
+{"fn":"hangingIndentingEachLine","args":["ékey_name-1",2147483648],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["ékey_name-1",-2147483649],"ok":"ékey_name-1","post":true}
+{"fn":"hangingIndentingEachLine","args":["ékey_name-1",9007199254740993],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["ékey_name-1",9223372036854775807],"error":"the program stopped","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["ékey_name-1",-9223372036854775808],"ok":"ékey_name-1","post":true}
+{"fn":"wrapped","args":["",10,0],"ok":"","post":true}
+{"fn":"wrapped","args":["",5,2],"ok":"","post":true}
+{"fn":"wrapped","args":["",80,0],"ok":"","post":true}
+{"fn":"wrapped","args":["",12,4],"ok":"","post":true}
+{"fn":"wrapped","args":["",1,0],"ok":"","post":true}
+{"fn":"wrapped","args":["",3,3],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["",0,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["",-1,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["",6,6],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["",0],"ok":"","post":true}
+{"fn":"hangingIndentingEachLine","args":["",0],"ok":"","post":true}
+{"fn":"indentingEachLine","args":["",2],"ok":"","post":true}
+{"fn":"hangingIndentingEachLine","args":["",2],"ok":"","post":true}
+{"fn":"indentingEachLine","args":["",4],"ok":"","post":true}
+{"fn":"hangingIndentingEachLine","args":["",4],"ok":"","post":true}
+{"fn":"indentingEachLine","args":["",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["",-1],"ok":"","post":true}
+{"fn":"wrapped","args":["a",10,0],"ok":"a","post":true}
+{"fn":"wrapped","args":["a",5,2],"ok":"  a","post":true}
+{"fn":"wrapped","args":["a",80,0],"ok":"a","post":true}
+{"fn":"wrapped","args":["a",12,4],"ok":"    a","post":true}
+{"fn":"wrapped","args":["a",1,0],"ok":"a","post":true}
+{"fn":"wrapped","args":["a",3,3],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["a",0,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["a",-1,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["a",6,6],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["a",0],"ok":"a","post":true}
+{"fn":"hangingIndentingEachLine","args":["a",0],"ok":"a","post":true}
+{"fn":"indentingEachLine","args":["a",2],"ok":"  a","post":true}
+{"fn":"hangingIndentingEachLine","args":["a",2],"ok":"a","post":true}
+{"fn":"indentingEachLine","args":["a",4],"ok":"    a","post":true}
+{"fn":"hangingIndentingEachLine","args":["a",4],"ok":"a","post":true}
+{"fn":"indentingEachLine","args":["a",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["a",-1],"ok":"a","post":true}
+{"fn":"wrapped","args":["hello world",10,0],"ok":"hello\nworld","post":true}
+{"fn":"wrapped","args":["hello world",5,2],"ok":"  hello\n  world","post":true}
+{"fn":"wrapped","args":["hello world",80,0],"ok":"hello world","post":true}
+{"fn":"wrapped","args":["hello world",12,4],"ok":"    hello\n    world","post":true}
+{"fn":"wrapped","args":["hello world",1,0],"ok":"hello\nworld","post":true}
+{"fn":"wrapped","args":["hello world",3,3],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["hello world",0,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["hello world",-1,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["hello world",6,6],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["hello world",0],"ok":"hello world","post":true}
+{"fn":"hangingIndentingEachLine","args":["hello world",0],"ok":"hello world","post":true}
+{"fn":"indentingEachLine","args":["hello world",2],"ok":"  hello world","post":true}
+{"fn":"hangingIndentingEachLine","args":["hello world",2],"ok":"hello world","post":true}
+{"fn":"indentingEachLine","args":["hello world",4],"ok":"    hello world","post":true}
+{"fn":"hangingIndentingEachLine","args":["hello world",4],"ok":"hello world","post":true}
+{"fn":"indentingEachLine","args":["hello world",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["hello world",-1],"ok":"hello world","post":true}
+{"fn":"wrapped","args":["the quick brown fox jumps over the lazy dog",10,0],"ok":"the quick\nbrown fox\njumps\nover the\nlazy dog","post":true}
+{"fn":"wrapped","args":["the quick brown fox jumps over the lazy dog",5,2],"ok":"  the\n  quick\n  brown\n  fox\n  jumps\n  over\n  the\n  lazy\n  dog","post":true}
+{"fn":"wrapped","args":["the quick brown fox jumps over the lazy dog",80,0],"ok":"the quick brown fox jumps over the lazy dog","post":true}
+{"fn":"wrapped","args":["the quick brown fox jumps over the lazy dog",12,4],"ok":"    the\n    quick\n    brown\n    fox\n    jumps\n    over\n    the\n    lazy dog","post":true}
+{"fn":"wrapped","args":["the quick brown fox jumps over the lazy dog",1,0],"ok":"the\nquick\nbrown\nfox\njumps\nover\nthe\nlazy\ndog","post":true}
+{"fn":"wrapped","args":["the quick brown fox jumps over the lazy dog",3,3],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["the quick brown fox jumps over the lazy dog",0,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["the quick brown fox jumps over the lazy dog",-1,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["the quick brown fox jumps over the lazy dog",6,6],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["the quick brown fox jumps over the lazy dog",0],"ok":"the quick brown fox jumps over the lazy dog","post":true}
+{"fn":"hangingIndentingEachLine","args":["the quick brown fox jumps over the lazy dog",0],"ok":"the quick brown fox jumps over the lazy dog","post":true}
+{"fn":"indentingEachLine","args":["the quick brown fox jumps over the lazy dog",2],"ok":"  the quick brown fox jumps over the lazy dog","post":true}
+{"fn":"hangingIndentingEachLine","args":["the quick brown fox jumps over the lazy dog",2],"ok":"the quick brown fox jumps over the lazy dog","post":true}
+{"fn":"indentingEachLine","args":["the quick brown fox jumps over the lazy dog",4],"ok":"    the quick brown fox jumps over the lazy dog","post":true}
+{"fn":"hangingIndentingEachLine","args":["the quick brown fox jumps over the lazy dog",4],"ok":"the quick brown fox jumps over the lazy dog","post":true}
+{"fn":"indentingEachLine","args":["the quick brown fox jumps over the lazy dog",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["the quick brown fox jumps over the lazy dog",-1],"ok":"the quick brown fox jumps over the lazy dog","post":true}
+{"fn":"wrapped","args":["line one\nline two\n\nline four",10,0],"ok":"line one\nline two\n\nline four","post":true}
+{"fn":"wrapped","args":["line one\nline two\n\nline four",5,2],"ok":"  line\n  one\nline\n  two\n\nline\n  four","post":true}
+{"fn":"wrapped","args":["line one\nline two\n\nline four",80,0],"ok":"line one\nline two\n\nline four","post":true}
+{"fn":"wrapped","args":["line one\nline two\n\nline four",12,4],"ok":"    line\n    one\n    line\n    two\n\n    line\n    four","post":true}
+{"fn":"wrapped","args":["line one\nline two\n\nline four",1,0],"ok":"line\none\nline\ntwo\n\nline\nfour","post":true}
+{"fn":"wrapped","args":["line one\nline two\n\nline four",3,3],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["line one\nline two\n\nline four",0,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["line one\nline two\n\nline four",-1,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["line one\nline two\n\nline four",6,6],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["line one\nline two\n\nline four",0],"ok":"line one\nline two\n\nline four","post":true}
+{"fn":"hangingIndentingEachLine","args":["line one\nline two\n\nline four",0],"ok":"line one\nline two\n\nline four","post":true}
+{"fn":"indentingEachLine","args":["line one\nline two\n\nline four",2],"ok":"  line one\n  line two\n\n  line four","post":true}
+{"fn":"hangingIndentingEachLine","args":["line one\nline two\n\nline four",2],"ok":"line one\n  line two\n\n  line four","post":true}
+{"fn":"indentingEachLine","args":["line one\nline two\n\nline four",4],"ok":"    line one\n    line two\n\n    line four","post":true}
+{"fn":"hangingIndentingEachLine","args":["line one\nline two\n\nline four",4],"ok":"line one\n    line two\n\n    line four","post":true}
+{"fn":"indentingEachLine","args":["line one\nline two\n\nline four",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["line one\nline two\n\nline four",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"wrapped","args":["emoji 👍🏽 and 🇹🇷 flags",10,0],"ok":"emoji 👍🏽\nand 🇹🇷\nflags","post":true}
+{"fn":"wrapped","args":["emoji 👍🏽 and 🇹🇷 flags",5,2],"ok":"  emoji\n  👍🏽\n  and\n  🇹🇷\n  flags","post":true}
+{"fn":"wrapped","args":["emoji 👍🏽 and 🇹🇷 flags",80,0],"ok":"emoji 👍🏽 and 🇹🇷 flags","post":true}
+{"fn":"wrapped","args":["emoji 👍🏽 and 🇹🇷 flags",12,4],"ok":"    emoji 👍🏽\n    and 🇹🇷\n    flags","post":true}
+{"fn":"wrapped","args":["emoji 👍🏽 and 🇹🇷 flags",1,0],"ok":"emoji\n👍🏽\nand\n🇹🇷\nflags","post":true}
+{"fn":"wrapped","args":["emoji 👍🏽 and 🇹🇷 flags",3,3],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["emoji 👍🏽 and 🇹🇷 flags",0,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["emoji 👍🏽 and 🇹🇷 flags",-1,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["emoji 👍🏽 and 🇹🇷 flags",6,6],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["emoji 👍🏽 and 🇹🇷 flags",0],"ok":"emoji 👍🏽 and 🇹🇷 flags","post":true}
+{"fn":"hangingIndentingEachLine","args":["emoji 👍🏽 and 🇹🇷 flags",0],"ok":"emoji 👍🏽 and 🇹🇷 flags","post":true}
+{"fn":"indentingEachLine","args":["emoji 👍🏽 and 🇹🇷 flags",2],"ok":"  emoji 👍🏽 and 🇹🇷 flags","post":true}
+{"fn":"hangingIndentingEachLine","args":["emoji 👍🏽 and 🇹🇷 flags",2],"ok":"emoji 👍🏽 and 🇹🇷 flags","post":true}
+{"fn":"indentingEachLine","args":["emoji 👍🏽 and 🇹🇷 flags",4],"ok":"    emoji 👍🏽 and 🇹🇷 flags","post":true}
+{"fn":"hangingIndentingEachLine","args":["emoji 👍🏽 and 🇹🇷 flags",4],"ok":"emoji 👍🏽 and 🇹🇷 flags","post":true}
+{"fn":"indentingEachLine","args":["emoji 👍🏽 and 🇹🇷 flags",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["emoji 👍🏽 and 🇹🇷 flags",-1],"ok":"emoji 👍🏽 and 🇹🇷 flags","post":true}
+{"fn":"wrapped","args":["éclair au café",10,0],"ok":"éclair au\ncafé","post":true}
+{"fn":"wrapped","args":["éclair au café",5,2],"ok":"  éclair\n  au\n  café","post":true}
+{"fn":"wrapped","args":["éclair au café",80,0],"ok":"éclair au café","post":true}
+{"fn":"wrapped","args":["éclair au café",12,4],"ok":"    éclair\n    au café","post":true}
+{"fn":"wrapped","args":["éclair au café",1,0],"ok":"éclair\nau\ncafé","post":true}
+{"fn":"wrapped","args":["éclair au café",3,3],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["éclair au café",0,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["éclair au café",-1,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["éclair au café",6,6],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["éclair au café",0],"ok":"éclair au café","post":true}
+{"fn":"hangingIndentingEachLine","args":["éclair au café",0],"ok":"éclair au café","post":true}
+{"fn":"indentingEachLine","args":["éclair au café",2],"ok":"  éclair au café","post":true}
+{"fn":"hangingIndentingEachLine","args":["éclair au café",2],"ok":"éclair au café","post":true}
+{"fn":"indentingEachLine","args":["éclair au café",4],"ok":"    éclair au café","post":true}
+{"fn":"hangingIndentingEachLine","args":["éclair au café",4],"ok":"éclair au café","post":true}
+{"fn":"indentingEachLine","args":["éclair au café",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["éclair au café",-1],"ok":"éclair au café","post":true}
+{"fn":"wrapped","args":["日本語のテキスト です",10,0],"ok":"日本語のテキスト\nです","post":true}
+{"fn":"wrapped","args":["日本語のテキスト です",5,2],"ok":"  日本語のテキスト\n  です","post":true}
+{"fn":"wrapped","args":["日本語のテキスト です",80,0],"ok":"日本語のテキスト です","post":true}
+{"fn":"wrapped","args":["日本語のテキスト です",12,4],"ok":"    日本語のテキスト\n    です","post":true}
+{"fn":"wrapped","args":["日本語のテキスト です",1,0],"ok":"日本語のテキスト\nです","post":true}
+{"fn":"wrapped","args":["日本語のテキスト です",3,3],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["日本語のテキスト です",0,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["日本語のテキスト です",-1,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["日本語のテキスト です",6,6],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["日本語のテキスト です",0],"ok":"日本語のテキスト です","post":true}
+{"fn":"hangingIndentingEachLine","args":["日本語のテキスト です",0],"ok":"日本語のテキスト です","post":true}
+{"fn":"indentingEachLine","args":["日本語のテキスト です",2],"ok":"  日本語のテキスト です","post":true}
+{"fn":"hangingIndentingEachLine","args":["日本語のテキスト です",2],"ok":"日本語のテキスト です","post":true}
+{"fn":"indentingEachLine","args":["日本語のテキスト です",4],"ok":"    日本語のテキスト です","post":true}
+{"fn":"hangingIndentingEachLine","args":["日本語のテキスト です",4],"ok":"日本語のテキスト です","post":true}
+{"fn":"indentingEachLine","args":["日本語のテキスト です",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["日本語のテキスト です",-1],"ok":"日本語のテキスト です","post":true}
+{"fn":"wrapped","args":["a  b   c",10,0],"ok":"a  b   c","post":true}
+{"fn":"wrapped","args":["a  b   c",5,2],"ok":"  a \n  b \n   c","post":true}
+{"fn":"wrapped","args":["a  b   c",80,0],"ok":"a  b   c","post":true}
+{"fn":"wrapped","args":["a  b   c",12,4],"ok":"    a  b   c","post":true}
+{"fn":"wrapped","args":["a  b   c",1,0],"ok":"a\n\nb\n\n\nc","post":true}
+{"fn":"wrapped","args":["a  b   c",3,3],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["a  b   c",0,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["a  b   c",-1,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["a  b   c",6,6],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["a  b   c",0],"ok":"a  b   c","post":true}
+{"fn":"hangingIndentingEachLine","args":["a  b   c",0],"ok":"a  b   c","post":true}
+{"fn":"indentingEachLine","args":["a  b   c",2],"ok":"  a  b   c","post":true}
+{"fn":"hangingIndentingEachLine","args":["a  b   c",2],"ok":"a  b   c","post":true}
+{"fn":"indentingEachLine","args":["a  b   c",4],"ok":"    a  b   c","post":true}
+{"fn":"hangingIndentingEachLine","args":["a  b   c",4],"ok":"a  b   c","post":true}
+{"fn":"indentingEachLine","args":["a  b   c",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["a  b   c",-1],"ok":"a  b   c","post":true}
+{"fn":"wrapped","args":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",10,0],"ok":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","post":true}
+{"fn":"wrapped","args":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",5,2],"ok":"  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","post":true}
+{"fn":"wrapped","args":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",80,0],"ok":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","post":true}
+{"fn":"wrapped","args":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",12,4],"ok":"    xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","post":true}
+{"fn":"wrapped","args":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",1,0],"ok":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","post":true}
+{"fn":"wrapped","args":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",3,3],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",0,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",-1,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",6,6],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",0],"ok":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","post":true}
+{"fn":"hangingIndentingEachLine","args":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",0],"ok":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","post":true}
+{"fn":"indentingEachLine","args":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",2],"ok":"  xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","post":true}
+{"fn":"hangingIndentingEachLine","args":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",2],"ok":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","post":true}
+{"fn":"indentingEachLine","args":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",4],"ok":"    xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","post":true}
+{"fn":"hangingIndentingEachLine","args":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",4],"ok":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","post":true}
+{"fn":"indentingEachLine","args":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",-1],"ok":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","post":true}
+{"fn":"wrapped","args":["trailing space ",10,0],"ok":"trailing\nspace ","post":true}
+{"fn":"wrapped","args":["trailing space ",5,2],"ok":"  trailing\n  space\n","post":true}
+{"fn":"wrapped","args":["trailing space ",80,0],"ok":"trailing space ","post":true}
+{"fn":"wrapped","args":["trailing space ",12,4],"ok":"    trailing\n    space ","post":true}
+{"fn":"wrapped","args":["trailing space ",1,0],"ok":"trailing\nspace\n","post":true}
+{"fn":"wrapped","args":["trailing space ",3,3],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["trailing space ",0,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["trailing space ",-1,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["trailing space ",6,6],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["trailing space ",0],"ok":"trailing space ","post":true}
+{"fn":"hangingIndentingEachLine","args":["trailing space ",0],"ok":"trailing space ","post":true}
+{"fn":"indentingEachLine","args":["trailing space ",2],"ok":"  trailing space ","post":true}
+{"fn":"hangingIndentingEachLine","args":["trailing space ",2],"ok":"trailing space ","post":true}
+{"fn":"indentingEachLine","args":["trailing space ",4],"ok":"    trailing space ","post":true}
+{"fn":"hangingIndentingEachLine","args":["trailing space ",4],"ok":"trailing space ","post":true}
+{"fn":"indentingEachLine","args":["trailing space ",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["trailing space ",-1],"ok":"trailing space ","post":true}
+{"fn":"wrapped","args":[" leading",10,0],"ok":" leading","post":true}
+{"fn":"wrapped","args":[" leading",5,2],"ok":"\n  leading","post":true}
+{"fn":"wrapped","args":[" leading",80,0],"ok":" leading","post":true}
+{"fn":"wrapped","args":[" leading",12,4],"ok":"     leading","post":true}
+{"fn":"wrapped","args":[" leading",1,0],"ok":"\nleading","post":true}
+{"fn":"wrapped","args":[" leading",3,3],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":[" leading",0,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":[" leading",-1,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":[" leading",6,6],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":[" leading",0],"ok":" leading","post":true}
+{"fn":"hangingIndentingEachLine","args":[" leading",0],"ok":" leading","post":true}
+{"fn":"indentingEachLine","args":[" leading",2],"ok":"   leading","post":true}
+{"fn":"hangingIndentingEachLine","args":[" leading",2],"ok":" leading","post":true}
+{"fn":"indentingEachLine","args":[" leading",4],"ok":"     leading","post":true}
+{"fn":"hangingIndentingEachLine","args":[" leading",4],"ok":" leading","post":true}
+{"fn":"indentingEachLine","args":[" leading",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":[" leading",-1],"ok":" leading","post":true}
+{"fn":"wrapped","args":["tab\tseparated words here",10,0],"ok":"tab\tseparated\nwords here","post":true}
+{"fn":"wrapped","args":["tab\tseparated words here",5,2],"ok":"  tab\tseparated\n  words\n  here","post":true}
+{"fn":"wrapped","args":["tab\tseparated words here",80,0],"ok":"tab\tseparated words here","post":true}
+{"fn":"wrapped","args":["tab\tseparated words here",12,4],"ok":"    tab\tseparated\n    words\n    here","post":true}
+{"fn":"wrapped","args":["tab\tseparated words here",1,0],"ok":"tab\tseparated\nwords\nhere","post":true}
+{"fn":"wrapped","args":["tab\tseparated words here",3,3],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["tab\tseparated words here",0,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["tab\tseparated words here",-1,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["tab\tseparated words here",6,6],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["tab\tseparated words here",0],"ok":"tab\tseparated words here","post":true}
+{"fn":"hangingIndentingEachLine","args":["tab\tseparated words here",0],"ok":"tab\tseparated words here","post":true}
+{"fn":"indentingEachLine","args":["tab\tseparated words here",2],"ok":"  tab\tseparated words here","post":true}
+{"fn":"hangingIndentingEachLine","args":["tab\tseparated words here",2],"ok":"tab\tseparated words here","post":true}
+{"fn":"indentingEachLine","args":["tab\tseparated words here",4],"ok":"    tab\tseparated words here","post":true}
+{"fn":"hangingIndentingEachLine","args":["tab\tseparated words here",4],"ok":"tab\tseparated words here","post":true}
+{"fn":"indentingEachLine","args":["tab\tseparated words here",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["tab\tseparated words here",-1],"ok":"tab\tseparated words here","post":true}
+{"fn":"wrapped","args":["a\r\nb c\r\nd",10,0],"ok":"a\r\nb c\r\nd","post":true}
+{"fn":"wrapped","args":["a\r\nb c\r\nd",5,2],"ok":"  a\r\nb\n  c\r\nd","post":true}
+{"fn":"wrapped","args":["a\r\nb c\r\nd",80,0],"ok":"a\r\nb c\r\nd","post":true}
+{"fn":"wrapped","args":["a\r\nb c\r\nd",12,4],"ok":"    a\r\nb c\r\nd","post":true}
+{"fn":"wrapped","args":["a\r\nb c\r\nd",1,0],"ok":"a\r\nb\nc\r\nd","post":true}
+{"fn":"wrapped","args":["a\r\nb c\r\nd",3,3],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["a\r\nb c\r\nd",0,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["a\r\nb c\r\nd",-1,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["a\r\nb c\r\nd",6,6],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["a\r\nb c\r\nd",0],"ok":"a\r\nb c\r\nd","post":true}
+{"fn":"hangingIndentingEachLine","args":["a\r\nb c\r\nd",0],"ok":"a\r\nb c\r\nd","post":true}
+{"fn":"indentingEachLine","args":["a\r\nb c\r\nd",2],"ok":"  a\r\nb c\r\nd","post":true}
+{"fn":"hangingIndentingEachLine","args":["a\r\nb c\r\nd",2],"ok":"a\r\nb c\r\nd","post":true}
+{"fn":"indentingEachLine","args":["a\r\nb c\r\nd",4],"ok":"    a\r\nb c\r\nd","post":true}
+{"fn":"hangingIndentingEachLine","args":["a\r\nb c\r\nd",4],"ok":"a\r\nb c\r\nd","post":true}
+{"fn":"indentingEachLine","args":["a\r\nb c\r\nd",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["a\r\nb c\r\nd",-1],"ok":"a\r\nb c\r\nd","post":true}
+{"fn":"wrapped","args":["ünïcödé straße",10,0],"ok":"ünïcödé\nstraße","post":true}
+{"fn":"wrapped","args":["ünïcödé straße",5,2],"ok":"  ünïcödé\n  straße","post":true}
+{"fn":"wrapped","args":["ünïcödé straße",80,0],"ok":"ünïcödé straße","post":true}
+{"fn":"wrapped","args":["ünïcödé straße",12,4],"ok":"    ünïcödé\n    straße","post":true}
+{"fn":"wrapped","args":["ünïcödé straße",1,0],"ok":"ünïcödé\nstraße","post":true}
+{"fn":"wrapped","args":["ünïcödé straße",3,3],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["ünïcödé straße",0,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["ünïcödé straße",-1,0],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"wrapped","args":["ünïcödé straße",6,6],"error":"Fatal error: `columns - wrappingIndent` should be always be greater than 0.","error_type":"trap","post":true}
+{"fn":"indentingEachLine","args":["ünïcödé straße",0],"ok":"ünïcödé straße","post":true}
+{"fn":"hangingIndentingEachLine","args":["ünïcödé straße",0],"ok":"ünïcödé straße","post":true}
+{"fn":"indentingEachLine","args":["ünïcödé straße",2],"ok":"  ünïcödé straße","post":true}
+{"fn":"hangingIndentingEachLine","args":["ünïcödé straße",2],"ok":"ünïcödé straße","post":true}
+{"fn":"indentingEachLine","args":["ünïcödé straße",4],"ok":"    ünïcödé straße","post":true}
+{"fn":"hangingIndentingEachLine","args":["ünïcödé straße",4],"ok":"ünïcödé straße","post":true}
+{"fn":"indentingEachLine","args":["ünïcödé straße",-1],"error":"Fatal error: Negative count not allowed","error_type":"trap","post":true}
+{"fn":"hangingIndentingEachLine","args":["ünïcödé straße",-1],"ok":"ünïcödé straße","post":true}
+{"fn":"convertedToSnakeCase","args":["","_"],"ok":"","post":true}
+{"fn":"convertedToSnakeCase","args":["","-"],"ok":"","post":true}
+{"fn":"convertedToSnakeCase","args":["",""],"ok":"","post":true}
+{"fn":"convertedToSnakeCase","args":["","😀"],"ok":"","post":true}
+{"fn":"convertedToSnakeCase","args":["a","_"],"ok":"a","post":true}
+{"fn":"convertedToSnakeCase","args":["a","-"],"ok":"a","post":true}
+{"fn":"convertedToSnakeCase","args":["a",""],"ok":"a","post":true}
+{"fn":"convertedToSnakeCase","args":["a","😀"],"ok":"a","post":true}
+{"fn":"convertedToSnakeCase","args":["myProperty","_"],"ok":"my_property","post":true}
+{"fn":"convertedToSnakeCase","args":["myProperty","-"],"ok":"my-property","post":true}
+{"fn":"convertedToSnakeCase","args":["myProperty",""],"ok":"my_property","post":true}
+{"fn":"convertedToSnakeCase","args":["myProperty","😀"],"ok":"my😀property","post":true}
+{"fn":"convertedToSnakeCase","args":["myURLProperty","_"],"ok":"my_url_property","post":true}
+{"fn":"convertedToSnakeCase","args":["myURLProperty","-"],"ok":"my-url-property","post":true}
+{"fn":"convertedToSnakeCase","args":["myURLProperty",""],"ok":"my_url_property","post":true}
+{"fn":"convertedToSnakeCase","args":["myURLProperty","😀"],"ok":"my😀url😀property","post":true}
+{"fn":"convertedToSnakeCase","args":["URLSession","_"],"ok":"url_session","post":true}
+{"fn":"convertedToSnakeCase","args":["URLSession","-"],"ok":"url-session","post":true}
+{"fn":"convertedToSnakeCase","args":["URLSession",""],"ok":"url_session","post":true}
+{"fn":"convertedToSnakeCase","args":["URLSession","😀"],"ok":"url😀session","post":true}
+{"fn":"convertedToSnakeCase","args":["HTTPServer2Go","_"],"ok":"http_server2_go","post":true}
+{"fn":"convertedToSnakeCase","args":["HTTPServer2Go","-"],"ok":"http-server2-go","post":true}
+{"fn":"convertedToSnakeCase","args":["HTTPServer2Go",""],"ok":"http_server2_go","post":true}
+{"fn":"convertedToSnakeCase","args":["HTTPServer2Go","😀"],"ok":"http😀server2😀go","post":true}
+{"fn":"convertedToSnakeCase","args":["ABC","_"],"ok":"abc","post":true}
+{"fn":"convertedToSnakeCase","args":["ABC","-"],"ok":"abc","post":true}
+{"fn":"convertedToSnakeCase","args":["ABC",""],"ok":"abc","post":true}
+{"fn":"convertedToSnakeCase","args":["ABC","😀"],"ok":"abc","post":true}
+{"fn":"convertedToSnakeCase","args":["already_snake","_"],"ok":"already_snake","post":true}
+{"fn":"convertedToSnakeCase","args":["already_snake","-"],"ok":"already_snake","post":true}
+{"fn":"convertedToSnakeCase","args":["already_snake",""],"ok":"already_snake","post":true}
+{"fn":"convertedToSnakeCase","args":["already_snake","😀"],"ok":"already_snake","post":true}
+{"fn":"convertedToSnakeCase","args":["Hello World","_"],"ok":"hello _world","post":true}
+{"fn":"convertedToSnakeCase","args":["Hello World","-"],"ok":"hello -world","post":true}
+{"fn":"convertedToSnakeCase","args":["Hello World",""],"ok":"hello _world","post":true}
+{"fn":"convertedToSnakeCase","args":["Hello World","😀"],"ok":"hello 😀world","post":true}
+{"fn":"convertedToSnakeCase","args":["ÄpfelÖl","_"],"ok":"äpfel_öl","post":true}
+{"fn":"convertedToSnakeCase","args":["ÄpfelÖl","-"],"ok":"äpfel-öl","post":true}
+{"fn":"convertedToSnakeCase","args":["ÄpfelÖl",""],"ok":"äpfel_öl","post":true}
+{"fn":"convertedToSnakeCase","args":["ÄpfelÖl","😀"],"ok":"äpfel😀öl","post":true}
+{"fn":"convertedToSnakeCase","args":["İstanbul","_"],"ok":"i̇stanbul","post":true}
+{"fn":"convertedToSnakeCase","args":["İstanbul","-"],"ok":"i̇stanbul","post":true}
+{"fn":"convertedToSnakeCase","args":["İstanbul",""],"ok":"i̇stanbul","post":true}
+{"fn":"convertedToSnakeCase","args":["İstanbul","😀"],"ok":"i̇stanbul","post":true}
+{"fn":"convertedToSnakeCase","args":["ΣΑΣ","_"],"ok":"σασ","post":true}
+{"fn":"convertedToSnakeCase","args":["ΣΑΣ","-"],"ok":"σασ","post":true}
+{"fn":"convertedToSnakeCase","args":["ΣΑΣ",""],"ok":"σασ","post":true}
+{"fn":"convertedToSnakeCase","args":["ΣΑΣ","😀"],"ok":"σασ","post":true}
+{"fn":"convertedToSnakeCase","args":["camelCase_withUnderscore","_"],"ok":"camel_case_with_underscore","post":true}
+{"fn":"convertedToSnakeCase","args":["camelCase_withUnderscore","-"],"ok":"camel-case_with-underscore","post":true}
+{"fn":"convertedToSnakeCase","args":["camelCase_withUnderscore",""],"ok":"camel_case_with_underscore","post":true}
+{"fn":"convertedToSnakeCase","args":["camelCase_withUnderscore","😀"],"ok":"camel😀case_with😀underscore","post":true}
+{"fn":"convertedToSnakeCase","args":["x-Y","_"],"ok":"x-_y","post":true}
+{"fn":"convertedToSnakeCase","args":["x-Y","-"],"ok":"x-y","post":true}
+{"fn":"convertedToSnakeCase","args":["x-Y",""],"ok":"x-_y","post":true}
+{"fn":"convertedToSnakeCase","args":["x-Y","😀"],"ok":"x-😀y","post":true}
+{"fn":"convertedToSnakeCase","args":["NSURLConnection","_"],"ok":"nsurl_connection","post":true}
+{"fn":"convertedToSnakeCase","args":["NSURLConnection","-"],"ok":"nsurl-connection","post":true}
+{"fn":"convertedToSnakeCase","args":["NSURLConnection",""],"ok":"nsurl_connection","post":true}
+{"fn":"convertedToSnakeCase","args":["NSURLConnection","😀"],"ok":"nsurl😀connection","post":true}
+{"fn":"convertedToSnakeCase","args":["éAccent","_"],"ok":"é_accent","post":true}
+{"fn":"convertedToSnakeCase","args":["éAccent","-"],"ok":"é-accent","post":true}
+{"fn":"convertedToSnakeCase","args":["éAccent",""],"ok":"é_accent","post":true}
+{"fn":"convertedToSnakeCase","args":["éAccent","😀"],"ok":"é😀accent","post":true}
+{"fn":"editDistance","args":["kitten","sitting"],"ok":3,"post":true}
+{"fn":"editDistance","args":["sitting","kitten"],"ok":3,"post":true}
+{"fn":"editDistance","args":["bar","baz"],"ok":1,"post":true}
+{"fn":"editDistance","args":["baz","bar"],"ok":1,"post":true}
+{"fn":"editDistance","args":["",""],"ok":0,"post":true}
+{"fn":"editDistance","args":["",""],"ok":0,"post":true}
+{"fn":"editDistance","args":["","abc"],"ok":3,"post":true}
+{"fn":"editDistance","args":["abc",""],"ok":3,"post":true}
+{"fn":"editDistance","args":["abc",""],"ok":3,"post":true}
+{"fn":"editDistance","args":["","abc"],"ok":3,"post":true}
+{"fn":"editDistance","args":["same","same"],"ok":0,"post":true}
+{"fn":"editDistance","args":["same","same"],"ok":0,"post":true}
+{"fn":"editDistance","args":["flaw","lawn"],"ok":2,"post":true}
+{"fn":"editDistance","args":["lawn","flaw"],"ok":2,"post":true}
+{"fn":"editDistance","args":["é","é"],"ok":0,"post":true}
+{"fn":"editDistance","args":["é","é"],"ok":0,"post":true}
+{"fn":"editDistance","args":["👍🏽","👍"],"ok":1,"post":true}
+{"fn":"editDistance","args":["👍","👍🏽"],"ok":1,"post":true}
+{"fn":"editDistance","args":["🇹🇷","🇹🇷🇹🇷"],"ok":1,"post":true}
+{"fn":"editDistance","args":["🇹🇷🇹🇷","🇹🇷"],"ok":1,"post":true}
+{"fn":"editDistance","args":["ünï","uni"],"ok":2,"post":true}
+{"fn":"editDistance","args":["uni","ünï"],"ok":2,"post":true}
+{"fn":"editDistance","args":["日本語","日本"],"ok":1,"post":true}
+{"fn":"editDistance","args":["日本","日本語"],"ok":1,"post":true}
+{"fn":"editDistance","args":["Saturday","Sunday"],"ok":3,"post":true}
+{"fn":"editDistance","args":["Sunday","Saturday"],"ok":3,"post":true}
+{"fn":"editDistance","args":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"],"ok":30,"post":true}
+{"fn":"editDistance","args":["bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],"ok":30,"post":true}
+{"fn":"editDistance","args":["prefix-common-suffix","prefix-other-suffix"],"ok":5,"post":true}
+{"fn":"editDistance","args":["prefix-other-suffix","prefix-common-suffix"],"ok":5,"post":true}
+{"fn":"editDistance","args":["ΣΑΣ","σασ"],"ok":3,"post":true}
+{"fn":"editDistance","args":["σασ","ΣΑΣ"],"ok":3,"post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["","my"],"ok":"my-","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["",""],"ok":"-","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["","X"],"ok":"X-","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["","é"],"ok":"é-","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["hello","my"],"ok":"my-hello","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["hello",""],"ok":"-hello","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["hello","X"],"ok":"X-hello","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["hello","é"],"ok":"é-hello","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["hello_there","my"],"ok":"my_hello_there","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["hello_there",""],"ok":"_hello_there","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["hello_there","X"],"ok":"X_hello_there","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["hello_there","é"],"ok":"é_hello_there","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["hello-there","my"],"ok":"my-hello-there","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["hello-there",""],"ok":"-hello-there","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["hello-there","X"],"ok":"X-hello-there","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["hello-there","é"],"ok":"é-hello-there","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["helloThere","my"],"ok":"myHelloThere","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["helloThere",""],"ok":"HelloThere","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["helloThere","X"],"ok":"XHelloThere","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["helloThere","é"],"ok":"éHelloThere","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["Hello","my"],"ok":"my-Hello","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["Hello",""],"ok":"-Hello","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["Hello","X"],"ok":"X-Hello","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["Hello","é"],"ok":"é-Hello","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","my"],"ok":"my-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO",""],"ok":"-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","X"],"ok":"X-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["HELLO","é"],"ok":"é-HELLO","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["a_b-c","my"],"ok":"my-a_b-c","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["a_b-c",""],"ok":"-a_b-c","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["a_b-c","X"],"ok":"X-a_b-c","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["a_b-c","é"],"ok":"é-a_b-c","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["éclair","my"],"ok":"my-éclair","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["éclair",""],"ok":"-éclair","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["éclair","X"],"ok":"X-éclair","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["éclair","é"],"ok":"é-éclair","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["ÉCLAIR","my"],"ok":"my-ÉCLAIR","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["ÉCLAIR",""],"ok":"-ÉCLAIR","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["ÉCLAIR","X"],"ok":"X-ÉCLAIR","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["ÉCLAIR","é"],"ok":"é-ÉCLAIR","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["1abc","my"],"ok":"my-1abc","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["1abc",""],"ok":"-1abc","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["1abc","X"],"ok":"X-1abc","post":true}
+{"fn":"addingPrefixWithAutodetectedStyle","args":["1abc","é"],"ok":"é-1abc","post":true}

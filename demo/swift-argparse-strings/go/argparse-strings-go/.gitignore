@@ -1,0 +1,3 @@
+build/
+node_modules/
+.go-anything/
