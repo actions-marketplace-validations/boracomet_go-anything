@@ -1,0 +1,122 @@
+namespace {
+    use GoAnything\Codec;
+
+    // go-anything's PHP driver: runs calls on the original or on the Go port (through its wrapper)
+    // and writes what each did, one JSON line per call, to file descriptor 3 (docs/wire.md, "The
+    // drivers"). It is rust-anything's DRIVER_PHP with the comparison moved to Go.
+    //
+    //   php driver.php <inputs.json> original <targets.json> <classes.json|-> -
+    //   php driver.php <inputs.json> port     <targets.json> <classes.json|-> <wrapper.php>
+    \ini_set('display_errors', 'stderr');
+    [, $inputsPath, $mode, $targetsPath, $classmapPath, $wrapper] = \array_pad($argv, 6, '-');
+
+    $out = \fopen('php://fd/3', 'w');
+    function go_anything_emit(array $line): void
+    {
+        global $out;
+        \fwrite($out, \json_encode($line, Codec::FLAGS | \JSON_INVALID_UTF8_SUBSTITUTE | \JSON_PARTIAL_OUTPUT_ON_ERROR) . "\n");
+        \fflush($out);
+    }
+
+    if ($mode === 'original' && \is_file(\getcwd() . '/vendor/autoload.php')) {
+        require_once \getcwd() . '/vendor/autoload.php';
+    }
+    if ($classmapPath !== '-' && $classmapPath !== '') {
+        // The project's own types the wrapper does not replace, found by name as an autoloader would.
+        $classmap = \json_decode(\file_get_contents($classmapPath), true, Codec::DEPTH, \JSON_THROW_ON_ERROR);
+        \spl_autoload_register(static function (string $name) use ($classmap): void {
+            $file = $classmap[\strtolower($name)] ?? null;
+            if ($file !== null) {
+                require_once $file;
+            }
+        });
+    }
+    $inputs = \json_decode(\file_get_contents($inputsPath), true, Codec::DEPTH, \JSON_THROW_ON_ERROR);
+    $targets = \json_decode(\file_get_contents($targetsPath), true, Codec::DEPTH, \JSON_THROW_ON_ERROR);
+    if ($mode === 'bench') {
+        \fwrite(\STDERR, "go-anything: bench does not run PHP yet\n");
+        exit(2);
+    }
+    if ($mode === 'port') {
+        require_once $wrapper;
+    }
+
+    function go_anything_params(string $target): array
+    {
+        if (\str_contains($target, '::')) {
+            [$class, $method] = \explode('::', $target, 2);
+            return (new \ReflectionMethod($class, $method))->getParameters();
+        }
+        return (new \ReflectionFunction($target))->getParameters();
+    }
+
+    function go_anything_args(string $target, array $c): array
+    {
+        $args = $c['args'] ?? [];
+        while ($args && \is_array(\end($args)) && \array_key_exists('$undefined', \end($args))) {
+            \array_pop($args);
+        }
+        $params = null;
+        $out = [];
+        $named = false;
+        foreach (\array_values($args) as $i => $arg) {
+            if (\is_array($arg) && \count($arg) === 1 && \array_key_exists('$undefined', $arg)) {
+                $named = true;
+                continue;
+            }
+            if ($named) {
+                $params ??= go_anything_params($target);
+                $out[isset($params[$i]) ? $params[$i]->getName() : $i] = Codec::dec($arg);
+            } else {
+                $out[] = Codec::dec($arg);
+            }
+        }
+        return $out;
+    }
+
+    function go_anything_state(array $args): string
+    {
+        return \json_encode(Codec::enc($args), Codec::FLAGS | \JSON_INVALID_UTF8_SUBSTITUTE | \JSON_PARTIAL_OUTPUT_ON_ERROR);
+    }
+
+    function go_anything_call(string $target, array $c): array
+    {
+        $args = go_anything_args($target, $c);
+        $before = go_anything_state($args);
+        \ob_start();
+        try {
+            $result = ['ok' => Codec::enc($target(...$args))];
+        } catch (\Throwable $e) {
+            $result = ['error' => $e->getMessage(), 'error_type' => \get_class($e)];
+        } finally {
+            $printed = \ob_get_clean();
+        }
+        $after = Codec::enc($args);
+        if (go_anything_state($args) !== $before) {
+            $result['args_after'] = $after;
+        }
+        if (\is_string($printed) && $printed !== '') {
+            $result['stdout'] = $printed;
+        }
+        $result['now'] = ['args_after' => $after];
+        return $result;
+    }
+
+    $loaded = [];
+    foreach ($inputs['cases'] as $index => $c) {
+        $target = $targets[$c['fn']] ?? null;
+        // The module is imported before the case's time limit starts.
+        if ($mode === 'original' && isset($c['module']) && !isset($loaded[$c['module']])) {
+            $loaded[$c['module']] = true;
+            require_once $c['module'];
+        }
+        go_anything_emit(['start' => $index]);
+        if (!\is_string($target) || !\is_callable($target)) {
+            go_anything_emit(['i' => $index, 'missing' => true]);
+            continue;
+        }
+        $result = go_anything_call($target, $c);
+        $result['i'] = $index;
+        go_anything_emit($result);
+    }
+}

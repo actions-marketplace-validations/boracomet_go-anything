@@ -612,3 +612,43 @@ func join2(ns, name string) string {
 	}
 	return ns + "\\" + name
 }
+
+// DeclaredTypes are the classes, interfaces, traits and enums a file declares, with their
+// namespace (`Acme\Util\Ascii`): what the port-mode driver autoloads from the files the wrapper
+// does not replace.
+func DeclaredTypes(source []byte) []string {
+	tree, err := syntax.Parse(syntax.PHP, source)
+	if err != nil {
+		return nil
+	}
+	defer tree.Close()
+	namespace := ""
+	var types []string
+	for _, item := range syntax.NamedChildren(tree.Root()) {
+		items := []*sitter.Node{item}
+		if item.Kind() == "namespace_definition" {
+			namespace = ""
+			if n := syntax.Field(item, "name"); n != nil {
+				namespace = syntax.Text(n, source)
+			}
+			items = nil
+			if body := syntax.Field(item, "body"); body != nil {
+				items = syntax.NamedChildren(body)
+			}
+		}
+		for len(items) > 0 {
+			node := items[len(items)-1]
+			items = items[:len(items)-1]
+			switch node.Kind() {
+			case "class_declaration", "interface_declaration", "trait_declaration", "enum_declaration":
+				if n := syntax.Field(node, "name"); n != nil {
+					types = append(types, join2(namespace, syntax.Text(n, source)))
+				}
+			case "function_definition", "anonymous_function", "arrow_function", "anonymous_class":
+			default:
+				items = append(items, syntax.NamedChildren(node)...)
+			}
+		}
+	}
+	return types
+}
