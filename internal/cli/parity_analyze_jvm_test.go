@@ -215,3 +215,47 @@ func TestParityKotlinOrJavaProjectDetection(t *testing.T) {
 		}
 	}
 }
+
+// tests/analyze.rs: powershell_modules_get_their_bridge_notes_and_import_order.
+func TestParityPowerShellModulesGetTheirBridgeNotesAndImportOrder(t *testing.T) {
+	root := parityTree(t, map[string]string{
+		"Tools.psd1": "@{\n    ModuleVersion = '1.0.0'\n    RootModule = 'Tools.psm1'\n    RequiredModules = @('PSReadLine')\n}\n",
+		"Tools.psm1": ". \"$PSScriptRoot/Private/Strings.ps1\"\nImport-Module Pester\n\nfunction Get-Key {\n    param([string]$Name)\n" +
+			"    if ($Name -eq 'id') { return $null }\n    Format-Key $Name\n}\n\nExport-ModuleMember -Function Get-Key\n",
+		"Private/Strings.ps1":  "function Format-Key {\n    param([string]$Name)\n    $Name.ToLowerInvariant() -replace '\\s+', '-'\n}\n",
+		"tests/Tools.Tests.ps1": "Describe 'Get-Key' { It 'works' { Get-Key 'A' | Should -Be 'a' } }\n",
+	})
+	r := parityRun(t, root, analyze.Options{WholeApp: true})
+	if r.Language != core.LangPowerShell || r.Summary.TestFiles != 1 {
+		t.Fatalf("language %s, %d test files", r.Language, r.Summary.TestFiles)
+	}
+	tools, strs := parityUnit(t, r, byFile("Tools.psm1")), parityUnit(t, r, byFile("Private/Strings.ps1"))
+	if tools.Bridge != analyze.BridgeCShared || tools.Wave <= strs.Wave {
+		t.Errorf("Tools.psm1: bridge %s, wave %d after Strings.ps1's %d", tools.Bridge, tools.Wave, strs.Wave)
+	}
+	for _, risk := range []risks.Risk{risks.CaseInsensitive, risks.NullReferences} {
+		if !hasRisk(tools, risk) {
+			t.Errorf("Tools.psm1 lacks %v: %+v", risk, tools.Risks)
+		}
+	}
+	if !hasRisk(strs, risks.PipelineOutput) {
+		t.Errorf("Strings.ps1's implicit output is not a risk: %+v", strs.Risks)
+	}
+	if parityDep(r.WholeApp, "Pester") == nil {
+		t.Errorf("no Pester: %+v", r.WholeApp.Dependencies)
+	}
+}
+
+// src/analyze.rs: a_csharp_record_parameter_counts_as_bridgeable_as_bridge_sees_it.
+func TestParityACSharpRecordParameterCountsAsBridgeableAsBridgeSeesIt(t *testing.T) {
+	root := parityTree(t, map[string]string{
+		"Geo/Geo.csproj": "<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup>\n</Project>\n",
+		"Geo/Shapes.cs": "namespace Geo;\n\npublic record Point(double X, double Y);\n\npublic static class Shapes\n{\n" +
+			"    public static double Norm(Point p) => System.Math.Sqrt(p.X * p.X + p.Y * p.Y);\n}\n",
+	})
+	r := parityRun(t, root, analyze.Options{})
+	geo := parityUnit(t, r, byFile("Shapes.cs"))
+	if geo.Exports != 1 || geo.Bridgeable != 1 {
+		t.Errorf("exports %d, bridgeable %d; want 1 and 1", geo.Exports, geo.Bridgeable)
+	}
+}
