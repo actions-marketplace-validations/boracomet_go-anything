@@ -4,8 +4,9 @@
      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --hide-scrollbars \
        --force-device-scale-factor=1 --window-size=1280,640 --user-data-dir=<scratch>/profile \
        --screenshot=docs/assets/social-preview.png file://$PWD/docs/assets/social.html
-     Numbers: 3.5x is the median batch speedup in docs/STATUS.md (Batches row); the others come from
-     README.md (Languages table). -->
+     Numbers: 11 from README.md (Languages table); 19.5x from demo/real-world/eslint-go/README.md
+     (441 files, one process per file); 12.9x the best Laravel Go / PHP 8-worker row of
+     demo/real-world/laravel-go/README.md. All measured on a loaded machine. -->
 <html lang="en"><head><meta charset="utf-8"><title>Go Anything social preview</title>
 <style>
   @font-face { font-family: Mona; src: url("fonts/mona-sans-latin-wdth-normal.woff2") format("woff2"); font-weight: 200 900; }
@@ -41,9 +42,9 @@
     <div class="name"><span><span class="go">Go</span> Anything</span></div>
     <h1>Rewrite your app in Go.<span class="tag"><span>Prove it behaves the same.</span></span></h1>
     <div class="stats">
-      <div class="stat"><b>3.5x</b><small>faster Python batch</small></div>
-      <div class="stat"><b>2,416</b><small>Python cases match</small></div>
-      <div class="stat"><b>7</b><small>languages tested</small></div>
+      <div class="stat"><b>11</b><small>languages tested</small></div>
+      <div class="stat"><b>19.5x</b><small>faster ESLint, whole</small></div>
+      <div class="stat"><b>12.9x</b><small>Laravel Go, best route</small></div>
     </div>
     <div class="gh">
       <span class="url">go-anything.com</span>
