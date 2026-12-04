@@ -474,6 +474,14 @@ func runRow(ctx context.Context, m *module, s spec, p plant, opts Options) (Row,
 	if err != nil {
 		return Row{}, err
 	}
+	// On GitHub's Ubuntu runners pwsh with the Go library loaded now and then dies of a signal on a
+	// case it answers on the next run (docs/STATUS.md). For a documented gap that would read as the
+	// gap closing; judge again, up to twice, when the refusal is a driver that gave no answer.
+	for try := 0; try < 2 && s.lang == core.LangPowerShell && p.expect.kind == expectGap && driverDied(v); try++ {
+		if v, err = judge(ctx, m, opts); err != nil {
+			return Row{}, err
+		}
+	}
 	// What needs the harness is not judged without it: counting it as caught or as passed would
 	// say more than was run.
 	if v.missing != "" && p.needsHarness {
@@ -546,4 +554,10 @@ func Text(r *Report) string {
 		b.WriteString("Selftest failed.\n")
 	}
 	return b.String()
+}
+
+// driverDied is whether a refusal came from the original's driver giving no answer (killed by a
+// signal) rather than from a check that read an answer.
+func driverDied(v *verdict) bool {
+	return len(v.refused) > 0 && (strings.Contains(v.detail, "(no response)") || strings.Contains(v.detail, "signal: "))
 }
