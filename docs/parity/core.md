@@ -56,8 +56,8 @@ are in `internal/bridge`, `internal/codegen`, `internal/lang/ts`, `internal/lang
 | --- | --- |
 | Total | 108 |
 | Ported (already) | 25 |
-| Ported (new) | 46 |
-| Not applicable | 37 |
+| Ported (new) | 48 |
+| Not applicable | 35 |
 | Missing | 0 |
 
 ### src/bridge.rs
@@ -1097,8 +1097,8 @@ rust-anything's `tests/native.rs` holds 43 `#[test]`s: each bridges a unit, buil
 | --- | --- |
 | Total | 43 |
 | Ported (already) | 0 |
-| Ported (new) | 36 |
-| Not applicable | 7 |
+| Ported (new) | 35 |
+| Not applicable | 8 |
 | Missing | 0 |
 
 ### tests/native.rs
@@ -1308,42 +1308,12 @@ internal/harness/parity_loop_langs_test.go and internal/cli/parity_core_loop_tes
 
 ## 8. PENDING, by owner
 
-Measured by the last full run (`go test -count=1 -timeout 60m -v ./...`, section 10): 31 tests end in a
-PENDING skip. The owner is what the skip message names; the message itself has the reference line.
-
-| Owner | Go test | Package | Difference |
-| --- | --- | --- | --- |
-| app/cli | `TestParityHarnessASandboxedAppRecording` | `internal/harness` | `app record --sandbox` refuses to run ("`app record --sandbox` is not built yet: run the original without it"), so an app recording (a command line, or a server with --http) cannot run the original without network and with its source read-only; reference tests/sandbox.rs ... |
-| bridge | `TestParityNativeTSSubstringKeepsHalfASurrogatePair` | `internal/harness` | bridging a unit that works with string offsets (`s.slice`) gives no note on UTF-16 indexing and on returning a cut surrogate pair as a goany.Value {"$utf16": ...} (notes: []), and the port module has no UTF-16 helpers (the reference's src/utf16.rs units/slice_units); .ref src/bridge.rs:2302, tests/native.rs:2177-2181 |
-| bridge/harness | `TestParityCLIBridgeHelpNamesTheBindingsAndAcceptsASourceFile` | `internal/cli` | `bridge --help` does not say the unit may be "a source file inside a unit" (the argument has no description; area: bridge/harness, cmd_bridge.go; reference tests/tools.rs bridge_help_names_the_bindings_and_accepts_a_source_file, src/main.rs:77) |
-| cli | `TestParityCLIAFailureUnderJSONIsJSONOnStdout` | `internal/cli` | a failure under --json is not the reference's: gate prints no JSON on stdout (stdout ""); gate stderr starts with "go-anything: reading /var/folders/c1/tncnr2f16gb...", not "error: "; diff prints no JSON on stdout (stdout ""); diff stderr starts with "go-anything: reading /var/folders/c1/tncnr2f16gb...", not "error: " ... |
-| cli | `TestParityCLIVersionJSONListsTheSchemaOfEveryOutput` | `internal/cli` | `--version --json` is not supported (status 2, stderr "go-anything: unknown flag: --json"): it must print {name, version, schemas} (area: cli, root.go/Execute; reference src/main.rs:1244-1253); `--version` prints "go-anything version 0.0.0-dev", not "go-anything 0.0.0-dev" (area: cli, root.go; reference ... |
-| cli/bridge | `TestParityHarnessBridgeKeepsTheEndStateItWasGiven/bridge_keeps_the_end_state_it_was_given` | `internal/harness` | `bridge --end-state` is not a flag (unknown flag: --end-state), so the manifest cannot keep "end_state": "scaffold"; reference tests/end_state.rs, src/main.rs bridge --end-state |
-| codegen | `TestParityNativePythonLoneSurrogateInAStringParameterIsRefusedByName` | `internal/harness` | a dict[str, int] parameter cannot be typed *goany.Map[int64] in the port (codegen.ParamType turns every Record parameter into goany.Value, so refresh refuses: port/port.go: parameter counts of Size is *goany.Map[int64], which the wire cannot carry (it would be goany.Value)), so a lone surrogate in one of its keys is ... |
-| codegen + gate | `TestParityACUnitKeepsItsCNamesSoCamelAndSnakeSpellingsAreFine` | `internal/bridge` | `fooBar` (names.c:1) and `foo_bar` (names.c:2) both become `FooBar` in Go, so the module would define it twice. Keep one of them in C with `--keep 'foo_bar'`, or bridge the file you want on its own (`go-anything bridge <root> <that file>`); overloads.rs:195 keeps C's own names, but a Go port names each function ... |
-| codegen + goany runtime | `TestParityNativePythonPathsTakeAndReturnPathlibPaths` | `internal/harness` | a path whose name is not UTF-8 (os.fsdecode gives a lone surrogate) cannot cross: the reference records it by its bytes ({"$path": {"$bytes": ...}}), which goany.Path cannot read, and changing goany changes the goany/goany.go every committed port module embeds (gate's `generated` check); .ref tests/native.rs:376-378, ... |
-| codegen, goany runtime | `TestParityAPortOfJSCodeGetsJSStringIndexing` | `internal/codegen` | no JS string-indexing helpers (units, indexOf, lastIndexOf, slice by UTF-16 code units) in the goany runtime a TS/JS port gets; bridge.rs:2778 (UTF16_RS). Adding them changes the goany/goany.go every committed port module embeds |
-| core | `TestParityAModuleInsideItsRepositoryNamesTheRootRelatively/a_module_outside_its_repository` | `internal/bridge` | a module outside its repository writes the relative root "../../repo"; bridge.rs:3009 writes nothing relative there (the absolute root), and core.Manifest.OriginalRoot joins Root to the module folder, so it cannot read an absolute one |
-| gate | `TestParityEnableRefusesAPortThatStartsAProgram` | `internal/cli` | enable.Guard runs only the recording checks; rust-anything's guard also runs gate's literals, runtime (`starts a program`) and panics checks before a file is edited (gate.rs:1813 enable_preflight, called from enable.rs:59), and package gate exports none of them for enable to call |
-| gate | `TestParityRecordedErrorsAreCountedWhereOnlyTheirClassIsCompared` | `internal/recording` | readComparison counts 1 recorded errors, want 2: a class scenario whose step threw is not counted; recording.rs:836-851 |
-| harness | `TestParityLoopACustomBatchIndexIsCheckedByDiffAndGate` | `internal/cli` | diff does not check a custom batch index (its Outcome has no batch results, so `diff` exits 0 on a CountIndex that answers count+1 and prints no `Batch CountIndex (count):` line), and gate's batch check also runs on the default index, which the reference leaves out as checked twice; rust-anything src/harness.rs (diff ... |
-| harness | `TestParityRedactDiffRedactsBatchErrorsAndRankOtherArgs` | `internal/mismatch` | `diff` does not run the batch check (only gate's `batch` check does), so `diff --json` has no batches, and no batch error or rank other_args to redact; src/mismatch.rs:860-893, src/harness.rs:1724-1745 |
-| harness, lang/ts | `TestParityLoopRecordPointsADecodedParameterAtInputs` | `internal/cli` | record prints no `Decoded inside:` line for a parameter the function decodes (Buffer.from(raw, "base64url") then JSON.parse): RecordOutcome has no list of decoded parameters and the TS scan does not look for them; rust-anything src/ts/scan.rs:328 (decoded_params) and src/main.rs:1561. record printed: |
-| harness/cli record | `TestParityRecordingReportsLinesOfAPythonOriginalNoCaseReached` | `internal/recording` | `record` does not measure coverage, save it in recorded-from.json or print `of the original's 7 lines` (gate measures it instead); rust-anything src/recording.rs:103-212, src/main.rs record |
-| harness/cli record | `TestParityRecordingReportsLinesOfTheOriginalNoCaseReached` | `internal/recording` | `record` does not measure coverage, save it in recorded-from.json or print `ran 4 of the original's 6 lines` (gate measures it instead); rust-anything src/recording.rs:103-212, src/main.rs record |
-| internal/gate | `TestParityACallOutsideItsDeclaredTypesIsNotAHeldOutInput` | `internal/gate` | a call is judged without the unit's own types (`interface Entry`), so [1] passes for `readonly Entry[]`; src/fuzz.rs a_call_outside_its_declared_types_is_not_a_held_out_input |
-| internal/gate | `TestParityAValueIsNotPerturbedWhenThatWouldChangeItsType` | `internal/gate` | an empty list gains an item ([""]), the reference leaves it as recorded; swapping two equal items is taken as a change (the reference only removes or adds one); src/fuzz.rs a_value_is_not_perturbed_when_that_would_change_its_type |
-| internal/gate | `TestParityAllKeywordCallsChangeOneNamedBindingAndKeepTheOthers` | `internal/gate` | a keyword argument the signature does not name (`extra`) is dropped from the perturbed call; the reference keeps every other binding; src/fuzz.rs all_keyword_calls_change_one_named_binding_and_keep_the_others |
-| internal/gate | `TestParityEachPerturbationChangesTheValueAndKeepsItsType` | `internal/gate` | a perturbed string changes its length ("Helo" from "Hello"), the reference changes one character in place; a perturbed string can come back unchanged (a character replaced by itself); src/fuzz.rs each_perturbation_changes_the_value_and_keeps_its_type |
-| internal/gate | `TestParityHeldOutInputsOfALoneRestParameterDoNotCrash` | `internal/gate` | a call with kwargs {"text":"hi"} to a lone keyword rest parameter is perturbed into f(); the reference makes no input; src/fuzz.rs all_keyword_calls_change_one_named_binding_and_keep_the_others |
-| internal/gate | `TestParityPerturbedCasesDeduplicateAndKeepKwargsSeparate` | `internal/gate` | a recorded call with empty kwargs ({}) is another call than one without, so it is made again; src/fuzz.rs perturbed_cases_deduplicates_with_case_id_and_keeps_kwargs_separate (case_id of empty kwargs) |
-| internal/gate | `TestParityPerturbedCasesPreserveKwargsAndPerturbAKeywordOnlyFunction` | `internal/gate` | the keyword argument is perturbed and the positional one kept (f("hi")); the reference keeps the keyword binding and changes the positional argument; src/fuzz.rs perturbed_cases_preserves_kwargs_and_perturbs_a_keyword_only_function |
-| internal/gate | `TestParityPerturbedCasesSkipACallWhoseKeywordArgumentIsOutsideItsParameter` | `internal/gate` | a recorded call whose keyword argument is outside its type (suffix 5 for a string) is perturbed into f("h"); src/fuzz.rs perturbed_cases_skip_a_call_whose_keyword_argument_is_outside_its_parameter |
-| internal/gate | `TestParityPinnedClockAndRandomNumbersAreRecordedAndMatchedByAGoPortOfTS` | `internal/fuzz` | the gate reads the pinned helper record --pin-clock wrote (pinned/pinned.go) as the port's code: it fails unsafe and size on it (cgo and unsafe for getenv, its lines counted in the size); the reference's gate passes on a pinned port; tests/fuzz.rs:683,779 |
-| internal/gate | `TestParityPinnedClockAndRandomNumbersAreRecordedAndMatchedByAPythonPort` | `internal/fuzz` | the gate reads the pinned helper record --pin-clock wrote (pinned/pinned.go) as the port's code: it fails unsafe and size on it (cgo and unsafe for getenv, its lines counted in the size); the reference's gate passes on a pinned port; tests/fuzz.rs:683,779 |
-| lang/php | `TestParityLoopPHPStaticMethodsBridgeRecordAndDiff` | `internal/harness` | `Voided::size` is bridged although its class keeps `reset` in PHP (void): the reference keeps every static method of a class one of whose methods stays ("`Voided` has a method that stays in PHP (`reset`: returns nothing), so its static methods stay"), as the wrapper replaces the whole class; rust-anything ... |
-| node | `TestParityNativeUnportedStubsNeverMatchInTypeScript` | `internal/harness` | the harness passes --experimental-transform-types where node has it (rust-anything's transform_flag), but this node does not (node 26 removed it), and its type stripping refuses tests/fixtures/classes/src/stats.ts (`constructor(private readonly separator: string = '\n')`: ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX, a parameter ... |
-| recording | `TestParityHarnessAnUnknownNameSaysWhatTheUnitHas` | `internal/harness` | a kept function without a reason is said with an empty `()`: `whisper` stays in the original (), so it is not recorded (recording/inputs.go keptMessage); reference src/harness.rs:4932-4948 a_function_that_stays_in_the_original_is_said_to_stay_there_whoever_kept_it |
+None. The PENDING pass of 2026-12-04 closed the 31 tests this section listed: each now passes,
+except `TestParityNativeUnportedStubsNeverMatchInTypeScript`, now not applicable (node 26 has no
+`--experimental-transform-types` and its type stripping refuses the reference fixture's parameter
+property; recording it would need a TypeScript compiler, a new dependency). The rows above say
+"Was PENDING ...; fixed, and passes since 2026-12-04" where the difference they describe was
+fixed; the decisions taken are DECISIONS.md 9 to 18.
 
 ## 9. What the ported tests found and this pass fixed
 
@@ -1411,18 +1381,18 @@ The 31, by whose change would close them:
 
 | Section | Reference tests | Ported (already) | Ported (new) | Not applicable |
 | --- | --- | --- | --- | --- |
-| 1. bridge and codegen | 108 | 25 | 46 | 37 |
+| 1. bridge and codegen | 108 | 25 | 48 | 35 |
 | 2. harness, process, pin | 90 | 27 | 52 | 11 |
 | 3. recording, mismatch, from_tests | 92 | 44 | 48 | 0 |
 | 4. fuzz, report, card, port_map, cache | 90 | 34 | 44 | 12 |
 | 5. enable, shadow, switch | 43 | 17 | 24 | 2 |
-| 6. native.rs | 43 | 0 | 36 | 7 |
+| 6. native.rs | 43 | 0 | 35 | 8 |
 | 7. loop.rs | 50 | 8 | 30 | 12 |
-| **Total** | **516** | **155** | **280** | **81** |
+| **Total** | **516** | **155** | **281** | **80** |
 
 Missing: 0. Every `#[test]` of the files above has exactly one row; a script compared the names
 in the tables with the reference's (`tests/loop.rs` has 50: `grep -c` finds 52, two of them in
-string literals). Of the 435 ported tests, 31 end in PENDING (section 8); the rest pass.
+string literals). Of the 436 ported tests, none ends in PENDING since the pass of 2026-12-04 (section 8).
 
 The not-applicable rows, by reason: Java, Kotlin, C# or Android (M5); Go as a source language;
 Rust-only build concerns (cargo, napi, PyO3, `--kind`, the shared target folder, the allocator);

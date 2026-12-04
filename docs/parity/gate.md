@@ -123,12 +123,12 @@ Every test added here is named `TestParity...` and lives in a `parity_<topic>_te
 | Count | |
 | --- | --- |
 | ported, already in the repository | 16 |
-| ported, added by this slice | 41 (40 pass, 1 skips PENDING) |
+| ported, added by this slice | 41 (41 pass; the last PENDING was closed before 2026-12-04) |
 | not applicable | 12 |
 | missing | 0 |
 
-Two tests skip as PENDING: one is the ported `coverage_..._link_out`, the other a test added beside
-`json_numbers_within_tolerance` (whose own port passes). Both are listed at the end.
+Two tests skipped as PENDING when this slice was written: the ported `coverage_..._link_out` and a test added beside
+`json_numbers_within_tolerance`. Both pass now (the full run of 2026-12-04).
 
 ### src/gate.rs, `mod tests`
 
@@ -227,7 +227,9 @@ in `internal/gate/parity_tolerance_test.go` and drive its exported API, the real
 | `mismatches_within_tolerance_count_as_passed` | ported | `TestParityMismatchesWithinToleranceAreForgivenOneByOne` (the reference's three mismatches) and `TestParityMismatchesWithinToleranceCountAsPassedWithTheRealHarness` (a real bridge, record, build and `diff`: rounding differences fail exactly, pass under 1e-9, and a port wrong by a tenth still fails). Go has no `apply`: `harness.compare` decides per case with `mismatch.Same` |
 | `tolerance_is_checked` | ported | `TestParityToleranceIsChecked` |
 
-### PENDING
+### PENDING (closed)
+
+Both pass now; kept as the record of what differed.
 
 | Go test | Difference | Reference |
 | --- | --- | --- |
@@ -597,17 +599,19 @@ passes `diff` and the verdict says messages were not compared; with it that port
 | --- | --- |
 | Total | 37 |
 | Ported already (before this pass) | 0 |
-| Ported in this pass | 14 (4 pass, 10 end in PENDING) |
+| Ported in this pass | 14 (13 pass, 1 ends in PENDING: section 6) |
 | Not applicable | 23 (M5 source languages and Windows C: 9; the wasm bridge: 1; `bench`, `fuzz`, `report`, `shadow`, `enable`, `disable`, `map`, `--resolve-from`: 8; MCP, M3: 2; `app`, M4: 2; the website: 1) |
 | Missing still | 0 |
 
 Go tests written: 16 in `internal/cli/parity_{support,messages,diff,json}_test.go` (the support
 file holds the helpers; every identifier starts with `pcli` so other slices' files cannot collide).
-5 pass and 11 skip as PENDING. They are the 14 ported reference tests above plus two extras that
+All 16 pass since the PENDING pass of 2026-12-04 except `TestParityCLIAFailureUnderJSONIsJSONOnStdout` (section 6). They are the 14 ported reference tests above plus two extras that
 apply a reference promise to the commands that exist: `TestParityCLIEveryCommandOnAMissingFolderNamesItAndSaysToBridgeFirst`
 (PENDING) and `TestParityCLIEveryCommandHelpWorksAndListsItsSubcommands` (passes).
 
-### PENDING findings, by owner
+### PENDING findings, by owner (closed but one)
+
+Every row but the `--json` failure's stderr prefix is fixed: the tests pass in the run of 2026-12-04.
 
 | Difference | Owner | Reference |
 | --- | --- | --- |
@@ -626,15 +630,12 @@ first two rows of this list are closed; the parity tests for them pass.
 
 ## 6. What is still open, by owner
 
-Skipped with `PENDING:` (the Go test is written; it runs again when the difference is fixed):
+One test still skips with `PENDING:`, measured by the full run of 2026-12-04:
 
 | Test | Difference | Owner |
 | --- | --- | --- |
-| `TestParityAToleranceAlsoForgivesFloatsWrittenAsMarkers` | `mismatch.Same` compares a `{"$float": ...}` marker as an object, so `--float-tolerance` cannot forgive an integral float or one from 2^53 up (tolerance.rs:53-64) | bridge/harness (`internal/mismatch`) |
-| `TestParitySecurityWireRefusesAFloatOutsideInt64InsteadOfWrappingIt/the_smallest_int64_spelled_as_a_float` | `goany.Int64` refuses `-9223372036854775808.0` | bridge/harness (`internal/codegen/goany`) |
-| `TestParitySilentSkips...` (2) | `bridge` writes the port module of a unit with a syntax error without a word | bridge/harness |
-| the `parity_messages`, `untyped_errors`, older-library and `bridge --help` tests of 5.4 | `diff`'s verdict and `bridge`'s help | bridge/harness |
-| `--version --json`, exit status 2 and `error@1` JSON (5.4; 3 selftest subtests) | `cli.Execute` and `root.go` | integrator (`root.go` is not edited by an area) |
+| `TestParityCLIAFailureUnderJSONIsJSONOnStdout` | under `--json` a failure now prints `go-anything/error@1` with its code on stdout and exits 2 (`internal/cli/cmd_json.go`), but the stderr line starts `go-anything:`, not the reference's `error:`: `Execute` in `internal/cli/root.go` writes it, and the repository keeps that file to the integrator (DECISIONS 12) | integrator (`root.go`) |
 
-Everything in the gate area itself that a ported test found has been fixed.
-
+The other rows this section listed (float markers under a tolerance, `goany.Int64` of the smallest
+int64 as a float, bridging a unit with a syntax error, `diff`'s verdict, the older library,
+`bridge --help`, `--version --json`, exit status 2) pass.

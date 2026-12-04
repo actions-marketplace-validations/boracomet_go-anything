@@ -34,12 +34,12 @@ the other parity areas and are not counted here, even when they use Ruby, PHP, C
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1. analyze | 96 | 51 | 31 | 14 | 0 |
 | 2. language readers | 86 | 62 | 14 | 10 | 0 |
-| 3. Ruby and PHP | 70 | 2 | 59 | 9 | 0 |
+| 3. Ruby and PHP | 70 | 2 | 60 | 8 | 0 |
 | 4. C, Swift, Rust as source | 56 | 17 | 16 | 23 | 0 |
-| 5. profile, state, library | 62 | 41 | 7 | 14 | 0 |
+| 5. profile, state, library | 62 | 41 | 14 | 7 | 0 |
 | 6. the one-command loop | 71 | 29 | 27 | 15 | 0 |
 | 7. agents | 116 | 33 | 68 | 15 | 0 |
-| **Total** | **557** | **235** | **222** | **100** | **0** |
+| **Total** | **557** | **235** | **230** | **92** | **0** |
 
 The pass/PENDING split inside each section's own count is the one its slice measured when it
 finished. Fixes made later by another slice (the C, Ruby, PHP and Swift readers, `go --help`)
@@ -73,7 +73,7 @@ copied from the reference into `testdata/fixtures/analyze/` (`c`, `cli/{c,ruby,p
 | Count | |
 | --- | --- |
 | ported, already in the repository | 51 |
-| ported, added by this slice | 31 (24 pass, 7 skip PENDING) |
+| ported, added by this slice | 31 (31 pass; 7 were PENDING until 2026-12-04) |
 | not applicable | 14 |
 | missing | 0 |
 
@@ -253,7 +253,7 @@ that reads each plugin through its exported reader). Go tests: `internal/lang/py
 | Count | |
 | --- | --- |
 | ported, already in the repository | 62 |
-| ported, added by this slice | 14 (18 Go tests: 17 pass, 4 of them with PENDING subtests; 1 skips PENDING) |
+| ported, added by this slice | 14 (18 Go tests, all pass since 2026-12-04) |
 | not applicable | 10 |
 | missing | 0 |
 
@@ -444,7 +444,7 @@ Every test added is named `TestParity...`.
 | Count | |
 | --- | --- |
 | ported, already in the repository | 2 |
-| ported, added by this slice | 59 (57 pass, 2 skip PENDING) |
+| ported, added by this slice | 60 (60 pass; 2 were PENDING until 2026-12-04, and the shared-stdout test was ported then) |
 | not applicable | 9 |
 | missing | 0 |
 
@@ -682,7 +682,7 @@ carries over. The Go tests are in `internal/lang/c/c_test.go` and `parity_c_test
 | Count | |
 | --- | --- |
 | ported, already in the repository | 17 |
-| ported, added by this slice | 16 (13 pass, 3 skip PENDING) |
+| ported, added by this slice | 16 (16 pass; 3 were PENDING until 2026-12-04) |
 | not applicable | 23 |
 | missing | 0 |
 
@@ -864,8 +864,8 @@ built yet (`internal/frontdoor/frontdoor.go`, milestone M4), so its tests are no
 | Count | |
 | --- | --- |
 | ported, already in the repository | 41 |
-| ported, added by this slice (7 pass, 0 skip PENDING; the `go` half of one skips PENDING) | 7 |
-| not applicable | 14 |
+| ported, added (14 pass: 7 by this slice, 7 `library.rs` tests on 2026-12-04) | 14 |
+| not applicable | 7 |
 | missing | 0 |
 
 ### src/profile.rs
@@ -985,7 +985,7 @@ stands in for the built port where only the harness is under test.
 | Count | `src/go.rs` | `tests/loop.rs` | Total |
 | --- | --- | --- | --- |
 | ported, already in the repository | 19 | 10 | 29 |
-| ported, added by this slice | 1 (1 pass) | 26 (13 pass, 13 skip PENDING) | 27 (14 pass, 13 skip PENDING) |
+| ported, added by this slice | 1 (1 pass) | 26 (26 pass; 13 were PENDING until 2026-12-04) | 27 (27 pass) |
 | not applicable | 1 | 14 | 15 |
 | missing | 0 | 0 | 0 |
 
@@ -1108,7 +1108,7 @@ argument is Go's `module`.
 | Count | |
 | --- | --- |
 | ported, already in the repository | 33 |
-| ported, added by this slice | 68 (64 pass; 2 skip PENDING; 2 pass with a PENDING half in a separate skipping test) |
+| ported, added by this slice | 68 (68 pass since 2026-12-04) |
 | not applicable | 15 |
 | missing | 0 |
 
@@ -1314,30 +1314,12 @@ See section 8: the open ones, after every slice had landed.
 
 ## 8. What still skips PENDING, by owner
 
-Each test checks everything else and skips only while the difference is there, so a fix in the
-owner's package turns it into a pass. Read from the skip messages in the code after every slice
-had landed.
-
-| Owner | Go test | Difference |
-| --- | --- | --- |
-| internal/bridge | `TestParityBridgeWritesAModuleAndNeverOverwritesIt` (internal/cli) | a second bridge into a module says "is bridged already: pass --force", not "never overwrites ... run `refresh`"; a unit analyze marks blocked (`svelte.ts`) is bridged, not refused |
-| internal/bridge | `TestParityPythonRequiredOptionalPortLocalTypeCompiles` | `refresh` refuses an optional parameter of the port's own type name (`type Settings = goany.Value`, `limits *Settings`) |
-| internal/bridge | `TestParityCUnitsBridgeRecordAndDiff` | `bridge --batch`/`refresh --batch` of a C unit answer "batch items must be ..." before "`--batch` is not available for C units yet" |
-| internal/codegen (`ruby.go`, the batch wire) | `TestParityRubyModulesBridgeRecordAndDiff` | the Ruby wrapper writes no batch classes; it speaks only the JSON wire, Go's batches cross the binary wire (a new Ruby runtime, not a small fix) |
-| internal/codegen (`types.go`, `goany`) | `TestParityAnArrayOfUnsignedSwiftIntegersKeepsItsRangeToo`, `TestParityUnsigned64BitRustIntegersKeepTheirRangeInThePort` | Swift `UInt64`/`UInt` and Rust `u64`/`usize` give the port `int64`; a value above Int64.max does not fit |
-| internal/harness | `TestParityDiffRejectsAnEmptyRecording` | `diff` on an empty `cases.jsonl` is not refused with "no recorded cases to compare" |
-| internal/harness (node driver) | `TestParityRecordFollowsBundlerStyleImports`, `TestParityRecordingSubstitutesTypeScriptExtensionsFromEmittedModuleImports`, `TestParityTSConfigAliasesAreFollowed`, `TestParityRecordPrefersAnExactTSConfigAliasToAMatchingWildcard`, `TestParityRecordResolvesWorkspacePackagesToSource` | at record time `./util.js` is not resolved to `util.ts`, `.mjs`/`.cjs` to `.mts`/`.cts`, tsconfig aliases, or workspace packages to their source |
-| internal/harness (`run.go` `runDriver`) | `TestParityASwiftCaseThatAnsweredBeforeTheKillIsNotTimedOut` | when the per-case timer fires after the case answered, the answer is replaced by "timed out" |
-| internal/harness (`droppedMessage`) | `ruby_recording_fails_on_unencodable_results_and_preserves_cases` (internal/harness parity_ruby) | record fails and keeps the recording, but its error does not say the result cannot be encoded |
-| internal/harness (no test) | none | `record` takes no recording lock, so `a_record_waits_for_the_recording_before_it_changes_the_settings` has nothing to wait on |
-| internal/shadow (`ruby.go`) | `shadow_calls_on_two_threads_leave_stdout_to_the_app` (internal/harness parity_ruby) | the shadow swaps the process-wide `$stdout` per call, so another thread's output is captured |
-| internal/cli `cmd_bridge.go` (`record`) | `TestParityRecordPointsADecodedParameterAtInputs` | no "Decoded inside: ... `--inputs`." line after the summary |
-| internal/cli `record` | `TestParityTheCommandsRefuseABadLanguageOrToleranceFirst` | a negative `--float-tolerance` is reported after the manifest is read, not first |
-| internal/cli `selftest` | the same test | an unknown `--lang` fails with code `failed`, not as an invalid argument |
-| internal/cli `cmd_fuzz.go` | `TestParityAFuzzTimeTooLargeForADurationIsAnErrorNotAPanic` | `--time=1e+30` is refused as "must be 0 or more seconds", not as too large |
-| internal/cli `cmd_app.go`, internal/frontdoor | `TestParityAppRecordAndFrontDoorHelpNameServersAndLibraries` | `app record --help` does not say "CLI or server" nor where HTTP cases go; no `front-door --library` |
-| internal/cli `cmd_measure.go`, internal/portmap | `map_names_a_path_that_does_not_exist`, `map_refuses_write_and_json_together` (internal/cli parity_analyze) | a missing path is not named in the error; `--write --json` is refused with cobra's wording |
-| internal/gate (no test) | none | a C unit's original size does not count `CalledImplementations` (gate.rs:256); `gate`'s Ruby line counter opens a block on `=begin_not_comment` |
-
-Every difference a ported test found in this area's own packages was fixed; each section's
-"Differences found and fixed" lists them with the reference lines.
+Nothing in this file's rows. The PENDING pass of 2026-12-04 closed every test this section
+listed (the bridge's refusals, Python port-local types, C batches, Ruby batch classes, unsigned
+Swift and Rust integers, empty recordings, the record-time resolver for TS/JS imports, the Swift
+kill, the Ruby encoding error, the Ruby shadow's stdout, record's decoded-parameter line, the
+`selftest`, `fuzz --time`, `app` help and `map` wording); the rows say "Was PENDING ...; fixed,
+and passes since 2026-12-04". It also ported eight rows that were not applicable before: the
+Ruby shadow's shared stdout (DECISIONS 15) and the seven `library.rs` tests (library front doors,
+DECISIONS 17). `bridge_help_names_the_bindings_and_accepts_a_source_file` passes too (gate.md
+5.4). The one test still PENDING in the whole parity set is gate.md section 6's.

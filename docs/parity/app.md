@@ -70,8 +70,8 @@ writes by where they are (`is_generated`, `src/gate.rs:296-302`), never by their
 bindings are never the port's code; it has no "run refresh" hint either (a stale binding that no
 longer compiles fails `build`). The difference is in `internal/gate` (`portsrc.go`, `loadGoFiles`),
 not in an app package: `TestParityAppAStaleGeneratedMainIsNotThePortsOwnCode`
-(`internal/gate/parity_app_stalegen_test.go`) reproduces it and skips as PENDING (gate). The fix
-that matches the reference: mark generated files by path (the keys of
+(`internal/gate/parity_app_stalegen_test.go`) reproduced it and skipped as PENDING (gate) until the pass of 2026-12-04, which made the fix
+that matches the reference (DECISIONS 16): mark generated files by path (the keys of
 `codegen.GeneratedGoFiles`); when their contents differ from what this `bridge` writes, say once
 "`go-anything refresh <module>` writes them again" instead of reading them as port code.
 
@@ -143,7 +143,7 @@ Unit tests (`#[cfg(test)] mod tests`, 52 `#[test]`s). Go package: `internal/app`
 
 | Ported already | Added (pass) | Added (PENDING) | Not applicable | Missing |
 |---|---|---|---|---|
-| 19 | 31 | 1 | 1 | 0 |
+| 19 | 32 | 0 | 1 | 0 |
 
 No `src/app.rs` unit test is about HTTP servers, so none belongs to internal/apphttp.
 
@@ -154,6 +154,10 @@ No `src/app.rs` unit test is about HTTP servers, so none belongs to internal/app
 - `internal/app/sweep.go` (new): `SweepTempDirs(tag)`, rust-anything's `sweep_temp_dirs`. Found by TestParityTempFoldersOfRunsThatAreGoneAreSwept. Note for the integrator: `internal/appshadow/shadow.go` (another slice, new) has its own unexported `sweepTempDirs`; one of the two can go.
 
 ##### PENDING
+
+Closed by the PENDING pass of 2026-12-04: every test below now passes. Kept as the record of what differed.
+
+Closed by the PENDING pass of 2026-12-04: every test below now passes. Kept as the record of what differed.
 
 - TestParityACancelledCallStopsItsCasesOnEveryWorker (`internal/app/parity_appunit_run_test.go`), owner internal/mcp (with internal/app): an MCP call runs `go-anything` in its own process group and a cancellation SIGKILLs that group (`internal/mcp/proc_unix.go`, `prepare`), but `runCase` starts each case in a process group of its own (`ownGroup`, Setpgid), so the case and its descendants are not in the killed group and keep running (seen here: `sleep 30` still alive 3 s after the cancellation). The reference cancels in-process and kills each case's group. The test emulates the MCP side by running the test binary as the child in its own group and killing it; it skips only while a descendant survives.
 
@@ -275,8 +279,8 @@ compared line by line with the reference.)
 | Count | |
 | --- | --- |
 | ported, already in the repository | 36 |
-| ported, added | 26 (all pass; the Java ones skip here, no JDK) |
-| PENDING (added, skip) | 4 |
+| ported, added | 30 (all pass; the Java ones skip here, no JDK; 4 of them were PENDING until 2026-12-04) |
+| PENDING (added, skip) | 0 |
 | total | 67 (37 + 6 + 15 + 2 + 1 + 2 + 4) |
 | not applicable | 1 (`recorded_cases`, not a test) |
 | missing | 0 |
@@ -306,6 +310,8 @@ compared line by line with the reference.)
   `testdata/fixtures/app/README.md`.
 
 #### PENDING
+
+Closed by the PENDING pass of 2026-12-04: every test below now passes. Kept as the record of what differed.
 
 | Test | Difference | Owner |
 | --- | --- | --- |
@@ -457,6 +463,8 @@ change in `net/http` shows. Fixing it would mean replacing `net/http`'s response
 
 #### PENDING
 
+Closed by the PENDING pass of 2026-12-04: every test below now passes. Kept as the record of what differed.
+
 None.
 
 ### 3.4 Slice `effects`: src/effects.rs, src/mime.rs, tests/effects.rs, tests/unobserved_effects.rs, tests/mime.rs
@@ -576,7 +584,7 @@ next to the TS and Python ones an earlier slice put in `internal/gate/parity_eff
 | Count | |
 | --- | --- |
 | ported, already in the repository | 10 |
-| ported, added by this slice | 60 (56 pass, 4 skip PENDING) |
+| ported, added by this slice | 60 (60 pass; 4 were PENDING until 2026-12-04) |
 | not applicable | 8 (7 a source language go-anything does not have, or Go as a source; 1 see app-shadow slice) |
 | missing | 0 |
 
@@ -601,6 +609,8 @@ next to the TS and Python ones an earlier slice put in `internal/gate/parity_eff
    reference decodes Shift_JIS. The line now checks an unknown label (`x-no-such-charset`).
 
 #### PENDING
+
+Closed by the PENDING pass of 2026-12-04: every test below now passes. Kept as the record of what differed.
 
 | Test | Difference | Owner |
 | --- | --- | --- |
@@ -780,6 +790,8 @@ The obligations half of the same file is not this area. These parts read the jou
 
 #### PENDING
 
+Closed by the PENDING pass of 2026-12-04: every test below now passes. Kept as the record of what differed.
+
 None.
 
 #### Note for the docs
@@ -837,25 +849,16 @@ internal/apphttp/shadow_export.go and internal/app/shadow_export.go.
 
 #### PENDING
 
+Closed by the PENDING pass of 2026-12-04: every test below now passes. Kept as the record of what differed.
+
 None.
 
 ## 4. What is still open, by owner
 
-Skipped with `PENDING`; each test is written in full and runs again when the difference is fixed.
-
-| Test | Difference | Owner |
-| --- | --- | --- |
-| `TestParityAppAStaleGeneratedMainIsNotThePortsOwnCode` | generated files older than this `bridge` are read as port code (section 2) | gate (`internal/gate/portsrc.go`) |
-| `TestParityACancelledCallStopsItsCasesOnEveryWorker` | a cancelled MCP call kills the `go-anything` process group, but each case runs in a process group of its own, so the cases survive | mcp (with `internal/app` `runCase`) |
-| `TestParityAppE2EALibraryFrontDoorNamesTheFolderWhenNoExportsAreRead`, `TestParityAppE2EALibraryFrontDoorPrintsOneExportInTheSingular` | library front doors (`app front-door --library`) are not built | frontdoor (not built yet) |
-| `TestParityAppE2EAppRecordAndFrontDoorHelpNameServersAndLibraries` | `app front-door --help` names no library (follows the row above) | cli/cmd_frontdoor.go |
-| `TestParityAppE2EASandboxedAppRecordingHasNoNetworkAndCannotWriteTheSource` | `app record --sandbox` is not built (`record --sandbox` for units is) | app (not built yet) |
-| `TestParityEffectsRubyBridgesMutatorsAndPrintersAndKeepsWhatItCannotSee`, `TestParityEffectsRubyExportsThatReadTheEnvironmentOrSharedStateAreKept` | the kept-export reasons say "writes to standard error or `STDOUT`" and "reads app state" where the reference says "prints" and "reads the environment" | lang/ruby |
-| `TestParityEffectsPHPBridgesPrintersAndReferenceParametersAndKeepsWhatItCannotSee` | an export that calls `error_log(` is bridged; the reference keeps it | lang/php |
-| `TestParityEffectsCKeepsAVoidFunctionWithoutOutParametersButRecordsBackTheOutOnes` | `void f(int)` is bridged; the reference keeps a function that returns nothing | lang/c |
-
-Library front doors and `app record --sandbox` are in this area's packages; they are features not
-built yet, not a small fix, so they stay PENDING here.
+Nothing. The pass of 2026-12-04 built library front doors (`app front-door --library`,
+DECISIONS 17), `app record --sandbox`, the reaper that stops a cancelled call's cases
+(DECISIONS 14), gate's knowledge of generated files by location (DECISIONS 16) and the Ruby, PHP
+and C kept reasons; the nine tests this section listed, and the stale-generated-files test, pass.
 
 ## 5. Counts
 
@@ -864,15 +867,15 @@ Every reference test of the modules above, once. The three `app shadow` end-to-e
 
 | Slice | Reference tests | Ported, already | Ported, added (pass) | PENDING | Not applicable | Missing |
 | --- | --- | --- | --- | --- | --- | --- |
-| 3.1 `src/app.rs` | 52 | 19 | 31 | 1 | 1 | 0 |
-| 3.2 app end to end | 67 | 36 | 26 | 4 | 1 | 0 |
+| 3.1 `src/app.rs` | 52 | 19 | 32 | 0 | 1 | 0 |
+| 3.2 app end to end | 67 | 36 | 30 | 0 | 1 | 0 |
 | 3.3 http | 69 | 23 | 34 | 0 | 12 | 0 |
-| 3.4 effects and mime | 77 | 10 | 56 | 4 | 7 | 0 |
+| 3.4 effects and mime | 77 | 10 | 60 | 0 | 7 | 0 |
 | 3.5 front door, wire, lift, drift | 69 | 13 | 46 | 0 | 10 | 0 |
 | 3.6 app shadow | 9 | 0 | 9 | 0 | 0 | 0 |
-| **All** | **343** | **101** | **202** | **9** | **31** | **0** |
+| **All** | **343** | **101** | **211** | **0** | **31** | **0** |
 
-Plus one test that ports no reference test: the stale-generated-files test of section 2 (PENDING,
+Plus one test that ports no reference test: the stale-generated-files test of section 2 (passes since 2026-12-04; was PENDING,
 gate), and two `app shadow` command tests (`internal/cli/parity_shadow_cli_test.go`).
 
 Tests that skip on a machine without the tool: the Java subtests (no JDK here), and every
