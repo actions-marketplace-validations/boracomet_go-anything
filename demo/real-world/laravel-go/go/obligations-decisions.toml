@@ -70,3 +70,20 @@ state = "unknown"
 obligations = 0
 unlisted = 0
 fingerprint = "7a2489e4c1982465"
+
+[[waive]]
+adr = "ADR-004"
+date = "2026-12-04"
+reason = "the app's own static factories and policy functions, called only by its controllers and route middleware: no caller outside the app reaches them, and what they do is exercised through the routes that use them (register, articles, comments, favorites, follows, the 403 cases), each with recorded cases"
+pattern = "export:*"
+items = ["export:app/Commands/Models/Article/Article.php#createNewArticle", "export:app/Commands/Models/Article/Article.php#reconstruct", "export:app/Commands/Models/Comment/Comment.php#createNewComment", "export:app/Commands/Models/Comment/Comment.php#reconstruct", "export:app/Commands/Models/Favorite/Favorite.php#makeFavorite", "export:app/Commands/Models/Follow/Follow.php#checkForDelete", "export:app/Commands/Models/Follow/Follow.php#makeFollow", "export:app/Commands/Models/User/User.php#createNewUser", "export:app/Commands/Models/User/User.php#reconstruct", "export:app/Http/Auth/articlepolicies.php#canDeleteArticle", "export:app/Http/Auth/articlepolicies.php#canUpdateArticle", "export:app/Http/Auth/commentpolicies.php#canDeleteComment"]
+
+[[attest]]
+adr = "ADR-005"
+date = "2026-12-04"
+family = "export"
+reason = "a Laravel server app: no code outside it imports its PHP; the scan lists its functions and static methods, all waived as internal (ADR-004), and its classes are reached only through the recorded routes"
+state = "partial"
+obligations = 12
+unlisted = 0
+fingerprint = "9cae29679a7a29f5"

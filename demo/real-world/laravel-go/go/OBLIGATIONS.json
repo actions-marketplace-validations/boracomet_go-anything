@@ -5,8 +5,8 @@
   "families": [
     {
       "family": "export",
-      "completeness": "unknown",
-      "count": 0,
+      "completeness": "partial",
+      "count": 12,
       "reason": "the PHP scan lists exported functions only; classes, values and types are not listed",
       "detectors": [
         "php-function-exports"
@@ -60,6 +60,102 @@
     }
   ],
   "obligations": [
+    {
+      "id": "export:app/Commands/Models/Article/Article.php#createNewArticle",
+      "family": "export",
+      "name": "createNewArticle",
+      "site": "app/Commands/Models/Article/Article.php:27",
+      "unit": "app/Commands/Models/Article/",
+      "detail": null
+    },
+    {
+      "id": "export:app/Commands/Models/Article/Article.php#reconstruct",
+      "family": "export",
+      "name": "reconstruct",
+      "site": "app/Commands/Models/Article/Article.php:54",
+      "unit": "app/Commands/Models/Article/",
+      "detail": null
+    },
+    {
+      "id": "export:app/Commands/Models/Comment/Comment.php#createNewComment",
+      "family": "export",
+      "name": "createNewComment",
+      "site": "app/Commands/Models/Comment/Comment.php:20",
+      "unit": "app/Commands/Models/Comment/",
+      "detail": null
+    },
+    {
+      "id": "export:app/Commands/Models/Comment/Comment.php#reconstruct",
+      "family": "export",
+      "name": "reconstruct",
+      "site": "app/Commands/Models/Comment/Comment.php:40",
+      "unit": "app/Commands/Models/Comment/",
+      "detail": null
+    },
+    {
+      "id": "export:app/Commands/Models/Favorite/Favorite.php#makeFavorite",
+      "family": "export",
+      "name": "makeFavorite",
+      "site": "app/Commands/Models/Favorite/Favorite.php:13",
+      "unit": "app/Commands/Models/Favorite/",
+      "detail": null
+    },
+    {
+      "id": "export:app/Commands/Models/Follow/Follow.php#checkForDelete",
+      "family": "export",
+      "name": "checkForDelete",
+      "site": "app/Commands/Models/Follow/Follow.php:28",
+      "unit": "app/Commands/Models/Follow/",
+      "detail": null
+    },
+    {
+      "id": "export:app/Commands/Models/Follow/Follow.php#makeFollow",
+      "family": "export",
+      "name": "makeFollow",
+      "site": "app/Commands/Models/Follow/Follow.php:9",
+      "unit": "app/Commands/Models/Follow/",
+      "detail": null
+    },
+    {
+      "id": "export:app/Commands/Models/User/User.php#createNewUser",
+      "family": "export",
+      "name": "createNewUser",
+      "site": "app/Commands/Models/User/User.php:22",
+      "unit": "app/Commands/Models/User/",
+      "detail": null
+    },
+    {
+      "id": "export:app/Commands/Models/User/User.php#reconstruct",
+      "family": "export",
+      "name": "reconstruct",
+      "site": "app/Commands/Models/User/User.php:49",
+      "unit": "app/Commands/Models/User/",
+      "detail": null
+    },
+    {
+      "id": "export:app/Http/Auth/articlepolicies.php#canDeleteArticle",
+      "family": "export",
+      "name": "canDeleteArticle",
+      "site": "app/Http/Auth/articlepolicies.php:25",
+      "unit": "app/Http/Auth/",
+      "detail": null
+    },
+    {
+      "id": "export:app/Http/Auth/articlepolicies.php#canUpdateArticle",
+      "family": "export",
+      "name": "canUpdateArticle",
+      "site": "app/Http/Auth/articlepolicies.php:10",
+      "unit": "app/Http/Auth/",
+      "detail": null
+    },
+    {
+      "id": "export:app/Http/Auth/commentpolicies.php#canDeleteComment",
+      "family": "export",
+      "name": "canDeleteComment",
+      "site": "app/Http/Auth/commentpolicies.php:10",
+      "unit": "app/Http/Auth/",
+      "detail": null
+    },
     {
       "id": "command:routes/console.php#inspire",
       "family": "command",
