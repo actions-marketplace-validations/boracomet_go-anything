@@ -62,9 +62,9 @@ func (Plugin) SkipsDir(_, dir string) bool {
 	return false
 }
 
-// Detect scores a repository: a Gradle or Maven build with Kotlin sources and no Java sources,
-// else the number of `.kt` files. A module with both stays Java's (rust-anything's
-// `Lang::detect`); it counts `.kt` files only.
+// Detect scores a repository: a Gradle build with Kotlin sources and no Java sources, else the
+// number of `.kt` files. A module with both, and a Maven module, stay Java's unless `--lang
+// kotlin` says otherwise (rust-anything's `Lang::detect`).
 func (Plugin) Detect(root string) int {
 	files, err := walk.Files(root, func(rel string, isDir bool) bool {
 		return !(isDir && (Plugin{}).SkipsDir(root, rel))
@@ -84,8 +84,11 @@ func (Plugin) Detect(root string) int {
 	if kt == 0 {
 		return 0
 	}
+	if _, err := os.Stat(filepath.Join(root, "pom.xml")); err == nil {
+		return kt
+	}
 	if java == 0 {
-		for _, b := range []string{"build.gradle.kts", "build.gradle", "pom.xml", "settings.gradle.kts"} {
+		for _, b := range []string{"build.gradle.kts", "build.gradle", "settings.gradle.kts"} {
 			if _, err := os.Stat(filepath.Join(root, b)); err == nil {
 				return 1_000_000
 			}
@@ -184,16 +187,15 @@ func Discover(root string) (*lang.Workspace, error) {
 }
 
 var (
-	gradleDep = regexp.MustCompile(`(?m)^\s*(implementation|api|compileOnly|runtimeOnly|kapt|ksp|testImplementation|testRuntimeOnly|testCompileOnly|androidTestImplementation|debugImplementation)\s*\(?\s*["']([^"':]+):([^"':]+)(?::[^"']*)?["']`)
+	gradleDep = regexp.MustCompile(`\b(implementation|api|compileOnly|runtimeOnly|kapt|ksp|testImplementation|testRuntimeOnly|testCompileOnly|androidTestImplementation|debugImplementation)\s*\(?\s*["']([^"':]+):([^"':]+)(?::[^"']*)?["']`)
 	mavenDep  = regexp.MustCompile(`(?s)<dependency>(.*?)</dependency>`)
 	mavenTag  = func(tag string) *regexp.Regexp {
 		return regexp.MustCompile(`<` + tag + `>\s*([^<\s]+)\s*</` + tag + `>`)
 	}
-	mavenGroup  = mavenTag("groupId")
-	mavenArtID  = mavenTag("artifactId")
-	mavenScope  = mavenTag("scope")
-	lineComment = regexp.MustCompile(`(?m)//.*$`)
-	xmlComment  = regexp.MustCompile(`(?s)<!--.*?-->`)
+	mavenGroup = mavenTag("groupId")
+	mavenArtID = mavenTag("artifactId")
+	mavenScope = mavenTag("scope")
+	xmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
 )
 
 // dependencies reads `group:artifact` coordinates from a Gradle build script or a pom.xml: the
@@ -224,7 +226,7 @@ func dependencies(text string) (deps, dev []string) {
 		}
 		return deps, dev
 	}
-	text = lineComment.ReplaceAllString(text, "")
+	text = lang.WithoutSlashComments(text)
 	for _, m := range gradleDep.FindAllStringSubmatch(text, -1) {
 		name := m[2] + ":" + m[3]
 		if strings.HasPrefix(m[1], "test") || strings.HasPrefix(m[1], "androidTest") {

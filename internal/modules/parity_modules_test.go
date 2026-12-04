@@ -22,9 +22,9 @@ func checkRows(t *testing.T, lang string, rows []parityRow) {
 }
 
 // The reference's `ffmpeg_bindings_map_in_every_language`: the same binding wherever FFmpeg is
-// imported from (its Go and Java rows have no table here: Go is the target, Java has no plugin).
+// imported from (its Go row has no table here: Go is the target).
 func TestParityFfmpegBindingsMapInEveryLanguage(t *testing.T) {
-	for lang, name := range map[string]string{"ts": "fluent-ffmpeg", "python": "av", "c": "<libavcodec/avcodec.h>"} {
+	for lang, name := range map[string]string{"ts": "fluent-ffmpeg", "python": "av", "c": "<libavcodec/avcodec.h>", "java": "org.bytedeco.ffmpeg.global.avcodec"} {
 		m, ok := Find(lang, name)
 		if !ok || m.Go != "github.com/asticode/go-astiav" || m.Fit != Partial {
 			t.Errorf("%s %s: %+v %v", lang, name, m, ok)
@@ -156,5 +156,66 @@ func TestParityPHPAndSwiftPackagesMap(t *testing.T) {
 	checkRows(t, "swift", []parityRow{{"swift-algorithms", "slices, iter", Good}, {"Algorithms", "slices, iter", Good}})
 	if m, _ := Find("php", "phpunit/phpunit"); !m.Tooling {
 		t.Error("phpunit is tooling")
+	}
+}
+
+// The reference's `csharp_libraries_a_project_references_map_or_are_kept` (src/crates.rs), with
+// the Go packages for its crates.
+func TestParityCSharpLibrariesAProjectReferencesMapOrAreKept(t *testing.T) {
+	checkRows(t, "csharp", []parityRow{
+		{"StackExchange.Redis", "github.com/redis/go-redis/v9", Good},
+		{"MongoDB.Driver", "go.mongodb.org/mongo-driver/v2/mongo", Good},
+		{"RabbitMQ.Client", "github.com/rabbitmq/amqp091-go", Good},
+		{"Grpc.Net.Client", "google.golang.org/grpc", Partial},
+		{"Google.Protobuf", "google.golang.org/protobuf", Good},
+		{"Microsoft.Data.SqlClient", "github.com/microsoft/go-mssqldb", Partial},
+		{"FluentValidation", "github.com/go-playground/validator/v10", Good},
+		{"Newtonsoft.Json", "encoding/json", Good},
+		{"Microsoft.Extensions.Logging", "log/slog", Good},
+	})
+	if m, ok := Find("csharp", "AutoMapper"); !ok || m.Fit != Good {
+		t.Errorf("AutoMapper: %+v %v", m, ok)
+	}
+	if m, ok := Find("csharp", "Microsoft.Extensions.DependencyInjection"); !ok || m.Fit != None {
+		t.Errorf("Microsoft.Extensions.DependencyInjection: %+v %v", m, ok)
+	}
+}
+
+// The Java half of the reference's `go_and_java_libraries_a_module_imports_map_or_are_kept` (the
+// Go half is Go as a source language, which go-anything does not have: Go is the target).
+func TestParityJavaLibrariesAModuleImportsMapOrAreKept(t *testing.T) {
+	checkRows(t, "java", []parityRow{
+		{"io.grpc.ManagedChannel", "google.golang.org/grpc", Good},
+		{"com.google.protobuf.Message", "google.golang.org/protobuf", Good},
+		{"org.apache.kafka.clients.producer.KafkaProducer", "github.com/twmb/franz-go", Partial},
+		{"redis.clients.jedis.Jedis", "github.com/redis/go-redis/v9", Good},
+		{"com.squareup.okhttp3:okhttp", "net/http", Good},
+	})
+}
+
+// The reference's `kotlin_libraries_a_gradle_module_imports_map_or_are_kept`.
+func TestParityKotlinLibrariesAGradleModuleImportsMapOrAreKept(t *testing.T) {
+	checkRows(t, "kotlin", []parityRow{
+		{"kotlinx.datetime.Clock", "time", Good},
+		{"com.squareup.moshi.JsonAdapter", "encoding/json", Partial},
+		{"retrofit2.Retrofit", "net/http", Partial},
+		{"androidx.room.RoomDatabase", "modernc.org/sqlite, database/sql", Partial},
+		{"org.jetbrains.exposed.sql.Database", "database/sql, github.com/jmoiron/sqlx", Partial},
+		{"com.google.dagger.hilt.android.HiltAndroidApp", "", None},
+		{"androidx.compose.runtime.Composable", "", None},
+		{"android.telephony.TelephonyManager", "", None},
+	})
+	// The broad `androidx.` entry is a fallback: the specific ones above it win.
+	if m, _ := Find("kotlin", "androidx.room.Room"); m.Go != "modernc.org/sqlite, database/sql" {
+		t.Errorf("androidx.room.Room: %+v", m)
+	}
+	if m, _ := Find("kotlin", "kotlinx.coroutines.flow.Flow"); m.Go != "context, sync, golang.org/x/sync/errgroup" {
+		t.Errorf("kotlinx.coroutines.flow.Flow: %+v", m)
+	}
+	if p, ok := LongestPrefix("kotlin", "androidx.room.Room"); !ok || p != "androidx.room" {
+		t.Errorf("LongestPrefix(androidx.room.Room) = %q %v", p, ok)
+	}
+	if p, ok := LongestPrefix("kotlin", "androidx.core.content.ContextCompat"); ok {
+		t.Errorf("LongestPrefix(androidx.core...) = %q, want none: `androidx.` ends with a dot", p)
 	}
 }

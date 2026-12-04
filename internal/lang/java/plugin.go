@@ -45,19 +45,44 @@ func skipsName(name string) bool {
 	return false
 }
 
-// Detect scores a repository: a pom.xml or Gradle build with `.java` sources beats everything,
-// otherwise the number of `.java` files a standard walk finds.
+// Detect scores a repository: a pom.xml or Gradle build beats everything, with or without `.java`
+// sources, except a Gradle module whose sources are all Kotlin, which is Kotlin's; otherwise the
+// number of `.java` files a standard walk finds (rust-anything's `Lang::detect`).
 func (Plugin) Detect(root string) int {
 	files, err := javaFiles(root)
-	if err != nil || len(files) == 0 {
+	if err != nil {
 		return 0
 	}
-	for _, b := range []string{"pom.xml", "build.gradle", "build.gradle.kts"} {
-		if _, err := os.Stat(filepath.Join(root, b)); err == nil {
-			return 1_000_000
+	has := func(name string) bool {
+		_, err := os.Stat(filepath.Join(root, name))
+		return err == nil
+	}
+	if has("pom.xml") {
+		return 1_000_000
+	}
+	if has("build.gradle") || has("build.gradle.kts") {
+		if len(files) == 0 && hasKotlin(root) {
+			return 0
 		}
+		return 1_000_000
 	}
 	return len(files)
+}
+
+// hasKotlin reports whether a standard walk finds a `.kt` file.
+func hasKotlin(root string) bool {
+	rels, err := walk.Files(root, func(rel string, isDir bool) bool {
+		return !(isDir && skipsName(rel[strings.LastIndex(rel, "/")+1:]))
+	})
+	if err != nil {
+		return false
+	}
+	for _, r := range rels {
+		if strings.HasSuffix(r, ".kt") {
+			return true
+		}
+	}
+	return false
 }
 
 func javaFiles(root string) ([]string, error) {
@@ -92,8 +117,7 @@ func (Plugin) NeedsHost(platforms []lang.Platform) bool { return false }
 var gradleDep = regexp.MustCompile(`\b(implementation|api|compile|compileOnly|runtimeOnly|testImplementation|testCompile|testRuntimeOnly|androidTestImplementation)\s*\(?\s*['"]([^:'"\s]+:[^:'"\s]+)`)
 
 var (
-	xmlComment   = regexp.MustCompile(`(?s)<!--.*?-->`)
-	slashComment = regexp.MustCompile(`(?s)/\*.*?\*/|//[^\n]*`)
+	xmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
 )
 
 // Dependencies are `groupId:artifactId` of each `<dependency>` in a pom, or `group:name` of
@@ -122,7 +146,7 @@ func Dependencies(text string) (deps, dev []string) {
 			deps = append(deps, group+":"+artifact)
 		}
 	}
-	for _, c := range gradleDep.FindAllStringSubmatch(slashComment.ReplaceAllString(text, ""), -1) {
+	for _, c := range gradleDep.FindAllStringSubmatch(lang.WithoutSlashComments(text), -1) {
 		if strings.HasPrefix(c[1], "test") || strings.HasPrefix(c[1], "androidTest") {
 			dev = append(dev, c[2])
 		} else {
