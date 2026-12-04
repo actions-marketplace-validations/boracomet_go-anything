@@ -110,6 +110,9 @@ go-anything app wire . api --route 'GET /users/{id}' --route '*'
   before its routes work (both imply `--http`). `--port` fixes the port.
 - Cases are `go/app-cases/http/<case>.toml` (the request, the status and the headers that matter)
   and `<case>.body` (the response body, with `[..]` where two runs differed).
+- `app replay` of a server reports the fallback per route: the route of `go/OBLIGATIONS.json`
+  (`obligations --write`) a request fits, the most literal one first, else the request itself; the
+  report has the same table.
 - `app replay --http` says the recording is a server's: the build is started once and sent every
   request; `--port` fixes its port.
 - `--no-http` drops a saved server recording and records as a CLI again.
@@ -132,6 +135,9 @@ go-anything app wire . textkit                          # 100% again, lower fall
   fallback. It builds and replays to show it; `--no-check` only writes the files. It never
   overwrites `go/app`: the code is yours from then on. `--command` names the subcommands when it
   cannot infer them.
+- `--laravel-go` makes a server's front door a Laravel Go application (`go.laravel.com`): its
+  router answers the routes ported to Go and the original answers the rest; `app wire` does not
+  apply, a route is ported as a handler in `go/app/handlers`. See [Laravel → Laravel Go](laravel.md).
 - A library (nothing recorded, and `analyze --whole-app` finds no main and no server; or
   `--library`) gets `go/app` as a Go module for its public API: `go-anything.json` lists each unit
   with its exports (`api`), and `lib.go` names the units still only in the original. Its replay is

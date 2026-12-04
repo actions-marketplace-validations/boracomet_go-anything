@@ -18,6 +18,9 @@ source language has its file under `languages/`), the commands that surround it,
 `go-anything new` starts the app with a spec, the user approves its cases, and `spec check`
 decides when it is done.
 
+**A Laravel app to Laravel Go** (the official `go.laravel.com` framework, route by route): read
+[laravel.md](laravel.md) and follow it.
+
 **Check the status first.** Read `docs/STATUS.md` in the go-anything repository before you rely on a
 command or a check. Something it does not list as working is not built yet: say so to the user,
 and never write that a command works or that a check passed unless you ran it in this session.

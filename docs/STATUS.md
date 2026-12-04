@@ -12,7 +12,7 @@ been run on the code it is in.
 | M1 | The unit loop by hand for Python and TypeScript/JavaScript functions: `analyze`, `bridge`, `build`, `record`, `diff`, `gate`, `selftest`, `doctor`, `rules`, `log` | works end to end: two ports pass `gate`; parity with every reference test has not been audited |
 | M2 | The rest of the unit loop: `refresh`, `fuzz`, `bench`, `shadow`, `enable`/`disable`, `report`, `map`, `clean`; classes and methods; batches | done, with what is listed under "Not yet" |
 | M3 | One-command loop and coding agents: `profile`, `go`, `setup`, `mcp` | done: `profile`, `go`, `setup`, `mcp`; `go` has not been run with a real coding agent |
-| M4 | Whole apps: `app record`, `front-door`, `wire`, `replay`, `lift`, `drift`, `obligations` | in progress: `app record`/`replay` (CLIs and `--http` servers), `app front-door`, `app wire`, `app drift`, `app lift`, `obligations`, `new`, `spec check`, `package` and `app shadow` are merged |
+| M4 | Whole apps: `app record`, `front-door`, `wire`, `replay`, `lift`, `drift`, `obligations` | in progress: `app record`/`replay` (CLIs and `--http` servers), `app front-door` (with `--laravel-go`), `app wire`, `app drift`, `app lift`, `obligations`, `new`, `spec check`, `package` and `app shadow` are merged; a Laravel app was moved to Laravel Go and lifted (demo/real-world/laravel-go) |
 | M5 | More source languages, one at a time: Ruby, Java, C, PHP, C#, Kotlin, PowerShell, Swift, Rust | all eleven have plugins and a demo that passes `gate` (Java, Kotlin, C# and PowerShell since 2026-12-04). See [languages](languages.md) |
 | M6 | Distribution: npm package, GitHub Action, release builds, `package`, evals | GitHub Action, release builds and `package` done (v0.1.0); the npm package is written and not published |
 
@@ -24,7 +24,7 @@ The full plan, with the reference modules each milestone ports, is in [PLAN.md](
 | --- | --- |
 | `doctor` | Works. The M1 subset: Go 1.25 or newer, gofmt, a working C compiler for cgo, python3, node, and staticcheck and govulncheck as optional. Exits non-zero only when a required check fails. |
 | `rules <repo>` and `rules <repo> --add "<rule>"` | Works. Reads and appends `go/RULES.md`, with the file format of rust-anything's `rules.rs`. Two adds at once keep both rules on unix; the lock is not taken on Windows yet. |
-| `analyze <repo>` | Works for Python and TS/JS. Units, waves, readiness, priority, "start here", the risks with `file:line`, as Markdown and as `--json` (schema `go-anything/analyze@1`). `--whole-app` is not built. |
+| `analyze <repo>` | Works for Python and TS/JS. Units, waves, readiness, priority, "start here", the risks with `file:line`, as Markdown and as `--json` (schema `go-anything/analyze@1`). `--whole-app` adds the whole-app plan (shape, entry points, every dependency, pieces, decisions) and, for a Laravel app (composer.json requires `laravel/framework`, with `artisan` or `routes/*.php`), a Framework table mapping each part to its Laravel Go package and saying which have none (run on the Laravel fixture by its tests and on the laravel-go demo's app, 2026-12-04). |
 | `bridge <repo> <unit>` | Works for Python and TS/JS functions. Reads the unit's exports through the language plugin and writes the port module: `go.mod`, `go-anything.json`, stubs in `port/port.go`, the generated `main.go`, `wire.go` and `goany/goany.go`, and the wrapper the original's callers load. Classes, generators, callables and `**kwargs` stay in the original, each with its reason. |
 | `build <module>` | Works. Builds the C shared library into `build/`. |
 | `record <module>` | Works for Python and TS/JS functions. Runs the original on generated inputs, the semantic traps and `--inputs`, and writes `cases.jsonl` with the arguments after the call and what was printed. |
@@ -49,6 +49,7 @@ The full plan, with the reference modules each milestone ports, is in [PLAN.md](
 | `go -- <workload>` | The loop in one command: profile, pick the hot function, bridge, record, hand the port to an agent command (or write `TASK.md` and stop without one), build, diff, gate, bench, and `enable` only when all pass and the port is not slower as its callers call it. Run end to end on a Python and a TS/JS fixture by its tests, with scripts standing in for the agent. It has never been run with a real coding agent. |
 | `mcp` | Works: an MCP server over stdio. It answers `initialize` and lists one tool per step that exists; [docs/tools.md](tools.md) is generated from the same table, and a test fails when a command gains an option its tool lacks. |
 | `app record` / `app replay` | Works for command-line apps in any language (run as a command): exit code, stdout, stderr, files written and removed, normalizers, `--fresh`. Run on Python, Node and shell fixture CLIs by its tests. With `--http`, HTTP servers too: status, headers and body, content types compared as media types. Run on Python and Node fixture servers by its tests. Side effects (`--effects`, `--effect-env`, `--db-dump`), `app front-door`, `app wire`, `app drift`, `app lift` and `app shadow` are registered. `app record --sandbox` runs the original with no network and the repository read-only (macOS: run by its tests, loopback kept for `--http` and the effect sinks; Linux: refuses `--http` and `--effects` with it). `app front-door --library` writes a Go module listing a library's public API; wiring a library's units through it is not built. See [whole apps](whole-apps.md). |
+| Laravel → Laravel Go | `obligations` reads PHP with three detectors (Laravel routes, artisan commands, `env()` reads), closed-world, each refusal tested with a planted case. `app front-door --laravel-go` makes `go/app` a Laravel Go app (`go.laravel.com` v0.2.0) that answers the ported routes and hands every other request to the PHP app; `app replay` reports the fallback per route (from `go/OBLIGATIONS.json`); `app lift` lifts it and refuses while a case falls back or code still reaches the original; `app wire` refuses it. Run end to end on 2026-12-04 by `demo/real-world/laravel-go/check.sh` (below) and by the front door's tests (generation, refusals, the lift on a copy; the build is not in the tests, it needs the Laravel Go module). See [Laravel → Laravel Go](laravel.md). |
 | `gate <module>` | Works against the real bridge and harness for Python and TS/JS. Runs gofmt, go vet, staticcheck (when installed), go test, the unsafe audit, nothing unported, size, the cheat guard (`literals`), `runtime`, `spawns`, the tests baseline, a recorded failing case per error path, no panic or dropped error where the original returns an error, build, API, behavior, held-out inputs, the recording checks (stale, altered, missing `recorded-from.json`, shrunk, dropped) and accepted diffs. What `bridge` generates (`main.go`, `wire.go`, `goany/goany.go`) is left out of the checks about the port's own code, and a changed copy of it fails `generated`. `panics` type-checks the port (go/packages) and reports a dropped value only when it has type `error`: a comma-ok form or `b, _ := v.AsBool()` is not one; if the port does not type-check the check fails. `size` allows one unit a larger port by decision: an ADR in `go/DECISIONS.md` that names the unit, and a `[[size]]` entry in `go/obligations-decisions.toml` (same format as rust-anything's, read strictly); gate prints the ADR and its reason in the check and in a note. staticcheck runs with its default checks except ST1005, because a port's error text is "Class: message" and a plain JavaScript `Error` has the class `Error`. A missing go.sum and govulncheck findings only warn. |
 | `selftest` | Works. Bridges a built-in original (Python, TS/JS) with the language plugin and `bridge.Scaffold`, records it with the real `record`, plants the reference's 17 bugs and runs each through the real build, `diff` and `gate`. A language whose toolchain is missing is listed as not run. |
 | `log <repo>` | Works. Reads `go/audit.jsonl`, with `--json`; every `gate` appends a line. |
@@ -272,11 +273,25 @@ out the port's own dependency; the front door's flag table missed three recorded
 record` lower-cases case names; `gate`'s held-out inputs cannot be limited to a unit's domain
 (run with `--held-out-cases 0`). Not done: `app lift`, which rust-anything did not do either.
 
+[demo/real-world/laravel-go](../demo/real-world/laravel-go/README.md): a Laravel 11 RealWorld API
+(yukicountry/realworld-laravel-layered-architecture, MIT, commit `49fb3b2`, with a four-line patch
+for SQLite) moved to Laravel Go v0.2.0. On 2026-12-04 (macOS arm64, Apple M2 Pro, PHP 8.4.26,
+Go 1.27.4) `check.sh` cloned it and ran: the PHP app 58/58 against its recording (58 requests, a
+SQLite dump after each); a fresh `app front-door --laravel-go` 58/58 at 100% fallback; the ported
+Laravel Go app 58/58 at 0% fallback; `obligations --check` with nothing blocking (one case binding,
+125 waived obligations and six attested families, each an ADR in the demo); `app lift`, then
+58/58 against the lifted binary with `artisan` moved away. Ported in four steps, 58/58 at each:
+fallback 91.4%, 53.4%, 32.8%, 1.7%, 0%. `app lift` on the first step was refused (53 of 58 cases
+fall back). Benchmark (three runs, medians, load average 12 to 25 from other sessions): Laravel Go
+3,173 / 9,233 / 20,907 requests per second on `/api/articles`, `/api/articles/{slug}` and
+`/api/tags` against 1,317 / 1,411 / 1,623 for PHP's built-in server with 8 workers (2.4x, 6.5x,
+12.9x); in process 2.8x, 3.3x and 6.4x. PHP-FPM and Octane were not measured.
+
 ## Not yet
 
 What the M1 areas leave out, with the reference module each comes from:
 
-- `analyze`: `--whole-app` (`whole_app`), and the nine other source languages (`lang/*`).
+- `analyze`: the nine other source languages (`lang/*`).
 - `bridge`, `build`, `record`, `diff`: classes and methods, batches (`codegen_batch*`), the binary
   wire (`wire`), `refresh`, `record --from-tests` (`from_tests`), `--pin-clock` (`pin`),
   `--sandbox` (`process`), Android (`android*`) and the wasm bridge.
