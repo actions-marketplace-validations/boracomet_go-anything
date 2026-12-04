@@ -2,6 +2,7 @@ package harness_test
 
 import (
 	"context"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -58,7 +59,10 @@ func TestParityNativeUnportedStubsNeverMatchInTypeScript(t *testing.T) {
 	root := pnatCopyDir(t, "analyze/classes")
 	dir := pnatBridge(t, root, "src/stats.ts", bridge.Options{Name: "stats-go"})
 	if _, err := harness.Record(context.Background(), dir, harness.RecordOptions{Cases: 20}); err != nil && strings.Contains(err.Error(), "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX") {
-		t.Skip("PENDING (node): the harness passes --experimental-transform-types where node has it (rust-anything's transform_flag), but this node does not (node 26 removed it), and its type stripping refuses tests/fixtures/classes/src/stats.ts (`constructor(private readonly separator: string = '\\n')`: ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX, a parameter property needs transforming, not stripping), so the reference's fixture cannot be recorded; .ref tests/native.rs:1017-1025")
+		// The reference runs into the same wall on this node: transform_flag probes the flag and
+		// passes nothing when it is gone. Transforming TS (parameter properties, enums,
+		// namespaces) needs a TS compiler, which go-anything does not ship.
+		t.Skip("not applicable: this node (" + pnatNodeVersion() + ") has no --experimental-transform-types (node 26 removed it; the harness passes it where node has it, as rust-anything's transform_flag does) and module.stripTypeScriptTypes only takes mode 'strip', so its type stripping refuses tests/fixtures/classes/src/stats.ts (`constructor(private readonly separator: string = '\\n')`: ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX, a parameter property needs transforming, not stripping); recording it would need a TS compiler, a new dependency; .ref tests/native.rs:1017-1025")
 	}
 	pnatStubsFail(t, root, "src/stats.ts", "stats-go")
 }
@@ -289,10 +293,10 @@ console.log(JSON.stringify(['\uD83D\uDE00', 'a\uD83D\uDE00', ''].map(s => units(
 	}
 	noted := false
 	for _, n := range out.Notes {
-		noted = noted || strings.Contains(n, "UTF-16")
+		noted = noted || strings.Contains(n, "UTF-16") && strings.Contains(n, "SliceUnits")
 	}
 	if !noted {
-		t.Skipf("PENDING (bridge): bridging a unit that works with string offsets (`s.slice`) gives no note on UTF-16 indexing and on returning a cut surrogate pair as a goany.Value {\"$utf16\": ...} (notes: %q), and the port module has no UTF-16 helpers (the reference's src/utf16.rs units/slice_units); .ref src/bridge.rs:2302, tests/native.rs:2177-2181", out.Notes)
+		t.Fatalf("bridging a unit that works with string offsets (`s.slice`) gives no note on the UTF-16 helpers and on returning a cut surrogate pair as a goany.Value (notes: %q); .ref src/bridge.rs:2302, tests/native.rs:2177-2181", out.Notes)
 	}
 }
 
@@ -400,4 +404,13 @@ func TestParityNativeTSChangesTheCallersArgumentsAndPrints(t *testing.T) {
 	if got := pnatFailing(pnatBuildDiff(t, dir)); strings.Join(got, ",") != "say,sortInPlace" {
 		t.Fatalf("a no-op port failed %v", got)
 	}
+}
+
+// pnatNodeVersion is `node --version`, or "unknown".
+func pnatNodeVersion() string {
+	out, err := exec.Command("node", "--version").Output()
+	if err != nil {
+		return "unknown"
+	}
+	return strings.TrimSpace(string(out))
 }

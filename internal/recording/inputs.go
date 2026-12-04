@@ -10,6 +10,8 @@ import (
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/lang"
+	"github.com/boracomet/go-anything/internal/lang/ts"
 )
 
 // Input is one call to make: a function and its arguments, with Python keyword arguments; or a
@@ -61,6 +63,10 @@ type Generated struct {
 	// RegexFunctions are functions in files that use regexes: their string parameters got the
 	// regex traps too.
 	RegexFunctions []string
+	// Decoded are the TS/JS functions that decode a parameter (`payloadDate (`raw`)`): generated
+	// strings rarely reach what the decoded content decides, so `record` points them at
+	// `--inputs` (rust-anything's `Generated::decoded`).
+	Decoded []string
 }
 
 // Plan is every input `record` runs for a port module: `count` generated per function plus its
@@ -74,6 +80,7 @@ func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generat
 	}
 	g := &Generated{}
 	regexFiles := map[string]bool{}
+	decodedFiles := map[string][]lang.Decoded{}
 	pyTypes := map[string][]LocalType{}
 	for _, f := range m.Exports {
 		regex, seen := regexFiles[f.File]
@@ -81,6 +88,18 @@ func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generat
 			text, _ := os.ReadFile(filepath.Join(root, f.File))
 			regex = UsesRegex(m.Language, string(text))
 			regexFiles[f.File] = regex
+			if m.Language == core.LangTS {
+				decodedFiles[f.File] = ts.ScanFile(f.File, string(text)).Decoded
+			}
+		}
+		var decoded []string
+		for _, d := range decodedFiles[f.File] {
+			if d.Function == f.Name {
+				decoded = append(decoded, "`"+d.Param+"`")
+			}
+		}
+		if len(decoded) > 0 {
+			g.Decoded = append(g.Decoded, f.Name+" ("+strings.Join(decoded, ", ")+")")
 		}
 		hasString := false
 		for _, p := range f.Params {
@@ -289,13 +308,22 @@ func callValue(method string, args []jsonv.Value) jsonv.Value {
 	)
 }
 
+// keptMessage says that name stays in the original, with the reason when there is one: never an
+// empty `()` (rust-anything's `unknown_function`).
+func keptMessage(name, reason string) string {
+	if reason == "" {
+		return fmt.Sprintf("`%s` stays in the original, so it is not recorded", name)
+	}
+	return fmt.Sprintf("`%s` stays in the original (%s), so it is not recorded", name, reason)
+}
+
 // unknownFunction says why an `--inputs` line names a function the unit cannot record: it stays
 // in the original, or it is not there, with what the unit does have (exports, classes), and
 // never an empty list (rust-anything's `unknown_function`).
 func unknownFunction(m *core.Manifest, name string) string {
 	for _, k := range m.Kept {
 		if k.Name == name {
-			return fmt.Sprintf("`%s` stays in the original (%s), so it is not recorded", name, k.Reason)
+			return keptMessage(name, k.Reason)
 		}
 	}
 	var exports, classes []string
@@ -325,7 +353,7 @@ func unknownFunction(m *core.Manifest, name string) string {
 func unknownClass(m *core.Manifest, class string) string {
 	for _, k := range m.Kept {
 		if k.Name == class {
-			return fmt.Sprintf("`%s` stays in the original (%s), so it is not recorded", class, k.Reason)
+			return keptMessage(class, k.Reason)
 		}
 	}
 	seen := map[string]bool{}

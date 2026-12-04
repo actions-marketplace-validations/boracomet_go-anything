@@ -44,7 +44,8 @@ func (l *pyLines) enc(depth int, x string, t Type) {
 		l.line(depth, "if type(%s) is str:", x)
 		l.line(depth+1, "%s = %s.encode()", e, x)
 		l.line(depth, "elif isinstance(%s, _os.PathLike):", x)
-		l.line(depth+1, "%s = _os.fsdecode(%s).encode()", e, x)
+		// The name's bytes as the file system has them: one that is not UTF-8 keeps them.
+		l.line(depth+1, "%s = _os.fsencode(%s)", e, x)
 		l.line(depth, "else:")
 		l.line(depth+1, "return None")
 		l.line(depth, "o += _I(len(%s))", e)
@@ -95,15 +96,17 @@ func (l *pyLines) enc(depth int, x string, t Type) {
 // wire's result always does.
 func (l *pyLines) dec(depth int, v string, t Type) {
 	switch t.Kind {
-	case Str, Path:
+	case Str:
 		n := l.name("n")
 		l.line(depth, "%s = _uI(b, p)[0]", n)
 		l.line(depth, "%s = b[p + 4:p + 4 + %s].decode()", v, n)
 		l.line(depth, "p += 4 + %s", n)
-		if t.Kind == Path {
-			l.line(depth, "import pathlib")
-			l.line(depth, "%s = pathlib.Path(%s)", v, v)
-		}
+	case Path:
+		n := l.name("n")
+		l.line(depth, "%s = _uI(b, p)[0]", n)
+		l.line(depth, "import pathlib")
+		l.line(depth, "%s = pathlib.Path(_os.fsdecode(bytes(b[p + 4:p + 4 + %s])))", v, n)
+		l.line(depth, "p += 4 + %s", n)
 	case Float:
 		l.line(depth, "%s = _uD(b, p)[0]", v)
 		l.line(depth, "p += 8")

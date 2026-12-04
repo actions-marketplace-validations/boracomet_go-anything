@@ -86,7 +86,7 @@ puts doc['jobs']['build']['steps'].find { |s| s['name'] == ARGV[1] }['run']`, re
 	}
 	extracted := t.TempDir()
 	run(t, "", nil, "tar", "xzf", archive, "-C", extracted)
-	if got := run(t, "", nil, filepath.Join(extracted, "go-anything-v9.9.9-rehearsal.1-"+key, "go-anything"), "--version"); got != "go-anything version 9.9.9-rehearsal.1" {
+	if got := run(t, "", nil, filepath.Join(extracted, "go-anything-v9.9.9-rehearsal.1-"+key, "go-anything"), "--version"); got != "go-anything 9.9.9-rehearsal.1" {
 		t.Errorf("the archived binary says %q", got)
 	}
 }

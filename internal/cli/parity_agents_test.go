@@ -95,10 +95,30 @@ func TestParityAppRecordAndFrontDoorHelpNameServersAndLibraries(t *testing.T) {
 		missing = append(missing, "app record's help does not say where the HTTP cases go (go/app-cases/http/)")
 	}
 	if !strings.Contains(door, "CLI, server or library") {
-		missing = append(missing, "app front-door's help does not say it covers a CLI, server or library (--library is not built)")
+		missing = append(missing, "app front-door's help does not say it covers a CLI, server or library")
+	}
+	if !strings.Contains(door, "library gets a module") {
+		missing = append(missing, "app front-door's help does not say a library gets a module")
+	}
+	var tool spec.Tool
+	for _, x := range spec.Tools() {
+		if x.Name == "app_front_door" {
+			tool = x
+		}
+	}
+	if !strings.Contains(tool.Description, "CLI, server or library") {
+		missing = append(missing, "the app_front_door tool does not say it covers a CLI, server or library")
+	}
+	if _, ok := tool.Param("library"); !ok {
+		missing = append(missing, "the app_front_door tool takes no `library`")
+	}
+	for _, x := range spec.Tools() {
+		if x.Name == "app_record" && (!strings.Contains(x.Description, "CLI or server") || !strings.Contains(x.Description, "http/")) {
+			missing = append(missing, "the app_record tool does not say it records a CLI or server, HTTP cases in http/")
+		}
 	}
 	if len(missing) > 0 {
-		t.Skip("PENDING (internal/cli cmd_app.go, internal/frontdoor): " + strings.Join(missing, "; "))
+		t.Error(strings.Join(missing, "; "))
 	}
 }
 

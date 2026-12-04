@@ -10,7 +10,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 )
 
@@ -252,7 +251,7 @@ func loadFiles(t *testing.T, mod string) []*goFile {
 	if err != nil {
 		t.Fatal(err)
 	}
-	expected, _ := codegen.GeneratedGoFiles(m)
+	expected, _ := generatedFiles(m)
 	files := loadGoFiles(mod, expected)
 	if p := parseProblems(files); len(p) > 0 {
 		t.Fatalf("the module does not parse: %v", p)

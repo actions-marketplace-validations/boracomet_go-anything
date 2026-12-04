@@ -25,6 +25,7 @@ import (
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/recording"
+	"github.com/boracomet/go-anything/internal/risks"
 	"github.com/boracomet/go-anything/internal/syntax"
 )
 
@@ -110,8 +111,12 @@ func Bridge(opts Options) (*Outcome, error) {
 		}
 		return nil, err
 	}
+	var planned *analyze.UnitReport
+	if !opts.Force || opts.Lang == core.LangTS {
+		planned = plannedUnit(root, opts)
+	}
 	if !opts.Force {
-		if err := checkPlanned(root, opts); err != nil {
+		if err := checkPlanned(planned, opts); err != nil {
 			return nil, err
 		}
 	}
@@ -133,13 +138,21 @@ func Bridge(opts Options) (*Outcome, error) {
 	if broken > 0 {
 		out.Notes = append(out.Notes, fmt.Sprintf("this unit has %s, so the exports above are only the ones that were read: functions after the error may be missing", count(broken, "parse error")))
 	}
+	// UTF-16 indexing matters for JS strings only: Python indexes code points (rust-anything's
+	// bridge.rs, the `utf16` note).
+	if opts.Lang == core.LangTS && planned != nil && slices.ContainsFunc(planned.Risks, func(r analyze.RiskReport) bool { return r.Risk == risks.StringOffsets }) {
+		out.Notes = append(out.Notes, utf16Note)
+	}
 	return out, nil
 }
 
-// checkPlanned refuses a unit the plan marks blocked or keep, or a file of such a unit, unless
-// forced (rust-anything's bridge.rs, `unit ... is blocked: <why>. Pass --force`). A unit the
-// plan does not list is left to the plugin.
-func checkPlanned(root string, opts Options) error {
+// utf16Note is bridge's note on a TS/JS unit that works with string offsets.
+const utf16Note = "The unit works with string offsets: goany has UTF-16 helpers that match JS indexing (goany.Units, IndexOf, LastIndexOf, SliceUnits, SliceText, ByteOffset, UTF16Offset). " +
+	"A substring that can cut a surrogate pair goes back to JS as a goany.Value built by `goany.UTF16String(goany.SliceUnits(..))`, not a string (run `refresh` after changing the signature)."
+
+// plannedUnit is the plan's report of the unit, or of the unit a file belongs to; nil when the
+// plan does not list it or cannot be made.
+func plannedUnit(root string, opts Options) *analyze.UnitReport {
 	rep, err := analyze.Run(root, analyze.Options{Lang: opts.Lang})
 	if err != nil {
 		return nil
@@ -156,6 +169,14 @@ func checkPlanned(root string, opts Options) error {
 			unit = &rep.Units[i]
 		}
 	}
+	return unit
+}
+
+// checkPlanned refuses a unit the plan marks blocked or keep, or a file of such a unit, unless
+// forced (rust-anything's bridge.rs, `unit ... is blocked: <why>. Pass --force`). A unit the
+// plan does not list is left to the plugin.
+func checkPlanned(unit *analyze.UnitReport, opts Options) error {
+	wanted := strings.TrimPrefix(filepath.ToSlash(opts.Unit), "./")
 	if unit == nil || unit.Status != analyze.Blocked && unit.Status != analyze.Keep {
 		return nil
 	}
@@ -391,7 +412,7 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 	if err != nil {
 		return nil, err
 	}
-	rel, err := filepath.Rel(out, root)
+	rel, err := manifestRoot(out, root)
 	if err != nil {
 		return nil, err
 	}
@@ -819,4 +840,30 @@ func count(n int, noun string) string {
 		return "1 " + noun
 	}
 	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+// SetEndState records what the unit's bindings are for once the port is done in its manifest,
+// keeping the rest of it (rust-anything's `set_end_state`).
+func SetEndState(moduleDir, endState string) error {
+	m, err := core.ReadManifest(moduleDir)
+	if err != nil {
+		return err
+	}
+	m.EndState = endState
+	return m.Write(moduleDir)
+}
+
+// manifestRoot is how the manifest of a module in moduleDir names the repository at root: `../..`
+// for <root>/go/x-go, so a module kept inside the repository it ports works in any clone; the
+// absolute root for a module outside it, where only an absolute path says where the repository
+// is (rust-anything's `relative_root`, which gives None there).
+func manifestRoot(moduleDir, root string) (string, error) {
+	inside, err := filepath.Rel(root, moduleDir)
+	if err != nil {
+		return "", err
+	}
+	if inside != ".." && !strings.HasPrefix(inside, ".."+string(filepath.Separator)) {
+		return filepath.Rel(moduleDir, root)
+	}
+	return root, nil
 }

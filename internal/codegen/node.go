@@ -160,7 +160,12 @@ func IndexCJS(m *core.Manifest) ([]byte, error) {
 	for _, k := range m.Kept {
 		if _, ok := files[k.File]; !ok {
 			files[k.File] = len(files)
-			fmt.Fprintf(&b, "\nconst original%d = lazy(%s)\n", files[k.File], jsStr(filepath.ToSlash(filepath.Join(m.Root, k.File))))
+			file := jsStr(filepath.ToSlash(filepath.Join(m.Root, k.File)))
+			if filepath.IsAbs(filepath.FromSlash(m.Root)) {
+				// A module outside its repository names the original by its absolute path.
+				file = "path.relative(__dirname, " + file + ")"
+			}
+			fmt.Fprintf(&b, "\nconst original%d = lazy(%s)\n", files[k.File], file)
 		}
 		fmt.Fprintf(&b, "// `%s` stays in the original: %s\nObject.defineProperty(exports, %s, { enumerable: true, get: function () { return original%d.%s } })\n",
 			k.Name, k.Reason, jsStr(k.Name), files[k.File], k.Name)

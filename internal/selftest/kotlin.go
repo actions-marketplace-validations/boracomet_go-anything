@@ -13,7 +13,7 @@ func init() {
 			switch {
 			case !onPath("kotlinc"):
 				return "kotlinc missing (Kotlin)"
-			case !onPath("java"):
+			case !jdkRuns("java"):
 				return "java missing (Kotlin)"
 			}
 			return ""

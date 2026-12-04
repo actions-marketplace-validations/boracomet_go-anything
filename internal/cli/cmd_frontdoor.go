@@ -32,12 +32,14 @@ func appFrontDoorCmd() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "front-door [repo]",
-		Short: "Scaffold <repo>/go/app, a Go program that owns the entry point and hands every command or request not ported yet to the original; builds it and replays the recorded cases (100% at 100% fallback)",
-		Long: `app front-door scaffolds <repo>/go/app from the cases app record saved. For a CLI it is a Go
-program with a parser for the recorded commands and flags, where every command runs the original
-with the same argv, stdin and environment and passes its output and exit code through. For a
-server it starts the original on a port of its own and proxies every request no unit answers.
-Each fallback is counted (` + "GO_ANYTHING_FALLBACK_LOG" + `) and journaled (` + "GO_ANYTHING_FALLBACK_JOURNAL" + `), so
+		Short: "Scaffold <repo>/go/app, the Go entry point for a CLI, server or library, that hands every command, request or export not ported yet to the original; builds it and replays the recorded cases (100% at 100% fallback)",
+		Long: `app front-door scaffolds <repo>/go/app, the Go entry point for a CLI, server or library. A CLI
+gets a Go program with a parser for the recorded commands and flags, where every command runs the
+original with the same argv, stdin and environment and passes its output and exit code through; a
+server gets a net/http server that starts the original on a port of its own and proxies every
+request no unit answers; a library gets a module for its public API, unit by unit (a library is
+found when nothing is recorded and there is no main and no server, or with --library). Each
+fallback is counted (` + "GO_ANYTHING_FALLBACK_LOG" + `) and journaled (` + "GO_ANYTHING_FALLBACK_JOURNAL" + `), so
 replaying the fresh front door gives 100% passed at 100% fallback. It never overwrites go/app:
 the code is yours from then on.`,
 		Args: cobra.MaximumNArgs(1),
@@ -56,14 +58,21 @@ the code is yours from then on.`,
 					return err
 				}
 			} else {
-				what := "commands: none (one root command)"
+				what, kind := "commands: none (one root command)", "binary"
 				switch {
+				case len(out.API) > 0:
+					kind = "module"
+					parts := make([]string, len(out.API))
+					for i, a := range out.API {
+						parts[i] = fmt.Sprintf("%s (%s)", a.Unit, counted(len(a.Exports), "export"))
+					}
+					what = "a library; public API: " + strings.Join(parts, ", ")
 				case len(out.Routes) > 0:
 					what = "requests recorded: " + strings.Join(out.Routes, ", ")
 				case len(out.Commands) > 0:
 					what = "commands: " + strings.Join(out.Commands, ", ")
 				}
-				fmt.Fprintf(w, "Created %s (binary `%s`), %s\n", out.Dir, out.Binary, what)
+				fmt.Fprintf(w, "Created %s (%s `%s`), %s\n", out.Dir, kind, out.Binary, what)
 				for _, f := range out.Files {
 					fmt.Fprintf(w, "  %s\n", f)
 				}
@@ -73,9 +82,12 @@ the code is yours from then on.`,
 				if out.Replay != nil {
 					sayReplay(w, out.Replay)
 				}
-				if len(out.Routes) == 0 {
+				switch {
+				case len(out.API) > 0:
+					fmt.Fprintf(w, "Every export is still only in the original (wiring a library's units is not built yet).\n")
+				case len(out.Routes) == 0:
 					fmt.Fprintf(w, "Every command runs the original. After a unit passes gate: %s app wire %s <unit> --command <name>\n", core.Name, repo)
-				} else {
+				default:
 					fmt.Fprintf(w, "Every request goes to the original. After a unit passes gate: %s app wire %s <unit> --route 'GET /path/{param}'\n", core.Name, repo)
 				}
 			}
@@ -88,7 +100,7 @@ the code is yours from then on.`,
 	f := cmd.Flags()
 	f.BoolVar(&check, "check", true, "build the front door and replay the recorded cases against it")
 	f.BoolVar(&noCheck, "no-check", false, "only write the files; skip the build and replay")
-	f.BoolVar(&library, "library", false, "treat the repository as a library (not built yet)")
+	f.BoolVar(&library, "library", false, "treat the repository as a library even if it has a main: the front door is a Go module with the public API (found by default when nothing is recorded and there is no main and no server)")
 	f.StringSliceVar(&commands, "command", nil, "subcommands for the front door (skips command inference); repeatable or comma-separated")
 	f.BoolVar(&asJSON, "json", false, "print the machine-readable report as JSON")
 	return cmd

@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,8 +19,10 @@ import (
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/fromtests"
+	"github.com/boracomet/go-anything/internal/gate"
 	"github.com/boracomet/go-anything/internal/harness"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/lang"
 	"github.com/boracomet/go-anything/internal/mismatch"
 	"github.com/boracomet/go-anything/internal/pin"
 	"github.com/boracomet/go-anything/internal/process"
@@ -44,17 +47,23 @@ func plural(n int, noun string) string {
 
 func bridgeCmd() *cobra.Command {
 	var opts bridge.Options
-	var lang, exports string
+	var lang, exports, endState string
 	cmd := &cobra.Command{
 		Use:   "bridge <repo> <unit>",
 		Short: "Write the port module of a unit: stubs to port, the cgo side and the wrapper callers load",
-		Long: `bridge writes <repo>/go/<unit>-go/: go.mod, go-anything.json, port/port.go with one typed
+		Long: `<repo> is the repository root; <unit> is a unit id from analyze,
+or a source file inside a unit to bridge on its own.
+
+bridge writes <repo>/go/<unit>-go/: go.mod, go-anything.json, port/port.go with one typed
 stub per export (the only file you write), the generated cgo side (main.go, wire.go) and the
 wrapper the original's runtime loads (python/<name>/__init__.py with ctypes, or index.cjs with
 koffi), which keeps the original's names, parameters, defaults and exception classes.`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			opts.Root, opts.Unit, opts.Lang = args[0], args[1], core.Lang(lang)
+			if cmd.Flags().Changed("end-state") && !slices.Contains(core.EndStates, endState) {
+				return fmt.Errorf("`--end-state` must be replace, bindings or scaffold, not %s", endState)
+			}
 			var out *bridge.Outcome
 			var err error
 			if exports != "" {
@@ -68,6 +77,11 @@ koffi), which keeps the original's names, parameters, defaults and exception cla
 			}
 			if err != nil {
 				return err
+			}
+			if endState != "" {
+				if err := bridge.SetEndState(out.ModuleDir, endState); err != nil {
+					return err
+				}
 			}
 			w := cmd.OutOrStdout()
 			m := out.Manifest
@@ -98,6 +112,7 @@ koffi), which keeps the original's names, parameters, defaults and exception cla
 	f.StringVar(&exports, "exports", "", `read the unit's exports from this JSON file instead of the language plugin: {"files", "exports", "classes", "kept"}`)
 	f.StringArrayVar(&opts.Keep, "keep", nil, "keep an export in the original: `name` or `name: reason` (repeatable)")
 	f.StringArrayVar(&opts.Batch, "batch", nil, "add a batch class: `function:param` runs function over many param values kept in Go, on all cores (repeatable)")
+	f.StringVar(&endState, "end-state", "", "what the bindings are for once the port is done: `replace` (the original is deleted after cut-over), `bindings` (callers keep importing it: public API) or `scaffold` (the bindings are deleted at cut-over); kept in go-anything.json")
 	f.StringArrayVar(&opts.AsJSON, "as-json", nil, "bridge a type parameter as JSON values (`T`) when the app only fills it with data, instead of keeping the generic export in the original (repeatable)")
 	return cmd
 }
@@ -304,6 +319,20 @@ every later run (pinned.json), and writes pinned/pinned.go for the port to read 
 			if err == nil {
 				fmt.Fprintln(w, comparisonLine(mismatch.Options{FloatTolerance: m.FloatTolerance, IgnoreKeyOrder: m.IgnoreKeyOrder, Messages: m.Messages}, 0))
 			}
+			// How much of the original the recorded cases ran (rust-anything's record measures it
+			// and prints `Coverage:`); a harness that cannot measure leaves the line out.
+			if err == nil && out.Cases > 0 {
+				if sources, serr := (gate.SourceOriginal{}).SourceFiles(m, dir); serr == nil {
+					if cov, cerr := harness.Coverage(cmd.Context(), dir, sources, opts.NodeArgs); cerr == nil {
+						if line := gate.CoverageLine(cov); line != "" {
+							fmt.Fprintf(w, "Coverage: %s\n", line)
+						}
+					}
+				}
+			}
+			if len(out.Decoded) > 0 {
+				fmt.Fprintf(w, "Decoded inside: %s: %s\n", strings.Join(out.Decoded, ", "), lang.DecodedInputAdvice)
+			}
 			return nil
 		},
 	}
@@ -392,7 +421,10 @@ func diffCmd() *cobra.Command {
 				printDiff(w, d, redact)
 			}
 			if d.Failed > 0 || len(d.Problems) > 0 {
-				return Verdict("%d of %d cases differ%s", d.Failed, d.Total, problemSuffix(d))
+				return Verdict("%d of %d cases differ%s%s", d.Failed, d.Total, harness.BatchFailureSuffix(d.Batches), problemSuffix(d))
+			}
+			if d.BatchesFailed() {
+				return Verdict("%d/%d cases match, but a batch index does not%s", d.Passed, d.Total, harness.BatchFailureSuffix(d.Batches))
 			}
 			return nil
 		},
@@ -430,6 +462,18 @@ func printDiff(w io.Writer, d *harness.Outcome, redact bool) {
 		fmt.Fprintf(w, "%d/%d cases match exactly, %d more accepted as known differences (%s)\n", d.Passed-d.Accepted, d.Total, d.Accepted, core.KnownDiffsFile)
 	} else {
 		fmt.Fprintf(w, "%d/%d cases match\n", d.Passed, d.Total)
+	}
+	for _, b := range d.Batches {
+		fmt.Fprintln(w, b.Line())
+		for i, m := range b.Mismatches {
+			if i == shownMismatches {
+				break
+			}
+			if redact {
+				m = harness.RedactBatchMismatch(m)
+			}
+			fmt.Fprintf(w, "  %s\n", harness.BatchMismatchLine(m))
+		}
 	}
 	if t := d.Trend; t != nil && t.Stalled {
 		shown := make([]string, len(t.Passed))
@@ -573,6 +617,13 @@ func printDiffJSON(w io.Writer, d *harness.Outcome, redact bool) error {
 		)},
 		jsonv.Member{Key: "recording", Value: jsonv.ObjectValue(jsonv.Member{Key: "problems", Value: jsonv.ArrayValue(problems...)})},
 	)
+	if len(d.Batches) > 0 {
+		batches := make([]jsonv.Value, len(d.Batches))
+		for i, b := range d.Batches {
+			batches[i] = b.Value(redact)
+		}
+		out = jsonv.ObjectValue(append(out.Members(), jsonv.Member{Key: "batches", Value: jsonv.ArrayValue(batches...)})...)
+	}
 	var buf bytes.Buffer
 	if err := json.Indent(&buf, out.Append(nil), "", "  "); err != nil {
 		return err

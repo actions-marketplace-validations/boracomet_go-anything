@@ -11,6 +11,10 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+
+	"github.com/boracomet/go-anything/internal/codegen"
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/pin"
 )
 
 // Folders of a port module that hold no Go the build compiles.
@@ -29,20 +33,37 @@ type goFile struct {
 	// ParseErr is the first syntax error; AST still holds what could be read.
 	ParseErr error
 	Test     bool // a _test.go file
-	// Generated: a file `bridge` writes, with exactly the contents it writes (see
-	// codegen.GeneratedGoFiles). It is not the port and the checks about the port's own code leave
-	// it out; a file of the same name with other contents is not Generated and is read as port code.
+	// Generated: a file the tool writes, at the place it writes it (codegen.GeneratedGoFiles, and
+	// the helper `record --pin-clock` writes): known by where it is, never by its contents, as
+	// rust-anything's `is_generated` (src/gate.rs:296-302). It is not the port and the checks about
+	// the port's own code leave it out, so a file an older `bridge` wrote is not read as port code.
 	Generated bool
+	// Stale: a Generated file whose contents are not what this go-anything writes there: older,
+	// or changed by hand. The `generated` check names it.
+	Stale bool
 
 	lines []string
 	// comments maps a line to the text of every comment that starts or runs through it.
 	comments map[int][]string
 }
 
+// generatedFiles are the Go files the tool writes into a port module, by path relative to the
+// module, with what this go-anything writes there: what `bridge` writes (codegen.GeneratedGoFiles)
+// and the pinned helper of `record --pin-clock` (rust-anything's `src/port/pinned.rs`). err is
+// codegen's, when the manifest does not say what `bridge` writes; the helper is in the map anyway.
+func generatedFiles(m *core.Manifest) (map[string][]byte, error) {
+	files, err := codegen.GeneratedGoFiles(m)
+	if files == nil {
+		files = map[string][]byte{}
+	}
+	files[pin.HelperPath] = pin.HelperGo
+	return files, err
+}
+
 // loadGoFiles reads and parses every Go file of the module, hidden folders and ignored files
-// included: `go build` does not look at `.gitignore`, so neither may the guard. A file that is
-// one of `generated` (path relative to the module, with /) with exactly those contents is marked
-// Generated. Files are ordered by path.
+// included: `go build` does not look at `.gitignore`, so neither may the guard. A file at one of
+// the paths of `generated` (relative to the module, with /) is marked Generated, whatever it
+// holds, and Stale when it does not hold exactly those contents. Files are ordered by path.
 func loadGoFiles(moduleDir string, generated map[string][]byte) []*goFile {
 	var files []*goFile
 	_ = filepath.WalkDir(moduleDir, func(path string, d fs.DirEntry, err error) error {
@@ -61,8 +82,9 @@ func loadGoFiles(moduleDir string, generated map[string][]byte) []*goFile {
 			return nil
 		}
 		f := parseGoFile(path, rel)
-		if want, ok := generated[rel]; ok && bytes.Equal(want, f.Src) {
+		if want, ok := generated[rel]; ok {
 			f.Generated = true
+			f.Stale = !bytes.Equal(want, f.Src)
 		}
 		files = append(files, f)
 		return nil
@@ -118,12 +140,13 @@ func owned(files []*goFile) []*goFile {
 	return out
 }
 
-// differsFromGenerated names the files that carry the name of a generated file and other
-// contents: they are read as port code, and someone should know.
+// differsFromGenerated names the generated files whose contents are not what this go-anything
+// writes there: written by an older one, or changed. They are not read as port code (code hidden
+// in one is not the port's), and someone should know.
 func differsFromGenerated(files []*goFile, generated map[string][]byte) []string {
 	var out []string
 	for _, f := range files {
-		if _, ok := generated[f.Rel]; ok && !f.Generated {
+		if _, ok := generated[f.Rel]; ok && f.Stale {
 			out = append(out, f.Rel)
 		}
 	}

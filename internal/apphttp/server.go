@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/boracomet/go-anything/internal/effects"
+	"github.com/boracomet/go-anything/internal/process"
 	"io"
 	"net"
 	"net/http"
@@ -242,6 +243,8 @@ type launch struct {
 	ready        time.Duration
 	readyRequest string
 	effects      *effects.Config // the --effects sinks and database commands, nil for none
+	// sandbox starts it in a process.Sandbox with loopback open (`app record --sandbox`).
+	sandbox bool
 }
 
 // running is a started server; stop it with stop.
@@ -324,6 +327,15 @@ func start(command []string, l launch, repo string, port int) (*running, error) 
 		env = append(env, sinks.Env()...)
 	}
 	cmd.Env = append(env, "PORT="+p, app.FallbackEnv+"="+log)
+	if l.sandbox {
+		wrapped, err := process.Sandbox{ReadOnly: repo, Scratch: dir, Loopback: true}.Wrap(cmd)
+		if err != nil {
+			closeSinks()
+			os.RemoveAll(dir)
+			return nil, err
+		}
+		cmd = wrapped
+	}
 	stdout, err := os.Create(filepath.Join(dir, "stdout"))
 	if err != nil {
 		closeSinks()

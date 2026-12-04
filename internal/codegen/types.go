@@ -31,6 +31,7 @@ const (
 	Opt               // T | undefined, T | null, x?: T: *T
 	Map               // Record<string, T>: *goany.Map[T]
 	JSON              // anything structured: goany.Value
+	Uint              // uint: uint64, an unsigned 64-bit integer (Rust u64 and usize, Swift UInt64 and UInt)
 )
 
 // Type is a dialect type as the port sees it.
@@ -49,6 +50,8 @@ func (t Type) String() string {
 		return "float64"
 	case Int:
 		return "int64"
+	case Uint:
+		return "uint64"
 	case Bool:
 		return "bool"
 	case Bytes:
@@ -158,6 +161,8 @@ func ParseType(ts string) Type {
 		return Type{Kind: Float}
 	case "int":
 		return Type{Kind: Int}
+	case "uint":
+		return Type{Kind: Uint}
 	case "boolean":
 		return Type{Kind: Bool}
 	case "pybytes":
@@ -177,9 +182,14 @@ func ParseType(ts string) Type {
 // an Opt (undefined when left out), unless its default is a literal the wrapper fills in, in
 // which case the port always gets a value (rust-anything's `port_param_type`). A Record is a
 // goany.Value here: `record` hands a structured parameter values of other shapes too, as a
-// caller may, and the port has to answer what the original answers to them.
+// caller may, and the port has to answer what the original answers to them. A Record the port
+// itself typed (p.Typed, written by `refresh`) stays a *goany.Map, as rust-anything's refresh
+// keeps the port's own `HashMap` parameter.
 func ParamType(p core.Param) Type {
-	base := withoutMaps(ParseType(p.TSType))
+	base := ParseType(p.TSType)
+	if !p.Typed {
+		base = withoutMaps(base)
+	}
 	if p.Rest && base.Kind != Slice {
 		base = elem(Slice, base)
 	}
@@ -330,6 +340,8 @@ func GoType(t Type) string {
 		return "float64"
 	case Int:
 		return "int64"
+	case Uint:
+		return "uint64"
 	case Bool:
 		return "bool"
 	case Bytes:
@@ -375,6 +387,8 @@ func decoder(t Type) string {
 		return "goany.Float64"
 	case Int:
 		return "goany.Int64"
+	case Uint:
+		return "goany.Uint64"
 	case Bool:
 		return "goany.Boolean"
 	case Bytes:
@@ -425,6 +439,8 @@ func encoder(lang core.Lang, t Type) string {
 		return "goany.EncFloat"
 	case Int:
 		return "goany.EncInt"
+	case Uint:
+		return "goany.EncUint"
 	case Bool:
 		return "goany.EncBool"
 	case Bytes:

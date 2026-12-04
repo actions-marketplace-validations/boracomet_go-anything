@@ -21,7 +21,7 @@ func TestTypesMapToTheDialectOrAReason(t *testing.T) {
 		"Void": "void", "()": "void", "Int?": "int | undefined", "Optional<String>": "string | undefined",
 		"[String]": "string[]", "Array<Int>": "int[]", "[Int?]": "(int | undefined)[]",
 		"[String: Int]": "Record<string, int>", "Dictionary<String, [Double]>": "Record<string, number[]>",
-		"[String: [String: Bool]]": "Record<string, Record<string, boolean>>", "UInt64": "int",
+		"[String: [String: Bool]]": "Record<string, Record<string, boolean>>", "UInt64": "uint", "UInt32": "int",
 	} {
 		if got, why := ToTS(swift); got != want || why != "" {
 			t.Errorf("%s: %q, %q (want %q)", swift, got, why, want)

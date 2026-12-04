@@ -34,12 +34,12 @@ the other parity areas and are not counted here, even when they use Ruby, PHP, C
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 1. analyze | 96 | 51 | 31 | 14 | 0 |
 | 2. language readers | 86 | 62 | 14 | 10 | 0 |
-| 3. Ruby and PHP | 70 | 2 | 59 | 9 | 0 |
+| 3. Ruby and PHP | 70 | 2 | 60 | 8 | 0 |
 | 4. C, Swift, Rust as source | 56 | 17 | 16 | 23 | 0 |
-| 5. profile, state, library | 62 | 41 | 7 | 14 | 0 |
+| 5. profile, state, library | 62 | 41 | 14 | 7 | 0 |
 | 6. the one-command loop | 71 | 29 | 27 | 15 | 0 |
 | 7. agents | 116 | 33 | 68 | 15 | 0 |
-| **Total** | **557** | **235** | **222** | **100** | **0** |
+| **Total** | **557** | **235** | **230** | **92** | **0** |
 
 The pass/PENDING split inside each section's own count is the one its slice measured when it
 finished. Fixes made later by another slice (the C, Ruby, PHP and Swift readers, `go --help`)
@@ -73,7 +73,7 @@ copied from the reference into `testdata/fixtures/analyze/` (`c`, `cli/{c,ruby,p
 | Count | |
 | --- | --- |
 | ported, already in the repository | 51 |
-| ported, added by this slice | 31 (24 pass, 7 skip PENDING) |
+| ported, added by this slice | 31 (31 pass; 7 were PENDING until 2026-12-04) |
 | not applicable | 14 |
 | missing | 0 |
 
@@ -166,17 +166,17 @@ package behaves differently; the skip message says how).
 | `picks_status_and_bridge` | ported (already) | `TestPicksStatusAndBridge` (`cshared` for napi-rs, `wasm` for wasm-bindgen) |
 | `python_packages_match_dependencies_by_normalized_name` | ported (already) | `TestPythonPackagesMatchDependenciesByNormalizedName` |
 | `numpy_array_parameters_are_flagged` | ported (already) | `TestNumpyArrayParametersAreFlagged` |
-| `a_c_unit_depends_on_what_its_own_header_includes` | PENDING | `TestParityACUnitDependsOnWhatItsOwnHeaderIncludes` |
+| `a_c_unit_depends_on_what_its_own_header_includes` | ported (added) | `TestParityACUnitDependsOnWhatItsOwnHeaderIncludes` Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `a_language_the_folder_lacks_is_an_error_not_an_empty_plan` | ported (already) | `TestALanguageTheFolderLacksIsAnErrorNotAnEmptyPlan` (the `go.mod` detection line: Go is not a source) |
 | `analyze_on_an_empty_folder_warns_and_omits_language_and_order_by_package` | ported (already) | `TestAnalyzeOnAnEmptyFolderWarnsAndOmitsLanguageAndOrderByPackage` |
 | `json_output_is_versioned` | ported (already) | `TestJSONOutputIsVersioned` (`go-anything/analyze@1`, `cshared`) |
-| `whole_app_finds_the_shape_and_entry_points_in_every_language` | PENDING | `TestParityWholeAppFindsTheShapeAndEntryPointsInEveryLanguage` (TS/JS, Python, C, Ruby, PHP; also `TestWholeAppFindsTheShapeAndEntryPoints`); the Go, Java and C# cases have no plugin |
+| `whole_app_finds_the_shape_and_entry_points_in_every_language` | ported (added) | `TestParityWholeAppFindsTheShapeAndEntryPointsInEveryLanguage` (TS/JS, Python, C, Ruby, PHP; also `TestWholeAppFindsTheShapeAndEntryPoints`); the Go, Java and C# cases have no plugin Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `php_units_resolve_psr4_imports_and_map_composer_packages` | ported (added) | `TestParityPHPUnitsResolvePSR4ImportsAndMapComposerPackages` |
 | `whole_app_lists_declared_dependencies_keeps_and_decisions` | ported (already) | `TestWholeAppListsDeclaredDependenciesKeepsAndDecisions` |
 | `whole_app_ports_units_that_import_each_other_as_one_piece` | ported (already) | `TestWholeAppPortsUnitsThatImportEachOtherAsOnePiece` |
 | `ignore_rules_above_the_repository_are_skipped_and_hiding_everything_warns` | ported (already) | `TestIgnoreRulesAboveTheRepositoryAreSkippedAndHidingEverythingWarns` |
-| `platform_specific_c_stays_in_c_and_compiled_apps_are_refused` | PENDING | `TestParityPlatformSpecificCStaysInCAndCompiledAppsAreRefused` (the `.apk` refusal and the portable unit pass) |
-| `a_c_library_folder_reads_like_ffmpegs_libavutil` | PENDING | `TestParityACLibraryFolderReadsLikeFfmpegsLibavutil` (`goto` and the bridgeable count pass) |
+| `platform_specific_c_stays_in_c_and_compiled_apps_are_refused` | ported (added) | `TestParityPlatformSpecificCStaysInCAndCompiledAppsAreRefused` (the `.apk` refusal and the portable unit pass) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
+| `a_c_library_folder_reads_like_ffmpegs_libavutil` | ported (added) | `TestParityACLibraryFolderReadsLikeFfmpegsLibavutil` (`goto` and the bridgeable count pass) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `electron_apps_get_a_main_process_decision` | ported (already) | `TestElectronAppsGetAMainProcessDecision` |
 | `csharp_units_resolve_namespaces_and_map_nuget_packages` | not applicable | the C# plugin is another session's |
 | `kotlin_units_export_jvm_statics_and_map_gradle_packages` | not applicable | the Kotlin plugin is another session's |
@@ -193,15 +193,15 @@ package behaves differently; the skip message says how).
 | `python_scripts_importing_modules_from_their_own_folders_have_no_dependencies` | ported (already) | `TestPythonScriptsImportingModulesFromTheirOwnFoldersHaveNoDependencies` and `TestPythonScriptsImportingModulesFromTheirOwnFoldersAreNoDependencies` |
 | `a_kotlin_import_and_its_gradle_coordinates_are_one_dependency` | not applicable | the Kotlin plugin is another session's |
 | `a_unit_importing_another_workspace_package_is_not_a_leaf` | ported (already) | `TestAUnitImportingAnotherWorkspacePackageIsNotALeaf` |
-| `map_names_a_path_that_does_not_exist` | PENDING | `TestParityMapNamesAPathThatDoesNotExist` |
-| `map_refuses_write_and_json_together` | PENDING | `TestParityMapRefusesWriteAndJSONTogether` (refused, nothing written; the wording differs) |
+| `map_names_a_path_that_does_not_exist` | ported (added) | `TestParityMapNamesAPathThatDoesNotExist` Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
+| `map_refuses_write_and_json_together` | ported (added) | `TestParityMapRefusesWriteAndJSONTogether` (refused, nothing written; the wording differs) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `bridgeable_exports_are_counted_as_bridge_judges_them` | ported (already) | `TestBridgeableExportsAreCountedAsBridgeJudgesThem` |
 | `powershell_modules_get_their_bridge_notes_and_import_order` | not applicable | the PowerShell plugin is another session's |
 | `analyze_refuses_a_folder_that_does_not_exist_in_every_language` | ported (added) | `TestParityAnalyzeRefusesAFolderThatDoesNotExistInEveryLanguage` (every `core.Langs`; TS/JS and Python also in `TestACompiledFileIsRefusedAndAFolderThatDoesNotExistIsNamed`) |
 | `analyze_cli_names_a_missing_folder_once_and_fails` | ported (already) | `internal/cli` `TestAnalyzeNamesAMissingFolderOnceAndFails` |
 | `analyze_reports_an_unreadable_parent_instead_of_a_missing_folder` | ported (added) | `TestParityAnalyzeReportsAnUnreadableParentInsteadOfAMissingFolder` |
 | `swift_packages_are_detected_with_their_targets_risks_and_packages` | ported (added) | `TestParitySwiftPackagesAreDetectedWithTheirTargetsRisksAndPackages` (`swift-algorithms` maps to `slices, iter`) |
-| `the_plan_of_a_ruby_gem_with_dynamic_regex_and_eval_does_not_talk_about_javascript` | PENDING | `TestParityThePlanOfARubyGemWithDynamicRegexAndEvalDoesNotTalkAboutJavaScript` (eval and the no-JS wording pass) |
+| `the_plan_of_a_ruby_gem_with_dynamic_regex_and_eval_does_not_talk_about_javascript` | ported (added) | `TestParityThePlanOfARubyGemWithDynamicRegexAndEvalDoesNotTalkAboutJavaScript` (eval and the no-JS wording pass) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `a_ruby_unit_is_bridged_with_magnus_and_json_keeps_its_old_value` | ported (added) | `TestParityARubyUnitIsBridgedWithTheCSharedLibrary`: one C shared library is every language's bridge, so the promise is the label in the plan and `"bridge": "cshared"` in `--json`; the old `fiddle` JSON value has no Go history to keep |
 | `unused_dev_tools_in_requirements_ask_no_decision` | ported (already) | `TestUnusedDevToolsInRequirementsAskNoDecision` |
 | `the_port_folder_is_not_part_of_the_original` | ported (already) | `TestThePortFolderIsNotPartOfTheOriginal` and `TestThePortFolderIsNotTheAppsEntryPointsOrDependencies` |
@@ -253,7 +253,7 @@ that reads each plugin through its exported reader). Go tests: `internal/lang/py
 | Count | |
 | --- | --- |
 | ported, already in the repository | 62 |
-| ported, added by this slice | 14 (18 Go tests: 17 pass, 4 of them with PENDING subtests; 1 skips PENDING) |
+| ported, added by this slice | 14 (18 Go tests, all pass since 2026-12-04) |
 | not applicable | 10 |
 | missing | 0 |
 
@@ -290,21 +290,21 @@ fixes). TS/JS counts with its own `loc`, also checked against the `/* */` cases.
 | `a_block_comment_opens_only_at_the_start_of_a_line` | ported (added) | `TestParityABlockCommentOpensOnlyAtTheStartOfALine` and TS cases |
 | `the_star_style_block_comment_is_still_not_code` | ported (added) | `TestParityTheStarStyleBlockCommentIsStillNotCode` and a TS case |
 | `a_slash_pair_inside_a_string_stays` | not applicable | the same: `without_slash_comments` (Gradle) |
-| `ruby_begin_end_block_comment_is_not_code` | ported (added) | `TestParityRubyBeginEndBlockCommentIsNotCode` (passes: `syntax.CodeLines` with the reference's Ruby prefixes); the Ruby plugin's half, `TestParityRubyScanCountsBeginEndBlocksAsComments`, skips PENDING |
+| `ruby_begin_end_block_comment_is_not_code` | ported (added) | `TestParityRubyBeginEndBlockCommentIsNotCode` (passes: `syntax.CodeLines` with the reference's Ruby prefixes); the Ruby plugin's half, `TestParityRubyScanCountsBeginEndBlocksAsComments`, skips Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 
 ### src/lang/effects.rs
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `code_inside_an_interpolation_stays_visible_and_the_text_around_it_does_not` | ported (added) | TS and Python: `TestCodeInsideAnInterpolationStaysVisibleAndTheTextAroundItDoesNot` in both packages; Ruby, PHP, Swift: `TestParityAnEnvironmentReadInAnInterpolationIsSeen` (Ruby passes, PHP and Swift PENDING). Kotlin, C#, PowerShell lines: those sessions |
+| `code_inside_an_interpolation_stays_visible_and_the_text_around_it_does_not` | ported (added) | TS and Python: `TestCodeInsideAnInterpolationStaysVisibleAndTheTextAroundItDoesNot` in both packages; Ruby, PHP, Swift: `TestParityAnEnvironmentReadInAnInterpolationIsSeen` (Ruby passes, PHP and Swift). Kotlin, C#, PowerShell lines: those sessions Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `only_languages_with_a_post_call_test_are_observed` | ported (added) | `TestParityOnlyLanguagesWithAPostCallTestAreObserved`: Ruby and PHP see a changed argument and printed text, Swift and C keep such an export. Go, Java, Kotlin, C#, PowerShell lines: not source languages here, or other sessions |
 | `a_top_level_function_of_an_observed_language_is_kept_only_for_what_is_not_seen` | ported (already) | `TestATopLevelFunctionIsKeptOnlyForWhatIsNotSeen` (python and ts) |
 | `void_returns_are_nothing` | ported (added) | `TestParityVoidReturnsAreNothing` (`lang.ReturnsNothing`) |
-| `mutation_spellings` | ported (added) | TS and Python: `TestMutationSpellings` in both packages; Ruby, PHP: `TestParityMutationSpellings` (Ruby passes, PHP `$o->x = 1` PENDING). Java, Go, PowerShell lines: other sessions or not a source language |
+| `mutation_spellings` | ported (added) | TS and Python: `TestMutationSpellings` in both packages; Ruby, PHP: `TestParityMutationSpellings` (Ruby passes, PHP `$o->x = 1`). Java, Go, PowerShell lines: other sessions or not a source language Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `pure_code_has_no_effect` | ported (already) | `TestPureCodeHasNoEffect` (ts and python); the Java line: the Java session |
 | `prints_are_found_but_not_look_alikes` | ported (added) | TS and Python: `TestPrintsAreFoundButNotLookAlikes` in both; Ruby, PHP: `TestParityPrintsAreFound`. Java, Go, PowerShell lines: other sessions or not a source language |
-| `environment_clock_and_state_are_found` | ported (added) | Python: `TestEnvironmentClockAndStateAreFound`; TS: `TestParityEnvironmentIsFound`; Ruby, PHP: `TestParityEnvironmentAndStateAreFound` (Ruby state passes; Ruby wording and PHP PENDING) |
-| `scans_list_environment_clock_and_hash_order_in_every_spelling` | ported (added) | `TestParityScansListEnvironmentAndClockInEverySpelling`: Swift and the Ruby instance-variable case pass, Ruby and PHP risks PENDING. Go, Java, C#, Kotlin, PowerShell lines: not a source language or other sessions |
+| `environment_clock_and_state_are_found` | ported (added) | Python: `TestEnvironmentClockAndStateAreFound`; TS: `TestParityEnvironmentIsFound`; Ruby, PHP: `TestParityEnvironmentAndStateAreFound` (Ruby state passes; Ruby wording and PHP) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
+| `scans_list_environment_clock_and_hash_order_in_every_spelling` | ported (added) | `TestParityScansListEnvironmentAndClockInEverySpelling`: Swift and the Ruby instance-variable case pass, Ruby and PHP risks. Go, Java, C#, Kotlin, PowerShell lines: not a source language or other sessions Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `value_returns` | ported (already) | `TestValueReturns` (ts and python) |
 | `a_regex_literal_does_not_open_a_comment_or_a_string` | ported (already) | `TestARegexLiteralDoesNotOpenACommentOrAString` (ts) |
 | `deleting_from_another_name_is_not_a_mutation` | ported (already) | `TestDeletingFromAnotherNameIsNotAMutation` (ts); the Python line in python `TestPureCodeHasNoEffect` |
@@ -444,7 +444,7 @@ Every test added is named `TestParity...`.
 | Count | |
 | --- | --- |
 | ported, already in the repository | 2 |
-| ported, added by this slice | 59 (57 pass, 2 skip PENDING) |
+| ported, added by this slice | 60 (60 pass; 2 were PENDING until 2026-12-04, and the shared-stdout test was ported then) |
 | not applicable | 9 |
 | missing | 0 |
 
@@ -476,11 +476,11 @@ helper, not a test).
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `a_second_shadow_loaded_during_a_call_keeps_the_shared_stdout` | not applicable | tests the reference's shared `$stdout` proxy (`STDOUT_RB`), which the Go shadow does not have: it swaps `$stdout` per call. What the proxy protects is ported in `shadow_calls_on_two_threads_...` (PENDING) |
+| `a_second_shadow_loaded_during_a_call_keeps_the_shared_stdout` | ported (added) | `TestParityASecondShadowLoadedDuringACallKeepsTheSharedStdout` (internal/shadow): the Ruby shadow keeps the reference's thread-aware `$stdout` proxy since 2026-12-04 (DECISIONS 15) |
 | `lib_rs_resolves_namespaced_ruby_exceptions` | ported | `TestParityLibRsResolvesNamespacedRubyExceptions` (internal/codegen): the wrapper's `error` raises `Textkit::Nums::ParseError` through its `::` path, run with ruby; an unknown class or plain text is a `RuntimeError` |
 | `the_shadow_module_indents_each_prepend_block_with_two_spaces` | not applicable | the Go shadow is a fixed template that redefines each target with `define_singleton_method`; it writes no `singleton_class.prepend` block per function |
 | `the_shadow_hands_back_a_binary_result` | ported | `TestParityTheShadowHandsBackABinaryResult` (internal/harness; a plain-Ruby wrapper stands in for the library as the reference's native module does) |
-| `shadow_calls_on_two_threads_leave_stdout_to_the_app` | PENDING | `TestParityShadowCallsOnTwoThreadsLeaveStdoutToTheApp` (internal/harness): got 1 mismatch, `$stdout` not restored, the app's text `a\n` only |
+| `shadow_calls_on_two_threads_leave_stdout_to_the_app` | ported (added) | `TestParityShadowCallsOnTwoThreadsLeaveStdoutToTheApp` (internal/harness): got 1 mismatch, `$stdout` not restored, the app's text `a\n` only Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `rbconv_keeps_unsigned_results_above_i64_max_integers` | not applicable | reads the Rust conversion code of the magnus extension; the promise (a u64 above i64 max comes back an Integer) is `tests/ruby_unsigned.rs`, ported below |
 | `lib_rs_avoids_redundant_closure_for_zero_arg_fallible_functions` | not applicable | a clippy lint on the generated Rust `lib.rs`; the Go port has no generated Ruby extension |
 
@@ -498,7 +498,7 @@ helper, not a test).
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `ruby_recording_fails_on_unencodable_results_and_preserves_cases` | PENDING | `TestParityRubyRecordingFailsOnUnencodableResultsAndPreservesCases`: record fails and the earlier cases.jsonl is kept (checked), but the error does not say the result cannot be encoded |
+| `ruby_recording_fails_on_unencodable_results_and_preserves_cases` | ported (added) | `TestParityRubyRecordingFailsOnUnencodableResultsAndPreservesCases`: record fails and the earlier cases.jsonl is kept (checked), but the error does not say the result cannot be encoded Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `ruby_diff_reports_missing_wrapper_target_even_if_the_error_type_matches` | ported | `TestParityRubyDiffReportsMissingWrapperTargetEvenIfTheErrorTypeMatches` (after the driver fix below): fails, `missing` in the actual, named in `Missing` |
 
 ### tests/ruby_unsigned.rs
@@ -682,7 +682,7 @@ carries over. The Go tests are in `internal/lang/c/c_test.go` and `parity_c_test
 | Count | |
 | --- | --- |
 | ported, already in the repository | 17 |
-| ported, added by this slice | 16 (13 pass, 3 skip PENDING) |
+| ported, added by this slice | 16 (16 pass; 3 were PENDING until 2026-12-04) |
 | not applicable | 23 |
 | missing | 0 |
 
@@ -747,7 +747,7 @@ not applicable).
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `an_array_of_unsigned_integers_keeps_its_range_too` | PENDING | `TestParityAnArrayOfUnsignedSwiftIntegersKeepsItsRangeToo`: `[UInt64]`, `UInt64?`, `[[UInt]]` give the port `int64`, not `uint64` |
+| `an_array_of_unsigned_integers_keeps_its_range_too` | ported (added) | `TestParityAnArrayOfUnsignedSwiftIntegersKeepsItsRangeToo`: `[UInt64]`, `UInt64?`, `[[UInt]]` give the port `int64`, not `uint64` Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `the_generated_file_imports_what_its_error_messages_need` | ported (already) | `TestTheSwiftCodecCarriesUnsignedIntegersAndImportsFoundation` (the import, before the first declaration) |
 | `the_codec_carries_an_unsigned_case_and_its_conformances` | ported (already) | `TestTheSwiftCodecCarriesUnsignedIntegersAndImportsFoundation` |
 | `the_wrapper_keeps_labels_defaults_and_throws` | ported (already) | `TestTheSwiftWrapperKeepsLabelsDefaultsAndThrows` and `TestTheSwiftDriverDecodesCallsAndNamesTheErrorOfThePort` |
@@ -758,7 +758,7 @@ not applicable).
 | --- | --- | --- |
 | `a_target_is_its_sources_folder` | ported (added) | `TestParityASwiftTargetIsItsSourcesFolder` |
 | `traps_match_traps_and_errors_match_type_and_message` | ported (already) | `TestSwiftErrorsAgreeOnTypeAndText` (ok values are compared by the shared diff) |
-| `a_case_that_answered_before_the_kill_is_not_timed_out` | PENDING | `TestParityASwiftCaseThatAnsweredBeforeTheKillIsNotTimedOut` (a Swift original whose `atexit` outlasts the per-case limit: its answered case is recorded as timed out) |
+| `a_case_that_answered_before_the_kill_is_not_timed_out` | ported (added) | `TestParityASwiftCaseThatAnsweredBeforeTheKillIsNotTimedOut` (a Swift original whose `atexit` outlasts the per-case limit: its answered case is recorded as timed out) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `two_runs_of_one_driver_keep_their_own_answers` | ported (added) | `TestParityTwoRunsOfOneSwiftDriverKeepTheirOwnAnswers` (one compiled driver, two concurrent runs, real swiftc) |
 
 ### tests/swift.rs
@@ -809,7 +809,7 @@ not applicable).
 | `record_resolves_versioned_go_modules_in_directories_with_spaces` (go_module_paths.rs) | ported (added) | `TestParityRustRecordsCratesInFoldersWithSpaces` (a dashed package name, a `[lib] name`) |
 | `record_uses_cgo_when_available_for_the_original_module` (go_record_cgo.rs) | ported (added) | `TestParityRustRecordsAnOriginalThatCallsC` (`extern "C"` `labs`) |
 | `go_ports_run_once_per_call_and_the_shadow_leaves_stdout_alone` (go_shadow.rs) | not applicable | Rust has no shadow in go-anything (docs/languages.md: "`enable` and `shadow` do nothing else") |
-| `unsigned_64_bit_go_integers_keep_their_range_in_the_port` (go_unsigned.rs) | PENDING | `TestParityUnsigned64BitRustIntegersKeepTheirRangeInThePort`: the recording holds `11400714819323198485`, but the stubs take `int64` for `u64`/`usize` |
+| `unsigned_64_bit_go_integers_keep_their_range_in_the_port` (go_unsigned.rs) | ported (added) | `TestParityUnsigned64BitRustIntegersKeepTheirRangeInThePort`: the recording holds `11400714819323198485`, but the stubs take `int64` for `u64`/`usize` Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 
 ### Differences found and fixed
 
@@ -864,8 +864,8 @@ built yet (`internal/frontdoor/frontdoor.go`, milestone M4), so its tests are no
 | Count | |
 | --- | --- |
 | ported, already in the repository | 41 |
-| ported, added by this slice (7 pass, 0 skip PENDING; the `go` half of one skips PENDING) | 7 |
-| not applicable | 14 |
+| ported, added (14 pass: 7 by this slice, 7 `library.rs` tests on 2026-12-04) | 14 |
+| not applicable | 7 |
 | missing | 0 |
 
 ### src/profile.rs
@@ -926,12 +926,12 @@ built yet (`internal/frontdoor/frontdoor.go`, milestone M4), so its tests are no
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `module_names_stay_unique_when_a_unit_is_named_like_a_suffixed_one` | not applicable | library front door (`app front-door --library`, `library.rs`) not built: M4 |
-| `every_export_is_pending_until_its_unit_is_wired` | not applicable | library front door not built: M4 |
-| `a_wired_unit_is_pending_only_for_the_exports_it_kept` | not applicable | library front door not built: M4 |
-| `nothing_is_pending_once_every_unit_is_wired_and_keeps_nothing` | not applicable | library front door not built: M4 |
-| `a_unit_is_found_with_or_without_a_trailing_slash` | not applicable | library front door not built: M4 |
-| `an_unknown_unit_names_itself_and_the_units_that_exist` | not applicable | library front door not built: M4 |
+| `module_names_stay_unique_when_a_unit_is_named_like_a_suffixed_one` | ported (added) | `TestParityModuleNamesStayUniqueWhenAUnitIsNamedLikeASuffixedOne` (internal/frontdoor; library front doors built 2026-12-04) |
+| `every_export_is_pending_until_its_unit_is_wired` | ported (added) | `TestParityEveryExportIsPendingUntilItsUnitIsWired` (internal/frontdoor) |
+| `a_wired_unit_is_pending_only_for_the_exports_it_kept` | ported (added) | `TestParityAWiredUnitIsPendingOnlyForTheExportsItKept` (internal/frontdoor) |
+| `nothing_is_pending_once_every_unit_is_wired_and_keeps_nothing` | ported (added) | `TestParityNothingIsPendingOnceEveryUnitIsWiredAndKeepsNothing` (internal/frontdoor) |
+| `a_unit_is_found_with_or_without_a_trailing_slash` | ported (added) | `TestParityAUnitIsFoundWithOrWithoutATrailingSlash` (internal/frontdoor) |
+| `an_unknown_unit_names_itself_and_the_units_that_exist` | ported (added) | `TestParityAnUnknownUnitNamesItselfAndTheUnitsThatExist` (internal/frontdoor) |
 
 ### tests/profile.rs
 
@@ -941,7 +941,7 @@ built yet (`internal/frontdoor/frontdoor.go`, milestone M4), so its tests are no
 | `profile_node_workload_finds_hot_function` | ported (added) | `TestParityProfileNodeWorkloadFindsHotFunction` (real node: `lev` in `$lib.js`, the bridge command quotes `'$lib.js'`). The reference returns early below node 24; go-anything passes `--cpu-prof` as arguments to older nodes, so it runs on any node |
 | `profile_java_workload_whose_child_jvm_prints_to_a_pipe` | not applicable | Java workloads: later M5 language |
 | `profile_java_keeps_the_samples_of_a_child_jvm` | not applicable | Java workloads: later M5 language |
-| `profile_and_go_help_only_list_the_five_profiled_languages` | ported (added) | `TestParityProfileAndGoHelpOnlyListTheProfiledLanguages` (the languages go-anything profiles: ts, python, ruby; none of csharp, php, kotlin, powershell, swift). `profile` passes; `go` skips PENDING |
+| `profile_and_go_help_only_list_the_five_profiled_languages` | ported (added) | `TestParityProfileAndGoHelpOnlyListTheProfiledLanguages` (the languages go-anything profiles: ts, python, ruby; none of csharp, php, kotlin, powershell, swift). `profile` passes; `go` skips Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `go_names_itself_when_the_language_is_not_profiled` | ported (added) | `TestParityGoNamesItselfWhenTheLanguageIsNotProfiled` |
 | `profile_lang_php_still_names_the_profiler_to_use` | ported (already) | `TestProfileLangPHPStillNamesTheProfilerToUse` (internal/cli) |
 
@@ -949,7 +949,7 @@ built yet (`internal/frontdoor/frontdoor.go`, milestone M4), so its tests are no
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `the_public_api_is_found_in_every_language` | not applicable | library front door not built: M4 |
+| `the_public_api_is_found_in_every_language` | ported (added) | `TestParityThePublicAPIIsFoundInEveryLanguage` (internal/frontdoor), for the source languages go-anything has |
 | `shadows_honor_the_unit_kill_switch` | ported (already) | `TestTheModesAndTheUnitSwitchChooseWhichSideAnswers` (internal/shadow: the unit's switch sends the unit back to the original, for each shadowed language; the reference's go and java fixtures do not apply) |
 | `a_ts_library_moves_unit_by_unit` | not applicable | library front door and `app wire` of a library: M4 |
 | `a_python_library_keeps_what_cannot_move` | not applicable | library front door: M4 |
@@ -985,7 +985,7 @@ stands in for the built port where only the harness is under test.
 | Count | `src/go.rs` | `tests/loop.rs` | Total |
 | --- | --- | --- | --- |
 | ported, already in the repository | 19 | 10 | 29 |
-| ported, added by this slice | 1 (1 pass) | 26 (13 pass, 13 skip PENDING) | 27 (14 pass, 13 skip PENDING) |
+| ported, added by this slice | 1 (1 pass) | 26 (26 pass; 13 were PENDING until 2026-12-04) | 27 (27 pass) |
 | not applicable | 1 | 14 | 15 |
 | missing | 0 | 0 | 0 |
 
@@ -1020,11 +1020,11 @@ stands in for the built port where only the harness is under test.
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
 | `refresh_keeps_the_original_name_for_raw_rust_identifiers` | not applicable | Rust raw identifiers (`r#type`); a Go export is capitalised (`codegen.GoExported`) and can never be a keyword |
-| `bridge_writes_a_crate_and_never_overwrites_it` | ported (added), PENDING | `TestParityBridgeWritesAModuleAndNeverOverwritesIt`: exports and signatures pass; the refusal's wording and the blocked unit differ (below) |
+| `bridge_writes_a_crate_and_never_overwrites_it` | ported (added) | `TestParityBridgeWritesAModuleAndNeverOverwritesIt`: exports and signatures pass; the refusal's wording and the blocked unit differ (below) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `bridge_refuses_a_js_kind_for_a_unit_in_another_language` | not applicable | no `--kind`: one kind, a C shared library (wasm is a later milestone) |
-| `diff_rejects_an_empty_recording` | ported (added), PENDING | `TestParityDiffRejectsAnEmptyRecording` |
+| `diff_rejects_an_empty_recording` | ported (added) | `TestParityDiffRejectsAnEmptyRecording` Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `record_rejects_a_device_on_host_before_saving_settings` | not applicable | `--device` / `--profile android`: Android is not in go-anything |
-| `record_points_a_decoded_parameter_at_inputs` | ported (added), PENDING | `TestParityRecordPointsADecodedParameterAtInputs` |
+| `record_points_a_decoded_parameter_at_inputs` | ported (added) | `TestParityRecordPointsADecodedParameterAtInputs` Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `record_and_diff_catch_a_behavior_change` | ported (added) | `TestParityRecordAndDiffCatchABehaviorChange` (redaction through `diff --json --redact`) |
 | `diff_replays_large_strings_with_lone_surrogates` | ported (added) | `TestParityDiffReplaysLargeStringsWithLoneSurrogates` |
 | `float_tolerance_preserves_object_key_order_unless_requested` | ported (added) | `TestParityFloatTolerancePreservesObjectKeyOrderUnlessRequested` |
@@ -1032,24 +1032,24 @@ stands in for the built port where only the harness is under test.
 | `mcp_app_record_refuses_a_string_argument_that_is_not_a_string` | ported (added) | `TestParityMCPAppRecordRefusesAStringArgumentThatIsNotAString` |
 | `mcp_app_record_with_no_http_names_ready_in_its_refusal` | ported (added) | `TestParityMCPAppRecordWithNoHTTPNamesReadyInItsRefusal` |
 | `mcp_runs_analyze` | ported (already) | `TestReadAndWriteToolsOnARealPortModule` (internal/mcp: `go-anything/analyze@1`, not an error) |
-| `record_follows_bundler_style_imports` | ported (added), PENDING | `TestParityRecordFollowsBundlerStyleImports` |
+| `record_follows_bundler_style_imports` | ported (added) | `TestParityRecordFollowsBundlerStyleImports` Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `record_registers_its_resolver_from_a_path_with_url_delimiters` | ported (added) | `TestParityRecordRegistersItsResolverFromAPathWithURLDelimiters` |
 | `async_functions_get_async_bindings` | ported (added) | `TestParityAsyncFunctionsGetAsyncBindings` (Go form: the port is synchronous, the wrapper keeps `async`; napi/wasm features have no counterpart) |
 | `benchmark_awaits_async_typescript_calls_and_counts_rejections` | ported (already) | `TestBenchTimesBothSidesAndMarksFunctionsThatDoNotMatch` (internal/harness) |
 | `benchmark_marks_functions_whose_cases_do_not_match` | ported (already) | `TestBenchTimesBothSidesAndMarksFunctionsThatDoNotMatch`, `TestTheVerdictLeavesOutFunctionsThatDoNotMatch` |
 | `classes_are_bridged_recorded_and_replayed` | ported (already) | `TestTSClassEndToEnd` (internal/harness) |
-| `recording_substitutes_typescript_extensions_from_emitted_module_imports` | ported (added), PENDING | `TestParityRecordingSubstitutesTypeScriptExtensionsFromEmittedModuleImports` |
-| `tsconfig_aliases_are_followed` | ported (added), PENDING | `TestParityTSConfigAliasesAreFollowed`: the analyze half passes (`src/lib/`, `src/util/`); record does not resolve the aliases |
-| `record_prefers_an_exact_tsconfig_alias_to_a_matching_wildcard` | ported (added), PENDING | `TestParityRecordPrefersAnExactTSConfigAliasToAMatchingWildcard` |
-| `record_resolves_workspace_packages_to_source` | ported (added), PENDING | `TestParityRecordResolvesWorkspacePackagesToSource` |
-| `python_required_optional_port_local_type_compiles` | ported (added), PENDING | `TestParityPythonRequiredOptionalPortLocalTypeCompiles` |
+| `recording_substitutes_typescript_extensions_from_emitted_module_imports` | ported (added) | `TestParityRecordingSubstitutesTypeScriptExtensionsFromEmittedModuleImports` Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
+| `tsconfig_aliases_are_followed` | ported (added) | `TestParityTSConfigAliasesAreFollowed`: the analyze half passes (`src/lib/`, `src/util/`); record does not resolve the aliases Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
+| `record_prefers_an_exact_tsconfig_alias_to_a_matching_wildcard` | ported (added) | `TestParityRecordPrefersAnExactTSConfigAliasToAMatchingWildcard` Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
+| `record_resolves_workspace_packages_to_source` | ported (added) | `TestParityRecordResolvesWorkspacePackagesToSource` Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
+| `python_required_optional_port_local_type_compiles` | ported (added) | `TestParityPythonRequiredOptionalPortLocalTypeCompiles` Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `python_modules_bridge_record_and_diff` | ported (added) | `TestParityPythonModulesBridgeRecordAndDiff` (gate's `error cases` and `panics`; a pure-Python stand-in; no `build.rs`) |
 | `module_is_refused_for_a_python_crate` | not applicable | no `--module` flag: the port side is always the built library |
 | `c_bridge_string_helper_does_not_collide_with_source_names` | ported (added) | `TestParityCBridgeStringHelperDoesNotCollideWithSourceNames` |
-| `c_units_bridge_record_and_diff` | ported (added), PENDING | `TestParityCUnitsBridgeRecordAndDiff`: kept, signatures, header, record and diff pass; the batch refusal's text differs |
+| `c_units_bridge_record_and_diff` | ported (added) | `TestParityCUnitsBridgeRecordAndDiff`: kept, signatures, header, record and diff pass; the batch refusal's text differs Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `go_packages_bridge_record_and_diff` | not applicable | Go is the target; go-anything has Rust as a source instead |
 | `go_fixed_size_arrays_bridge_record_and_diff` | not applicable | Go as a source language, as above |
-| `ruby_modules_bridge_record_and_diff` | ported (added), PENDING | `TestParityRubyModulesBridgeRecordAndDiff`: kept, signatures, record, error cases, diff and the 10-row exception table pass; Ruby batch classes are missing |
+| `ruby_modules_bridge_record_and_diff` | ported (added) | `TestParityRubyModulesBridgeRecordAndDiff`: kept, signatures, record, error cases, diff and the 10-row exception table pass; Ruby batch classes are missing Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `ruby_extend_self_module_bridges_records_and_diffs` | ported (added) | `TestParityRubyExtendSelfModuleBridgesRecordsAndDiffs` |
 | `java_record_reads_classpath_for_classes_outside_the_tree` | not applicable | Java is being added by another session |
 | `java_classes_bridge_record_and_diff` | not applicable | Java, as above |
@@ -1061,8 +1061,8 @@ stands in for the built port where only the harness is under test.
 | `custom_batch_index_checks_typed_errors_singleton_rank_and_partial_abort` | ported (already) | typed errors: `TestBatchCheckRefusesABatchThatDiffers` ("a wrong error"); known-diffs in the batch check and a per-index report after an abort are not built |
 | `diff_compares_own_proto_named_properties_in_arguments_and_results` | ported (added) | `TestParityDiffComparesOwnProtoNamedPropertiesInArgumentsAndResults` |
 | `batches_use_the_chosen_allocator` | not applicable | allocator choice is Rust's (PLAN.md: a goroutine pool, no allocator choice) |
-| `php_functions_bridge_record_and_diff` | ported (added), PENDING | `TestParityPHPFunctionsBridgeRecordAndDiff`: kept, signatures, wrapper, shadow refusal, `$undefined` default and error types pass; `--batch` is not refused |
-| `php_static_methods_bridge_record_and_diff` | ported (added), PENDING | `TestParityPHPStaticMethodsBridgeRecordAndDiff`: five kept reasons, wrapper, `php -l`, record and diff pass; `Voided::size` is bridged |
+| `php_functions_bridge_record_and_diff` | ported (added) | `TestParityPHPFunctionsBridgeRecordAndDiff`: kept, signatures, wrapper, shadow refusal, `$undefined` default and error types pass; `--batch` is not refused Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
+| `php_static_methods_bridge_record_and_diff` | ported (added) | `TestParityPHPStaticMethodsBridgeRecordAndDiff`: five kept reasons, wrapper, `php -l`, record and diff pass; `Voided::size` is bridged Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `php_static_methods_with_same_name_bridge_record_and_diff` | ported (added) | `TestParityPHPStaticMethodsWithSameNameBridgeRecordAndDiff` |
 | `csharp_static_methods_bridge_record_and_diff` | not applicable | C# is being added by another session |
 | `python_float_subclass_records_as_its_float_value` | ported (added) | `TestParityPythonFloatSubclassRecordsAsItsFloatValue` |
@@ -1108,7 +1108,7 @@ argument is Go's `module`.
 | Count | |
 | --- | --- |
 | ported, already in the repository | 33 |
-| ported, added by this slice | 68 (64 pass; 2 skip PENDING; 2 pass with a PENDING half in a separate skipping test) |
+| ported, added by this slice | 68 (68 pass since 2026-12-04) |
 | not applicable | 15 |
 | missing | 0 |
 
@@ -1150,7 +1150,7 @@ server, and, when the arguments pass, the real command as a child process.
 | `bridge_and_app_wire_refuse_a_unit_or_name_that_is_not_a_string` | ported (added) | `TestParityAnArgumentOfTheWrongTypeIsRefusedByNameBeforeAnythingRuns` (nothing written) |
 | `package_refuses_a_string_argument_that_is_not_a_string` | ported (added) | same test (`name`, `version`, `fallback`; Go's `package` has no `original`) |
 | `app_replay_and_app_drift_refuse_a_build_or_case_that_is_not_a_string` | ported (added) | same test |
-| `a_fuzz_time_too_large_for_a_duration_is_an_error_not_a_panic` | ported (added), PENDING | `TestParityAFuzzTimeTooLargeForADurationIsAnErrorNotAPanic`: an error, no panic; the wording is wrong (below) |
+| `a_fuzz_time_too_large_for_a_duration_is_an_error_not_a_panic` | ported (added) | `TestParityAFuzzTimeTooLargeForADurationIsAnErrorNotAPanic`: an error, no panic; the wording is wrong (below) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `go_refuses_zero_rounds_and_rounds_without_agent` | ported (added) | `TestParityGoRefusesZeroRoundsAndRoundsWithoutAgent` |
 | `a_negative_fuzz_time_names_the_range_and_the_value` | ported (added) | `TestParityNumericArgumentsRejectWrongTypesNegativesAndOverflow` |
 | `end_state_is_one_of_three_names_or_none` | not applicable | Go's `bridge` has no end state; an `end_state` argument is refused in `TestParityABadArgumentIsInvalidArguments` |
@@ -1176,7 +1176,7 @@ server, and, when the arguments pass, the real command as a child process.
 | `a_cancelled_call_has_its_child_killed_and_is_waited_for_at_the_end_of_input` | ported (already) | `TestACancelledCallIsKilledAndAnswersNothing` |
 | `a_record_waits_for_the_recording_before_it_changes_the_settings` | not applicable | a tool runs the command line as a child, so the wait is `record`'s, not the server's; Go's `record` takes no recording lock (only `fuzz`'s put-back does): listed for internal/harness below |
 | `a_cancelled_call_lets_go_of_the_recording_lock` | ported (already) | `TestACancelledCallIsKilledAndAnswersNothing`: the process group is killed, and Go's lock is a `flock` the system releases with the process |
-| `a_bad_timeout_effect_response_or_selftest_lang_is_invalid_arguments` | ported (added) | `TestParityABadArgumentIsInvalidArguments`; the `selftest` `["klingon"]` half is PENDING in `TestParityTheCommandsRefuseABadLanguageOrToleranceFirst` |
+| `a_bad_timeout_effect_response_or_selftest_lang_is_invalid_arguments` | ported (added) | `TestParityABadArgumentIsInvalidArguments`; the `selftest` `["klingon"]` half is in `TestParityTheCommandsRefuseABadLanguageOrToleranceFirst` Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `answers_ping_during_a_slow_call_and_honors_cancel` | ported (added) | `TestParityAnswersPingDuringASlowCallAndHonorsCancel` (fixed: a `null` token) |
 | `app_record_rejects_non_string_array_effect_response` | ported (added) | `TestParityABadArgumentIsInvalidArguments` |
 | `app_record_rejects_non_string_array_args_and_fresh` | ported (added) | same test; `null` is not given: `TestParityAStringArgumentIsNotGivenWhenAbsentOrNull` |
@@ -1184,7 +1184,7 @@ server, and, when the arguments pass, the real command as a child process.
 | `a_string_argument_of_the_wrong_type_is_refused_by_go_record_and_diff` | ported (added) | `go`'s `agent` and `function`: `TestParityAnArgumentOfTheWrongTypeIsRefusedByNameBeforeAnythingRuns`; `device`, `jni_libs`: no android profile |
 | `a_list_argument_that_is_not_an_array_of_strings_is_refused_not_dropped` | ported (added) | `TestParityAnArgumentOfTheWrongTypeIsRefusedByNameBeforeAnythingRuns` (nothing written) |
 | `app_record_and_app_replay_reject_zero_or_negative_timeout` | ported (added) | `TestParityAppRecordAndAppReplayRejectZeroOrNegativeTimeout` (fixed: "1 second") |
-| `numeric_args_reject_wrong_types_negatives_and_overflow` | ported (added) | `TestParityNumericArgumentsRejectWrongTypesNegativesAndOverflow`, `TestParityABadArgumentIsInvalidArguments`; the `record` `float_tolerance: -1` half is PENDING in `TestParityTheCommandsRefuseABadLanguageOrToleranceFirst`; `lang: ["go"]`: Go is the target, not a source |
+| `numeric_args_reject_wrong_types_negatives_and_overflow` | ported (added) | `TestParityNumericArgumentsRejectWrongTypesNegativesAndOverflow`, `TestParityABadArgumentIsInvalidArguments`; the `record` `float_tolerance: -1` half is in `TestParityTheCommandsRefuseABadLanguageOrToleranceFirst`; `lang: ["go"]`: Go is the target, not a source Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `boolean_args_reject_non_boolean_values` | ported (added) | `TestParityABadArgumentIsInvalidArguments` |
 
 ### src/mcp_prompts.rs
@@ -1256,9 +1256,9 @@ server, and, when the arguments pass, the real command as a child process.
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
 | `every_tool_parameter_has_a_cli_option_and_back` | ported (already) | `TestEveryToolArgumentHasACommandLineOptionAndBack` (gate.md's "M3" row is out of date) |
-| `bridge_help_names_the_bindings_and_accepts_a_source_file` | ported, PENDING | mapped in gate.md 5.4: `TestParityCLIBridgeHelpNamesTheBindingsAndAcceptsASourceFile` |
+| `bridge_help_names_the_bindings_and_accepts_a_source_file` | ported | mapped in gate.md 5.4: `TestParityCLIBridgeHelpNamesTheBindingsAndAcceptsASourceFile` Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `docs_tools_md_matches_the_tool_list` | ported (already) | `TestDocsToolsMdMatchesTheToolTable` (gate.md's row is out of date) |
-| `app_record_and_front_door_help_name_servers_and_libraries_like_the_mcp_tools` | ported (added), PENDING | `TestParityAppRecordAndFrontDoorHelpNameServersAndLibraries` |
+| `app_record_and_front_door_help_name_servers_and_libraries_like_the_mcp_tools` | ported (added) | `TestParityAppRecordAndFrontDoorHelpNameServersAndLibraries` Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `replay_timeout_says_its_default_is_the_one_record_saved` | ported (added) | `TestParityReplayTimeoutSaysItsDefaultIsTheOneRecordSaved` |
 
 ### tests/skill.rs
@@ -1314,30 +1314,12 @@ See section 8: the open ones, after every slice had landed.
 
 ## 8. What still skips PENDING, by owner
 
-Each test checks everything else and skips only while the difference is there, so a fix in the
-owner's package turns it into a pass. Read from the skip messages in the code after every slice
-had landed.
-
-| Owner | Go test | Difference |
-| --- | --- | --- |
-| internal/bridge | `TestParityBridgeWritesAModuleAndNeverOverwritesIt` (internal/cli) | a second bridge into a module says "is bridged already: pass --force", not "never overwrites ... run `refresh`"; a unit analyze marks blocked (`svelte.ts`) is bridged, not refused |
-| internal/bridge | `TestParityPythonRequiredOptionalPortLocalTypeCompiles` | `refresh` refuses an optional parameter of the port's own type name (`type Settings = goany.Value`, `limits *Settings`) |
-| internal/bridge | `TestParityCUnitsBridgeRecordAndDiff` | `bridge --batch`/`refresh --batch` of a C unit answer "batch items must be ..." before "`--batch` is not available for C units yet" |
-| internal/codegen (`ruby.go`, the batch wire) | `TestParityRubyModulesBridgeRecordAndDiff` | the Ruby wrapper writes no batch classes; it speaks only the JSON wire, Go's batches cross the binary wire (a new Ruby runtime, not a small fix) |
-| internal/codegen (`types.go`, `goany`) | `TestParityAnArrayOfUnsignedSwiftIntegersKeepsItsRangeToo`, `TestParityUnsigned64BitRustIntegersKeepTheirRangeInThePort` | Swift `UInt64`/`UInt` and Rust `u64`/`usize` give the port `int64`; a value above Int64.max does not fit |
-| internal/harness | `TestParityDiffRejectsAnEmptyRecording` | `diff` on an empty `cases.jsonl` is not refused with "no recorded cases to compare" |
-| internal/harness (node driver) | `TestParityRecordFollowsBundlerStyleImports`, `TestParityRecordingSubstitutesTypeScriptExtensionsFromEmittedModuleImports`, `TestParityTSConfigAliasesAreFollowed`, `TestParityRecordPrefersAnExactTSConfigAliasToAMatchingWildcard`, `TestParityRecordResolvesWorkspacePackagesToSource` | at record time `./util.js` is not resolved to `util.ts`, `.mjs`/`.cjs` to `.mts`/`.cts`, tsconfig aliases, or workspace packages to their source |
-| internal/harness (`run.go` `runDriver`) | `TestParityASwiftCaseThatAnsweredBeforeTheKillIsNotTimedOut` | when the per-case timer fires after the case answered, the answer is replaced by "timed out" |
-| internal/harness (`droppedMessage`) | `ruby_recording_fails_on_unencodable_results_and_preserves_cases` (internal/harness parity_ruby) | record fails and keeps the recording, but its error does not say the result cannot be encoded |
-| internal/harness (no test) | none | `record` takes no recording lock, so `a_record_waits_for_the_recording_before_it_changes_the_settings` has nothing to wait on |
-| internal/shadow (`ruby.go`) | `shadow_calls_on_two_threads_leave_stdout_to_the_app` (internal/harness parity_ruby) | the shadow swaps the process-wide `$stdout` per call, so another thread's output is captured |
-| internal/cli `cmd_bridge.go` (`record`) | `TestParityRecordPointsADecodedParameterAtInputs` | no "Decoded inside: ... `--inputs`." line after the summary |
-| internal/cli `record` | `TestParityTheCommandsRefuseABadLanguageOrToleranceFirst` | a negative `--float-tolerance` is reported after the manifest is read, not first |
-| internal/cli `selftest` | the same test | an unknown `--lang` fails with code `failed`, not as an invalid argument |
-| internal/cli `cmd_fuzz.go` | `TestParityAFuzzTimeTooLargeForADurationIsAnErrorNotAPanic` | `--time=1e+30` is refused as "must be 0 or more seconds", not as too large |
-| internal/cli `cmd_app.go`, internal/frontdoor | `TestParityAppRecordAndFrontDoorHelpNameServersAndLibraries` | `app record --help` does not say "CLI or server" nor where HTTP cases go; no `front-door --library` |
-| internal/cli `cmd_measure.go`, internal/portmap | `map_names_a_path_that_does_not_exist`, `map_refuses_write_and_json_together` (internal/cli parity_analyze) | a missing path is not named in the error; `--write --json` is refused with cobra's wording |
-| internal/gate (no test) | none | a C unit's original size does not count `CalledImplementations` (gate.rs:256); `gate`'s Ruby line counter opens a block on `=begin_not_comment` |
-
-Every difference a ported test found in this area's own packages was fixed; each section's
-"Differences found and fixed" lists them with the reference lines.
+Nothing in this file's rows. The PENDING pass of 2026-12-04 closed every test this section
+listed (the bridge's refusals, Python port-local types, C batches, Ruby batch classes, unsigned
+Swift and Rust integers, empty recordings, the record-time resolver for TS/JS imports, the Swift
+kill, the Ruby encoding error, the Ruby shadow's stdout, record's decoded-parameter line, the
+`selftest`, `fuzz --time`, `app` help and `map` wording); the rows say "Was PENDING ...; fixed,
+and passes since 2026-12-04". It also ported eight rows that were not applicable before: the
+Ruby shadow's shared stdout (DECISIONS 15) and the seven `library.rs` tests (library front doors,
+DECISIONS 17). `bridge_help_names_the_bindings_and_accepts_a_source_file` passes too (gate.md
+5.4). The one test still PENDING in the whole parity set is gate.md section 6's.

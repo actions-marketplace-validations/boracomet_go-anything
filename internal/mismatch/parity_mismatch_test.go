@@ -19,9 +19,10 @@ import (
 
 // mismatch.rs `redact_diff_redacts_batch_errors_and_rank_other_args`: `diff --redact` hides a
 // batch's error text and a rank mismatch's other arguments, as it hides every recorded value.
-// In the reference `diff` runs the batch check too (DiffOutcome.batches, harness.rs:1739), so
-// there is a batch section to redact. Here with the real bridge, harness, python3 and go on the
-// batch fixture: the section must be there before its redaction can be checked.
+// `diff` runs the batch check of a custom index (DiffOutcome.batches, harness.rs:1739). Here
+// with the real bridge, harness, python3 and go on the batch fixture, whose port gets a
+// ScoreIndex with a Rank that ranks nothing: its rank mismatches must come out as hashes.
+// (internal/harness's TestBatchDiffValueRedactsErrorsAndRankOtherArgs redacts an error.)
 func TestParityRedactDiffRedactsBatchErrorsAndRankOtherArgs(t *testing.T) {
 	if testing.Short() {
 		t.Skip("end-to-end: runs the original and builds the port")
@@ -43,13 +44,28 @@ func TestParityRedactDiffRedactsBatchErrorsAndRankOtherArgs(t *testing.T) {
 		t.Fatalf("diff --json --redact: %v\n%s\n%s", err, out.String(), errOut.String())
 	}
 	batches, ok := v.Get("batches")
-	if !ok {
-		t.Skip("PENDING (harness): `diff` does not run the batch check (only gate's `batch` check does), so `diff --json` has no batches, and no batch error or rank other_args to redact; src/mismatch.rs:860-893, src/harness.rs:1724-1745")
+	if !ok || len(batches.Items()) == 0 {
+		t.Fatalf("diff --json has no batches:\n%s", out.String())
 	}
+	ranks := 0
 	for _, b := range batches.Items() {
 		if e, ok := b.Get("error"); ok && e.Kind() == jsonv.String && !strings.HasPrefix(e.Str(), "redacted (") {
 			t.Errorf("a batch error is shown: %s", e)
 		}
+		ms, _ := b.Get("mismatches")
+		for _, m := range ms.Items() {
+			if kind, _ := m.Get("kind"); kind.Str() != "rank" {
+				continue
+			}
+			ranks++
+			other, _ := m.Get("other_args")
+			if other.Kind() != jsonv.String || strings.Contains(other.Str(), "\"") || len(other.Str()) != 16 {
+				t.Errorf("a rank mismatch shows its other arguments: %s", m)
+			}
+		}
+	}
+	if ranks == 0 {
+		t.Fatalf("no rank mismatch to redact:\n%s", out.String())
 	}
 }
 
@@ -69,7 +85,16 @@ func pmmBatchModule(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(out.ModuleDir, core.PortFile), []byte(strings.ReplaceAll(string(port), "{{LIB}}", "fuzzy_go")), 0o644); err != nil {
+	index, err := os.ReadFile(filepath.Join("..", "..", "testdata", "fixtures", "port", "batch.index.go.tmpl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	portSrc := strings.ReplaceAll(string(port), "{{LIB}}", "fuzzy_go") + strings.ReplaceAll(string(index), "{{EMPTY}}", "") +
+		"\n// Rank ranks nothing: every rank check fails.\nfunc (x *ScoreIndex) Rank(query string, min float64) ([]uint32, error) { return []uint32{}, nil }\n"
+	if err := os.WriteFile(filepath.Join(out.ModuleDir, core.PortFile), []byte(portSrc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bridge.Refresh(out.ModuleDir); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := harness.Record(context.Background(), out.ModuleDir, harness.RecordOptions{Cases: 20}); err != nil {

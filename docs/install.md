@@ -14,7 +14,7 @@ No version is tagged yet, so `@latest` is not a release. When we ran it on 2026-
 proxy resolved it to a pseudo-version of the newest commit on the default branch
 (`v0.0.0-20261202221537-a5bfc666b79f`), and the install completed. That is whatever is pushed, not a
 release, and it may not include work on a branch that is not merged yet. The binary reports its version
-as `go-anything version 0.0.0-dev`, because no version is set at build time.
+as `go-anything 0.0.0-dev`, because no version is set at build time.
 
 To run the code of a checkout, build it from the checkout:
 

@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/audit"
-	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/fuzz"
 )
@@ -112,18 +111,18 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 	}
 	base := readBaseline(moduleDir)
 
-	// What bridge generates is not the port: it is left out of the checks about the port's own
-	// code, and a file of the same name with other contents is read as port code and named.
-	expected, genErr := codegen.GeneratedGoFiles(m)
+	// What the tool generates is not the port: it is known by where it is and left out of the
+	// checks about the port's own code, as rust-anything's `is_generated`. One whose contents are
+	// not what this go-anything writes (an older bridge's, or changed by hand) is named.
+	expected, genErr := generatedFiles(m)
 	if genErr != nil {
-		expected = nil
-		out.Notes = append(out.Notes, "what bridge generates could not be worked out from the manifest, so every Go file is read as port code: "+genErr.Error())
+		out.Notes = append(out.Notes, "what bridge generates could not be worked out from the manifest, so main.go, wire.go and goany/ are read as port code: "+genErr.Error())
 	}
 	files := loadGoFiles(moduleDir, expected)
 	if changed := differsFromGenerated(files, expected); len(changed) > 0 {
 		add(Check{Name: "generated", Status: Fail,
-			Detail: "files that bridge writes were changed (they are read as port code until they are not): " + strings.Join(changed, ", "),
-			Fix:    fmt.Sprintf("%s bridge --force writes them again; port code belongs in %s", core.Name, core.PortFile)})
+			Detail: "files that bridge writes are not what this go-anything writes there (an older bridge wrote them, or they were changed; they are not read as port code): " + strings.Join(changed, ", "),
+			Fix:    fmt.Sprintf("`%s refresh %s` writes them again (`record --pin-clock` the pinned helper); port code belongs in %s", core.Name, moduleDir, core.PortFile)})
 	}
 	if problems := parseProblems(files); len(problems) > 0 {
 		add(Check{Name: "parse", Status: Fail, Detail: "files of the port that cannot be read as Go:\n" + strings.Join(problems, "\n"),
@@ -371,10 +370,20 @@ func readComparison(moduleDir string, m *core.Manifest, cases []core.Case) Compa
 	if entries, err := knownDiffs(moduleDir); err == nil {
 		c.KnownDiffs = len(entries)
 	}
-	if !m.Messages {
+	// C, Swift and Rust errors have no class: they match on their text, so none goes unchecked
+	// (rust-anything's `by_class`, with Rust where it has Go).
+	byClass := m.Language != core.LangC && m.Language != core.LangSwift && m.Language != core.LangRust
+	if !m.Messages && byClass {
 		n := 0
+		// A class scenario counts once when any step threw (rust-anything's `recorded_errors`).
 		for _, cs := range cases {
-			if cs.Error != nil {
+			threw := cs.Error != nil
+			for _, step := range cs.Results {
+				if _, ok := step.Get("error"); ok {
+					threw = true
+				}
+			}
+			if threw {
 				n++
 			}
 		}

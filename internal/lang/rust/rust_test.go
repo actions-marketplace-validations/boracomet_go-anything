@@ -48,7 +48,7 @@ func TestTheFixturesPublicFunctionsCrossWithTheirTypes(t *testing.T) {
 	for _, e := range text.Exports {
 		got[e.Name] = e.Returns
 	}
-	if got["word_count"] != "int" || got["first_word"] != "string | null" || got["word_freq"] != "Record<string, int>" || got["prefix"] != "string" {
+	if got["word_count"] != "uint" || got["first_word"] != "string | null" || got["word_freq"] != "Record<string, int>" || got["prefix"] != "string" {
 		t.Errorf("%v", got)
 	}
 	if len(text.Kept) != 1 || text.Kept[0].Name != "shout" || !strings.Contains(text.Kept[0].Reason, "prints") {

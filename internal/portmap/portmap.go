@@ -139,9 +139,10 @@ func canonical(p string) (string, error) {
 
 // Map maps the repository at root, and the port modules in extra (kept outside the repository).
 func Map(root string, extra []string) (*PortMap, error) {
+	given := root
 	root, err := canonical(root)
 	if err != nil {
-		return nil, fmt.Errorf("mapping %s: %w", root, err)
+		return nil, fmt.Errorf("mapping %s: %w", given, err)
 	}
 	info, err := os.Stat(root)
 	if err != nil {
@@ -182,7 +183,11 @@ func Map(root string, extra []string) (*PortMap, error) {
 			_ = json.Unmarshal(data, &raw)
 			foreign := false
 			if raw.Root != "" {
-				if resolved, err := canonical(filepath.Join(dir, raw.Root)); err == nil {
+				at := filepath.FromSlash(raw.Root)
+				if !filepath.IsAbs(at) {
+					at = filepath.Join(dir, at)
+				}
+				if resolved, err := canonical(at); err == nil {
 					foreign = resolved != root
 				}
 			}

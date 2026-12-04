@@ -54,6 +54,10 @@ type RecordOptions struct {
 	// Effects are what --effects, --effect-env, --effect-response, --db-reset and --db-dump ask
 	// for (effects.FromArgs); nil keeps the saved ones.
 	Effects *effects.Config
+	// Sandbox runs the original with no network, the repository read-only and a CPU limit and,
+	// on Linux only, a memory limit (process.Sandbox); loopback stays open for a server and the
+	// effect sinks where the sandbox allows it (macOS).
+	Sandbox bool
 	Context context.Context
 }
 
@@ -766,11 +770,11 @@ func recordCLI(repo string, config, existing *Config, norm *Normalizers, names [
 		err      error
 	}
 	runTwice := func(p planned) pair {
-		one, err := runCase(config.Run, repo, p.c, timeout, snapshot.path(), config.Effects)
+		one, err := runCase(config.Run, repo, p.c, timeout, snapshot.path(), config.Effects, opts.Sandbox)
 		if err != nil {
 			return pair{err: err}
 		}
-		two, err := runCase(config.Run, repo, p.c, timeout, snapshot.path(), config.Effects)
+		two, err := runCase(config.Run, repo, p.c, timeout, snapshot.path(), config.Effects, opts.Sandbox)
 		return pair{one, two, err}
 	}
 	var runs []pair

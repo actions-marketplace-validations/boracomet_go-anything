@@ -130,13 +130,14 @@ into `go-anything.json`, by the rules of rust-anything's `RType::from_ts`:
 | `string`, string literal unions | `string` | string, or `$utf16` |
 | `number` | `float64` | number (written with `.0` or an exponent), or `$num` |
 | `int` | `int64` | integer, or `$int` |
+| `uint` (a Rust `u64` or `usize`, a Swift `UInt64` or `UInt`) | `uint64`, its whole range | integer, or `$int` |
 | `boolean`, `x is T` | `bool` | boolean |
 | `pybytes` | `[]byte` | `$bytes` |
-| `pypath` | `string` | `$path` |
+| `pypath` | `string` (the name's bytes, UTF-8 or not) | `$path` |
 | `void`, `undefined`, `None` | no result: `error` only | `null` (Python) or `$undefined` (JS) |
 | `T[]`, `Array<T>`, rest parameters | `[]T` | array (Python tuples as `$tuple` are read too) |
 | `T \| undefined`, `T \| null`, `x?: T` | `*T` (nil for none) | null or `$undefined` |
-| `Record<string, T>` result | `*goany.Map[T]` (insertion-ordered) | object, in order |
+| `Record<string, T>` result, or a parameter the port typed (`typed`, see [refresh](#refresh)) | `*goany.Map[T]` (insertion-ordered) | object, in order; a parameter also reads `$dict` |
 | `Record<string, T>` parameter, object shapes, unions, anything else | `goany.Value` | any JSON, markers kept |
 | `Promise<T>` | `T` (the wrapper is `async`) | as `T` |
 
@@ -145,7 +146,9 @@ wrapper's signature carries the default. A parameter with another default (`None
 which is `*T`) is a pointer, nil when the caller left it out, and `port.go` says what the
 original's default is. A `Record` parameter is a `goany.Value` because `record` hands
 structured parameters values of other shapes too, as callers may, and the port has to answer
-what the original answers to them. A parameter the original changes in place is a pointer
+what the original answers to them; a port that wants the map types the parameter as
+`*goany.Map[T]` and runs `refresh`, and a value of another shape is then refused by the
+parameter's name. A parameter the original changes in place is a pointer
 (`*[]float64`, `*goany.Value`; a `*goany.Map` is changed through itself). A function that
 prints takes `stdout *strings.Builder` last.
 
@@ -164,10 +167,13 @@ never written. It reads three things a port may change:
   after the call back into the caller's object. A pointer to a string, number or boolean is an
   optional value instead (`T | undefined`): those cannot change in place in Python or JS.
 - A last parameter `stdout *strings.Builder`: the function prints (`prints`).
-- Another type: read back into the dialect by the table above (`int64` is `int`, `[]T` is
-  `T[]`, `*T` is `T | undefined`, `*goany.Map[T]` is `Record<string, T>`, `goany.Value` is
-  `unknown`). A Go type the wire does not carry (`int`, `float32`, a struct) is refused, and so
-  is a parameter added or removed: that changes the original's API, which `bridge --force` reads.
+- Another type: read back into the dialect by the table above (`int64` is `int`, `uint64` is
+  `uint`, `[]T` is `T[]`, `*T` is `T | undefined`, `*goany.Map[T]` is `Record<string, T>`,
+  `goany.Value` is `unknown`). A parameter the port takes as a `*goany.Map[T]` (where `bridge`
+  wrote `goany.Value`) is marked `"typed": true` in the manifest, so the wire decodes the argument
+  into the map (rust-anything's refresh keeps the port's own `HashMap` parameter). A Go type the
+  wire does not carry (`int`, `float32`, a struct) is refused, and so is a parameter added or
+  removed: that changes the original's API, which `bridge --force` reads.
 
 Constructors and methods are read the same way, except that they cannot print or change their
 caller's arguments.
@@ -187,7 +193,8 @@ the result in `wire.go` and a decoder in the wrapper (`_r_<Fn>`, `dec_<Fn>`).
 Which functions: as the reference decides, every function that is synchronous, changes none of
 its arguments, does not print and has no rest parameter (a function with effects answers with
 more than a result). The others, and every class, keep the JSON wire. Every type of the table
-above crosses, `goany.Value` included; bytes and paths from Python only.
+above crosses, `goany.Value` included, except `uint` (its functions keep the JSON wire); bytes
+and paths from Python only.
 
 A call goes through the JSON wire instead, and gets exactly the answer it got before, when:
 
@@ -202,7 +209,8 @@ A call goes through the JSON wire instead, and gets exactly the answer it got be
 
 Bytes, little endian: an int64 or a float64 is 8 bytes, a boolean 1, a count or a length 4 (u32),
 a string its length and its UTF-8 bytes (bytes Go holds that are not UTF-8 are written as U+FFFD
-one by one, as `encoding/json` writes them on the JSON wire). A list is its count and its items,
+one by one, as `encoding/json` writes them on the JSON wire), a path its length and its name's
+bytes (`os.fsencode`, so a name that is not UTF-8 keeps them). A list is its count and its items,
 an optional value a presence byte (0 none, 1 a value) and the value, an ordered map its count and
 its keys and values. A JS `int` crosses as a float64. A `goany.Value` is tagged:
 
@@ -293,13 +301,16 @@ of the default index. The manifest's `batches` entries are `{"function", "param"
 two fields. A batch's items are released when the caller's object is collected (`__del__`, a
 `FinalizationRegistry`); `_batches_live()` and `__goAnythingBatches()` count them.
 
-`gate`'s `batch` check (rust-anything's `batch_check.rs`) holds every batch, the default index
-included, to the per-item answers: the recorded cases of the function grouped by their other
+`gate`'s `batch` check (rust-anything's `batch_check.rs`) holds every batch whose port defines
+its own index to the per-item answers (a default index calls the port once per item, which the
+recorded cases already check, so it is not checked twice): the recorded cases of the function grouped by their other
 arguments (a case that threw is a batch of one and must throw an error that agrees, as diff
 compares errors), rank at a min below, in the middle of and above the run's results, and fresh
 items with the other arguments of recorded groups, compared with the port called once per item.
 It runs the generated `batch` package in a program it writes into `<module>/.go-anything/` and
-removes. `--held-out-seed` replays its fresh items.
+removes. `--held-out-seed` replays its fresh items. `diff` runs the same check on the recorded
+cases only (no fresh items), prints a `Batch <Index> (<function>):` line per custom index, writes
+`batches` in `--json` (hashed with `--redact`) and exits 1 when one fails.
 
 
 ## Markers
@@ -311,15 +322,15 @@ objects, the same in requests, answers, `cases.jsonl` and `--inputs`:
 | --- | --- | --- | --- |
 | `{"$undefined": true}` | JS `undefined`; a left-out argument; Python reads it as `None` | JS codec, generators, Python wrapper (`_MISSING`) | nil for `*T`; refused elsewhere |
 | `{"$num": "NaN"}`, `"Infinity"`, `"-Infinity"`, `"-0"` | the floats JSON lacks | every codec | `float64` |
-| `{"$int": "digits"}` | a Python int beyond 2^53 | Python codec | `int64` when it fits, else `TypeError` |
+| `{"$int": "digits"}` | an int beyond 2^53 | Python, Rust and Ruby codecs | `int64` or `uint64` when it fits, else `TypeError` |
 | `{"$float": "1.0"}` | a Python float with an integral value, so `1.0` and `1` stay apart | Python record driver | `float64` |
-| `{"$utf16": [units]}` | a string with a lone surrogate | Python and JS codecs | `string` when the units are well-formed; else `TypeError` (a Go string cannot hold one) |
+| `{"$utf16": [units]}` | a string with a lone surrogate | Python and JS codecs, Go (`goany.UTF16String`) | `string` when the units are well-formed; else `TypeError` (a Go string cannot hold one) |
 | `{"$bytes": [0..255]}` | `bytes`, `bytearray`, `Uint8Array` | Python and JS codecs, Go | `[]byte` |
 | `{"$buffer": [..]}` | a Node `Buffer` | JS codec | `[]byte` |
-| `{"$path": "text"}` | a `pathlib` path (`{"$path": {"$bytes": [..]}}` when it is not UTF-8) | Python codec, Go | `string` |
+| `{"$path": "text"}` | a `pathlib` path (`{"$path": {"$bytes": [..]}}` when its name is not UTF-8) | Python codec, Go | `string` (the name's bytes) |
 | `{"$tuple": [..]}` | a Python tuple | Python codec | a slice |
 | `{"$set": [..]}` | a Python set (sorted) or a JS `Set` (in order) | Python and JS codecs | `goany.Value` |
-| `{"$dict": [[k, v], ..]}` | a dict with keys that are not strings | Python codec | `goany.Value` |
+| `{"$dict": [[k, v], ..]}` | a dict with keys that are not strings, or hold a lone surrogate | Python codec | `goany.Value`; a typed `*goany.Map[T]` reads each key as a `string` (a lone surrogate is a `TypeError`) |
 | `{"$map": [[k, v], ..]}` | a JS `Map` | JS codec | `goany.Value` |
 | `{"$bigint": "digits"}` | a JS `BigInt` | JS codec | `goany.Value` |
 | `{"$date": "ISO"}` | a JS `Date` (`"Invalid"` for an invalid one) | JS codec | `goany.Value` |

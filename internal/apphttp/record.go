@@ -196,7 +196,7 @@ func (server) Record(ctx context.Context, sr app.ServerRecord) (*app.RecordOutco
 		reqs[i] = p.req
 	}
 	timeout := time.Duration(config.TimeoutSecs) * time.Second
-	l := launch{args: hc.Args, files: snapshot.Path(), ready: hc.ready(), effects: config.Effects}
+	l := launch{args: hc.Args, files: snapshot.Path(), ready: hc.ready(), effects: config.Effects, sandbox: sr.Options.Sandbox}
 	if hc.PaceMS != nil {
 		l.pace = time.Duration(*hc.PaceMS) * time.Millisecond
 	}

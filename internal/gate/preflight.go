@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 )
 
@@ -45,7 +44,7 @@ func EnablePreflight(moduleDir string, whole bool, deps Deps) (*Preflight, error
 				*base.RecordedCases, v.Cases, core.Name, moduleDir))
 		}
 	}
-	expected, _ := codegen.GeneratedGoFiles(m)
+	expected, _ := generatedFiles(m)
 	files := loadGoFiles(moduleDir, expected)
 	sources, _ := deps.Original.SourceFiles(m, moduleDir)
 	var original strings.Builder

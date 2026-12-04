@@ -331,7 +331,7 @@ func pathList(paths []string) string {
 
 // check runs one case against the build and lists how it differs.
 func check(n *Normalizers, command []string, repo string, sp *spec, timeout time.Duration, base string, entry *CaseEntry, recordedCase bool, fx *effects.Config) ([]Problem, *bool, error) {
-	run, err := runCase(command, repo, sp.c, timeout, base, fx)
+	run, err := runCase(command, repo, sp.c, timeout, base, fx, false)
 	if err != nil {
 		return nil, nil, err
 	}

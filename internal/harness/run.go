@@ -203,7 +203,7 @@ func portLacks(moduleDir string, m *core.Manifest) map[string]bool {
 	}
 	lacking := map[string]bool{}
 	for _, e := range m.Exports {
-		if !defined[codegen.GoExported(e.Name)] {
+		if !defined[codegen.ExportGoName(m, e.Name)] {
 			lacking[e.Name] = true
 		}
 	}
@@ -429,6 +429,11 @@ func runDriver(ctx context.Context, run driverRun, total int, put func(int, outc
 			cmd.Wait()
 			if current < 0 {
 				return 0, fmt.Errorf("%s did not start within %s", name, limit+startupGrace)
+			}
+			if current < settled {
+				// The running case answered before the limit (the driver was slow to go on or to
+				// exit): keep its answer and go on from the next one (harness_swift.rs after_kill).
+				return settled, nil
 			}
 			put(current, outcome{Left: fmt.Sprintf("timed out: ran past the per-case limit of %s (%s)", limit, EnvCaseTimeout)})
 			return current + 1, nil

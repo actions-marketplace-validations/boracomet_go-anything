@@ -103,7 +103,7 @@ func AddBatches(moduleDir string, specs []string) (*Refreshed, error) {
 	var dropped []core.Kept
 	for i := range m.Exports {
 		e := &m.Exports[i]
-		goName := codegen.GoExported(e.Name)
+		goName := codegen.ExportGoName(m, e.Name)
 		ft, ok := funcs[goName]
 		if !ok {
 			dropped = append(dropped, core.Kept{Name: e.Name, File: e.File, Line: e.Line, Reason: fmt.Sprintf("not in %s (no func %s): its calls go to the original", core.PortFile, goName)})
@@ -415,14 +415,21 @@ func refreshParams(lang core.Lang, e *core.Export, where string, ft *ast.FuncTyp
 			if err != nil {
 				return nil, fmt.Errorf("%s: parameter %s of %s: %w", core.PortFile, params[i].name, where, err)
 			}
-			before := p.TSType
+			before, typedBefore := p.TSType, p.Typed
 			p.TSType = ts
+			// A *goany.Map the port declares is its own choice: the wire then decodes the
+			// argument into it (rust-anything's refresh keeps the port's `HashMap` parameter).
+			p.Typed = strings.Contains(target, "goany.Map[")
 			check := codegen.Param{Param: *p, Type: codegen.ParamType(*p), Mutated: mutated}
 			if check.GoParamType() != got {
-				p.TSType = before
+				p.TSType, p.Typed = before, typedBefore
 				return nil, fmt.Errorf("%s: parameter %s of %s is %s, which the wire cannot carry (it would be %s)", core.PortFile, params[i].name, where, got, check.GoParamType())
 			}
-			changes = append(changes, fmt.Sprintf("`%s` takes `%s` as %s (was %s)", e.Name, p.Name, ts, before))
+			if ts == before {
+				changes = append(changes, fmt.Sprintf("`%s` takes `%s` as %s", e.Name, p.Name, got))
+			} else {
+				changes = append(changes, fmt.Sprintf("`%s` takes `%s` as %s (was %s)", e.Name, p.Name, ts, before))
+			}
 		}
 		if mutated {
 			if !mayEffect {
@@ -452,6 +459,8 @@ func dialect(lang core.Lang, goType string) (string, error) {
 		return "number", nil
 	case "int64":
 		return "int", nil
+	case "uint64":
+		return "uint", nil
 	case "bool":
 		return "boolean", nil
 	case "goany.Value":
@@ -485,5 +494,5 @@ func dialect(lang core.Lang, goType string) (string, error) {
 		}
 		return elem + " | undefined", nil
 	}
-	return "", fmt.Errorf("%s does not cross the wire: use string, float64, int64, bool, []byte (Python), []T, *T for an optional value, *goany.Map[T] or goany.Value", goType)
+	return "", fmt.Errorf("%s does not cross the wire: use string, float64, int64, uint64, bool, []byte (Python), []T, *T for an optional value, *goany.Map[T] or goany.Value", goType)
 }

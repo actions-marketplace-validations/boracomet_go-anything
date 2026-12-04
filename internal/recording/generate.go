@@ -164,6 +164,21 @@ func isUndefined(v jsonv.Value) bool    { _, ok := v.Get("$undefined"); return o
 func mustParse(text string) jsonv.Value { v, _ := jsonv.Parse([]byte(text)); return v }
 
 var intValues = []int64{0, 1, -1, 2, 7, 42, 100, -100, 255, math.MaxInt32, math.MinInt32, math.MaxInt64}
+
+// uintValues are the unsigned integers (a Rust u64 or usize, a Swift UInt64): up to 2^64-1,
+// which no int64 holds.
+var uintValues = []uint64{0, 1, 2, 7, 42, 100, 255, math.MaxInt32, math.MaxUint32, math.MaxInt64, 1 << 63, math.MaxUint64}
+
+// uintValue is n as a JSON number.
+func uintValue(n uint64) jsonv.Value {
+	v, err := jsonv.NumberLiteral(strconv.FormatUint(n, 10))
+	if err != nil {
+		// INFALLIBLE: the digits of a uint64 are a JSON number.
+		panic(err)
+	}
+	return v
+}
+
 var floatValues = []float64{0, 1, -1, 2, 3, 10, 0.5, -2.5, 42, 100, 1000, 1e6, 2147483648, 9007199254740992}
 
 // value is a random value of type t (rust-anything's `value`).
@@ -177,6 +192,8 @@ func value(t codegen.Type, rng *Rng) jsonv.Value {
 		return jsonv.StringValue(a)
 	case codegen.Int:
 		return jsonv.IntValue(intValues[rng.Below(len(intValues))])
+	case codegen.Uint:
+		return uintValue(uintValues[rng.Below(len(uintValues))])
 	case codegen.Float:
 		i := rng.Below(len(floatValues) + 4)
 		switch {
@@ -461,6 +478,10 @@ func TrapValues(t codegen.Type) []jsonv.Value {
 		for _, n := range []int64{-7, -1, 0, 2147483648, -2147483649, 9007199254740993, math.MaxInt64, math.MinInt64} {
 			out = append(out, jsonv.IntValue(n))
 		}
+	case codegen.Uint:
+		for _, n := range []uint64{0, 1, 4294967296, 9007199254740993, math.MaxInt64, 1 << 63, math.MaxUint64} {
+			out = append(out, uintValue(n))
+		}
 	case codegen.Float:
 		for _, f := range []float64{-7.5, 0.1, 0.30000000000000004, 1e21, 1e-7, 5e-324, math.MaxFloat64, 9007199254740992} {
 			out = append(out, num(f))
@@ -472,6 +493,8 @@ func TrapValues(t codegen.Type) []jsonv.Value {
 			out = append(out, mustParse(`[]`), mustParse(`["b","a","B","é","10","9","a"]`))
 		case codegen.Int:
 			out = append(out, mustParse(`[]`), mustParse(`[-7,3,0,9223372036854775807,-1]`))
+		case codegen.Uint:
+			out = append(out, mustParse(`[]`), mustParse(`[7,3,0,18446744073709551615,9223372036854775808]`))
 		case codegen.Float:
 			out = append(out, mustParse(`[]`), mustParse(`[0.1,0.2,-0.5,1e21]`))
 		default:

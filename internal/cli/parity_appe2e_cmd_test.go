@@ -17,6 +17,7 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/lift"
 	"github.com/boracomet/go-anything/internal/mcp"
+	"github.com/boracomet/go-anything/internal/process"
 	"github.com/boracomet/go-anything/internal/spec"
 )
 
@@ -56,8 +57,10 @@ func TestParityAppE2EAppRecordAndFrontDoorHelpNameServersAndLibraries(t *testing
 		t.Errorf("%s", record)
 	}
 	door := paeHelp(t, "app", "front-door")
-	if !strings.Contains(door, "a CLI, server or library") || !strings.Contains(door, "library gets a module") {
-		t.Skip("PENDING (cli/cmd_frontdoor.go): `app front-door --help` does not name a library (`a CLI, server or library`, `a library gets a module`): library front doors are not built (`--library` says so); the reference's help names all three")
+	for _, named := range []string{"a CLI, server or library", "net/http", "library gets a module"} {
+		if !strings.Contains(door, named) {
+			t.Errorf("`%s` missing: %s", named, door)
+		}
 	}
 }
 
@@ -98,8 +101,10 @@ func TestParityAppE2EALibraryFrontDoorNamesTheFolderWhenNoExportsAreRead(t *test
 		t.Errorf("%s", errOut)
 	}
 	suggested := core.Name + " app record " + app.ShellQuote(repo) + " -- <command>"
-	if !strings.Contains(errOut, "as a library") || !strings.Contains(errOut, suggested) || !strings.Contains(errOut, "check that this folder is its root") {
-		t.Skipf("PENDING (frontdoor): with nothing recorded, the reference reads the folder as a library, finds no exports, and says so (`as a library`), suggests `%s` and `check that this folder is its root`; go-anything says only: %s", suggested, strings.TrimSpace(errOut))
+	for _, want := range []string{"as a library", suggested, "check that this folder is its root"} {
+		if !strings.Contains(errOut, want) {
+			t.Errorf("%q missing: %s", want, errOut)
+		}
 	}
 }
 
@@ -110,9 +115,6 @@ func TestParityAppE2EALibraryFrontDoorPrintsOneExportInTheSingular(t *testing.T)
 		"one.ts":       "export function one(): number {\n  return 1\n}\n",
 	})
 	out, errOut, status := appRun(t, repo, "app", "front-door", ".", "--library", "--no-check")
-	if status != 0 && strings.Contains(errOut, "not built yet") {
-		t.Skipf("PENDING (frontdoor): library front doors are not built: %s", strings.TrimSpace(errOut))
-	}
 	if status != 0 || !strings.Contains(out, "public API: one.ts (1 export)\n") {
 		t.Errorf("%d %s %s", status, out, errOut)
 	}
@@ -254,6 +256,9 @@ func TestParityAppE2ELiftStripsBridgeBindingsInEveryLanguage(t *testing.T) {
 // tests/sandbox.rs `a_sandboxed_app_recording_has_no_network_and_cannot_write_the_source`.
 func TestParityAppE2EASandboxedAppRecordingHasNoNetworkAndCannotWriteTheSource(t *testing.T) {
 	appNeed(t, "python3")
+	if _, err := process.SandboxReady(); err != nil {
+		t.Skipf("no sandbox here: %v", err)
+	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -295,9 +300,6 @@ except OSError:
 	}
 	os.Remove(filepath.Join(repo, "marker.txt"))
 	errOut, status := record(true)
-	if status != 0 && strings.Contains(errOut, "not built yet") {
-		t.Skipf("PENDING (app, cli/cmd_app.go): `app record --sandbox` is not built (`record --sandbox` for units is): %s", strings.TrimSpace(errOut))
-	}
 	if status != 0 || stdout("ping") != "blocked\n" || stdout("touch") != "blocked\n" {
 		t.Errorf("%d %s %q %q", status, errOut, stdout("ping"), stdout("touch"))
 	}

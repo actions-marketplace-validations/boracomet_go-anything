@@ -10,6 +10,7 @@ package harness_test
 // this package cannot collide with these.
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io/fs"
@@ -21,6 +22,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/analyze"
 	"github.com/boracomet/go-anything/internal/bridge"
+	"github.com/boracomet/go-anything/internal/cli"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/gate"
 	"github.com/boracomet/go-anything/internal/harness"
@@ -724,33 +726,109 @@ func TestParityLoopACustomBatchIndexIsCheckedByDiffAndGate(t *testing.T) {
 		}
 		mustBuild(t, dir)
 	}
-	batchCheck := func() *gate.Check {
+	runGate := func() *gate.Outcome {
 		out, err := gate.Run(context.Background(), dir, gate.Options{NoAudit: true}, gate.DefaultDeps())
 		if err != nil {
 			t.Fatal(err)
 		}
+		return out
+	}
+	check := func(out *gate.Outcome, name string) *gate.Check {
 		for i := range out.Checks {
-			if out.Checks[i].Name == "batch" {
+			if out.Checks[i].Name == name {
 				return &out.Checks[i]
 			}
 		}
 		return nil
 	}
+
+	// 1. A default index is not checked twice: diff has no batches, gate no batch check.
 	setPort(base)
-	expectAllMatch(t, diff(t, dir))
-	if c := batchCheck(); c != nil && !c.Passed() {
-		t.Fatalf("the default index fails the batch check: %s", c.Detail)
+	d := diff(t, dir)
+	expectAllMatch(t, d)
+	if len(d.Batches) > 0 {
+		t.Fatalf("the default index was checked twice: %+v", d.Batches)
 	}
-	// A CountIndex whose run answers one more than count, item by item: count itself matches.
-	wrong := base + "\ntype CountIndex struct{ items []string }\n\nfunc NewCountIndex(items []string) *CountIndex { return &CountIndex{items} }\n\n" +
-		"func (x *CountIndex) Run() ([]float64, error) {\n\tout := make([]float64, len(x.items))\n\tfor i, s := range x.items {\n\t\tout[i] = float64(strings.Count(s, \" \")) + 1\n\t}\n\treturn out, nil\n}\n"
-	setPort(wrong)
-	expectAllMatch(t, diff(t, dir))
-	c := batchCheck()
+	if c := check(runGate(), "batch"); c != nil {
+		t.Fatalf("gate checks the default index: %+v", c)
+	}
+
+	// 2. A CountIndex whose Run answers one more than count, item by item: count itself
+	// matches, the batch does not, in diff and in gate.
+	index := "\ntype CountIndex struct{ items []string }\n\nfunc NewCountIndex(items []string) *CountIndex { return &CountIndex{items} }\n\n"
+	setPort(base + index + "func (x *CountIndex) Run() ([]float64, error) {\n\tout := make([]float64, len(x.items))\n\tfor i, s := range x.items {\n\t\tout[i] = float64(strings.Count(s, \" \")) + 1\n\t}\n\treturn out, nil\n}\n")
+	d = diff(t, dir)
+	expectAllMatch(t, d)
+	if len(d.Batches) != 1 || d.Batches[0].Index != "CountIndex" || d.Batches[0].Failed == 0 {
+		t.Fatalf("diff passed a wrong CountIndex: %+v", d.Batches)
+	}
+	printed, err := ploopCLI(t, "diff", dir)
+	if err == nil {
+		t.Fatalf("diff exited 0 on a wrong CountIndex:\n%s", printed)
+	}
+	if !strings.Contains(printed, "Batch CountIndex (count):") {
+		t.Fatalf("diff does not report the batch on its own line:\n%s", printed)
+	}
+	out := runGate()
+	if c := check(out, "behavior"); c == nil || !c.Passed() {
+		t.Errorf("per-item behavior should pass: %+v", c)
+	}
+	c := check(out, "batch")
 	if c == nil || c.Passed() || !strings.Contains(c.Detail, "CountIndex") {
 		t.Fatalf("gate's batch check passed a wrong CountIndex: %+v", c)
 	}
-	t.Skip("PENDING (harness): diff does not check a custom batch index (its Outcome has no batch results, so `diff` exits 0 on a CountIndex that answers count+1 and prints no `Batch CountIndex (count):` line), and gate's batch check also runs on the default index, which the reference leaves out as checked twice; rust-anything src/harness.rs (diff runs batch_check for custom indexes) and tests/loop.rs:2425")
+	if out.Passed {
+		t.Fatalf("gate passed a wrong CountIndex: %+v", out.Checks)
+	}
+
+	// 3. A right Run with a wrong Rank fails diff and gate.
+	right := "func (x *CountIndex) Run() ([]float64, error) {\n\tout := make([]float64, len(x.items))\n\tfor i, s := range x.items {\n\t\tout[i] = float64(strings.Count(s, \" \"))\n\t}\n\treturn out, nil\n}\n"
+	setPort(base + index + right + "\nfunc (x *CountIndex) Rank(min float64) ([]uint32, error) { return []uint32{}, nil }\n")
+	d = diff(t, dir)
+	if len(d.Batches) != 1 || d.Batches[0].Failed != 0 || d.Batches[0].RankFailed == 0 {
+		t.Fatalf("diff passed a wrong CountIndex.Rank: %+v", d.Batches)
+	}
+	if out := runGate(); out.Passed || check(out, "batch") == nil || check(out, "batch").Passed() {
+		t.Fatalf("gate passed a wrong CountIndex.Rank: %+v", out.Checks)
+	}
+
+	// 4. A right CountIndex (with a Rank, and a Run that prints without a newline) and a right
+	// ScaleCountIndex pass.
+	good := strings.Replace(base, "\t\"math\"\n\t\"strings\"\n", "\t\"fmt\"\n\t\"math\"\n\t\"sort\"\n\t\"strings\"\n", 1) + index +
+		"func (x *CountIndex) Run() ([]float64, error) {\n\tfmt.Print(\"progress-without-newline\")\n\tout := make([]float64, len(x.items))\n\tfor i, s := range x.items {\n\t\tout[i] = float64(strings.Count(s, \" \"))\n\t}\n\treturn out, nil\n}\n" +
+		"\nfunc (x *CountIndex) Rank(min float64) ([]uint32, error) {\n\tscores, err := x.Run()\n\tif err != nil {\n\t\treturn nil, err\n\t}\n\tvar hits []uint32\n\tfor i, s := range scores {\n\t\tif s >= min {\n\t\t\thits = append(hits, uint32(i))\n\t\t}\n\t}\n\tsort.SliceStable(hits, func(a, b int) bool { return scores[hits[a]] > scores[hits[b]] })\n\treturn hits, nil\n}\n" +
+		"\ntype ScaleCountIndex struct{ items []string }\n\nfunc NewScaleCountIndex(items []string) *ScaleCountIndex { return &ScaleCountIndex{items} }\n\n" +
+		"func (x *ScaleCountIndex) Run(factor float64) ([]float64, error) {\n\tout := make([]float64, len(x.items))\n\tif math.IsInf(factor, 0) || math.IsNaN(factor) {\n\t\treturn out, nil\n\t}\n\tfor i, s := range x.items {\n\t\tout[i] = float64(strings.Count(s, \" \")) * factor\n\t}\n\treturn out, nil\n}\n"
+	setPort(good)
+	d = diff(t, dir)
+	expectAllMatch(t, d)
+	if len(d.Batches) != 2 || !d.Batches[0].OK() || !d.Batches[1].OK() || d.Batches[0].RankChecks == 0 {
+		t.Fatalf("diff failed right indexes: %+v", d.Batches)
+	}
+	if d.Batches[1].Groups < 2 {
+		t.Fatalf("scaleCount cases should be grouped by `factor`: %+v", d.Batches[1])
+	}
+	if out := runGate(); !out.Passed || check(out, "batch") == nil || !check(out, "batch").Passed() {
+		t.Fatalf("gate failed right indexes: %+v", out.Checks)
+	}
+
+	// 5. Without its indexes the port passes gate, which checks no batch.
+	setPort(base)
+	if out := runGate(); !out.Passed || check(out, "batch") != nil {
+		t.Fatalf("gate after the indexes were removed: %+v", out.Checks)
+	}
+}
+
+// ploopCLI runs the real command line and returns what it printed and its error.
+func ploopCLI(t *testing.T, args ...string) (string, error) {
+	t.Helper()
+	root := cli.NewRoot()
+	var out bytes.Buffer
+	root.SetOut(&out)
+	root.SetErr(&out)
+	root.SetArgs(args)
+	err := root.Execute()
+	return out.String(), err
 }
 
 // loop.rs `gate_catches_hard_coded_results_edited_recordings_and_removed_tests`, the half that

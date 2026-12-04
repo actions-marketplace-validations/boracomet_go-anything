@@ -216,6 +216,6 @@ func TestParityShadowCallsOnTwoThreadsLeaveStdoutToTheApp(t *testing.T) {
 		"\"calls\" => GoAnythingShadow.calls, \"mismatches\" => GoAnythingShadow.mismatches)\n")
 	want := map[string]any{"restored": true, "text": "a\nb\napp\nafter\n", "calls": float64(2), "mismatches": float64(0)}
 	if !reflect.DeepEqual(got, want) {
-		t.Skipf("PENDING (internal/shadow): the Ruby shadow swaps the process-wide $stdout for a buffer during each call, so what the app prints on another thread meanwhile is captured and the last call to finish may leave $stdout on a buffer (codegen_ruby.rs STDOUT_RB keeps one thread-aware proxy): got %v", got)
+		t.Fatalf("what the app printed meanwhile, or $stdout afterwards, is not the app's: got %v", got)
 	}
 }

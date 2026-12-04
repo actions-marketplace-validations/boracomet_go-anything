@@ -38,11 +38,11 @@ func TestParityAppAStaleGeneratedMainIsNotThePortsOwnCode(t *testing.T) {
 		return s + "\nfunc olderBridgeBytes(s string) []byte { return unsafe.Slice(unsafe.StringData(s), len(s)) }\n"
 	})
 	c := unsafeOf(t, mod)
-	if c.Status == Fail && strings.Contains(c.Detail, "main.go") {
-		t.Skip("PENDING (gate): a generated file older than the current bridge is read as the port's own code (`unsafe`: " +
-			firstLine(c.Detail) + "); rust-anything knows generated files by location (gate.rs:296-302), so they never count as the port's")
-	}
 	if c.Status == Fail {
-		t.Fatalf("unsafe failed on something other than the stale main.go: %s", c.Detail)
+		t.Fatalf("a generated file older than the current bridge is read as the port's own code (gate.rs:296-302): %s", c.Detail)
+	}
+	// go-anything's own `generated` check still names it: it is not what this bridge writes.
+	if got := differsFromGenerated(loadFiles(t, mod), generated); len(got) != 1 || got[0] != "main.go" {
+		t.Fatalf("differsFromGenerated = %v, want [main.go]", got)
 	}
 }

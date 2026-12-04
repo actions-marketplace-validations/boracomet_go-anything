@@ -28,6 +28,10 @@ func TestJavaWorkloadIsSampled(t *testing.T) {
 			t.Skip("needs a JDK")
 		}
 	}
+	// macOS ships a `javac` that only asks for a JDK to be installed.
+	if err := exec.Command("javac", "-version").Run(); err != nil {
+		t.Skipf("javac does not run: %v", err)
+	}
 	root := t.TempDir()
 	os.MkdirAll(filepath.Join(root, "src", "work"), 0o755)
 	os.WriteFile(filepath.Join(root, "src", "work", "Work.java"), []byte("package work;\n\npublic final class Work {\n    public static long busy(long n) {\n        long s = 0;\n        for (long i = 0; i < n; i++) {\n            s += (i * i) % 7;\n        }\n        return s;\n    }\n\n    public static void main(String[] args) {\n        long t = 0;\n        for (int k = 0; k < 400; k++) {\n            t += busy(3_000_000L + k);\n        }\n        System.out.println(t);\n    }\n}\n"), 0o644)

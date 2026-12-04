@@ -208,7 +208,7 @@ func TestParityEnableRefusesAPortThatStartsAProgram(t *testing.T) {
 	defer penWrite(t, port, honest)
 	_, err = enable.Guard(u.Module, m, false, true)
 	if err == nil {
-		t.Skip("PENDING (gate): enable.Guard runs only the recording checks; rust-anything's guard also runs gate's literals, runtime (`starts a program`) and panics checks before a file is edited (gate.rs:1813 enable_preflight, called from enable.rs:59), and package gate exports none of them for enable to call")
+		t.Fatal("a port that starts a program was switched on (gate.rs:1813 enable_preflight, called from enable.rs:59)")
 	}
 	if !strings.Contains(err.Error(), "starts a program") {
 		t.Fatalf("Guard = %v", err)

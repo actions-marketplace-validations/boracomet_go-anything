@@ -63,6 +63,11 @@ func ParseShape(text string) Shape {
 // language plugins hold those), a name this module does not know is Any.
 func ResolveShape(name string, args []Shape) Shape { return resolveShape(name, args, nil) }
 
+// ResolveShapeIn is ResolveShape with the types the function's file can name in scope.
+func ResolveShapeIn(name string, args []Shape, types []LocalType) Shape {
+	return resolveShape(name, args, types)
+}
+
 // resolveShape is ResolveShape that also knows the types a file declares (rust-anything's
 // `shape::resolve`): an alias stands for its text, an interface for its body.
 func resolveShape(name string, args []Shape, types []LocalType) Shape {
@@ -83,7 +88,7 @@ func resolveShape(name string, args []Shape, types []LocalType) Shape {
 			return Shape{Kind: ShObject, Props: props, Index: inner.Index}
 		}
 		return inner
-	case name == "int" && len(args) == 0:
+	case (name == "int" || name == "uint") && len(args) == 0:
 		return Shape{Kind: ShInt}
 	case name == "pybytes" && len(args) == 0:
 		return Shape{Kind: ShBytes}

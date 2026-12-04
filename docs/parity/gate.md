@@ -123,12 +123,12 @@ Every test added here is named `TestParity...` and lives in a `parity_<topic>_te
 | Count | |
 | --- | --- |
 | ported, already in the repository | 16 |
-| ported, added by this slice | 41 (40 pass, 1 skips PENDING) |
+| ported, added by this slice | 41 (41 pass; the last PENDING was closed before 2026-12-04) |
 | not applicable | 12 |
 | missing | 0 |
 
-Two tests skip as PENDING: one is the ported `coverage_..._link_out`, the other a test added beside
-`json_numbers_within_tolerance` (whose own port passes). Both are listed at the end.
+Two tests skipped as PENDING when this slice was written: the ported `coverage_..._link_out` and a test added beside
+`json_numbers_within_tolerance`. Both pass now (the full run of 2026-12-04).
 
 ### src/gate.rs, `mod tests`
 
@@ -184,7 +184,7 @@ Two tests skip as PENDING: one is the ported `coverage_..._link_out`, the other 
 | `coverage_passes_for_an_export_the_decisions_waive` | not applicable | `obligations waive` and the `[[waive]]` table: M4 (`obligations/*`) |
 | `coverage_fails_when_the_decisions_cannot_be_read` | not applicable | the waived obligations: M4. The unreadable decisions file for `size` is `TestAnOversizedPortFailsWhenTheDecisionsCannotBeRead` |
 | `coverage_without_any_case_file_fails_every_export` | ported (already) | `TestNothingRecordedFailsBehaviorAndSaysToRecord`, `TestDeletedCasesWithRecordedFromLeftBehindFail`: the gate fails and says to record; it does not list the exports one by one (a difference of wording, not of refusal) |
-| `coverage_fails_with_the_reason_when_the_cases_are_a_link_out` | ported | `TestParityACasesFileThatIsALinkOutOfTheModuleIsRefused`. (Was PENDING; `coverage` opens `cases.jsonl` under a guard: a link out of the module or a file that is not ordinary fails with "cases.jsonl is not opened: why".) |
+| `coverage_fails_with_the_reason_when_the_cases_are_a_link_out` | ported | `TestParityACasesFileThatIsALinkOutOfTheModuleIsRefused`. (Was; `coverage` opens `cases.jsonl` under a guard: a link out of the module or a file that is not ordinary fails with "cases.jsonl is not opened: why".) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `coverage_fails_with_the_reason_when_the_cases_are_not_an_ordinary_file` | ported | `TestParityACasesFileThatIsNotAnOrdinaryFileIsRefused` (fails with `is a directory`, not as a missing case; the reference's wording is "cases.jsonl is not opened: <why>") |
 | `coverage_ids_match_the_registry_and_waive_for_a_python_unit` | not applicable | the obligations registry: M4 |
 | `coverage_ids_match_the_registry_and_waive_for_a_c_unit` | not applicable | the obligations registry; C as a source language: M4 and M5 |
@@ -222,12 +222,14 @@ in `internal/gate/parity_tolerance_test.go` and drive its exported API, the real
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
 | `a_large_tolerance_needs_to_be_asked_for` | ported | `TestParityALargeToleranceNeedsToBeAskedFor` (`harness.Record` and `diff` refuse 0.5 without `--allow-large-tolerance`; the range check comes first for 2.0). Go has no `check_bounded` function: the check is inline in `harness.Record` and `cli diff` |
-| `json_numbers_within_tolerance` | ported | `TestParityJSONNumbersWithinTolerance` (Python keeps `3` and `3.0` apart as `{"$float":"3.0"}`; plain JSON `3` and `3.0` are equal to `jsonv.Equal`, which a recording cannot produce). Floats written as `{"$float"}` markers: PENDING, below |
+| `json_numbers_within_tolerance` | ported | `TestParityJSONNumbersWithinTolerance` (Python keeps `3` and `3.0` apart as `{"$float":"3.0"}`; plain JSON `3` and `3.0` are equal to `jsonv.Equal`, which a recording cannot produce). Floats written as `{"$float"}` markers:, below Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `output_lines_within_tolerance` | not applicable | `line_close` is used only by the whole-app replay (`app.rs`): M4 |
 | `mismatches_within_tolerance_count_as_passed` | ported | `TestParityMismatchesWithinToleranceAreForgivenOneByOne` (the reference's three mismatches) and `TestParityMismatchesWithinToleranceCountAsPassedWithTheRealHarness` (a real bridge, record, build and `diff`: rounding differences fail exactly, pass under 1e-9, and a port wrong by a tenth still fails). Go has no `apply`: `harness.compare` decides per case with `mismatch.Same` |
 | `tolerance_is_checked` | ported | `TestParityToleranceIsChecked` |
 
-### PENDING
+### PENDING (closed)
+
+Both pass now; kept as the record of what differed.
 
 | Go test | Difference | Reference |
 | --- | --- | --- |
@@ -264,21 +266,21 @@ Counts: 2 ported (already), 33 ported (new), 19 not applicable, 0 missing.
 | `a_correct_python_port_passes_the_held_out_check_with_float_arguments` | ported (new) | `TestParityHeldOutCorrectPythonPortPassesWithFloatArguments`; the reference calls `fuzz::held_out` for its counts, here they are read from the gate's line (`N fresh and M perturbed`) |
 | `an_all_keyword_python_function_gets_perturbed_held_out_inputs` | ported (new) | `TestParityHeldOutAllKeywordPythonFunctionGetsPerturbedInputs` |
 | `a_language_whose_ports_nobody_has_run_skips_the_check_and_says_why` | not applicable | `fuzz::unsupported(language, kind)` is a table of the Rust bridge kinds (PyO3, napi, JSON dispatcher). One C shared library carries every language, and the held-out check runs for each one that has a plugin |
-| `inputs_that_cannot_be_recorded_fail_instead_of_reading_as_a_pass` | ported (new) | `TestParityHeldOutInputsThatCannotBeRecordedFailInsteadOfReadingAsAPass`: with the original hanging on every input, `held-out` fails with "generated, and none could be recorded". The `fuzz` half is `TestParityFuzzInputsThatCannotBeRecordedFailAndLeaveTheRecordingAlone`, which passes now that `fuzz` is merged. (Both were PENDING.) |
+| `inputs_that_cannot_be_recorded_fail_instead_of_reading_as_a_pass` | ported (new) | `TestParityHeldOutInputsThatCannotBeRecordedFailInsteadOfReadingAsAPass`: with the original hanging on every input, `held-out` fails with "generated, and none could be recorded". The `fuzz` half is `TestParityFuzzInputsThatCannotBeRecordedFailAndLeaveTheRecordingAlone`, which passes now that `fuzz` is merged. (Both were.) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `a_run_with_nothing_new_to_try_passes_and_says_so` | ported (new) | `TestParityHeldOutRunWithNothingNewToTryPassesAndSaysSo` |
-| `an_int_beyond_i64_entry_keeps_held_out_draws_that_overflow_from_failing_gate` | ported (new) | `TestParityHeldOutIntBeyondInt64EntryKeepsDrawsThatOverflowFromFailingGate`. (Was PENDING; the held-out replay now reads `known-diffs.jsonl`, and the fresh half now comes from `record`'s generator, which draws `MaxInt64`, so a draw reaches an int beyond int64.) |
+| `an_int_beyond_i64_entry_keeps_held_out_draws_that_overflow_from_failing_gate` | ported (new) | `TestParityHeldOutIntBeyondInt64EntryKeepsDrawsThatOverflowFromFailingGate`. (Was; the held-out replay now reads `known-diffs.jsonl`, and the fresh half now comes from `record`'s generator, which draws `MaxInt64`, so a draw reaches an int beyond int64.) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `an_int_beyond_i64_entry_does_not_hide_a_wrong_port_where_the_result_fits` | ported (new) | `TestParityHeldOutIntBeyondInt64EntryDoesNotHideAWrongPortWhereTheResultFits` (passes today) |
-| `an_int_beyond_i64_entry_only_held_out_draws_need_is_not_reported_as_unused` | ported (new) | `TestParityHeldOutIntBeyondInt64EntryOnlyHeldOutDrawsNeedIsNotReportedAsUnused`. (Was PENDING; an entry that explained a held-out input is not stale.) |
+| `an_int_beyond_i64_entry_only_held_out_draws_need_is_not_reported_as_unused` | ported (new) | `TestParityHeldOutIntBeyondInt64EntryOnlyHeldOutDrawsNeedIsNotReportedAsUnused`. (Was; an entry that explained a held-out input is not stale.) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 
 ### tests/silent_skips.rs
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `bridge_refuses_a_unit_with_a_syntax_error_unless_forced` | ported (new), PENDING | `TestParitySilentSkipsBridgeRefusesAUnitWithASyntaxErrorUnlessForced`: `bridge.Bridge` writes the port module of a Python unit with a syntax error with no error and no note (measured). Area: bridge |
+| `bridge_refuses_a_unit_with_a_syntax_error_unless_forced` | ported (new) | `TestParitySilentSkipsBridgeRefusesAUnitWithASyntaxErrorUnlessForced`: `bridge.Bridge` writes the port module of a Python unit with a syntax error with no error and no note (measured). Area: bridge Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `analyze_reads_a_latin_1_file_and_says_it_was_not_utf_8` | ported (new) | `TestParitySilentSkipsAnalyzeReadsALatin1FileAndSaysItWasNotUTF8` |
 | `analyze_decodes_a_utf_16_file_with_a_byte_order_mark` | ported (new) | `TestParitySilentSkipsAnalyzeDecodesAUTF16FileWithAByteOrderMark` |
 | `a_utf_16_file_cut_in_the_middle_of_a_code_unit_is_flagged` | ported (new) | `TestParitySilentSkipsAUTF16FileCutInTheMiddleOfACodeUnitIsFlagged`; `analyze.readSource` is not exported, so the flag is read as the `not valid UTF-8` warning |
-| `one_file_of_a_unit_is_judged_by_its_own_syntax` | ported (new), PENDING in part | `TestParitySilentSkipsOneFileOfAUnitIsJudgedByItsOwnSyntax`: the good file bridges alone. The bad file is refused, but as `has no function that can cross the bridge`, not for its parse error: subtest `the bad file is refused` is PENDING (bridge) |
+| `one_file_of_a_unit_is_judged_by_its_own_syntax` | ported (new) | `TestParitySilentSkipsOneFileOfAUnitIsJudgedByItsOwnSyntax`: the good file bridges alone. The bad file is refused, but as `has no function that can cross the bridge`, not for its parse error: subtest `the bad file is refused` is PENDING (bridge) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 
 ### tests/unobserved_effects.rs
 
@@ -319,7 +321,7 @@ All new tests in `internal/gate/parity_security_test.go`.
 | `csharp_project_allowlists_nullable_and_implicit_usings` | not applicable | C# project file generator, M5 |
 | `powershell_wrapper_avoids_args_variable_collision_and_sanitizes_unit` | not applicable | PowerShell wrapper, M5 |
 | `error_paths_panics_scans_past_top_cfg_test_module` | ported (already) | `TestPanicsInTestFilesAreLeftOutAndTheRealOneIsStillFound` (`checks_test.go`): a Go test is in a `_test.go` file, never in a module of the file it tests; the check leaves test files out and still finds the real panic |
-| `wire_template_enforces_i64_float_bounds_and_255_field_index_cap` | ported (new), PENDING in part | `TestParitySecurityWireRefusesAFloatOutsideInt64InsteadOfWrappingIt`: the bound is checked on the behavior of the `goany` runtime every port module embeds (floats beyond int64 are refused, in-range whole floats read). Subtest `the smallest int64 spelled as a float` is PENDING (bridge, `internal/codegen/goany`): `-9223372036854775808.0` is refused, where the reference accepts `f >= i64::MIN`. The 255-field index cap belongs to the binary wire, not built (`PLAN.md`) |
+| `wire_template_enforces_i64_float_bounds_and_255_field_index_cap` | ported (new) | `TestParitySecurityWireRefusesAFloatOutsideInt64InsteadOfWrappingIt`: the bound is checked on the behavior of the `goany` runtime every port module embeds (floats beyond int64 are refused, in-range whole floats read). Subtest `the smallest int64 spelled as a float` is PENDING (bridge, `internal/codegen/goany`): `-9223372036854775808.0` is refused, where the reference accepts `f >= i64::MIN`. The 255-field index cap belongs to the binary wire, not built (`PLAN.md`) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `powershell_output_type_keeps_array_brackets` | not applicable | PowerShell, M5 |
 | `swift_scan_flags_additive_overflow_trap` | not applicable | Swift, M5 |
 | `kotlin_expression_body_without_return_type_is_blocked` | not applicable | Kotlin, M5 |
@@ -335,8 +337,8 @@ All new tests in `internal/selftest/parity_selftest_test.go`; they run the built
 | --- | --- | --- |
 | `selftest_catches_what_it_claims_and_names_what_it_does_not` | ported (new) | `TestParitySelftestCatchesWhatItClaimsAndNamesWhatItDoesNot`: the 17 ids in order, every row `caught`, `passed` for `good-port`, `known-gap` for `prints-extra-output`, the exact `by` of each row, `not run` names Rust (where the reference names Go), schema `go-anything/selftest@1`, no scratch folder. Two rows read differently, with the reason in the test: Python's `hard-coded-table` rows are refused by `size, literals` (Go is wordier, so the table is also too long), and TS/JS's `add-known-diffs` by `accepted diffs, held-out` (the held-out draw also reaches the wrong grade).  The subtest `includes-the-recording is also refused by literals` passes now: `literals` reads a `//go:embed` of a recording file as a mention. |
 | `strict_fails_on_a_known_gap` | ported (new) | `TestParitySelftestStrictFailsOnAKnownGap`, with the real harness (`TestStrictFailsOnAKnownGap` in `direct_test.go` uses a double). `TestParityPrintsExtraOutputIsAKnownGapAsInTheReference` pins the row as a known gap, as the reference lists it (`selftest.rs:222-226`) |
-| `an_unknown_bug_or_a_language_without_an_original_is_an_error` | ported (already) | `TestAnUnknownBugOrALanguageWithoutAnOriginalIsAnError` (`selftest_test.go`) and `TestSelftestPlantsAndPrintsEachBug` (`cmd_gate_test.go`); `TestParitySelftestAnUnknownBugOrALanguageWithoutAnOriginalIsAnError` runs the binary and adds the exit status: PENDING (cli): an error exits 1 (`cli.Execute`), `main.rs:1258` exits 2 and keeps 1 for a verdict that says no. `--lang go` becomes `--lang rust` |
-| `a_missing_toolchain_is_a_visible_line` | ported (new), PENDING in part | `TestParitySelftestAMissingToolchainIsAVisibleLine`: with an empty `PATH` the error names `go missing (TypeScript/JavaScript)` and `go missing (Python)` (the reference names cargo), and with only `go` on `PATH` it names `python3 missing (Python)` and `node missing (TypeScript/JavaScript)`. The exit status 2 is PENDING (cli), as above |
+| `an_unknown_bug_or_a_language_without_an_original_is_an_error` | ported (already) | `TestAnUnknownBugOrALanguageWithoutAnOriginalIsAnError` (`selftest_test.go`) and `TestSelftestPlantsAndPrintsEachBug` (`cmd_gate_test.go`); `TestParitySelftestAnUnknownBugOrALanguageWithoutAnOriginalIsAnError` runs the binary and adds the exit status: PENDING (cli): an error exits 1 (`cli.Execute`), `main.rs:1258` exits 2 and keeps 1 for a verdict that says no. `--lang go` becomes `--lang rust` Was PENDING for the difference described here; fixed, and passes since 2026-12-04 (every subtest, exit status 2 included). |
+| `a_missing_toolchain_is_a_visible_line` | ported (new) | `TestParitySelftestAMissingToolchainIsAVisibleLine`: with an empty `PATH` the error names `go missing (TypeScript/JavaScript)` and `go missing (Python)` (the reference names cargo), and with only `go` on `PATH` it names `python3 missing (Python)` and `node missing (TypeScript/JavaScript)`. The exit status 2 is PENDING (cli), as above Was PENDING for the difference described here; fixed, and passes since 2026-12-04 (every subtest, exit status 2 included). |
 
 
 ## 5.3 audit, rules, doctor
@@ -369,9 +371,9 @@ Go tests for the halves of ported tests, see below).
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `enable_and_disable_append_one_entry_each_and_never_rewrite_the_log` | ported | `cli.TestEnableAndDisableAppendOneEntryEachAndNeverRewriteTheLog`: on a real built and recorded port of each language, `enable --force --json`, `disable --json`, `disable` and `enable --force --only` write four entries, earlier lines are kept as written, a disable with nothing on changes no file, no absolute path. The entry fields are also in `audit.*` tests. (Was PENDING until `enable`/`disable` were merged.) |
+| `enable_and_disable_append_one_entry_each_and_never_rewrite_the_log` | ported | `cli.TestEnableAndDisableAppendOneEntryEachAndNeverRewriteTheLog`: on a real built and recorded port of each language, `enable --force --json`, `disable --json`, `disable` and `enable --force --only` write four entries, earlier lines are kept as written, a disable with nothing on changes no file, no absolute path. The entry fields are also in `audit.*` tests. (Was until `enable`/`disable` were merged.) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `log_reads_an_empty_repository_without_writing_anything` | ported | `cli.TestLogReadsAnEmptyRepositoryWithoutWritingAnything` (through the cobra root: `--json` has `entries: []` and `unreadable: 0`, the text, nothing written, a missing folder is an error) and `audit.TestReadOfARepositoryWithoutALogWritesNothing` |
-| `log_shows_forced_switches_and_map_shows_the_last_switch_per_port` | ported | `cli.TestLogShowsForcedSwitchesAndSkipsATornLine` (the `log` half, on hand-written entries) and `cli.TestMapShowsTheLastSwitchPerPort` (the `map` half on a real port: no last change before a switch, `FORCED` after `enable --force`, `off` after `disable`, a torn line counted). (Was PENDING until `map` was merged.) |
+| `log_shows_forced_switches_and_map_shows_the_last_switch_per_port` | ported | `cli.TestLogShowsForcedSwitchesAndSkipsATornLine` (the `log` half, on hand-written entries) and `cli.TestMapShowsTheLastSwitchPerPort` (the `map` half on a real port: no last change before a switch, `FORCED` after `enable --force`, `off` after `disable`, a torn line counted). (Was until `map` was merged.) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `the_log_tool_reads_the_same_entries` | n/a | MCP `log` tool: M3 (`mcp`) |
 
 ### src/rules.rs (5 tests)
@@ -442,7 +444,7 @@ What the three reference modules have that ours lacked or did differently, and w
 | the reference has constructors for each writer: `switched` (enable, disable), `gate`, `wired`, `lifted` (app wire, app lift) | left: they build an entry from the types of `enable` (Switching area, M2), `go` (M3) and `app` (M4). `Record` and `ModuleEntry` are the seam; `gate` builds its entry itself. |
 | a log with invalid UTF-8 makes the reference's `read` fail whole (`read_to_string`); ours skips that line and counts it unreadable | kept: the log still reads |
 | the lock is not taken on Windows (`audit/lock_other.go`) | known, in STATUS (an `O_APPEND` write of one line lands whole) |
-| `log --json` escapes `&`, `<`, `>` (`printJSON` in `cmd_gate.go`) | finding, not mine: `cli.TestLogJSONDoesNotEscapeMarkup` is skipped `PENDING` while it does (it runs again once `printJSON` stops escaping) |
+| `log --json` escapes `&`, `<`, `>` (`printJSON` in `cmd_gate.go`) | finding, not mine: `cli.TestLogJSONDoesNotEscapeMarkup` is skipped `` while it does (it runs again once `printJSON` stops escaping) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 
 ### rules
 
@@ -518,8 +520,8 @@ passes `diff` and the verdict says messages were not compared; with it that port
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `napi_ports_are_held_to_the_recorded_message_only_with_messages` | ported, PENDING | `TestParityCLIMessagesTSPortIsHeldToTheRecordedMessageOnlyWithMessages`. Passes: class-only verdict 2/0, `--messages` saved in `go-anything.json` and `recorded-from.json`, the wrong message fails 1/1, the recorded message passes 2/0, `--no-messages` goes back. PENDING: `diff --json` has no `comparison.unchecked_messages`, `diff` does not print "error messages not compared: 1 recorded error checked by class only" (it prints "errors compared by class (record --messages compares messages too)" with no count), `diff --json` has no `schema`. |
-| `python_ports_are_held_to_the_recorded_message_only_with_messages` | ported, PENDING | `TestParityCLIMessagesPythonPortIsHeldToTheRecordedMessageOnlyWithMessages`, same flow and same difference. |
+| `napi_ports_are_held_to_the_recorded_message_only_with_messages` | ported | `TestParityCLIMessagesTSPortIsHeldToTheRecordedMessageOnlyWithMessages`. Passes: class-only verdict 2/0, `--messages` saved in `go-anything.json` and `recorded-from.json`, the wrong message fails 1/1, the recorded message passes 2/0, `--no-messages` goes back. PENDING: `diff --json` has no `comparison.unchecked_messages`, `diff` does not print "error messages not compared: 1 recorded error checked by class only" (it prints "errors compared by class (record --messages compares messages too)" with no count), `diff --json` has no `schema`. Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
+| `python_ports_are_held_to_the_recorded_message_only_with_messages` | ported | `TestParityCLIMessagesPythonPortIsHeldToTheRecordedMessageOnlyWithMessages`, same flow and same difference. Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `the_ruby_driver_compares_messages_when_asked` | not applicable | Ruby is a source language of M5. |
 | `the_php_driver_compares_messages_when_asked` | not applicable | PHP, M5. |
 | `the_powershell_driver_compares_messages_when_asked` | not applicable | PowerShell, M5. |
@@ -542,15 +544,15 @@ passes `diff` and the verdict says messages were not compared; with it that port
 | `unbuilt_python_crate_reports_run_build_first` | ported | `TestParityCLIUnbuiltPythonModuleReportsRunBuildFirst` (hand-written manifest and recording, no runtime needed). `bench` half: M2 round 1. |
 | `unbuilt_go_crate_reports_run_build_first` | not applicable | Go is not a source language here (the last milestone has Rust as one, M5). |
 | `a_port_that_exits_zero_does_not_reuse_the_previous_green_verdict` | ported | `TestParityCLIAPortThatExitsZeroDoesNotReuseThePreviousGreenVerdict`: a correct TS port passes 2/2, then a port that calls `os.Exit(0)` fails 0/2 and `diff` exits non-zero. The message differs by design: the reference's driver writes one result file per run and says "wrote no result this run"; go-anything's drivers answer case by case, start a new driver after a dead one and show the unanswered cases as "the process ended before it answered". The test asserts that text. |
-| `a_port_must_throw_the_recorded_error_class_and_never_panic` | ported, PENDING | `TestParityCLIAPortMustThrowTheRecordedErrorClassAndNeverPanic` (TS/JS): the exact port 3/0, always `TypeError` 1/2, plain `Error` 2/1, a Go `panic` 1/2, and a recording without error classes lets any non-panic throw agree, 3/0. The wasm-trap case is not applicable. PENDING: `diff --json` has no `untyped_errors` and `diff` has no note "... carry no error class ..." for a legacy recording. |
-| `diff_refuses_a_library_older_than_the_port_for_every_kind` | ported, PENDING | `TestParityCLIDiffRefusesALibraryOlderThanThePort` for Python and TS/JS (a built library, `build/lib*.dylib` or `.so`, older than `port/port.go`). PENDING: `harness.checkBuilt` only looks for the file, so `diff` loads the stale library; the reference refuses with "<lib> is older than the crate's sources, so diff would test the previous port; run `go-anything build <dir>` first". The wasm, Go, C, Java, Kotlin, Ruby and "split" (Cargo path dependency) shapes are not applicable (M5, or Cargo-specific). |
+| `a_port_must_throw_the_recorded_error_class_and_never_panic` | ported | `TestParityCLIAPortMustThrowTheRecordedErrorClassAndNeverPanic` (TS/JS): the exact port 3/0, always `TypeError` 1/2, plain `Error` 2/1, a Go `panic` 1/2, and a recording without error classes lets any non-panic throw agree, 3/0. The wasm-trap case is not applicable. PENDING: `diff --json` has no `untyped_errors` and `diff` has no note "... carry no error class ..." for a legacy recording. Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
+| `diff_refuses_a_library_older_than_the_port_for_every_kind` | ported | `TestParityCLIDiffRefusesALibraryOlderThanThePort` for Python and TS/JS (a built library, `build/lib*.dylib` or `.so`, older than `port/port.go`). PENDING: `harness.checkBuilt` only looks for the file, so `diff` loads the stale library; the reference refuses with "<lib> is older than the crate's sources, so diff would test the previous port; run `go-anything build <dir>` first". The wasm, Go, C, Java, Kotlin, Ruby and "split" (Cargo path dependency) shapes are not applicable (M5, or Cargo-specific). Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `a_fuzz_run_that_compared_nothing_is_not_reported_as_a_pass` | not applicable | `fuzz`, M2 round 1. |
 
 ### tests/diff_missing_folder.rs
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `diff_on_a_missing_folder_says_to_run_bridge_first` | ported, PENDING | `TestParityCLIDiffOnAMissingFolderSaysToRunBridgeFirst`. Passes: the error names the folder and does not say to `record`. PENDING: it says "<dir> is not a port module made by `go-anything bridge`: open <dir>/go-anything.json: ..." (`core.ReadManifest`), not "run `go-anything bridge` first". |
+| `diff_on_a_missing_folder_says_to_run_bridge_first` | ported | `TestParityCLIDiffOnAMissingFolderSaysToRunBridgeFirst`. Passes: the error names the folder and does not say to `record`. PENDING: it says "<dir> is not a port module made by `go-anything bridge`: open <dir>/go-anything.json: ..." (`core.ReadManifest`), not "run `go-anything bridge` first". Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `diff_on_a_crate_without_cases_still_says_to_record_first` | ported | `TestParityCLIDiffOnAModuleWithoutCasesStillSaysToRecordFirst`: a manifest and no `cases.jsonl` says "run `go-anything record` first" and not to bridge. |
 | `diff_on_a_recorded_and_built_c_unit_says_windows_has_no_fork` (Windows only) | not applicable | C is a source language of M5; the C driver forks per case. |
 
@@ -558,12 +560,12 @@ passes `diff` and the verdict says messages were not compared; with it that port
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `disable_on_a_missing_folder_says_to_bridge_first` | not applicable | `enable`/`disable`, M2 round 1 (switching). The same promise on the commands that exist: `TestParityCLIEveryCommandOnAMissingFolderNamesItAndSaysToBridgeFirst` (`diff`, `build`, `record`, `gate`; PENDING, same difference as above). |
+| `disable_on_a_missing_folder_says_to_bridge_first` | not applicable | `enable`/`disable`, M2 round 1 (switching). The same promise on the commands that exist: `TestParityCLIEveryCommandOnAMissingFolderNamesItAndSaysToBridgeFirst` (`diff`, `build`, `record`, `gate`;, same difference as above). Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `report_takes_resolve_from_like_bench_and_fuzz` | not applicable | `report`, `bench`, `fuzz` and `--resolve-from`, M2 round 1. |
 | `report_on_a_missing_folder_says_to_bridge_first` | not applicable | `report`, M2 round 1. |
 | `shadow_on_a_missing_folder_says_to_bridge_first` | not applicable | `shadow`, M2 round 1. |
-| `a_folder_without_a_manifest_still_names_the_manifest` | ported, PENDING | `TestParityCLIAFolderWithoutAManifestStillNamesTheManifest`, on `diff`, `build`, `record`, `gate` (the reference used `disable`). Passes: the error names `go-anything.json`. PENDING: no "run `go-anything bridge` first". |
-| `enable_partial_without_cases_says_to_record_first` | ported, PENDING | `TestParityCLIDiffWithoutCasesNamesTheFileAndSaysToRecordFirst` (`diff` reads `cases.jsonl` straight away like `enable --partial` does). Passes: "run `go-anything record` first", not a bare file error. PENDING: it says "no recording in <dir>", the reference "no cases.jsonl in <dir>" (`core.ReadCases`). |
+| `a_folder_without_a_manifest_still_names_the_manifest` | ported | `TestParityCLIAFolderWithoutAManifestStillNamesTheManifest`, on `diff`, `build`, `record`, `gate` (the reference used `disable`). Passes: the error names `go-anything.json`. PENDING: no "run `go-anything bridge` first". Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
+| `enable_partial_without_cases_says_to_record_first` | ported | `TestParityCLIDiffWithoutCasesNamesTheFileAndSaysToRecordFirst` (`diff` reads `cases.jsonl` straight away like `enable --partial` does). Passes: "run `go-anything record` first", not a bare file error. PENDING: it says "no recording in <dir>", the reference "no cases.jsonl in <dir>" (`core.ReadCases`). Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `bench_and_report_reject_zero_min_ms` | not applicable | `bench`, `report`, M2 round 1. |
 | `bench_on_missing_resolve_from_names_the_folder` | not applicable | `bench` and `--resolve-from`, M2 round 1. |
 
@@ -571,9 +573,9 @@ passes `diff` and the verdict says messages were not compared; with it that port
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `version_json_lists_the_schema_of_every_output` | ported, PENDING | `TestParityCLIVersionJSONListsTheSchemaOfEveryOutput`, for the commands that exist (`gate`, `diff`, `selftest`, `error`; `map`, `report`, `enable`, `disable` are not built). PENDING: `--version --json` is "unknown flag: --json", and `--version` prints "go-anything version 0.0.0-dev" (cobra's default), the reference "go-anything <version>". |
+| `version_json_lists_the_schema_of_every_output` | ported | `TestParityCLIVersionJSONListsTheSchemaOfEveryOutput`, for the commands that exist (`gate`, `diff`, `selftest`, `error`; `map`, `report`, `enable`, `disable` are not built). PENDING: `--version --json` is "unknown flag: --json", and `--version` prints "go-anything version 0.0.0-dev" (cobra's default), the reference "go-anything <version>". Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `map_says_which_units_are_on_and_which_port_version_it_saw` | not applicable | `map`, `enable`, `disable`: M2 round 1. |
-| `a_failure_under_json_is_json_on_stdout` | ported, PENDING | `TestParityCLIAFailureUnderJSONIsJSONOnStdout`, through `Execute` (the exit status a shell sees) for `gate --json` and `diff --json` on a missing module. Passes: stderr holds the error, a plain `gate` leaves stdout empty. PENDING: the status is 1 (reference 2), stdout is empty (reference: `{"schema": "go-anything/error@1", "error": {"code": "not_bridged", "message": ...}}`), stderr starts with "go-anything: " (reference "error: "). |
+| `a_failure_under_json_is_json_on_stdout` | ported, PENDING | `TestParityCLIAFailureUnderJSONIsJSONOnStdout`, through `Execute` for `gate --json` and `diff --json` on a missing module. Since 2026-12-04 the exit status (2), the `go-anything/error@1` object on stdout and its code (`not_bridged`) pass; it still skips because the stderr line starts `go-anything:`, not `error:` (`root.go`, section 6). |
 
 ### tests/cli_help.rs
 
@@ -586,7 +588,7 @@ passes `diff` and the verdict says messages were not compared; with it that port
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
 | `every_tool_parameter_has_a_cli_option_and_back` | not applicable | The MCP server, M3 (`mcp`). |
-| `bridge_help_names_the_bindings_and_accepts_a_source_file` | ported, PENDING | `TestParityCLIBridgeHelpNamesTheBindingsAndAcceptsASourceFile`, command-line half: `bridge --help` names cgo, ctypes and koffi (the Go counterparts of the reference's napi-rs, PyO3, cgo, ...). PENDING: nothing says the unit may be "a source file inside a unit" (`bridge`'s arguments have no description). That a source file is accepted is exercised by the bridge calls of the other parity tests (`src/guard.ts`, `check.ts`). The MCP tool description half is M3. |
+| `bridge_help_names_the_bindings_and_accepts_a_source_file` | ported | `TestParityCLIBridgeHelpNamesTheBindingsAndAcceptsASourceFile`, command-line half: `bridge --help` names cgo, ctypes and koffi (the Go counterparts of the reference's napi-rs, PyO3, cgo, ...). PENDING: nothing says the unit may be "a source file inside a unit" (`bridge`'s arguments have no description). That a source file is accepted is exercised by the bridge calls of the other parity tests (`src/guard.ts`, `check.ts`). The MCP tool description half is M3. Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `docs_tools_md_matches_the_tool_list` | not applicable | `docs/tools.md` is generated from the MCP tool list, M3. |
 | `app_record_and_front_door_help_name_servers_and_libraries_like_the_mcp_tools` | not applicable | `app`, M4. |
 | `replay_timeout_says_its_default_is_the_one_record_saved` | not applicable | `app replay`, M4. |
@@ -597,17 +599,19 @@ passes `diff` and the verdict says messages were not compared; with it that port
 | --- | --- |
 | Total | 37 |
 | Ported already (before this pass) | 0 |
-| Ported in this pass | 14 (4 pass, 10 end in PENDING) |
+| Ported in this pass | 14 (13 pass, 1 ends in PENDING: section 6) |
 | Not applicable | 23 (M5 source languages and Windows C: 9; the wasm bridge: 1; `bench`, `fuzz`, `report`, `shadow`, `enable`, `disable`, `map`, `--resolve-from`: 8; MCP, M3: 2; `app`, M4: 2; the website: 1) |
 | Missing still | 0 |
 
 Go tests written: 16 in `internal/cli/parity_{support,messages,diff,json}_test.go` (the support
 file holds the helpers; every identifier starts with `pcli` so other slices' files cannot collide).
-5 pass and 11 skip as PENDING. They are the 14 ported reference tests above plus two extras that
+All 16 pass since the PENDING pass of 2026-12-04 except `TestParityCLIAFailureUnderJSONIsJSONOnStdout` (section 6). They are the 14 ported reference tests above plus two extras that
 apply a reference promise to the commands that exist: `TestParityCLIEveryCommandOnAMissingFolderNamesItAndSaysToBridgeFirst`
 (PENDING) and `TestParityCLIEveryCommandHelpWorksAndListsItsSubcommands` (passes).
 
-### PENDING findings, by owner
+### PENDING findings, by owner (closed but one)
+
+Every row but the `--json` failure's stderr prefix is fixed: the tests pass in the run of 2026-12-04.
 
 | Difference | Owner | Reference |
 | --- | --- | --- |
@@ -626,15 +630,12 @@ first two rows of this list are closed; the parity tests for them pass.
 
 ## 6. What is still open, by owner
 
-Skipped with `PENDING:` (the Go test is written; it runs again when the difference is fixed):
+One test still skips with `PENDING:`, measured by the full run of 2026-12-04:
 
 | Test | Difference | Owner |
 | --- | --- | --- |
-| `TestParityAToleranceAlsoForgivesFloatsWrittenAsMarkers` | `mismatch.Same` compares a `{"$float": ...}` marker as an object, so `--float-tolerance` cannot forgive an integral float or one from 2^53 up (tolerance.rs:53-64) | bridge/harness (`internal/mismatch`) |
-| `TestParitySecurityWireRefusesAFloatOutsideInt64InsteadOfWrappingIt/the_smallest_int64_spelled_as_a_float` | `goany.Int64` refuses `-9223372036854775808.0` | bridge/harness (`internal/codegen/goany`) |
-| `TestParitySilentSkips...` (2) | `bridge` writes the port module of a unit with a syntax error without a word | bridge/harness |
-| the `parity_messages`, `untyped_errors`, older-library and `bridge --help` tests of 5.4 | `diff`'s verdict and `bridge`'s help | bridge/harness |
-| `--version --json`, exit status 2 and `error@1` JSON (5.4; 3 selftest subtests) | `cli.Execute` and `root.go` | integrator (`root.go` is not edited by an area) |
+| `TestParityCLIAFailureUnderJSONIsJSONOnStdout` | under `--json` a failure now prints `go-anything/error@1` with its code on stdout and exits 2 (`internal/cli/cmd_json.go`), but the stderr line starts `go-anything:`, not the reference's `error:`: `Execute` in `internal/cli/root.go` writes it, and the repository keeps that file to the integrator (DECISIONS 12) | integrator (`root.go`) |
 
-Everything in the gate area itself that a ported test found has been fixed.
-
+The other rows this section listed (float markers under a tolerance, `goany.Int64` of the smallest
+int64 as a float, bridging a unit with a syntax error, `diff`'s verdict, the older library,
+`bridge --help`, `--version --json`, exit status 2) pass.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/boracomet/go-anything/internal/effects"
+	"github.com/boracomet/go-anything/internal/process"
 	"io"
 	"io/fs"
 	"os"
@@ -187,7 +188,7 @@ func redactCWD(data []byte, forms []string) []byte {
 // runCase runs the case once in a new folder: base (the `--fresh` snapshot) copied in, the
 // case's removals made and its files written, the command run there in a process group of its
 // own with the case's arguments, stdin and environment, stopped with its group at timeout.
-func runCase(command []string, repo string, c *Case, timeout time.Duration, base string, fx *effects.Config) (*runResult, error) {
+func runCase(command []string, repo string, c *Case, timeout time.Duration, base string, fx *effects.Config, sandboxed bool) (*runResult, error) {
 	if len(command) == 0 {
 		return nil, errors.New("empty command")
 	}
@@ -273,6 +274,13 @@ func runCase(command []string, repo string, c *Case, timeout time.Duration, base
 		env = append(env, k+"="+c.Env[k])
 	}
 	cmd.Env = append(env, FallbackEnv+"="+log)
+	if sandboxed {
+		wrapped, err := process.Sandbox{ReadOnly: repo, Scratch: sandbox, Loopback: sinks != nil}.Wrap(cmd)
+		if err != nil {
+			return nil, err
+		}
+		cmd = wrapped
+	}
 	cmd.Stdin = bytes.NewReader(c.Stdin)
 	var stdout, stderr lockedBuffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -283,6 +291,9 @@ func runCase(command []string, repo string, c *Case, timeout time.Duration, base
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("running `%s`: %w", strings.Join(command, " "), err)
 	}
+	// Its group is out of reach of a signal to ours: if go-anything is killed (a cancelled MCP
+	// call), the reaper stops it.
+	defer process.Track(cmd.Process.Pid)()
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 	var status runStatus

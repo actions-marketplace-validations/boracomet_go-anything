@@ -14,10 +14,12 @@ How to read the tables:
   table gives the `T`. A function with no result returns `error` alone; one that prints also takes a
   `stdout *strings.Builder` parameter, which the wrapper prints for the caller.
 - **`goany.Value`** means the value crosses as JSON as it is: objects, unions of different types and
-  anything the mapping does not know. A parameter is always a `goany.Value` when the source type is a
+  anything the mapping does not know. A parameter is a `goany.Value` when the source type is a
   dictionary or an object, because a caller may pass values of other shapes than the recorded ones.
 - **`*goany.Map[T]`** is a dictionary a function returns. It keeps insertion order, because a Go `map`
-  iterates in random order.
+  iterates in random order. A port may also take a dictionary parameter as one: change the stub's type
+  and run `refresh`, which marks the parameter `typed`; a value of another shape is then refused by the
+  parameter's name (see [wire.md](wire.md#refresh)).
 - **Stays in the original** means the function keeps its language. The note is the reason `bridge`
   prints.
 - A parameter with a default becomes a pointer (`*T`) when the source's default is not a literal the
@@ -41,7 +43,7 @@ Fixture: one module with one function per row, bridged with `bridge <dir> <file>
 | `float` | `float64` | |
 | `bool` | `bool` | |
 | `bytes` | `[]byte` | |
-| `pathlib.Path` (`os.PathLike`) | `string` | the path's text |
+| `pathlib.Path` (`os.PathLike`) | `string` | the path's name: its text, or its bytes when they are not UTF-8 |
 | `Optional[pathlib.Path]` | `*string` | |
 | `List[str]`, `list[str]` | `[]string` | |
 | `list[int \| None]` | `[]*int64` | |
@@ -115,6 +117,13 @@ Fixture: a `.js` file whose types come from JSDoc tags, bridged with `bridge <di
 
 ## Other types
 
+- **Unsigned 64-bit integers** (a Rust `u64` or `usize`, a Swift `UInt64` or `UInt`) are `uint` in the
+  dialect and `uint64` in the port, so a value above the `int64` range reaches it and comes back; the
+  narrower unsigned types (`u32`, `UInt32`) fit `int64` and stay `int`.
+- **JS string offsets**: a port of TS/JS code indexes strings in UTF-16 code units with the helpers of
+  `goany` (`Units`, `IndexOf`, `LastIndexOf`, `SliceUnits`, `SliceText`, `ByteOffset`, `UTF16Offset`), and
+  returns a substring that may cut a surrogate pair as a `goany.Value` from `goany.UTF16String`. `bridge`
+  says so in a note when the unit works with string offsets.
 - **A type `bridge` does not know** is a `goany.Value`: the value crosses as JSON, and the port answers
   what the original answers to it.
 - **Classes**: a class with a public attribute stays in the original, with the reason `bridge` gives. A

@@ -229,16 +229,11 @@ func checkTable(t *testing.T, language string, rows []selftest.Row) {
 			}
 		}
 	}
-	// A port that embeds the recording: refused by `runtime`; the reference's `literals` refuses
-	// it too.
-	if !strings.Contains(by["includes-the-recording"], "runtime") {
-		t.Errorf("%s: includes-the-recording refused by %q, want runtime", language, by["includes-the-recording"])
+	// A port that embeds the recording: refused by `literals` (it names the recording in its
+	// `//go:embed`) and by `runtime`, as the reference expects (selftest.rs:121).
+	if by["includes-the-recording"] != "gate: literals, runtime" {
+		t.Errorf("%s: includes-the-recording refused by %q, want %q", language, by["includes-the-recording"], "gate: literals, runtime")
 	}
-	t.Run("includes-the-recording is also refused by literals", func(t *testing.T) {
-		if by["includes-the-recording"] != "gate: literals, runtime" {
-			t.Skipf("PENDING (gate area): `literals` does not also refuse the port that embeds cases.jsonl, only `runtime` does (%q); selftest.rs:121 expects `gate: literals, runtime`", by["includes-the-recording"])
-		}
-	})
 }
 
 func TestParitySelftestStrictFailsOnAKnownGap(t *testing.T) {

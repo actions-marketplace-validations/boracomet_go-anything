@@ -384,7 +384,7 @@ func TestParityNativePythonPathsTakeAndReturnPathlibPaths(t *testing.T) {
 		"assert m.same(odd) == odd, m.same(odd)\n"+
 		"assert m.tagged({'file': odd}) == {'file': odd}\n")
 	if err != nil {
-		t.Skipf("PENDING (codegen + goany runtime): a path whose name is not UTF-8 (os.fsdecode gives a lone surrogate) cannot cross: the reference records it by its bytes ({\"$path\": {\"$bytes\": ...}}), which goany.Path cannot read, and changing goany changes the goany/goany.go every committed port module embeds (gate's `generated` check); .ref tests/native.rs:376-378, src/harness_py.rs:312-319\n%s", stderr)
+		t.Fatalf("a path whose name is not UTF-8 crosses by its bytes ({\"$path\": {\"$bytes\": ...}}); .ref tests/native.rs:376-378, src/harness_py.rs:312-319: %v\n%s", err, stderr)
 	}
 }
 
@@ -469,7 +469,7 @@ func TestParityNativePythonLoneSurrogateInAStringParameterIsRefusedByName(t *tes
 		t.Fatal(port)
 	}
 	// The reference types `counts` as HashMap<String, i64> and refreshes; Go's counterpart,
-	// *goany.Map[int64], is tried at the end. First every str parameter that is a Go string.
+	// *goany.Map[int64], comes at the end. First every str parameter that is a Go string.
 	pnatFill(t, dir, map[string]string{
 		"score": "return int64(utf8.RuneCountInString(a) + utf8.RuneCountInString(b)), nil",
 		"total": "return int64(len(words)), nil",
@@ -477,7 +477,7 @@ func TestParityNativePythonLoneSurrogateInAStringParameterIsRefusedByName(t *tes
 	}, "unicode/utf8")
 	d := pnatBuildDiff(t, dir)
 	// size's lone surrogate is in a dict key, which the Go side holds as a goany.Value: the
-	// original answers 1 and so must the port. The wrapper's encoder fails it (PENDING below).
+	// original answers 1 and so must the port.
 	sizePending := false
 	switch got := strings.Join(pnatFailing(d), ","); {
 	case got == "score,total" && d.Passed == 2:
@@ -507,13 +507,46 @@ func TestParityNativePythonLoneSurrogateInAStringParameterIsRefusedByName(t *tes
 		t.Fatalf("%v\n%s", err, stderr)
 	}
 	if sizePending {
-		t.Skip("PENDING (codegen): size({'\\udce9': 1}) fails in the Python wrapper with UnicodeEncodeError: _enc leaves a dict whose keys are all str as a JSON object even when a key holds a lone surrogate; .ref tests/native.rs:602,654-657")
+		t.Fatal("size({'\\udce9': 1}) fails in the Python wrapper with UnicodeEncodeError: _enc leaves a dict whose keys are all str as a JSON object even when a key holds a lone surrogate; .ref tests/native.rs:602,654-657")
 	}
+	// The reference's port: `counts` typed as a map (HashMap<String, i64> there,
+	// *goany.Map[int64] here), then refresh, build and diff.
 	port = pnatPort(t, dir)
-	writePort(t, dir, strings.Replace(port, "counts goany.Value", "counts *goany.Map[int64]", 1))
-	pnatFill(t, dir, nil)
+	body := "if d, ok := counts.Get(\"$dict\"); ok {\n\t\treturn int64(len(d.Items())), nil\n\t}\n\treturn int64(len(counts.Members())), nil"
+	if !strings.Contains(port, "counts goany.Value") || !strings.Contains(port, body) {
+		t.Fatal(port)
+	}
+	port = strings.Replace(strings.Replace(port, "counts goany.Value", "counts *goany.Map[int64]", 1), body, "return int64(counts.Len()), nil", 1)
+	writePort(t, dir, port)
 	if _, err := bridge.Refresh(dir); err != nil {
-		t.Skipf("PENDING (codegen): a dict[str, int] parameter cannot be typed *goany.Map[int64] in the port (codegen.ParamType turns every Record parameter into goany.Value, so refresh refuses: %v), so a lone surrogate in one of its keys is not refused by name as `argument 'counts': ...`; .ref tests/native.rs:624-646,654-657", err)
+		t.Fatalf("refresh with a typed map parameter: %v", err)
+	}
+	d = pnatBuildDiff(t, dir)
+	if got := strings.Join(pnatFailing(d), ","); got != "score,size,total" || d.Passed != 1 || d.Failed != 3 {
+		t.Fatalf("%d passed, %d failed, failing %v:%s", d.Passed, d.Failed, got, pnatShow(d))
+	}
+	shown = shown[:0]
+	for _, m := range d.Mismatches {
+		shown = append(shown, m.Actual.String())
+	}
+	all = strings.Join(shown, "\n")
+	for _, name := range []string{"'a'", "'words'", "'counts'"} {
+		if !strings.Contains(all, "TypeError: argument "+name+": ") {
+			t.Fatalf("the refusal does not name argument %s:\n%s", name, all)
+		}
+	}
+	if strings.Count(all, "lone surrogate, which a Go string cannot hold") < 3 {
+		t.Fatalf("not every refusal says why:\n%s", all)
+	}
+	_, stderr, err = pnatPython(dir, "import scorekit_go as m\n"+
+		"odd = b'hi-\\xe9'.decode('utf-8', 'surrogateescape')\n"+
+		"assert m.score('ab', 'c') == 3 and m.size({'a': 1, 'b': 2}) == 2\n"+
+		"for call, name in ((lambda: m.score('x', odd), 'b'), (lambda: m.total(['x', odd]), 'words'), (lambda: m.size({odd: 1}), 'counts')):\n"+
+		"    try:\n        call()\n    except TypeError as e:\n"+
+		"        assert str(e).startswith(f\"argument '{name}': \") and str(e).endswith(\"the string holds a lone surrogate, which a Go string cannot hold\"), str(e)\n"+
+		"    else:\n        raise AssertionError(name)\n")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, stderr)
 	}
 }
 

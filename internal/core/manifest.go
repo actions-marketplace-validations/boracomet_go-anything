@@ -85,6 +85,11 @@ type Param struct {
 	Rest        bool   `json:"rest"`
 	Default     string `json:"default,omitempty"`      // the default as the source spells it
 	KeywordOnly bool   `json:"keyword_only,omitempty"` // Python and Ruby
+	// Typed is set by `refresh` when the port took a `Record<string, T>` parameter as a typed
+	// `*goany.Map[T]`: the wire then decodes the argument into the map and refuses a value of
+	// another shape by the parameter's name. Without it such a parameter is a goany.Value, as
+	// `bridge` writes it.
+	Typed bool `json:"typed,omitempty"`
 }
 
 // Export is a function of the unit that crosses the bridge.
@@ -154,7 +159,14 @@ type Manifest struct {
 	IgnoreKeyOrder bool    `json:"ignore_key_order,omitempty"`
 	Messages       bool    `json:"messages,omitempty"` // compare error messages, not only classes
 	PinClock       bool    `json:"pin_clock,omitempty"`
+
+	// EndState is what the bindings are for once the port is done (`bridge --end-state`):
+	// `replace`, `bindings` or `scaffold`; none when not given.
+	EndState string `json:"end_state,omitempty"`
 }
+
+// EndStates are the end states `bridge --end-state` takes (rust-anything's `bridge::EndState`).
+var EndStates = []string{"replace", "bindings", "scaffold"}
 
 // ReadManifest loads go-anything.json from a port module.
 func ReadManifest(moduleDir string) (*Manifest, error) {
@@ -203,7 +215,11 @@ func (m *Manifest) Write(moduleDir string) error {
 	return os.Rename(tmp.Name(), filepath.Join(moduleDir, ManifestFile))
 }
 
-// OriginalRoot is the original's repository as an absolute path.
+// OriginalRoot is the original's repository as an absolute path. Root is relative to the module
+// folder when the module is inside the repository, and absolute when it is outside it.
 func (m *Manifest) OriginalRoot(moduleDir string) (string, error) {
+	if filepath.IsAbs(filepath.FromSlash(m.Root)) {
+		return filepath.Clean(filepath.FromSlash(m.Root)), nil
+	}
 	return filepath.Abs(filepath.Join(moduleDir, m.Root))
 }

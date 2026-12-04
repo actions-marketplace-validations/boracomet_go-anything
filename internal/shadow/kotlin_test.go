@@ -25,6 +25,10 @@ func TestKotlinShadowComparesAndReturnsTheOriginal(t *testing.T) {
 			t.Skip("needs kotlinc, java and go")
 		}
 	}
+	// macOS ships a `java` that only asks for a JDK to be installed.
+	if err := exec.Command("java", "-version").Run(); err != nil {
+		t.Skipf("java does not run: %v", err)
+	}
 	src := filepath.Join("..", "..", "testdata", "fixtures", "kotlin")
 	repo := filepath.Join(t.TempDir(), "repo")
 	err := filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {

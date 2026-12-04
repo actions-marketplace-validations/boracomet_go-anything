@@ -104,3 +104,71 @@ func TestServe(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+// matches_js_indexing (rust-anything's utf16.rs).
+func TestUTF16HelpersMatchJSIndexing(t *testing.T) {
+	s := Units("a👍b")
+	if len(s) != 4 || IndexOf(s, Units("b"), 0) != 3 || LastIndexOf(s, Units("a")) != 0 || SliceText(s, 3, 4) != "b" {
+		t.Fatal(s)
+	}
+	if IndexOf(s, Units("z"), 0) != -1 || IndexOf(s, nil, 9) != 4 || LastIndexOf(s, nil) != 4 {
+		t.Fatal("not found or empty needle")
+	}
+	// A cut surrogate pair: JS keeps the half, SliceUnits too, SliceText cannot.
+	if half := SliceUnits(Units("😀"), 0, 1); len(half) != 1 || half[0] != 0xD83D {
+		t.Fatal(half)
+	}
+	if SliceText(Units("😀"), 0, 1) != "�" || ByteOffset("a👍b", 3) != 5 || UTF16Offset("a👍b", 5) != 3 {
+		t.Fatal("slice or offsets")
+	}
+	if got := UTF16String(SliceUnits(Units("😀"), 0, 1)).String(); got != `{"$utf16":[55357]}` {
+		t.Fatal(got)
+	}
+	if got := UTF16String(Units("a😀")).String(); got != `"a😀"` {
+		t.Fatal(got)
+	}
+	if u, ok := StringUnits(UTF16String([]uint16{97, 0xDC00})); !ok || len(u) != 2 || u[1] != 0xDC00 {
+		t.Fatal(u, ok)
+	}
+}
+
+func TestUnsignedIntegersKeepTheirRange(t *testing.T) {
+	for text, want := range map[string]uint64{"0": 0, "18446744073709551615": math.MaxUint64, `{"$int":"11400714819323198485"}`: 11400714819323198485, "3.0": 3} {
+		v, _ := Parse([]byte(text))
+		if n, err := Uint64(v); err != nil || n != want {
+			t.Errorf("%s: %d %v", text, n, err)
+		}
+	}
+	for _, text := range []string{"-1", "18446744073709551616", "1.5", `"1"`} {
+		v, _ := Parse([]byte(text))
+		if n, err := Uint64(v); err == nil {
+			t.Errorf("%s read as %d", text, n)
+		}
+	}
+	if got := EncUint(math.MaxUint64).String(); got != "18446744073709551615" {
+		t.Fatal(got)
+	}
+}
+
+func TestPathsAndDictsThatJSONCannotHold(t *testing.T) {
+	odd := "bad-\xff.txt"
+	enc := EncPath(odd)
+	if enc.String() != `{"$path":{"$bytes":[98,97,100,45,255,46,116,120,116]}}` {
+		t.Fatal(enc)
+	}
+	if p, err := Path(enc); err != nil || p != odd {
+		t.Fatal(p, err)
+	}
+	if EncPath("a/b").String() != `{"$path":"a/b"}` {
+		t.Fatal(EncPath("a/b"))
+	}
+	v, _ := Parse([]byte(`{"$dict":[["a",1],["b",2]]}`))
+	m, err := MapOf(Int64)(v)
+	if err != nil || strings.Join(m.Keys(), ",") != "a,b" {
+		t.Fatal(m, err)
+	}
+	v, _ = Parse([]byte(`{"$dict":[[{"$utf16":[56553]},1]]}`))
+	if _, err := MapOf(Int64)(v); err == nil || !strings.HasSuffix(err.Error(), "the string holds a lone surrogate, which a Go string cannot hold") {
+		t.Fatal(err)
+	}
+}

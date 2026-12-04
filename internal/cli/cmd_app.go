@@ -120,9 +120,7 @@ the two runs becomes a ` + "`[..]`" + ` wildcard (or ` + "`...`" + ` for a diffe
 			if opts.Effects, err = fx.FromArgs(effects, effectEnv, effectResponse, repo, dbReset, dbDump); err != nil {
 				return err
 			}
-			if sandbox {
-				return errors.New("`app record --sandbox` is not built yet: run the original without it")
-			}
+			opts.Sandbox = sandbox
 			out, err := app.Record(opts)
 			if err != nil {
 				return err
@@ -217,11 +215,8 @@ the two runs becomes a ` + "`[..]`" + ` wildcard (or ` + "`...`" + ` for a diffe
 	f.StringArrayVar(&effectResponse, "effect-response", nil, "make the HTTP sink answer matching requests: 'METHOD /path=STATUS [BODY|@FILE]', `*` a wildcard; repeatable, replaces the saved rules")
 	f.StringVar(&dbReset, "db-reset", "", "a shell command that puts the database in a known state before each case (each server start), run where the case runs")
 	f.StringVar(&dbDump, "db-dump", "", "a shell command that prints the database's state after each case (each request, for servers), recorded with the effects, e.g. \"sqlite3 app.db .dump\"")
-	f.BoolVar(&sandbox, "sandbox", false, "run the original with no network and the repository read-only (not built yet for app record)")
+	f.BoolVar(&sandbox, "sandbox", false, "run the original with no network, the repository read-only and a CPU limit and, on Linux only, a memory limit, as `record --sandbox` does; on macOS loopback stays open for --http and the effect sinks, on Linux they do not combine with it")
 	f.BoolVar(&asJSON, "json", false, "print the machine-readable outcome as JSON")
-	// The sandbox is a later step of M4: the option parses, so the message says so, but it is
-	// not offered.
-	f.MarkHidden("sandbox")
 	cmd.MarkFlagsMutuallyExclusive("http", "no-http")
 	cmd.MarkFlagsMutuallyExclusive("traps", "no-traps")
 	cmd.MarkFlagsMutuallyExclusive("fresh", "no-fresh")

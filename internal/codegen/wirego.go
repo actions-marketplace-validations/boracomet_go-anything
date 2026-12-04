@@ -81,8 +81,11 @@ func WiredFuncs(m *core.Manifest) ([]Func, error) {
 // goRead is a Go expression reading a value of t from the reader r.
 func goRead(lang core.Lang, t Type) string {
 	switch t.Kind {
-	case Str, Path:
+	case Str:
 		return "r.String()"
+	case Path:
+		// A path crosses as its name's bytes: a name that is not UTF-8 keeps them.
+		return "string(r.Bytes())"
 	case Float:
 		return "r.Float()"
 	case Int:
@@ -111,8 +114,10 @@ func goWrite(lang core.Lang, t Type, x string) string {
 		return fmt.Sprintf("func(w *goany.Writer, x %s) { %s }", GoType(e), goWrite(lang, e, "x"))
 	}
 	switch t.Kind {
-	case Str, Path:
+	case Str:
 		return "w.String(" + x + ")"
+	case Path:
+		return "w.WriteBytes([]byte(" + x + "))"
 	case Float:
 		return "w.Float(" + x + ")"
 	case Int:

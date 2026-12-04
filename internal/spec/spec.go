@@ -11,6 +11,8 @@
 // `spec check`); it is internal/newapp here, and its `new` and `spec_check` tools are in [Tools].
 package spec
 
+import "github.com/boracomet/go-anything/internal/core"
+
 // Kind is the JSON type of one tool argument.
 type Kind string
 
@@ -29,7 +31,7 @@ type Param struct {
 	Kind Kind
 	// Description is what an agent reads about the argument.
 	Description string
-	// Enum lists the only values a string argument takes.
+	// Enum lists the only values a string argument (or each string of a Strings one) takes.
 	Enum []string
 	// Required arguments must be given; the command line may default them.
 	Required bool
@@ -196,6 +198,8 @@ func Tools() []Tool {
 					Description: "Batch classes, `function:param`: the function runs over many `param` values kept in Go, on all cores, in one call. A `<Function>Index` type in port/port.go replaces the default per-item loop."},
 				{Name: "as_json", Kind: Strings, Flag: "as-json",
 					Description: "Type parameters the app only fills with data (`T` in `paginate<T>(items: T[])`): bridged as JSON values instead of keeping the export in the original."},
+				{Name: "end_state", Kind: String, Flag: "end-state", Enum: core.EndStates,
+					Description: "What the bindings are for once the port is done; ask the user before bridging. replace: the original is deleted after cut-over. bindings: callers keep importing it for good, so the bindings are public API. scaffold: the bindings are deleted at cut-over."},
 			},
 		},
 		{
@@ -540,7 +544,7 @@ func Tools() []Tool {
 				"Returns one row per planted bug and `passed`; a documented known gap is reported but only fails the run " +
 				"with `strict`. Takes minutes: it builds real ports.",
 			Params: []Param{
-				{Name: "lang", Kind: Strings, Flag: "lang",
+				{Name: "lang", Kind: Strings, Flag: "lang", Enum: languageNames(),
 					Description: "Languages to test (`python`, `ts`); every one with a built-in original when omitted."},
 				{Name: "keep", Kind: Boolean, Flag: "keep", Description: "Leave the scratch folder in place and return where it is."},
 				{Name: "strict", Kind: Boolean, Flag: "strict",
@@ -620,6 +624,10 @@ func Tools() []Tool {
 			),
 				Param{Name: "float_file", Kind: Strings, Flag: "float-file",
 					Description: "Written files of raw floats, compared value by value within float_tolerance: `PATH=f32le` or `PATH=f64le`. Saved with the cases."},
+				Param{Name: "sandbox", Kind: Boolean, Flag: "sandbox",
+					Description: "Run the original with no network, the repository read-only and a CPU limit and, on Linux only, a memory limit: " +
+						"bubblewrap on Linux, sandbox-exec on macOS. Fails when the tool is missing rather than recording unsandboxed. " +
+						"On macOS loopback stays open for http and effects; on Linux they do not combine with it."},
 			)...),
 		},
 		{
@@ -680,16 +688,19 @@ func Tools() []Tool {
 		},
 		{
 			Name: "app_front_door", Title: "Scaffold Go front door", Command: []string{"app", "front-door"}, JSON: true,
-			Hints:   Hints{OpenWorld: true},
-			CLIOnly: []string{"library"}, // library front doors are not built yet
-			Description: "Scaffold `<repo>/go/app`, the Go entry point for a CLI or server: for a CLI, a parser for the " +
-				"recorded commands and flags, every command running the original with the same argv, stdin and env; for a " +
-				"server, a net/http server that starts the original on a port of its own and proxies every route no unit " +
-				"answers. Each fallback is counted and journaled (GO_ANYTHING_FALLBACK_JOURNAL). Builds it and replays the " +
-				"cases: 100% passed at 100% fallback. Needs app_record first; never overwrites go/app.",
+			Hints: Hints{OpenWorld: true},
+			Description: "Scaffold `<repo>/go/app`, the Go entry point for a CLI, server or library: for a CLI, a parser for " +
+				"the recorded commands and flags, every command running the original with the same argv, stdin and env; for " +
+				"a server, a net/http server that starts the original on a port of its own and proxies every route no unit " +
+				"answers; for a library, a Go module for its public API, unit by unit. Each fallback is counted and " +
+				"journaled (GO_ANYTHING_FALLBACK_JOURNAL). Builds it and replays the cases: 100% passed at 100% fallback. " +
+				"Needs app_record first (a library does not); never overwrites go/app.",
 			Params: []Param{
 				{Name: "repo", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
 				{Name: "check", Kind: Boolean, Flag: "check", Negatable: true, Description: "Build and replay (default true)."},
+				{Name: "library", Kind: Boolean, Flag: "library",
+					Description: "Treat the repository as a library even if it has a main: the front door is a Go module with the " +
+						"public API. Found by default when nothing is recorded and there is no main and no server."},
 				{Name: "commands", Kind: Strings, Flag: "command",
 					Description: "Explicit CLI subcommands (skips command inference from recorded cases)."},
 			},
@@ -748,4 +759,15 @@ func withTolerance(description string) []Param {
 	p := toleranceParams()
 	p[0].Description = description
 	return p
+}
+
+// languageNames are the names of every source language, as `--lang` takes them: a name outside
+// them is an invalid argument, refused before the command runs (rust-anything's `selftest` tool
+// reads `lang` into its language enum first).
+func languageNames() []string {
+	names := make([]string, len(core.Langs))
+	for i, l := range core.Langs {
+		names[i] = string(l)
+	}
+	return names
 }

@@ -34,6 +34,7 @@ Write the port module of one unit, `<root>/go/<unit>-go/`: go.mod, go-anything.j
 | `keep` | string[] |  | Exports to keep in the original: `name` or `name: reason`. |
 | `batch` | string[] |  | Batch classes, `function:param`: the function runs over many `param` values kept in Go, on all cores, in one call. A `<Function>Index` type in port/port.go replaces the default per-item loop. |
 | `as_json` | string[] |  | Type parameters the app only fills with data (`T` in `paginate<T>(items: T[])`): bridged as JSON values instead of keeping the export in the original. |
+| `end_state` | string |  | What the bindings are for once the port is done; ask the user before bridging. replace: the original is deleted after cut-over. bindings: callers keep importing it for good, so the bindings are public API. scaffold: the bindings are deleted at cut-over. |
 
 ## Regenerate bindings
 
@@ -370,6 +371,7 @@ Runs the original's code or commands.
 | `float_tolerance` | number |  | Numeric output: numbers match when they differ by at most this times the larger magnitude (absolute below 1), e.g. 1e-9. Saved with the cases; 0 removes it. Above 1e-6 needs allow_large_tolerance: it forgives differences that are not rounding. |
 | `allow_large_tolerance` | boolean |  | Allow a float_tolerance above 1e-6. |
 | `float_file` | string[] |  | Written files of raw floats, compared value by value within float_tolerance: `PATH=f32le` or `PATH=f64le`. Saved with the cases. |
+| `sandbox` | boolean |  | Run the original with no network, the repository read-only and a CPU limit and, on Linux only, a memory limit: bubblewrap on Linux, sandbox-exec on macOS. Fails when the tool is missing rather than recording unsandboxed. On macOS loopback stays open for http and effects; on Linux they do not combine with it. |
 
 ## Replay app cases
 
@@ -421,7 +423,7 @@ Runs the original's code or commands.
 
 Tool `app_front_door` · CLI `go-anything app front-door`
 
-Scaffold `<repo>/go/app`, the Go entry point for a CLI or server: for a CLI, a parser for the recorded commands and flags, every command running the original with the same argv, stdin and env; for a server, a net/http server that starts the original on a port of its own and proxies every route no unit answers. Each fallback is counted and journaled (GO_ANYTHING_FALLBACK_JOURNAL). Builds it and replays the cases: 100% passed at 100% fallback. Needs app_record first; never overwrites go/app.
+Scaffold `<repo>/go/app`, the Go entry point for a CLI, server or library: for a CLI, a parser for the recorded commands and flags, every command running the original with the same argv, stdin and env; for a server, a net/http server that starts the original on a port of its own and proxies every route no unit answers; for a library, a Go module for its public API, unit by unit. Each fallback is counted and journaled (GO_ANYTHING_FALLBACK_JOURNAL). Builds it and replays the cases: 100% passed at 100% fallback. Needs app_record first (a library does not); never overwrites go/app.
 
 Runs the original's code or commands.
 
@@ -429,6 +431,7 @@ Runs the original's code or commands.
 | --- | --- | --- | --- |
 | `repo` | string | yes | Repository root. |
 | `check` | boolean |  | Build and replay (default true). |
+| `library` | boolean |  | Treat the repository as a library even if it has a main: the front door is a Go module with the public API. Found by default when nothing is recorded and there is no main and no server. |
 | `commands` | string[] |  | Explicit CLI subcommands (skips command inference from recorded cases). |
 
 ## Wire unit into app

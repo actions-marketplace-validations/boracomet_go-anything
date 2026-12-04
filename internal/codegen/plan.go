@@ -45,7 +45,7 @@ func Plan(m *core.Manifest) ([]Func, error) {
 	var funcs []Func
 	byGo := map[string]core.Export{}
 	for _, e := range m.Exports {
-		f, err := planFunc(e, GoExported(e.Name), nil)
+		f, err := planFunc(e, ExportGoName(m, e.Name), nil)
 		if err != nil {
 			return nil, err
 		}
@@ -159,6 +159,34 @@ func GoExported(name string) string {
 		out = "X" + out
 	}
 	return out
+}
+
+// ExportGoName is the Go function that ports the top-level export name of m: GoExported(name),
+// except in a C unit where two exports spell one name two ways (`fooBar` and `foo_bar`). C
+// keeps its own names (rust-anything ports both under their C names), so each of those keeps its
+// C spelling with the first letter upper-cased: `FooBar` and `Foo_bar`. Other languages refuse
+// the pair (Plan's nameClash), as the reference does.
+func ExportGoName(m *core.Manifest, name string) string {
+	goName := GoExported(name)
+	if m == nil || m.Language != core.LangC {
+		return goName
+	}
+	for _, e := range m.Exports {
+		if e.Name != name && GoExported(e.Name) == goName {
+			return cExported(name)
+		}
+	}
+	return goName
+}
+
+// cExported is a C name made exported in Go: its first letter upper-cased, the rest as written.
+func cExported(name string) string {
+	r := []rune(name)
+	if len(r) == 0 || !unicode.IsLetter(r[0]) {
+		return "X" + name
+	}
+	r[0] = unicode.ToUpper(r[0])
+	return string(r)
 }
 
 // GoLocal is a parameter's Go name: `max_length` is maxLength; a Go keyword gets a `_`.

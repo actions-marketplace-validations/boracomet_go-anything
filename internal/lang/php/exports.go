@@ -216,6 +216,8 @@ func isPublicStatic(node *sitter.Node, s []byte) bool {
 	return !has(m, "private") && !has(m, "protected") && has(m, "static")
 }
 
+var errorLogRe = regexp.MustCompile(`(^|[^\w$>:])error_log\s*\(`)
+
 var printsRe = regexp.MustCompile(`(?m)(^|[^\w$>:])(echo|print|printf|print_r|var_dump)\b`)
 
 func hasKind(nodes []*sitter.Node, kind string) bool {
@@ -369,6 +371,11 @@ func functionFn(path, ns, class string, node *sitter.Node, s []byte) (lang.Fn, D
 			set("reads the environment (`" + strings.TrimSuffix(n, "(") + "`): the recording would hold this machine's value")
 			break
 		}
+	}
+	// `error_log` goes to the log, which the recording does not see (rust-anything's `prints`
+	// reason: it is a printer of PHP that is not one of its standard-output printers).
+	if errorLogRe.MatchString(stripStrings(bodyText)) {
+		set("prints (`error_log`): the recording only compares return values, not output")
 	}
 	// A parameter passed by value whose property the body sets (`$o->x = 1`): the caller's object
 	// changes, which the recording does not see.

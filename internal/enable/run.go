@@ -10,6 +10,7 @@ import (
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/gate"
 	"github.com/boracomet/go-anything/internal/harness"
 	"github.com/boracomet/go-anything/internal/recording"
 )
@@ -171,19 +172,25 @@ func Log(moduleDir, command string, s *Switched, extra audit.Entry) error {
 	return audit.Record(repo, Version, e)
 }
 
-// Guard is the part of `gate` that reads no build, before a source file is edited: the recording
-// is still the one `record` wrote from this original, and every export has recorded cases (whole:
-// all exports go on, so each needs one; false for --partial and --only). They fail the switch-on;
-// force goes past them, and the notes it returns say so, so the verdict and the audit log do too.
+// Guard is the part of `gate` that reads no build, before a source file is edited
+// (gate.EnablePreflight, rust-anything's `gate::enable_preflight`): the recording is still the one
+// `record` wrote from this original, every export has recorded cases (whole: all exports go on, so
+// each needs one; false for --partial and --only), and the port does not start the original, read
+// the recording or carry its recorded answers (`literals`, `runtime`, `panics`). They fail the
+// switch-on; force goes past them, and the notes it returns say so, so the verdict and the audit
+// log do too.
 func Guard(moduleDir string, m *core.Manifest, force, whole bool) ([]string, error) {
-	problems := recordingProblems(moduleDir, m, whole)
-	var notes []string
-	if len(problems) > 0 {
+	pre, err := gate.EnablePreflight(moduleDir, whole, gate.DefaultDeps())
+	if err != nil {
+		return nil, err
+	}
+	notes := pre.Notes
+	if len(pre.Problems) > 0 {
 		if !force {
 			return nil, fmt.Errorf("not switching %s on: `gate` fails these checks, and a unit that does not pass them says nothing about the original:\n%s\nFix them and run `%s gate %s`; `--force` switches it on anyway and records that it did",
-				m.ModuleName, strings.Join(problems, "\n"), core.Name, moduleDir)
+				m.ModuleName, strings.Join(pre.Problems, "\n"), core.Name, moduleDir)
 		}
-		for _, p := range problems {
+		for _, p := range pre.Problems {
 			notes = append(notes, "FORCED past a failing check: "+firstLine(p))
 		}
 	}
@@ -191,54 +198,6 @@ func Guard(moduleDir string, m *core.Manifest, force, whole bool) ([]string, err
 		notes = append(notes, line)
 	}
 	return notes, nil
-}
-
-// recordingProblems are the reasons the recording cannot be trusted, in the words `gate` uses.
-func recordingProblems(moduleDir string, m *core.Manifest, whole bool) []string {
-	if _, err := os.Stat(filepath.Join(moduleDir, core.CasesFile)); err != nil {
-		return nil // nothing recorded: the diff says so
-	}
-	var problems []string
-	saved, err := recording.ReadRecordedFrom(moduleDir)
-	if err != nil {
-		problems = append(problems, fmt.Sprintf("%s is missing or unreadable, so the recording cannot be verified: the original may have changed or %s may have been edited. Run `%s record %s` again",
-			core.RecordedFromFile, core.CasesFile, core.Name, moduleDir))
-	} else {
-		if why := recording.CasesTampered(moduleDir); why != "" {
-			problems = append(problems, why)
-		}
-		if why := recording.Stale(moduleDir, m); why != "" {
-			problems = append(problems, why)
-		}
-		if saved.Dropped > 0 {
-			problems = append(problems, fmt.Sprintf("`record` could not record %d of the %d cases it generated, so the port is not checked on them: change the inputs or the original so they record, then `%s record %s` again",
-				saved.Dropped, saved.Generated, core.Name, moduleDir))
-		}
-	}
-	cases, err := core.ReadCases(moduleDir)
-	if err != nil {
-		return append(problems, err.Error())
-	}
-	if len(cases) == 0 {
-		return append(problems, fmt.Sprintf("%s holds no recorded case: run `%s record %s` (a port checked against nothing proves nothing)", core.CasesFile, core.Name, moduleDir))
-	}
-	if whole {
-		have := map[string]bool{}
-		for _, c := range cases {
-			have[c.Fn] = true
-		}
-		var missing []string
-		for _, e := range m.Exports {
-			if !have[e.Name] {
-				missing = append(missing, e.Name)
-			}
-		}
-		if len(missing) > 0 {
-			problems = append(problems, fmt.Sprintf("no recorded case for %s: a port nothing checks proves nothing; give inputs with `%s record %s --inputs <file>`, or keep the function in the original",
-				strings.Join(missing, ", "), core.Name, moduleDir))
-		}
-	}
-	return problems
 }
 
 const exactLine = "comparison: exact"
@@ -272,10 +231,14 @@ func diffIfBuilt(ctx context.Context, r *resolved) (*harness.Outcome, error) {
 	return harness.Diff(ctx, r.dir, core.DiffOptions{})
 }
 
-func diffClean(d *harness.Outcome) bool { return d.Failed == 0 && len(d.Missing) == 0 }
+// diffClean is whether every recorded case matched, every custom batch index too, and nothing
+// is missing.
+func diffClean(d *harness.Outcome) bool {
+	return d.Failed == 0 && !d.BatchesFailed() && len(d.Missing) == 0
+}
 
 func diffSummary(d *harness.Outcome) string {
-	s := fmt.Sprintf("%d/%d recorded cases match", d.Passed, d.Total)
+	s := fmt.Sprintf("%d/%d recorded cases match%s", d.Passed, d.Total, harness.BatchFailureSuffix(d.Batches))
 	if len(d.Missing) > 0 {
 		s += fmt.Sprintf(" (missing from the Go module: %s)", strings.Join(d.Missing, ", "))
 	}

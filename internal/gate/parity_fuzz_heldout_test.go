@@ -13,6 +13,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/recording"
 )
 
 func pfzJ(t *testing.T, text string) jsonv.Value {
@@ -26,11 +27,11 @@ func pfzJ(t *testing.T, text string) jsonv.Value {
 
 func pfzGen(seed uint64) *gen { return &gen{r: rand.New(rand.NewPCG(seed, 1))} }
 
-// pfzPending ends a test whose differences were collected, naming them.
-func pfzPending(t *testing.T, ref string, diffs []string) {
+// pfzDiffer fails a test whose differences from the reference were collected, naming them.
+func pfzDiffer(t *testing.T, ref string, diffs []string) {
 	t.Helper()
 	if len(diffs) > 0 {
-		t.Skipf("PENDING (internal/gate): %s; %s", strings.Join(diffs, "; "), ref)
+		t.Errorf("%s; %s", strings.Join(diffs, "; "), ref)
 	}
 }
 
@@ -70,6 +71,17 @@ func TestParityEachPerturbationChangesTheValueAndKeepsItsType(t *testing.T) {
 		if len(rs) != 5 && !strings.Contains(strings.Join(diffs, ";"), "length") {
 			diffs = append(diffs, fmt.Sprintf("a perturbed string changes its length (%q from \"Hello\"), the reference changes one character in place", s.Str()))
 		}
+		if len(rs) == 5 {
+			differ := 0
+			for i, r := range []rune("Hello") {
+				if rs[i] != r {
+					differ++
+				}
+			}
+			if differ != 1 {
+				t.Errorf("%q changes %d characters of \"Hello\"", s.Str(), differ)
+			}
+		}
 		for _, c := range []struct{ ty, in, want string }{
 			{"number", "7", "-7"}, {"int", "7", "-7"}, {"number", "-2.5", "2.5"}, {"boolean", "true", "false"},
 		} {
@@ -90,7 +102,7 @@ func TestParityEachPerturbationChangesTheValueAndKeepsItsType(t *testing.T) {
 			}
 		}
 	}
-	pfzPending(t, "src/fuzz.rs each_perturbation_changes_the_value_and_keeps_its_type", diffs)
+	pfzDiffer(t, "src/fuzz.rs each_perturbation_changes_the_value_and_keeps_its_type", diffs)
 }
 
 // The reference's `a_value_is_not_perturbed_when_that_would_change_its_type`.
@@ -108,7 +120,7 @@ func TestParityAValueIsNotPerturbedWhenThatWouldChangeItsType(t *testing.T) {
 	if v, ok := g.perturb(parseType("string[]"), pfzJ(t, `[]`)); ok {
 		diffs = append(diffs, fmt.Sprintf("an empty list gains an item (%s), the reference leaves it as recorded", v))
 	}
-	if v, ok := g.perturb(parseType("string"), jsonv.StringValue("")); !ok || len([]rune(v.Str())) != 1 {
+	if v, ok := g.perturb(parseType("string"), jsonv.StringValue("")); !ok || v.Str() != "a" {
 		t.Errorf("an empty string gains one character: %s", v)
 	}
 	if v, ok := g.perturb(parseType("int"), pfzJ(t, "0")); !ok || v.String() != "1" {
@@ -116,24 +128,52 @@ func TestParityAValueIsNotPerturbedWhenThatWouldChangeItsType(t *testing.T) {
 	}
 	same := pfzJ(t, `["x","x"]`)
 	for i := 0; i < 50; i++ {
-		if v, ok := g.perturb(parseType("string[]"), same); ok && v.String() == same.String() {
+		if v, ok := g.perturb(parseType("string[]"), same); !ok {
+			t.Fatal("a list of equal items can lose or gain one, and was left alone")
+		} else if v.String() == same.String() {
 			diffs = append(diffs, "swapping two equal items is taken as a change (the reference only removes or adds one)")
 			break
 		}
 	}
-	pfzPending(t, "src/fuzz.rs a_value_is_not_perturbed_when_that_would_change_its_type", diffs)
+	pfzDiffer(t, "src/fuzz.rs a_value_is_not_perturbed_when_that_would_change_its_type", diffs)
 }
 
 // The reference's `a_call_outside_its_declared_types_is_not_a_held_out_input`.
 func TestParityACallOutsideItsDeclaredTypesIsNotAHeldOutInput(t *testing.T) {
-	var diffs []string
 	p := func(ty string) core.Param { return core.Param{Name: "p", TSType: ty} }
-	fits := func(params []core.Param, args ...string) bool {
+	vals := func(args ...string) []jsonv.Value {
 		var vs []jsonv.Value
 		for _, a := range args {
 			vs = append(vs, pfzJ(t, a))
 		}
-		return fitsSignature(params, vs)
+		return vs
+	}
+	fits := func(params []core.Param, args ...string) bool { return fitsSignature(params, vals(args...), nil) }
+	// The demo fixture's signature, `normalize(entries: readonly Entry[], prefix?: string)`: an
+	// interface the unit declares is checked by its properties.
+	types := []recording.LocalType{{Name: "Entry", Text: "export interface Entry { readonly key: string; readonly value: string | null }"}}
+	entries := []core.Param{p("readonly Entry[]"), {Name: "prefix", TSType: "string", Optional: true}}
+	ok := func(args ...string) bool { return fitsSignature(entries, vals(args...), types) }
+	entry := `{"key":"k","value":null}`
+	for _, good := range [][]string{
+		{`[]`, `"p"`}, {`[` + entry + `,{"key":"a","value":"b"}]`, `"p"`},
+		{`[` + entry + `]`, `{"$undefined":true}`}, {`[]`, `null`},
+	} {
+		if !ok(good...) {
+			t.Errorf("%v was left out", good)
+		}
+	}
+	// A non-list for a list, a list of things that are not entries, a number for a string.
+	for _, bad := range []string{`0`, `true`, `{}`, `"x"`, `null`, `["a", 1]`, `[null]`, `[1]`, `[{"key": 1, "value": null}]`} {
+		if ok(bad, `"p"`) {
+			t.Errorf("%s passes for readonly Entry[]", bad)
+		}
+	}
+	if ok(`[{"value": "v"}]`, `"p"`) {
+		t.Error("a required property is missing")
+	}
+	if ok(`[]`, `3`) {
+		t.Error("a number for an optional string")
 	}
 	for _, c := range []struct {
 		ty, arg string
@@ -153,16 +193,6 @@ func TestParityACallOutsideItsDeclaredTypesIsNotAHeldOutInput(t *testing.T) {
 	if !fits([]core.Param{{Name: "p", TSType: "number", Rest: true}}, `"anything"`) || !fits([]core.Param{p("string")}, `"a"`, `1`) {
 		t.Error("a rest parameter or an extra argument was judged")
 	}
-	// The demo's `normalize(entries: readonly Entry[], prefix?: string)`: an interface the unit
-	// declares is checked by its properties.
-	entries := []core.Param{p("readonly Entry[]"), {Name: "prefix", TSType: "string", Optional: true}}
-	for _, bad := range []string{`[1]`, `["a", 1]`, `[{"key": 1, "value": null}]`, `[{"value": "v"}]`} {
-		if fits(entries, bad, `"p"`) {
-			diffs = append(diffs, "a call is judged without the unit's own types (`interface Entry`), so "+bad+" passes for `readonly Entry[]`")
-			break
-		}
-	}
-	pfzPending(t, "src/fuzz.rs a_call_outside_its_declared_types_is_not_a_held_out_input", diffs)
 }
 
 // The reference's `lists_of_structured_values_and_literal_typed_strings_are_left_alone`.
@@ -245,26 +275,20 @@ func TestParityPerturbedCasesDeduplicateAndKeepKwargsSeparate(t *testing.T) {
 	if got, _, _ := heldOutInputs(m, both, 1, 7); len(got) != 0 {
 		t.Errorf("a call the recording holds was made again: %s", showCall(got[0]))
 	}
-	kwargsOnly := []core.Case{recorded, pfzCase(t, `[false]`, `{"k":1}`)}
-	got, _, _ := heldOutInputs(m, kwargsOnly, 1, 7)
-	n := 0
-	for _, c := range got {
-		if len(c.Args) == 1 && c.Args[0].String() == "false" && (c.Kwargs == nil || len(c.Kwargs.Members()) == 0) {
-			n++
-		}
-	}
-	if n != 1 {
-		t.Errorf("[false] without kwargs is another call than [false] with them: %d made", n)
+	// As the reference does: the recording holds [true], and the calls already made (seen)
+	// [true] and [false] with keyword arguments; [false] without them is another call.
+	have := map[string]bool{callKeyOf(recorded): true, callKeyOf(pfzCase(t, `[false]`, `{"k":1}`)): true}
+	got := perturbedInputs(m, signaturesOf(m, ""), []core.Case{recorded}, 1, 7, have)
+	if len(got) != 1 || len(got[0].Args) != 1 || got[0].Args[0].String() != "false" || got[0].Kwargs != nil {
+		t.Errorf("[false] without kwargs is another call than [false] with them: %v", got)
 	}
 	// An empty kwargs object is no kwargs.
-	var diffs []string
 	empty := []core.Case{recorded, pfzCase(t, `[false]`, `{}`)}
 	for _, c := range func() []core.Case { g, _, _ := heldOutInputs(m, empty, 1, 7); return g }() {
 		if c.Args[0].String() == "false" {
-			diffs = append(diffs, "a recorded call with empty kwargs ({}) is another call than one without, so it is made again")
+			t.Errorf("a recorded call with empty kwargs ({}) is another call than one without, so it is made again: %s", showCall(c))
 		}
 	}
-	pfzPending(t, "src/fuzz.rs perturbed_cases_deduplicates_with_case_id_and_keeps_kwargs_separate (case_id of empty kwargs)", diffs)
 }
 
 func pfzTag(suffix core.Param) *core.Manifest {
@@ -286,7 +310,7 @@ func TestParityPerturbedCasesPreserveKwargsAndPerturbAKeywordOnlyFunction(t *tes
 			break
 		}
 	}
-	pfzPending(t, "src/fuzz.rs perturbed_cases_preserves_kwargs_and_perturbs_a_keyword_only_function", diffs)
+	pfzDiffer(t, "src/fuzz.rs perturbed_cases_preserves_kwargs_and_perturbs_a_keyword_only_function", diffs)
 }
 
 // The reference's `perturbed_cases_skip_a_call_whose_keyword_argument_is_outside_its_parameter`.
@@ -299,7 +323,7 @@ func TestParityPerturbedCasesSkipACallWhoseKeywordArgumentIsOutsideItsParameter(
 	if got := pfzPerturbed(m, []core.Case{pfzCase(t, `["hi"]`, `{"suffix":"!"}`)}, 1, 7); len(got) != 1 {
 		t.Errorf("a fitting call: %d perturbed", len(got))
 	}
-	pfzPending(t, "src/fuzz.rs perturbed_cases_skip_a_call_whose_keyword_argument_is_outside_its_parameter", diffs)
+	pfzDiffer(t, "src/fuzz.rs perturbed_cases_skip_a_call_whose_keyword_argument_is_outside_its_parameter", diffs)
 }
 
 // The reference's `all_keyword_calls_change_one_named_binding_and_keep_the_others`.
@@ -328,8 +352,18 @@ func TestParityAllKeywordCallsChangeOneNamedBindingAndKeepTheOthers(t *testing.T
 				t.Errorf("%s: text %s, want %s", c.ty, text, c.want)
 			}
 		}
-		if _, ok := kw.Get("extra"); !ok && len(diffs) == 0 {
+		if extra, ok := kw.Get("extra"); (!ok || extra.String() != "9") && len(diffs) == 0 {
 			diffs = append(diffs, "a keyword argument the signature does not name (`extra`) is dropped from the perturbed call; the reference keeps every other binding")
+		}
+		if len(kw.Members()) != 3 {
+			t.Errorf("%s: %s keeps %d bindings", c.ty, kw, len(kw.Members()))
+		}
+		// These types have exactly one sign or boolean perturbation: with it made, none is left.
+		if c.ty != "string" {
+			have := map[string]bool{callKeyOf(base): true, callKeyOf(got[0]): true}
+			if again := perturbedInputs(m, signaturesOf(m, ""), []core.Case{base}, 1, 7, have); len(again) != 0 {
+				t.Errorf("%s: made again %s", c.ty, showCall(again[0]))
+			}
 		}
 	}
 	// The rest parameter is left out here: see TestParityHeldOutInputsOfALoneRestParameterDoNotCrash.
@@ -342,7 +376,7 @@ func TestParityAllKeywordCallsChangeOneNamedBindingAndKeepTheOthers(t *testing.T
 			}
 		}
 	}
-	pfzPending(t, "src/fuzz.rs all_keyword_calls_change_one_named_binding_and_keep_the_others", diffs)
+	pfzDiffer(t, "src/fuzz.rs all_keyword_calls_change_one_named_binding_and_keep_the_others", diffs)
 }
 
 // The rest-parameter row of the reference's
@@ -360,5 +394,5 @@ func TestParityHeldOutInputsOfALoneRestParameterDoNotCrash(t *testing.T) {
 			diffs = append(diffs, fmt.Sprintf("a call with kwargs %s to a lone keyword rest parameter is perturbed into %s; the reference makes no input", kwargs, showCall(got[0])))
 		}
 	}
-	pfzPending(t, "src/fuzz.rs all_keyword_calls_change_one_named_binding_and_keep_the_others", diffs)
+	pfzDiffer(t, "src/fuzz.rs all_keyword_calls_change_one_named_binding_and_keep_the_others", diffs)
 }

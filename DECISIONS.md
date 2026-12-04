@@ -93,3 +93,147 @@ rebuild, and those live in the port modules. `GOCACHE` is the one place `clean` 
 every Go project on the machine uses it, which is exactly why the reference asks for `--force`
 before it empties a `CARGO_TARGET_DIR` that other projects may share, so the same flag guards it
 here.
+
+## 9. A C unit keeps its C spelling where two names would become one Go name
+
+**Decision.** A C function's Go port is named by the usual rule (`foo_bar` is `FooBar`), except
+when two exports of one C unit would get the same Go name (`fooBar` and `foo_bar`): then each of
+them keeps its C name with the first letter upper-cased (`FooBar` and `Foo_bar`). `bridge`,
+`refresh`, `record` and `gate` all name the port's functions through `codegen.ExportGoName`.
+TS/JS, Python and the other languages still refuse such a pair with the `--keep` way out.
+
+**Why.** rust-anything ports a C function under its own C name, so a C unit with both spellings
+bridges (`tests/overloads.rs` `a_c_unit_keeps_its_c_names_so_camel_and_snake_spellings_are_fine`).
+A Go function must start with an upper-case letter to be exported, so the C name cannot be kept
+as it is; upper-casing only the first letter keeps two distinct C names distinct. It is used only
+on a clash, so the ports already written for C units (the ffmpeg demos) keep their names.
+staticcheck's underscore check (ST1003) is not among the checks `gate` runs.
+
+## 10. A port module outside its repository names the repository by its absolute path
+
+**Decision.** `go-anything.json`'s `root` is relative to the module folder when the module is
+inside the repository it ports (`../..`), and absolute when it is outside it (`bridge --out`
+elsewhere). `core.Manifest.OriginalRoot`, `map` and the TS/JS wrapper read both.
+
+**Why.** The reference writes the relative root only where it is portable (`relative_root`
+returns `None` outside the repository, bridge.rs:3009): a relative path that climbs out of the
+repository ties the module to one layout of folders without saying so, while the absolute path
+says plainly that this module works on this machine only.
+
+## 11. `bridge --end-state` is kept in the manifest
+
+**Decision.** `go-anything.json` has an optional `end_state` (`replace`, `bindings` or
+`scaffold`), written only by `bridge --end-state` (and the MCP `bridge` tool's `end_state`), and
+read by `report` for the card's "End state" row.
+
+**Why.** It is the reference's `Manifest::end_state` (`tests/end_state.rs`): what the bindings are
+for once the port is done is a decision of the person porting, asked before bridging, and the
+report shows it to reviewers. It is a new optional field of a shared contract in `internal/core`;
+a manifest without it reads and writes as before.
+
+## 12. The `--json` contract lives in `cmd_json.go`, and stderr keeps go-anything's prefix
+
+**Decision.** `--version` prints `go-anything <version>` and `--version --json` prints
+`{name, version, schemas}`; under `--json` (or `--json-events`) a command that fails prints
+`{"schema": "go-anything/error@1", "error": {"code", "message"}}` on stdout and exits 2. Both are
+attached to the root from `internal/cli/cmd_json.go` through `Register` (a version template and a
+persistent pre-run that wraps the command's `RunE`). The error line on stderr stays
+`go-anything: <message>`, not the reference's `error: <message>`; the MCP server reads either.
+
+**Why.** Tools reading `--json` must never parse a sentence from stderr (src/main.rs
+`wants_json`, `error_code`, `version_json`). The repository keeps `internal/cli/root.go`, where
+`Execute` writes the stderr line, to the integrator, so the stderr prefix is the one part not
+changed here (`TestParityCLIAFailureUnderJSONIsJSONOnStdout` still skips on it alone).
+
+## 13. The batch check holds custom indexes only, in `gate` and in `diff`
+
+**Decision.** `gate`'s `batch` check runs on the batches whose port defines its own `<Fn>Index`;
+a default index is not checked. `diff` runs the same check on the recorded cases (no fresh
+items), prints a `Batch <Index> (<function>):` line per custom index, writes `batches` in
+`--json` and exits 1 when one fails; `enable` refuses such a port. The check stays in
+`internal/gate`; `harness` reaches it through `harness.SetBatchChecker`, which gate installs.
+
+**Why.** This replaces an earlier choice to check the default index on purpose. The reference
+leaves it out (tests/loop.rs:2425 `..._while_default_index_is_not_checked_twice`): the default
+index calls the port once per item, which every recorded case already checks, so checking it
+again only costs time. A custom index is code the recorded cases never run, and `diff` is where
+a person looks first.
+
+## 14. A cancelled call's app cases are reaped by a watcher process
+
+**Decision.** Each case `app record`/`replay` runs in a process group of its own; the group is
+registered (`process.Track`) with a small `awk` watcher started in a group of its own. When
+go-anything exits, however it ends, the watcher's input closes and it kills every group still
+registered. Unix only; without `awk` nothing is tracked.
+
+**Why.** The reference's MCP server runs the command in its own process and kills the groups it
+tracked when a call is cancelled. go-anything's MCP server runs each command as a child process
+and kills that child's group, which cannot reach groups the child made for its cases; a process
+outside both groups that notices the child is gone is the one way that also covers SIGKILL.
+
+## 15. The Ruby shadow keeps one thread-aware `$stdout`
+
+**Decision.** The Ruby shadow installs the reference's stdout proxy (`codegen.RubyStdout`,
+`GoAnythingStdout`): during a call, only the calling thread's output is captured; the original's
+output reaches the app as it is printed, and the port's is held back for the comparison.
+
+**Why.** Swapping the process-wide `$stdout` per call captured what other threads printed and
+could leave `$stdout` on a buffer when calls overlapped (codegen_ruby.rs `STDOUT_RB`).
+
+## 16. Generated files are known by where they are
+
+**Decision.** `gate` knows the files the tool writes into a port module (`main.go`, `wire.go`,
+`goany/`, and the pinned helper `record --pin-clock` writes) by their paths, and leaves them out
+of the checks about the port's own code whatever they hold. One whose contents are not what this
+go-anything writes (an older `bridge`, or an edit) fails the `generated` check by name, and is
+fixed by `refresh`. `enable` runs gate's pre-build checks (`gate.EnablePreflight`: the recording,
+`literals`, `runtime`, `panics`) before it edits a file.
+
+**Why.** rust-anything's `is_generated` (src/gate.rs:296-302) judges by location. Judging by
+contents read an older bridge's generated code, or the pinned helper's cgo, as the port's and
+failed `unsafe` and `size` on it, a verdict about code the person never wrote. The reference's
+`enable_preflight` (gate.rs:1813) runs the same checks before switching on.
+
+## 17. A library front door is a Go module that lists the public API
+
+**Decision.** `app front-door --library` (or a repository with nothing recorded that `analyze`
+reads as a library) writes `go/app`, a Go module whose `lib.go` names each unit of the public
+API and its exports, as `analyze` and the language plugin find them; with no exports found it
+says so and suggests `app record` and checking the folder is the root. Until a unit is wired,
+the original answers every export: the replay is 0/0 cases at a 100% fallback rate.
+
+**Why.** It is the reference's library path (`front_door.rs`, `library.rs`). Go has no
+re-export of a package, so the reference's `pub use text_rs::port as text;` has no one-line
+counterpart; wiring a library's units through their bindings is left for when a library port
+needs it, and the file says which units are still only in the original.
+
+## 18. goany grows UTF-16 indexing, unsigned integers, byte paths and typed maps
+
+**Decision.** The runtime every port module embeds (`goany/goany.go`) gains: JS string indexing
+in UTF-16 code units (`Units`, `IndexOf`, `LastIndexOf`, `SliceUnits`, `SliceText`, `ByteOffset`,
+`UTF16Offset`, `UTF16String`, `StringUnits`), with a bridge note on a TS/JS unit that works with
+string offsets; a `uint` dialect type for Rust `u64`/`usize` and Swift `UInt64`/`UInt`, which the
+port takes as `uint64` (`Uint`, `Uint64`, `EncUint`); `{"$path": {"$bytes": [..]}}` for a path
+whose name is not UTF-8; and a `Record<string, T>` parameter the port types as `*goany.Map[T]`
+(kept by `refresh` as the manifest parameter's `typed`), decoded and refused by name. Every
+committed port module under `demo/` and `testdata/` was regenerated with the new runtime.
+
+**Why.** Each is what the reference gives its port (src/utf16.rs and bridge.rs's `utf16` note;
+codegen_swift.rs and go_unsigned.rs give `u64`; harness_py.rs records a non-UTF-8 path by its
+bytes; refresh keeps the port's own `HashMap`). Without them a JS port slices strings by bytes,
+an unsigned value above `math.MaxInt64` cannot reach the port, and a non-UTF-8 path cannot cross.
+`typed` is a new optional field of a shared contract in `internal/core`.
+
+## 19. Held-out inputs of a C unit stay inside the parameters' C types
+
+**Decision.** For a C unit, `gate`'s held-out inputs leave out a call with an integer argument
+outside its parameter's C type (`char` holds -128..127, `unsigned short` 0..65535): a fresh one
+is counted with the inputs outside the declared types, and a perturbation that leaves the type
+(-128 flipped to 128) is drawn again. The ranges come from the C plugin's prototypes.
+
+**Why.** The manifest's dialect says only `int`, but the C driver casts each argument to its C
+type, so 2147483648 for a `char` reaches the original as 0: not a call the signature allows,
+and for ffmpeg's `av_match_list` separator one that makes `strchr` read past the string, an
+undefined answer no port owes. The reference's held-out draws only calls the signature allows
+(`conforms`); its Rust port takes the C type itself (`i8`), so such a value never fits there.
+This keeps that promise without a demo-specific rule or a tolerance.
