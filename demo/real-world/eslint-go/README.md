@@ -54,7 +54,7 @@ All run on 2026-12-04 on the machine named under Benchmark.
 | eslint-utils, ast-utils | 0 differences from the JavaScript (2,472,774 `ast-utils.js` results; `getStaticValue` declines 1,240 values it cannot compute as V8 does) |
 | `cmd/check` (every case in process) | 11,149 cases: 10,767 identical, 0 different, 382 sent to ESLint |
 | `app replay --build` | **11,149/11,149, fallback 3.4% (383 cases): 10,766 runs answered fully in Go** |
-| `gate eslint-stdin-go` | GATE_RESULT |
+| `gate eslint-stdin-go` | passes: 10,667/10,667 recorded `lintStdin` calls (every CLI run the port answers, apart from 100 traps), the wrapper's 29 lines all covered; held-out inputs off (ADR-007) |
 
 rust-anything's numbers for the same port: 10,585 cases, fallback 3.6% (381), 10,204 answered in
 Rust; `gate eslint-stdin-rs` on 10,192 calls.

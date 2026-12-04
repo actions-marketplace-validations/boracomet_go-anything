@@ -188,8 +188,8 @@ into the repository and a connection to this machine are both refused).
 
 ## Real-world ports
 
-What has been ported of real applications, as [PLAN.md](../PLAN.md) lists them. No speed or
-memory figure is claimed for any of them yet.
+What has been ported of real applications, as [PLAN.md](../PLAN.md) lists them. Only ESLint's
+port has a speed figure (below).
 
 [demo/real-world/json-server-go](../demo/real-world/json-server-go/README.md): the four pure
 units of json-server at commit `89a34a4`. On 2026-12-03, on macOS (arm64) with Go 1.27.4 and
@@ -215,6 +215,28 @@ What it showed about the tool, still open:
 
 Not run yet: `service`, `app`, the lifted binary and the benchmark, which wait for M4; Prettier
 after that.
+
+[demo/real-world/eslint-go](../demo/real-world/eslint-go/README.md): the whole ESLint 10.15.0
+port rust-anything made (its `eslint-rs`), from ESLint's JavaScript: acorn, acorn-jsx and
+espree, regexpp, eslint-scope, code path analysis, eslint-utils, the linter core, the CLI's stdin
+path with `json` and `stylish`, and the 90 rules, behind a front door. On 2026-12-04, on macOS
+(arm64, Apple M2 Pro) with Go 1.27.4 and Node 26.8.1:
+
+| Step | Result |
+| --- | --- |
+| `app record` | 11,149 cases (8,854 rule tests, 896 real-file runs, 1,099 core runs, 300 traps), in four batches |
+| `app front-door`, `app wire` | the `lintStdin` unit (`go/eslint-stdin-go`) wired to `eslint` |
+| `app replay --build` | 11,149/11,149, fallback 3.4% (383): 10,766 runs answered in Go |
+| unit `diff` | 10,667/10,667 recorded `lintStdin` calls match |
+| unit `gate` | passes on 10,667/10,667 calls, coverage 29 of 29 wrapper lines, held-out check off (`--held-out-cases 0`, ADR-007) |
+| bench | 441 real files, one process per file: ESLint 68.30 s, the front door 3.50 s (19.5x); in process 2,207 ms against 1,135 ms (1.9x) |
+
+What it showed about the tool, still open: one `app record` of all the inputs was killed (exit
+137) and wrote nothing; `bridge` kept a plain CommonJS function without a reason (`--exports`
+worked); `app wire` wrote the unit's `replace` path relative to a symlinked app folder and left
+out the port's own dependency; the front door's flag table missed three recorded flags; `app
+record` lower-cases case names; `gate`'s held-out inputs cannot be limited to a unit's domain
+(run with `--held-out-cases 0`). Not done: `app lift`, which rust-anything did not do either.
 
 ## Not yet
 

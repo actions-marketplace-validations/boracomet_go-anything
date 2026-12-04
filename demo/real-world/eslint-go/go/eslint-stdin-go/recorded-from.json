@@ -1,0 +1,14 @@
+{
+  "unit": "wrappers/eslint-stdin.js",
+  "files": 1,
+  "fingerprint": "5e2f20efd6070b4e",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 10667,
+  "cases_hash": "be8604a34c99b33d",
+  "generated": 10667,
+  "dropped": 0
+}
