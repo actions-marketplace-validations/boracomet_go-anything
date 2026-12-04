@@ -55,8 +55,15 @@ func Run(_ string, _ *cli.Matches) int {
 		return original.RunWithStdin(args, input)
 	}
 	formatted, err := port.FormatText(string(input), o)
+	var se *options.SyntaxError
+	if errors.As(err, &se) && !colorsMayApply() {
+		// handleError for a parse error (src/cli/format.js), with the code frame Prettier's
+		// parse adds; exit code 2.
+		_, _ = os.Stderr.WriteString(se.CLIMessage(filepathArg))
+		return 2
+	}
 	if err != nil {
-		if !errors.Is(err, options.ErrUnsupported) {
+		if !errors.Is(err, options.ErrUnsupported) && se == nil {
 			fmt.Fprintf(os.Stderr, "front door: %v\n", err)
 		}
 		return original.RunWithStdin(args, input)
@@ -172,6 +179,24 @@ func parseArgs(args []string) (*options.Options, string, bool) {
 		return nil, "", false
 	}
 	return &o, file, true
+}
+
+// colorsMayApply reports whether Prettier could color what it writes for an error: the
+// logger's isStderrColorSupported (src/cli/logger.js, picocolors' test on stderr) and
+// @babel/code-frame's isColorSupported (Node's util.styleText on stdout). Either is off when
+// no terminal is involved and FORCE_COLOR and CI are unset; anything else goes to Prettier.
+func colorsMayApply() bool {
+	for _, name := range []string{"FORCE_COLOR", "CI"} {
+		if _, ok := os.LookupEnv(name); ok {
+			return true
+		}
+	}
+	for _, f := range []*os.File{os.Stdout, os.Stderr} {
+		if fi, err := f.Stat(); err != nil || fi.Mode()&os.ModeCharDevice != 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func oneOf(v string, allowed ...string) bool {

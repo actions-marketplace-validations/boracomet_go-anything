@@ -132,6 +132,35 @@ type comment struct {
 // parseError aborts parsing (TypeScript would report a diagnostic; typescript-estree throws).
 type parseError struct{ msg string }
 
+// babelInvalid is Babel's tokenizer refusing the character at pos (getTokenFromCode's
+// InvalidOrUnexpectedToken, "Unexpected character '…'."): a thrown error, which ends Babel's
+// parse wherever it happens, speculation included.
+type babelInvalid struct {
+	pos int
+	c   rune
+}
+
+// babelRefuses reports whether Babel's tokenizer throws InvalidOrUnexpectedToken for c at the
+// start of a token: not Babel's whitespace or a line terminator, not a character any token
+// starts with, and not an identifier start. Only characters Go's Unicode tables assign are
+// claimed (an identifier start of a later Unicode version could be one in Babel's tables).
+func babelRefuses(c rune) bool {
+	if c < 0x80 {
+		return c < 0x20 && c != '\t' && c != '\n' && c != '\v' && c != '\f' && c != '\r' || c == 0x7F
+	}
+	switch c {
+	case 0xA0, 0x1680, 0x202F, 0x205F, 0x3000, 0xFEFF, 0x2028, 0x2029:
+		return false
+	}
+	if c >= 0x2000 && c <= 0x200A {
+		return false
+	}
+	if !unicode.In(c, unicode.L, unicode.M, unicode.N, unicode.P, unicode.S, unicode.Z, unicode.C) || unicode.Is(unicode.Co, c) || unicode.Is(unicode.Cs, c) {
+		return false
+	}
+	return !isIDStart(c)
+}
+
 func fail(msg string) {
 	// The port of a JavaScript `throw`: Doc recovers it and returns the error.
 	err := parseError{msg}
@@ -153,6 +182,7 @@ type scanner struct {
 	scanState
 	comments []comment
 	jsx      bool
+	babel    bool
 }
 
 func isLineBreak(c rune) bool { return c == '\n' || c == '\r' || c == 0x2028 || c == 0x2029 }
@@ -274,6 +304,10 @@ func (s *scanner) scan() tok {
 			s.pos += size
 			continue
 		case c >= 0x80 && isWhiteSpaceSingleLine(c):
+			if s.babel && babelRefuses(c) {
+				// TypeScript's whitespace, not Babel's (U+0085, U+200B).
+				panic(babelInvalid{s.pos, c})
+			}
 			s.pos += size
 			continue
 		}
@@ -475,6 +509,9 @@ func (s *scanner) scanToken(c rune, size int) tok {
 		s.val = s.scanIdentRest(string(c))
 		s.tok = tIdent
 		return tIdent
+	}
+	if s.babel && babelRefuses(c) {
+		panic(babelInvalid{s.pos, c})
 	}
 	fail("Invalid character.")
 	return tEOF
