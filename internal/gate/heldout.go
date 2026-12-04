@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,6 +15,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/lang/ts"
 	"github.com/boracomet/go-anything/internal/recording"
 )
 
@@ -123,48 +126,76 @@ func (g *gen) value(t paramType) jsonv.Value {
 	return jsonv.NullValue()
 }
 
-// perturb changes one thing in a recorded value: one character of a string, the sign of a
-// number, a boolean, two list items swapped, or one list element added or removed. ok is false
-// for a value it cannot change.
+// below is a choice in [0, n), and 0 when n is 0 (rust-anything's `Pick::below`).
+func (g *gen) below(n int) int { return g.r.IntN(max(n, 1)) }
+
+// changeChar is the string with one character replaced by another, or "a" for an empty one
+// (rust-anything's `change_char`): the length stays, and a character is never replaced by itself.
+func (g *gen) changeChar(s string) string {
+	rs := []rune(s)
+	if len(rs) == 0 {
+		return "a"
+	}
+	at := g.below(len(rs))
+	old := rs[at]
+	toggled := old
+	if old >= 'a' && old <= 'z' {
+		toggled = old - 'a' + 'A'
+	} else if old >= 'A' && old <= 'Z' {
+		toggled = old - 'A' + 'a'
+	}
+	var options []rune
+	for _, c := range []rune{toggled, 'a', 'Z', '0', ' ', '-', '/', 'é'} {
+		if c != old {
+			options = append(options, c)
+		}
+	}
+	rs[at] = options[g.below(len(options))]
+	return string(rs)
+}
+
+// floatLiteral writes f so it reads back as a float (`-7.0`, not `-7`), as rust-anything writes
+// an f64: a Python caller of a `float` parameter still gets a float.
+func floatLiteral(f float64) (jsonv.Value, bool) {
+	v, err := jsonv.FloatValue(f)
+	if err != nil {
+		return v, false
+	}
+	if lit := v.Literal(); !strings.ContainsAny(lit, ".eE") {
+		v, err = jsonv.NumberLiteral(lit + ".0")
+	}
+	return v, err == nil
+}
+
+// perturb changes one thing in a recorded value (rust-anything's `perturb_value`): one character
+// of a string, the sign of a number (zero becomes 1), a boolean, or one change to a list. ok is
+// false for a value it cannot change without leaving the type (a structured value, a missing
+// optional, an encoded NaN or undefined, a string for a number, an empty list).
 func (g *gen) perturb(t paramType, v jsonv.Value) (jsonv.Value, bool) {
 	switch t.kind {
 	case kindString:
 		if v.Kind() != jsonv.String {
 			return v, false
 		}
-		rs := []rune(v.Str())
-		switch {
-		case len(rs) == 0:
-			return jsonv.StringValue("x"), true
-		case g.r.IntN(3) == 0:
-			i := g.r.IntN(len(rs))
-			return jsonv.StringValue(string(append(append([]rune{}, rs[:i]...), rs[i+1:]...))), true
-		case g.r.IntN(2) == 0:
-			i := g.r.IntN(len(rs) + 1)
-			ins := rune('a' + g.r.IntN(26))
-			return jsonv.StringValue(string(rs[:i]) + string(ins) + string(rs[i:])), true
-		default:
-			i := g.r.IntN(len(rs))
-			out := append([]rune{}, rs...)
-			out[i] = rune('!' + g.r.IntN(90))
-			return jsonv.StringValue(string(out)), true
-		}
-	case kindInt, kindNumber:
-		if v.Kind() != jsonv.Number {
+		return jsonv.StringValue(g.changeChar(v.Str())), true
+	case kindInt:
+		n, ok := v.Int()
+		if !ok || n == math.MinInt64 {
 			return v, false
 		}
-		if n, ok := v.Int(); ok {
-			if n == 0 {
-				return jsonv.IntValue(1), true
-			}
-			return jsonv.IntValue(-n), true
+		if n == 0 {
+			return jsonv.IntValue(1), true
 		}
+		return jsonv.IntValue(-n), true
+	case kindNumber:
 		f, ok := v.Float()
-		if !ok || f == 0 {
+		if !ok {
 			return v, false
 		}
-		out, err := jsonv.FloatValue(-f)
-		return out, err == nil
+		if f == 0 {
+			return floatLiteral(1)
+		}
+		return floatLiteral(-f)
 	case kindBool:
 		if v.Kind() != jsonv.Bool {
 			return v, false
@@ -174,149 +205,338 @@ func (g *gen) perturb(t paramType, v jsonv.Value) (jsonv.Value, bool) {
 		if v.Kind() != jsonv.Array {
 			return v, false
 		}
-		items := append([]jsonv.Value{}, v.Items()...)
-		switch {
-		case len(items) >= 2 && g.r.IntN(3) == 0:
-			i, j := g.r.IntN(len(items)), g.r.IntN(len(items))
-			if i == j {
-				j = (i + 1) % len(items)
-			}
-			items[i], items[j] = items[j], items[i]
-		case len(items) > 0 && g.r.IntN(2) == 0:
-			i := g.r.IntN(len(items))
-			items = append(items[:i], items[i+1:]...)
-		default:
-			items = append(items, g.value(*t.elem))
-		}
-		return jsonv.ArrayValue(items...), true
+		return g.changeList(v.Items(), *t.elem)
 	}
 	return v, false
 }
 
-// callKeyOf identifies a call by its function and arguments, to leave out inputs the recording
-// already holds.
+// changeList is one change to a list (rust-anything's `change_list`): two different items
+// swapped, one removed, one added (a copy of another, so it has the list's type), or one
+// perturbed. An empty list has nothing to swap, remove or copy.
+func (g *gen) changeList(items []jsonv.Value, inner paramType) (jsonv.Value, bool) {
+	for range 8 {
+		out := append([]jsonv.Value{}, items...)
+		changed := false
+		switch g.below(4) {
+		case 0:
+			if len(items) >= 2 {
+				i, j := g.below(len(items)), g.below(len(items))
+				changed = i != j && normKey(items[i]) != normKey(items[j])
+				if changed {
+					out[i], out[j] = out[j], out[i]
+				}
+			}
+		case 1:
+			if len(items) > 0 {
+				i := g.below(len(items))
+				out = append(out[:i], out[i+1:]...)
+				changed = true
+			}
+		case 2:
+			if len(items) > 0 {
+				c := items[g.below(len(items))]
+				at := g.below(len(items) + 1)
+				out = append(out[:at], append([]jsonv.Value{c}, out[at:]...)...)
+				changed = true
+			}
+		case 3:
+			if len(items) > 0 {
+				i := g.below(len(items))
+				if v, ok := g.perturb(inner, items[i]); ok {
+					out[i] = v
+					changed = true
+				}
+			}
+		}
+		if changed {
+			return jsonv.ArrayValue(out...), true
+		}
+	}
+	return jsonv.NullValue(), false
+}
+
+// perturbArgs is args with one argument changed, trying each from a random one on
+// (rust-anything's `perturb_args`). A rest parameter, and a type with a string literal in it
+// (`'fast' | 'safe'`, a template literal), which is a smaller set than `string`, are left alone.
+func (g *gen) perturbArgs(args []jsonv.Value, params []core.Param) ([]jsonv.Value, bool) {
+	start := g.below(len(args))
+	for k := range args {
+		i := (start + k) % len(args)
+		if i >= len(params) || params[i].Rest || strings.ContainsAny(params[i].TSType, "'\"`") {
+			continue
+		}
+		changed, ok := g.perturb(parseType(params[i].TSType), args[i])
+		if !ok {
+			continue
+		}
+		out := append([]jsonv.Value{}, args...)
+		out[i] = changed
+		return out, true
+	}
+	return nil, false
+}
+
+// normKey writes a value with numbers compared by value and object keys sorted, so the same
+// value from two runtimes (`1` and `1.0`, keys in another order) is one key (rust-anything's
+// `norm`).
+func normKey(v jsonv.Value) string {
+	var b strings.Builder
+	writeNorm(&b, v)
+	return b.String()
+}
+
+func writeNorm(b *strings.Builder, v jsonv.Value) {
+	switch v.Kind() {
+	case jsonv.Number:
+		if f, ok := v.Float(); ok {
+			b.WriteString(strconv.FormatFloat(f, 'g', -1, 64))
+			return
+		}
+		b.WriteString(v.Literal())
+	case jsonv.Array:
+		b.WriteByte('[')
+		for i, item := range v.Items() {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			writeNorm(b, item)
+		}
+		b.WriteByte(']')
+	case jsonv.Object:
+		ms := append([]jsonv.Member{}, v.Members()...)
+		sort.SliceStable(ms, func(i, j int) bool { return ms[i].Key < ms[j].Key })
+		b.WriteByte('{')
+		for i, m := range ms {
+			if i > 0 {
+				b.WriteByte(',')
+			}
+			b.WriteString(jsonv.StringValue(m.Key).String())
+			b.WriteByte(':')
+			writeNorm(b, m.Value)
+		}
+		b.WriteByte('}')
+	default:
+		b.WriteString(v.String())
+	}
+}
+
+// nonEmptyKwargs are a call's keyword arguments when it has some: `{}` is no keyword arguments.
+func nonEmptyKwargs(c core.Case) *jsonv.Value {
+	if c.Kwargs != nil && c.Kwargs.Kind() == jsonv.Object && len(c.Kwargs.Members()) > 0 {
+		return c.Kwargs
+	}
+	return nil
+}
+
+// callKeyOf identifies a call by its function, its arguments and its non-empty keyword
+// arguments, normalized (rust-anything's `case_id`), to leave out inputs the recording or an
+// earlier draw already holds.
 func callKeyOf(c core.Case) string {
-	args := jsonv.ArrayValue(c.Args...)
-	key := c.Fn + "|" + args.String()
-	if c.Kwargs != nil {
-		key += "|" + c.Kwargs.String()
+	key := c.Fn + "|" + normKey(jsonv.ArrayValue(c.Args...))
+	if kw := nonEmptyKwargs(c); kw != nil {
+		key += "|" + normKey(*kw)
 	}
 	return key
 }
 
-// heldOutInputs makes the inputs the recording does not hold: per function, `n` fresh ones drawn
-// from the parameter types, and up to `n` made by changing one thing in a recorded call. It
-// returns them with the fresh ones first, and how many are fresh. Parameters of a type the
-// generator cannot model are left as recorded, and a function with such a parameter gets no fresh
-// inputs, only perturbed ones.
+// signatures are the declared parameters of each export with the types of its file in scope,
+// to tell a call the signature allows from one it does not (rust-anything's `Signatures`).
+type signatures map[string]signature
+
+type signature struct {
+	params []core.Param
+	types  []recording.LocalType
+}
+
+// signaturesOf reads the types each export's file can name from `root`, the original's
+// repository; with root "" no file is read, and a type the unit declares accepts anything.
+func signaturesOf(m *core.Manifest, root string) signatures {
+	byFile := map[string][]recording.LocalType{}
+	out := signatures{}
+	for _, e := range m.Exports {
+		types, ok := byFile[e.File]
+		if !ok && root != "" && m.Language == core.LangTS {
+			if text, err := os.ReadFile(filepath.Join(root, e.File)); err == nil {
+				for _, t := range ts.TypesInScope(root, e.File, string(text)) {
+					types = append(types, recording.LocalType{Name: t.Name, Text: t.Text, Alias: t.Alias})
+				}
+			}
+			byFile[e.File] = types
+		}
+		out[e.Name] = signature{e.Params, types}
+	}
+	return out
+}
+
+// allows: a call to `name` with `args` is within its signature; a function this does not know is
+// not judged.
+func (s signatures) allows(name string, args []jsonv.Value) bool {
+	sig, ok := s[name]
+	return !ok || fitsSignature(sig.params, args, sig.types)
+}
+
+// allowsKwargs: each keyword argument of a call to `name` is within the parameter of the same
+// name; a function or a name this does not know is not judged.
+func (s signatures) allowsKwargs(name string, kwargs *jsonv.Value) bool {
+	sig, ok := s[name]
+	if !ok || kwargs == nil {
+		return true
+	}
+	for _, m := range kwargs.Members() {
+		for _, p := range sig.params {
+			if p.Name == m.Key {
+				if !fitsSignature([]core.Param{p}, []jsonv.Value{m.Value}, sig.types) {
+					return false
+				}
+				break
+			}
+		}
+	}
+	return true
+}
+
+// heldOutInputs is heldOutInputsIn without the original's files: a parameter typed as a type the
+// unit declares accepts anything.
 func heldOutInputs(m *core.Manifest, cases []core.Case, n int, seed uint64) (inputs []core.Case, fresh, illTyped int) {
-	g := &gen{r: rand.New(rand.NewPCG(seed, 0x9e3779b97f4a7c15))}
+	return heldOutInputsIn(m, "", cases, n, seed)
+}
+
+// heldOutInputsIn makes the inputs the recording does not hold: per function, `n` fresh ones
+// drawn from the parameter types, then up to `n` made by changing one thing in a recorded call.
+// It returns them with the fresh ones first, and how many are fresh. A call outside the declared
+// types (with the types the unit declares, read from `root`, the original's repository) is not
+// an input the port owes an answer to: a fresh one is counted in illTyped and left out, and a
+// recorded one is not perturbed.
+func heldOutInputsIn(m *core.Manifest, root string, cases []core.Case, n int, seed uint64) (inputs []core.Case, fresh, illTyped int) {
+	sigs := signaturesOf(m, root)
 	have := map[string]bool{}
 	for _, c := range cases {
 		have[callKeyOf(c)] = true
 	}
-	var perturbed []core.Case
 	for _, e := range m.Exports {
-		types := make([]paramType, len(e.Params))
-		for i, p := range e.Params {
-			types[i] = parseType(p.TSType)
+		if len(e.Params) == 0 {
+			continue
 		}
-		build := func(values []jsonv.Value) core.Case {
+		// Fresh: the generator `record` uses (the traps, the extreme ints and floats, the strings
+		// that behave differently once ported), drawn with a salt taken from the seed so no draw is
+		// the recorded one.
+		for i, args := range recording.Generate(e.Params, e.Name, n, splitmix(seed)|0x100) {
+			recording.ShapeArgs(m.Language, i, e.Params, args)
+			// A call outside the signature (a string for a literal union, a non-array for an
+			// array) is not an input the port owes an answer to.
+			if !sigs.allows(e.Name, args) {
+				illTyped++
+				continue
+			}
 			c := core.Case{Fn: e.Name, Args: []jsonv.Value{}}
 			var kw []jsonv.Member
 			for i, p := range e.Params {
-				if i >= len(values) {
+				if i >= len(args) {
 					break
 				}
 				if p.KeywordOnly {
-					kw = append(kw, jsonv.Member{Key: p.Name, Value: values[i]})
+					kw = append(kw, jsonv.Member{Key: p.Name, Value: args[i]})
 				} else {
-					c.Args = append(c.Args, values[i])
+					c.Args = append(c.Args, args[i])
 				}
 			}
 			if kw != nil {
 				v := jsonv.ObjectValue(kw...)
 				c.Kwargs = &v
 			}
-			return c
-		}
-		// Fresh: the generator `record` uses (the traps, the extreme ints and floats, the strings
-		// that behave differently once ported), drawn with a salt taken from the seed so no draw is
-		// the recorded one.
-		if len(e.Params) > 0 {
-			made := 0
-			for i, args := range recording.Generate(e.Params, e.Name, n, splitmix(seed)|0x100) {
-				recording.ShapeArgs(m.Language, i, e.Params, args)
-				// A call outside the signature (a string for a literal union, a non-array for an
-				// array) is not an input the port owes an answer to.
-				if !fitsSignature(e.Params, args) {
-					illTyped++
-					continue
-				}
-				c := build(args)
-				if have[callKeyOf(c)] {
-					continue
-				}
-				have[callKeyOf(c)] = true
-				inputs = append(inputs, c)
-				made++
-			}
-			fresh += made
-		}
-		// Perturbed: recorded calls of this function with one argument changed.
-		made := 0
-		for _, rc := range cases {
-			if rc.Fn != e.Name || made >= n {
+			if have[callKeyOf(c)] {
 				continue
 			}
-			values := make([]jsonv.Value, len(e.Params))
-			pos := 0
-			for i, p := range e.Params {
-				switch {
-				case p.KeywordOnly && rc.Kwargs != nil:
-					if v, ok := rc.Kwargs.Get(p.Name); ok {
-						values[i] = v
-					}
-				case !p.KeywordOnly && pos < len(rc.Args):
-					values[i] = rc.Args[pos]
-					pos++
-				}
+			have[callKeyOf(c)] = true
+			inputs = append(inputs, c)
+			fresh++
+		}
+	}
+	return append(inputs, perturbedInputs(m, sigs, cases, n, seed, have)...), fresh, illTyped
+}
+
+// perturbedInputs are up to `n` new calls of each function, each a recorded call with one
+// positional argument changed, or a keyword argument when no positional one can change; the
+// other bindings are kept as recorded (rust-anything's `perturbed_cases`). A recorded call with
+// no argument, or outside its signature, is not changed. Calls in `have` are left out, and the
+// ones made are added to it.
+func perturbedInputs(m *core.Manifest, sigs signatures, cases []core.Case, n int, seed uint64, have map[string]bool) []core.Case {
+	g := &gen{r: rand.New(rand.NewPCG(splitmix(seed^0x005EED0FC0DE), 1))}
+	var out []core.Case
+	for _, e := range m.Exports {
+		var calls []core.Case
+		for _, c := range cases {
+			kw := nonEmptyKwargs(c)
+			if c.Fn == e.Name && (len(c.Args) > 0 || kw != nil) && sigs.allows(e.Name, c.Args) && sigs.allowsKwargs(e.Name, kw) {
+				calls = append(calls, c)
 			}
-			// Only arguments of a modelled type are changed; pick one that can be.
-			start := g.r.IntN(max(len(types), 1))
-			for k := 0; k < len(types); k++ {
-				i := (start + k) % len(types)
-				if types[i].kind == kindOther {
-					continue
+		}
+		if len(calls) == 0 {
+			continue
+		}
+		made := 0
+		for range n * 8 {
+			if made == n {
+				break
+			}
+			base := calls[g.below(len(calls))]
+			args := append([]jsonv.Value{}, base.Args...)
+			var kwargs []jsonv.Member
+			if kw := nonEmptyKwargs(base); kw != nil {
+				kwargs = append(kwargs, kw.Members()...)
+			}
+			if changed, ok := g.perturbArgs(args, e.Params); ok {
+				args = changed
+			} else {
+				// No positional argument can change: change one named binding, keep the others.
+				var params []core.Param
+				var at []int
+				var values []jsonv.Value
+				for _, p := range e.Params {
+					for i := len(kwargs) - 1; i >= 0; i-- {
+						if kwargs[i].Key == p.Name {
+							params = append(params, p)
+							at = append(at, i)
+							values = append(values, kwargs[i].Value)
+							break
+						}
+					}
 				}
-				changed, ok := g.perturb(types[i], values[i])
+				changed, ok := g.perturbArgs(values, params)
 				if !ok {
 					continue
 				}
-				next := append([]jsonv.Value{}, values...)
-				next[i] = changed
-				c := build(next)
-				if have[callKeyOf(c)] {
-					continue
+				for k, i := range at {
+					kwargs[i].Value = changed[k]
 				}
-				have[callKeyOf(c)] = true
-				perturbed = append(perturbed, c)
+			}
+			c := core.Case{Fn: e.Name, Args: args}
+			if kwargs != nil {
+				v := jsonv.ObjectValue(kwargs...)
+				c.Kwargs = &v
+			}
+			if key := callKeyOf(c); !have[key] {
+				have[key] = true
+				out = append(out, c)
 				made++
-				break
 			}
 		}
 	}
-	return append(inputs, perturbed...), fresh, illTyped
+	return out
 }
 
-// fitsSignature: every argument is a value of its parameter's declared type. A type the check
-// cannot model accepts anything.
-func fitsSignature(params []core.Param, args []jsonv.Value) bool {
+// fitsSignature: every argument is a value of its parameter's declared type, with the types the
+// unit declares in scope (rust-anything's `call_conforms`). A rest parameter and arguments beyond
+// the declared ones are not judged; an optional parameter also takes null and undefined.
+func fitsSignature(params []core.Param, args []jsonv.Value, types []recording.LocalType) bool {
 	for i, a := range args {
 		if i >= len(params) || params[i].Rest {
 			continue
 		}
-		if !fitsShape(recording.ParseShape(params[i].TSType), a) {
+		if params[i].Optional && (a.Kind() == jsonv.Null || isMarker(a, "$undefined")) {
+			continue
+		}
+		if !fitsShape(recording.ParseShape(params[i].TSType), a, types, 0) {
 			return false
 		}
 	}
@@ -331,7 +551,46 @@ func isMarker(v jsonv.Value, key string) bool {
 	return len(m) == 1 && m[0].Key == key
 }
 
-func fitsShape(s recording.Shape, v jsonv.Value) bool {
+// isAnyMarker: v is one of the record codec's markers (`{"$undefined": true}`, `{"$num": "NaN"}`,
+// `{"$utf16": [..]}`), an object of one key that starts with `$`.
+func isAnyMarker(v jsonv.Value) bool {
+	m := v.Members()
+	return v.Kind() == jsonv.Object && len(m) == 1 && strings.HasPrefix(m[0].Key, "$")
+}
+
+// fitsShape: v is a value of the type `s`, as far as the type says (rust-anything's `conforms`).
+// A type this does not model (`unknown`, a library type, a name not in scope) accepts anything;
+// deeper than a few levels nothing is judged.
+func fitsShape(s recording.Shape, v jsonv.Value, types []recording.LocalType, depth int) bool {
+	if depth > 8 {
+		return true
+	}
+	next := depth + 1
+	undefined := isMarker(v, "$undefined")
+	switch s.Kind {
+	case recording.ShAny, recording.ShBytes, recording.ShPath:
+		return true
+	case recording.ShUnion:
+		if len(s.Items) == 0 {
+			return true
+		}
+		for _, item := range s.Items {
+			if fitsShape(item, v, types, next) {
+				return true
+			}
+		}
+		return false
+	case recording.ShRef:
+		r := recording.ResolveShapeIn(s.Str, s.Items, types)
+		return r.Kind == recording.ShAny || fitsShape(r, v, types, next)
+	case recording.ShUndefined:
+		return undefined
+	case recording.ShNull:
+		return v.Kind() == jsonv.Null
+	}
+	if undefined {
+		return false
+	}
 	switch s.Kind {
 	case recording.ShStr:
 		return v.Kind() == jsonv.String || isMarker(v, "$utf16")
@@ -341,31 +600,56 @@ func fitsShape(s recording.Shape, v jsonv.Value) bool {
 		return v.Kind() == jsonv.Number || isMarker(v, "$int") || isMarker(v, "$num")
 	case recording.ShBool:
 		return v.Kind() == jsonv.Bool
-	case recording.ShNull:
-		return v.Kind() == jsonv.Null
-	case recording.ShUndefined:
-		return isMarker(v, "$undefined")
 	case recording.ShLitStr:
 		return v.Kind() == jsonv.String && v.Str() == s.Str
 	case recording.ShLitBool:
 		return v.Kind() == jsonv.Bool && v.Bool() == s.Bool
 	case recording.ShLitNum:
 		f, ok := v.Float()
-		return v.Kind() == jsonv.Number && ok && f == s.Num
-	case recording.ShUnion:
-		for _, item := range s.Items {
-			if fitsShape(item, v) {
-				return true
-			}
-		}
-		return false
+		return ok && f == s.Num
 	case recording.ShArray:
 		if v.Kind() != jsonv.Array {
 			return false
 		}
 		for _, item := range v.Items() {
-			if !fitsShape(*s.Elem, item) {
+			if !fitsShape(*s.Elem, item, types, next) {
 				return false
+			}
+		}
+		return true
+	case recording.ShTuple:
+		if v.Kind() != jsonv.Array {
+			return false
+		}
+		for i, item := range v.Items() {
+			if i < len(s.Items) && !fitsShape(s.Items[i], item, types, next) {
+				return false
+			}
+		}
+		return true
+	case recording.ShObject:
+		if v.Kind() != jsonv.Object || isAnyMarker(v) {
+			return false
+		}
+		absent := jsonv.ObjectValue(jsonv.Member{Key: "$undefined", Value: jsonv.BoolValue(true)})
+		for _, p := range s.Props {
+			if x, ok := v.Get(p.Name); ok {
+				if !fitsShape(p.Shape, x, types, next) {
+					return false
+				}
+			} else if !p.Optional && !fitsShape(p.Shape, absent, types, next) {
+				return false
+			}
+		}
+		if s.Index != nil {
+			for _, m := range v.Members() {
+				named := false
+				for _, p := range s.Props {
+					named = named || p.Name == m.Key
+				}
+				if !named && !fitsShape(*s.Index, m.Value, types, next) {
+					return false
+				}
 			}
 		}
 		return true
@@ -406,7 +690,8 @@ func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleD
 	if harnessErr != nil {
 		return Check{Name: name, Status: Fail, Detail: harnessMissing("no input outside the recording was tried", harnessErr), Fix: harnessFix}, nil
 	}
-	inputs, fresh, illTyped := heldOutInputs(m, cases, opts.HeldOutCases, seed)
+	root, _ := m.OriginalRoot(moduleDir)
+	inputs, fresh, illTyped := heldOutInputsIn(m, root, cases, opts.HeldOutCases, seed)
 	started := time.Now()
 	secs := func() float64 { return time.Since(started).Seconds() }
 	if len(inputs) == 0 {
