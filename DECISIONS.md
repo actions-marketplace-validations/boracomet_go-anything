@@ -341,3 +341,50 @@ it reads the rows `bench` saved and runs nothing, where rust-anything's `report`
 
 **Why.** A context value reaches every run a command starts (diff inside bench, every fuzz round)
 without a field in `core`'s shared option types.
+
+## 28. The wasm bridge is a WASI reactor (`GOOS=wasip1`), run by a shim in `index.cjs`
+
+**Decision.** `bridge --kind wasm` (TS/JS units only, as rust-anything's `--kind wasm`) builds the
+port as a WASI module: `GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared` into
+`build/<lib>.wasm`, exporting `GoAnythingAlloc`, `GoAnythingCall` and `GoAnythingFree` with
+`//go:wasmexport` (generated `main_wasip1.go`; cgo is off there, so `main.go` is left out). The
+JSON wire of docs/wire.md crosses the module's linear memory: the answer comes back as
+`address << 32 | length`. `index.cjs` loads the module with a small WASI shim of its own (args,
+environment, clocks, random bytes, stdout/stderr, sleep; every other call answers ENOSYS) behind
+the same `call`/`free`/`decode` shape as the koffi loader, so the rest of the wrapper, `record`,
+`diff`, `gate` and `enable` are unchanged. The default stays the C shared library, even for a
+unit `analyze` calls portable.
+
+**Why.** `js/wasm` needs `wasm_exec.js`, which is tied to the Go toolchain that built the module
+and must be shipped and kept in step with it; `wasip1` is a standard ABI with `//go:wasmexport`
+(Go 1.24+) that Node, Deno, browsers (with a shim like this one) and wasmtime all run. Node's own
+`node:wasi` would do, but it is flagged experimental, warns on standard error and exists only in
+Node; the shim is about a hundred lines and needs no flag. The binary wire is not carried into the module: its
+buffers live in the host and koffi passes them by address, which a WebAssembly module cannot
+read; calls take the JSON wire. The C shared library stays the default because every recorded
+demo, benchmark and the binary wire use it (the two have not been timed against each other); the
+wasm bridge is for code that must also run where no native library loads, as in rust-anything
+(A4).
+
+## 29. Android: Go's own cross-compiler with the NDK's clang, and a JNI entry point next to FFM
+
+**Decision.** `build --profile android` builds the port with `GOOS=android GOARCH=<arm64|arm|
+amd64|386> CGO_ENABLED=1 CC=<NDK>/…/<target><api>-clang go build -buildmode=c-shared`, one
+library per ABI into `jniLibs/<abi>/lib<lib>.so`, with rust-anything's NDK discovery, ABIs, API
+26 floor, 16 KB LOAD alignment check and exported-symbol check. The build adds one C file for the
+duration of the build (`goanything_jni_android.c`): a JNI function that hands a `byte[]` to
+`GoAnythingCall`. The Java and Kotlin wrappers keep the FFM loader for the desktop JVM in a class
+of its own and call the JNI function when `java.vendor` is "The Android Project". `record` and
+`diff --profile android` run go-anything's own drivers under ART: compiled for Java 22, dexed with
+the SDK's d8 into one jar (the driver loads the classes from its own class loader, `@self`), and
+started with `app_process` through adb.
+
+**Why.** Android's runtime has no FFM API, so the desktop wrappers cannot load the library there;
+JNI is what ART offers, and keeping FFM in a nested class means ART never loads it. Go needs no
+`cargo-ndk` counterpart: its toolchain cross-compiles for every Android ABI, and the NDK clang is
+only the C compiler and linker for cgo. d8 reads class files up to Java 22's on this machine's
+build-tools (not JDK 27's), hence `--release 22` for the device's classes. The device drivers'
+results come back on descriptor 3 as a local driver's do (a pipe to `cat` on the device: its
+shell's own descriptors are a socket `/dev/fd/3` cannot reopen, and SELinux allows no FIFO in
+`/data/local/tmp`), so time limits, restarts and the comparison are the host's, unchanged.
+`bench` has no Android profile, as in rust-anything.

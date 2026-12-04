@@ -27,6 +27,9 @@ const Dir = "build"
 // textkit_go.dll.
 func LibraryFile(m *core.Manifest) string {
 	lib := codegen.LibName(m)
+	if m.Kind == core.BridgeWasm {
+		return lib + ".wasm"
+	}
 	switch runtime.GOOS {
 	case "darwin":
 		return "lib" + lib + ".dylib"
@@ -51,8 +54,8 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("%s failed:\n%s", e.Step, strings.TrimRight(e.Output, "\n"))
 }
 
-// Build builds the port module's shared library, and installs koffi for a TS/JS wrapper when
-// it is missing. It returns the library's path.
+// Build builds the port module's shared library (or the WebAssembly module of a wasm bridge),
+// and installs koffi for a TS/JS wrapper when it is missing. It returns the library's path.
 func Build(ctx context.Context, moduleDir string) (string, error) {
 	moduleDir, err := filepath.Abs(moduleDir)
 	if err != nil {
@@ -73,6 +76,11 @@ func Build(ctx context.Context, moduleDir string) (string, error) {
 	cmd := exec.CommandContext(ctx, "go", "build", "-buildmode=c-shared", "-trimpath", "-o", out, ".")
 	cmd.Dir = moduleDir
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=1", "GOWORK=off", "GOFLAGS=-mod=mod")
+	if m.Kind == core.BridgeWasm {
+		// A WASI reactor: -buildmode=c-shared on wasip1 exports _initialize and the
+		// //go:wasmexport functions of main_wasip1.go; cgo is off, so main.go is left out.
+		cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0", "GOWORK=off", "GOFLAGS=-mod=mod")
+	}
 	var output bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &output, &output
 	// The library is dated when its build started: a source saved while go compiled is then newer

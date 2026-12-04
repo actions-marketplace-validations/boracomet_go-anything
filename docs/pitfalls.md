@@ -329,6 +329,48 @@ ValueError: strconv.Atoi: parsing "12a": invalid syntax
 A `panic` stands in for an error only where the source cannot fail. Mark that line
 `// INFALLIBLE: <why>` (see [how it works](how-it-works.md#what-gate-refuses-to-count)); without the mark it is a finding.
 
+## Android and WebAssembly
+
+**ART's regular expressions are not HotSpot's.** Android's `java.util.regex` is ICU: `\s` is
+Unicode White_Space there and ASCII on a desktop JVM, so `split("\\s+")` (Java) or
+`Regex("\\s+")` (Kotlin) splits on a no-break space, U+2028 and an ideographic space on a device
+and not on the desktop. A port written against a desktop recording then differs on the device; on
+the Java and Kotlin fixtures it was 6 cases each, all whitespace. Record with `--profile android`
+when the port is for Android, and split as `strings.Fields` does there.
+
+**The generated Java runtime needs API 26, not API 21.** It uses `java.util.Optional` and
+`java.util.function` (API 24) and `java.nio.file.Files` (API 26). `build --profile android`
+therefore refuses `--api` below 26: a lower library would load but fail in the wrapper before
+reaching Go. The 64-bit libraries are linked with `-Wl,-z,max-page-size=16384
+-Wl,-z,common-page-size=16384`, or Play rejects them on 16 KB devices.
+
+**ART has no FFM API.** The desktop wrappers load the library with `java.lang.foreign`; on Android
+they call one JNI function instead (`<Native>$Jni.call` in Java, `GAJni.call` in Kotlin), which
+the Android build adds to the library. A wrapper generated before that path existed is refused by
+the Android build: run `refresh`.
+
+**d8 reads no class file newer than its build-tools know.** build-tools 36 refuses JDK 27's class
+files (major version 71), so the device's classes are compiled with `--release 22`. A nested
+class's nest mates must be dexed together, so the FFM loader goes into the dex too; ART never loads
+it.
+
+**A device shell's descriptors are sockets.** `/dev/fd/3` cannot reopen a socket, and an
+uncaught exception in `app_process` kills the process with signal 9 (the shell prints only
+`Killed`; the stack trace is in `adb logcat`). The device command makes descriptor 3 a pipe to
+`cat`. SELinux allows no `mkfifo` in `/data/local/tmp`.
+
+**NDK discovery must ignore half-installed NDKs.** `--ndk` wins, then `ANDROID_NDK_HOME` /
+`ANDROID_NDK_ROOT`, then the newest *complete* NDK under `ANDROID_HOME` / `ANDROID_SDK_ROOT`, then
+`~/Android/Sdk`, `~/Library/Android/sdk` and `~/Documents/Android/Sdk`. Complete means
+`toolchains/llvm/prebuilt/<host>/bin` exists: an interrupted `sdkmanager` download leaves a newer
+folder with only `source.properties`, which must not shadow a working NDK.
+
+**Go's WASI runtime asks for preopened folders and stdio flags at start.** A shim that answers
+`fd_prestat_get` with ENOSYS instead of EBADF makes the module panic in `syscall`'s init before the
+first call; `fd_fdstat_get` must describe descriptors 0 to 2. The shim in `index.cjs` answers
+those, the clocks, random bytes, the environment and sleep, and ENOSYS for the rest. Memory can
+grow during a call, so the shim takes `memory.buffer` again after each one.
+
 ## Found by the two demos and by CI
 
 The two demo ports ([examples](examples.md)) and the first runs of CI found the four traps below. Each

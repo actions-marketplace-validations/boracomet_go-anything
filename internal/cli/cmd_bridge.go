@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/boracomet/go-anything/internal/android"
 	"io"
 	"os"
 	"path/filepath"
@@ -110,6 +111,7 @@ koffi), which keeps the original's names, parameters, defaults and exception cla
 	f.StringVar(&lang, "lang", "", "source language (python or ts); detected when left out")
 	f.StringVar(&opts.Out, "out", "", "the port module's folder (default <repo>/go/<unit>-go)")
 	f.StringVar(&opts.Name, "name", "", "the module name (default <unit>-go)")
+	f.StringVar((*string)(&opts.Kind), "kind", "", "TS/JS units: `cshared` (the C shared library, loaded with koffi; the default) or `wasm` (a WebAssembly module, GOOS=wasip1, that Node runs with no package)")
 	f.BoolVar(&opts.Force, "force", false, "write the generated files of an existing port module again (port/port.go is kept)")
 	f.StringVar(&exports, "exports", "", `read the unit's exports from this JSON file instead of the language plugin: {"files", "exports", "classes", "kept"}`)
 	f.StringArrayVar(&opts.Keep, "keep", nil, "keep an export in the original: `name` or `name: reason` (repeatable)")
@@ -148,20 +150,54 @@ caller, and a changed type is read back into the manifest. port/port.go is never
 }
 
 func buildCmd() *cobra.Command {
-	return &cobra.Command{
+	var profile, ndk, jniLibs string
+	var abis []string
+	var api int
+	cmd := &cobra.Command{
 		Use:   "build [module]",
-		Short: "Build the port module's C shared library (go build -buildmode=c-shared)",
+		Short: "Build the port module's C shared library (go build -buildmode=c-shared), or with --profile android the JNI library for Android ABIs into jniLibs/",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := moduleArg(args)
-			lib, err := build.Build(cmd.Context(), dir)
+			if err := checkProfile(profile); err != nil {
+				return err
+			}
+			if profile == "host" {
+				if len(abis) > 0 || cmd.Flags().Changed("api") || ndk != "" || jniLibs != "" {
+					return errors.New("`--abi`, `--api`, `--ndk` and `--jni-libs` need `--profile android`")
+				}
+				lib, err := build.Build(cmd.Context(), dir)
+				if err != nil {
+					return err
+				}
+				fmt.Fprintf(cmd.OutOrStdout(), "Built %s\n", filepath.Join(dir, build.Dir, filepath.Base(lib)))
+				return nil
+			}
+			report, err := android.Build(cmd.Context(), dir, android.Options{ABIs: abis, API: api, NDK: ndk, Out: jniLibs})
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Built %s\n", filepath.Join(dir, build.Dir, filepath.Base(lib)))
+			for _, l := range report.Libraries {
+				fmt.Fprintf(cmd.OutOrStdout(), "Built %s (%d JNI entry points checked, API %d)\n", l.Path, l.EntryPoints, report.API)
+			}
 			return nil
 		},
 	}
+	f := cmd.Flags()
+	f.StringVar(&profile, "profile", "host", "target: `host` (this machine) or `android` (needs the Android NDK; Java and Kotlin units)")
+	f.StringArrayVar(&abis, "abi", nil, "Android ABI to build; repeatable. Defaults to arm64-v8a, armeabi-v7a and x86_64")
+	f.IntVar(&api, "api", android.DefaultAPI, "Android API level the libraries target (at least 26)")
+	f.StringVar(&ndk, "ndk", "", "Android NDK root; found from ANDROID_NDK_HOME or the SDK when omitted")
+	f.StringVar(&jniLibs, "jni-libs", "", "where to install the Android libraries; defaults to <module>/jniLibs")
+	return cmd
+}
+
+// checkProfile refuses a --profile other than host and android.
+func checkProfile(profile string) error {
+	if profile != "host" && profile != "android" {
+		return fmt.Errorf("invalid --profile %q: use host or android", profile)
+	}
+	return nil
 }
 
 func moduleArg(args []string) string {
@@ -192,6 +228,7 @@ func recordCmd() *cobra.Command {
 	var tolerance float64
 	var resolveFrom string
 	var fromTests, pinClock, noPinClock bool
+	var profile, device string
 	cmd := &cobra.Command{
 		Use:   "record [module] [-- test command]",
 		Short: "Run the original on generated and given inputs and save what each call did",
@@ -226,6 +263,25 @@ every later run (pinned.json), and writes pinned/pinned.go for the port to read 
 				return errors.New("--from-tests needs the test command after `--`, e.g. `-- npx jest` or `-- pytest`")
 			case pinClock && noPinClock:
 				return errors.New("--pin-clock and --no-pin-clock cannot be used together")
+			}
+			if err := checkProfile(profile); err != nil {
+				return err
+			}
+			ctx := cmd.Context()
+			switch {
+			case profile == "host" && device != "":
+				return errors.New("`--device` needs `--profile android`")
+			case profile == "android" && opts.Sandbox:
+				return errors.New("`--sandbox` runs the original on this machine; it does not apply to `--profile android`")
+			case profile == "android" && fromTests:
+				return errors.New("`--from-tests` runs the original's tests on this machine; it does not apply to `--profile android`")
+			case profile == "android":
+				dev, err := androidDevice(dir, device, "")
+				if err != nil {
+					return err
+				}
+				defer dev.Close()
+				ctx = harness.OnDevice(ctx, dev)
 			}
 			if pinClock || noPinClock {
 				opts.PinClock = &pinClock
@@ -279,7 +335,7 @@ every later run (pinned.json), and writes pinned/pinned.go for the port to read 
 				}
 				opts.Inputs = combined
 			}
-			ctx, err := withResolveFrom(cmd.Context(), resolveFrom)
+			ctx, err := withResolveFrom(ctx, resolveFrom)
 			if err != nil {
 				return err
 			}
@@ -359,6 +415,8 @@ every later run (pinned.json), and writes pinned/pinned.go for the port to read 
 	f.BoolVar(&fromTests, "from-tests", false, "also record every call the original's own test suite makes to the unit's functions: --from-tests -- npx jest (TS/JS, any runner) or -- pytest (Python)")
 	f.BoolVar(&pinClock, "pin-clock", false, "pin the clock and random numbers (TZ=UTC, Date.now, new Date, Math.random; time.time, datetime.now, date.today, random) on both sides, now and in every later run, saved in pinned.json; writes pinned/pinned.go for the port")
 	f.BoolVar(&noPinClock, "no-pin-clock", false, "stop pinning the clock and random numbers")
+	f.StringVar(&profile, "profile", "host", "target: `host` (this machine) or `android` (the original runs under ART on a connected device; Java and Kotlin units)")
+	f.StringVar(&device, "device", "", "Android device serial; picked automatically when only one is connected")
 	resolveFromFlag(f, &resolveFrom)
 	f.BoolVar(&opts.Sandbox, "sandbox", false, "run the original with no network, its repository read-only and a CPU limit ("+process.EnvSandboxCPU+" seconds, 600 by default; "+process.EnvSandboxMemoryMB+", 4096, Linux only): bubblewrap on Linux, sandbox-exec on macOS; fails when the tool is missing")
 	return cmd
@@ -394,6 +452,7 @@ func comparisonLine(o mismatch.Options, known int) string {
 }
 
 func diffCmd() *cobra.Command {
+	var profile, device, jniLibs string
 	var nodeArgs []string
 	var asJSON, redact bool
 	var tolerance float64
@@ -416,7 +475,22 @@ func diffCmd() *cobra.Command {
 			}
 			o.IgnoreKeyOrder = boolPair(cmd, "ignore-key-order")
 			o.NodeArgs = nodeArgs
-			d, err := harness.Diff(cmd.Context(), dir, o)
+			if err := checkProfile(profile); err != nil {
+				return err
+			}
+			ctx := cmd.Context()
+			if profile == "host" && (device != "" || jniLibs != "") {
+				return errors.New("`--device` and `--jni-libs` need `--profile android`")
+			}
+			if profile == "android" {
+				dev, err := androidDevice(dir, device, jniLibs)
+				if err != nil {
+					return err
+				}
+				defer dev.Close()
+				ctx = harness.OnDevice(ctx, dev)
+			}
+			d, err := harness.Diff(ctx, dir, o)
 			if err != nil {
 				return err
 			}
@@ -445,7 +519,23 @@ func diffCmd() *cobra.Command {
 	f.Float64Var(&tolerance, "float-tolerance", 0, "floats match within this share of the larger magnitude for this run")
 	f.BoolVar(&allowLarge, "allow-large-tolerance", false, "allow a --float-tolerance above 1e-6")
 	f.StringArrayVar(&nodeArgs, "node-arg", nil, "an extra argument for node, e.g. --node-arg=--experimental-transform-types (repeatable)")
+	f.StringVar(&profile, "profile", "host", "target: `host` (this machine) or `android` (the port's library for the device's ABI, under ART on a connected device; Java and Kotlin units)")
+	f.StringVar(&device, "device", "", "Android device serial; picked automatically when only one is connected")
+	f.StringVar(&jniLibs, "jni-libs", "", "Android libraries folder to diff; defaults to <module>/jniLibs")
 	return cmd
+}
+
+// androidDevice refuses a unit that does not run on ART before it connects to the device (with
+// its scratch folder made; Close removes it).
+func androidDevice(dir, serial, jniLibs string) (*android.Device, error) {
+	m, err := core.ReadManifest(dir)
+	if err != nil {
+		return nil, err
+	}
+	if err := harness.CheckAndroid(m); err != nil {
+		return nil, err
+	}
+	return android.Connect(serial, jniLibs)
 }
 
 func problemSuffix(d *harness.Outcome) string {

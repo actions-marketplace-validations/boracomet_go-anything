@@ -127,6 +127,12 @@ func javaFilesUnder(dir string) []string {
 // javaCompile compiles sources into dir with classpath cp, unless dir already holds them: the
 // key is the hash of the sources and the classpath.
 func javaCompile(dir string, sources, cp []string, what string) error {
+	return javaCompileRelease(dir, sources, cp, what, "")
+}
+
+// javaCompileRelease is javaCompile for the class file version of a Java release (`--release`),
+// or javac's own when release is empty.
+func javaCompileRelease(dir string, sources, cp []string, what, release string) error {
 	h := sha256.New()
 	for _, f := range sources {
 		data, err := os.ReadFile(f)
@@ -136,7 +142,7 @@ func javaCompile(dir string, sources, cp []string, what string) error {
 		fmt.Fprintf(h, "\x00%s\x00", f)
 		h.Write(data)
 	}
-	fmt.Fprintf(h, "\x00cp\x00%s", strings.Join(cp, string(os.PathListSeparator)))
+	fmt.Fprintf(h, "\x00cp\x00%s\x00release\x00%s", strings.Join(cp, string(os.PathListSeparator)), release)
 	key := hex.EncodeToString(h.Sum(nil))
 	keyFile := dir + ".key"
 	if old, err := os.ReadFile(keyFile); err == nil && string(old) == key {
@@ -161,6 +167,9 @@ func javaCompile(dir string, sources, cp []string, what string) error {
 		return err
 	}
 	args := []string{"-encoding", "UTF-8", "-nowarn", "-proc:none", "-d", dir}
+	if release != "" {
+		args = append(args, "--release", release)
+	}
 	if len(cp) > 0 {
 		args = append(args, "-cp", strings.Join(cp, string(os.PathListSeparator)))
 	}
@@ -190,7 +199,17 @@ func javaCompile(dir string, sources, cp []string, what string) error {
 // codec), the original's class path and, for port and bench, the port's (the wrapper classes
 // before the original's, whose other classes they use).
 func JavaClasses(moduleDir string, m *core.Manifest, script string, port bool) (support string, original, ported []string, err error) {
+	return javaClasses(moduleDir, m, script, port, "")
+}
+
+// javaClasses is JavaClasses for a Java release (`--release`; "" for javac's own), each release
+// in folders of its own.
+func javaClasses(moduleDir string, m *core.Manifest, script string, port bool, release string) (support string, original, ported []string, err error) {
 	work := filepath.Join(moduleDir, WorkDir)
+	suffix := ""
+	if release != "" {
+		suffix = "-" + release
+	}
 	root, err := m.OriginalRoot(moduleDir)
 	if err != nil {
 		return "", nil, nil, err
@@ -210,8 +229,8 @@ func JavaClasses(moduleDir string, m *core.Manifest, script string, port bool) (
 		supportSources = append(supportSources, p)
 	}
 	sort.Strings(supportSources)
-	support = filepath.Join(work, "java-support")
-	if err := javaCompile(support, supportSources, nil, "javac (the go-anything driver)"); err != nil {
+	support = filepath.Join(work, "java-support"+suffix)
+	if err := javaCompileRelease(support, supportSources, nil, "javac (the go-anything driver)", release); err != nil {
 		return "", nil, nil, err
 	}
 	sources, err := javaSources(root)
@@ -219,8 +238,8 @@ func JavaClasses(moduleDir string, m *core.Manifest, script string, port bool) (
 		return "", nil, nil, err
 	}
 	user := UserClasspath()
-	orig := filepath.Join(work, "java-original")
-	if err := javaCompile(orig, sources, user, "javac (the original sources)"); err != nil {
+	orig := filepath.Join(work, "java-original"+suffix)
+	if err := javaCompileRelease(orig, sources, user, "javac (the original sources)", release); err != nil {
 		return "", nil, nil, err
 	}
 	original = append([]string{orig}, user...)
@@ -231,8 +250,8 @@ func JavaClasses(moduleDir string, m *core.Manifest, script string, port bool) (
 	if len(wrapper) == 0 {
 		return "", nil, nil, fmt.Errorf("the Java wrapper is missing from %s (run `%s refresh`)", filepath.Join(moduleDir, codegen.JavaDir), core.Name)
 	}
-	portDir := filepath.Join(work, "java-port")
-	if err := javaCompile(portDir, wrapper, append([]string{support}, original...), "javac (the Java wrapper over the Go library)"); err != nil {
+	portDir := filepath.Join(work, "java-port"+suffix)
+	if err := javaCompileRelease(portDir, wrapper, append([]string{support}, original...), "javac (the Java wrapper over the Go library)", release); err != nil {
 		return "", nil, nil, err
 	}
 	return support, original, append([]string{portDir}, original...), nil
@@ -260,16 +279,8 @@ func javaCommand(r Run) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	targets, err := codegen.JavaTargets(m, root)
+	targetsFile, err := javaTargetsFile(r.ModuleDir, m, root)
 	if err != nil {
-		return nil, err
-	}
-	data, err := json.Marshal(targets)
-	if err != nil {
-		return nil, err
-	}
-	targetsFile := filepath.Join(r.ModuleDir, WorkDir, "java-targets.json")
-	if err := writeAtomic(targetsFile, data); err != nil {
 		return nil, err
 	}
 	sep := string(os.PathListSeparator)
@@ -283,4 +294,18 @@ func javaCommand(r Run) ([]string, error) {
 		args = append(args, r.MinMs)
 	}
 	return args, nil
+}
+
+// javaTargetsFile writes the driver's targets (codegen.JavaTargets) into the work folder.
+func javaTargetsFile(moduleDir string, m *core.Manifest, root string) (string, error) {
+	targets, err := codegen.JavaTargets(m, root)
+	if err != nil {
+		return "", err
+	}
+	data, err := json.Marshal(targets)
+	if err != nil {
+		return "", err
+	}
+	targetsFile := filepath.Join(moduleDir, WorkDir, "java-targets.json")
+	return targetsFile, writeAtomic(targetsFile, data)
 }

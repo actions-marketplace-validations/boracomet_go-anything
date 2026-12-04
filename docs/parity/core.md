@@ -67,7 +67,7 @@ are in `internal/bridge`, `internal/codegen`, `internal/lang/ts`, `internal/lang
 | matches_js_indexing | ported (new) | `TestParityAPortOfJSCodeGetsJSStringIndexing` (codegen): goany has no JS string-indexing helpers Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | a_manifest_written_before_end_states_has_none | ported (new) | `TestParityAManifestWrittenBeforeEndStatesHasNone` (internal/bridge): `bridge --end-state` is built (2026-12-04) |
 | set_end_state_keeps_the_rest_of_the_manifest | ported (new) | `TestParitySetEndStateKeepsTheRestOfTheManifest` (internal/bridge, `bridge.SetEndState`) |
-| kind_labels_match_documentation | not applicable | the labels of the reference's bridge kinds (napi-rs, wasm-bindgen, PyO3, C ABI, JNI, ...); go-anything has one kind, the C shared library (`core.BridgeCShared`), and no `--kind` |
+| kind_labels_match_documentation | not applicable | the labels of the napi-rs, wasm-bindgen and PyO3 kinds; Go's two kinds are `cshared` and `wasm`, named as they are in `bridge --kind` and the manifest |
 | keep_entries_are_trimmed | ported (already) | `TestKeepEntriesAreTrimmed` |
 | unknown_keep_names_are_refused | ported (new) | `TestParityUnknownKeepNamesAreRefused` |
 | bridge_refuses_unknown_keep_name | ported (new) | `TestParityBridgeRefusesUnknownKeepName` |
@@ -294,8 +294,8 @@ that already existed are in `internal/harness`, `internal/recording`, `internal/
 | --- | --- |
 | Total | 90 |
 | Ported (already) | 27 |
-| Ported (new) | 52 |
-| Not applicable | 11 |
+| Ported (new) | 53 (one added 2026-12-04 with the Android profile) |
+| Not applicable | 10 |
 | Missing | 0 |
 
 ### src/harness.rs
@@ -326,7 +326,7 @@ that already existed are in `internal/harness`, `internal/recording`, `internal/
 | generates_deterministic_distinct_inputs | ported (already) | recording `TestGeneratesDeterministicDistinctInputs` |
 | generates_values_that_fit_object_types | ported (already) | recording `TestGeneratesValuesThatFitObjectTypes` |
 | covers_number_edge_cases | ported (already) | recording `TestCoversNumberEdgeCases` |
-| an_android_diff_waits_for_the_recording | not applicable | Java/Android not a source language yet (M5) |
+| an_android_diff_waits_for_the_recording | ported (new), pass (added 2026-12-04 with the Android profile and the wasm bridge) | `TestAnAndroidDiffWaitsForTheRecording` |
 | a_cancelled_call_stops_the_driver_it_runs | ported (new) | `TestParityHarnessACancelledCallStopsTheDriverItRuns` |
 | run_reports_missing_program_clearly | ported (new) | `TestParityHarnessRunReportsAMissingProgramClearly`; for the build step build `TestParityBuildAMissingGoIsNamedAndPointsToDoctor` |
 | intify_turns_integral_floats_into_ints | ported (already) | recording `TestIntifyTurnsIntegralFloatsIntoInts` |
@@ -995,8 +995,8 @@ else runs on modules built for real (`enabletest`, the Shellwords demo).
 | --- | --- |
 | total | 43 |
 | ported, already in the repository | 17 |
-| ported, added by this slice | 24 |
-| not applicable | 2 |
+| ported, added by this slice | 25 (one added 2026-12-04 with the wasm bridge) |
+| not applicable | 1 |
 | missing | 0 |
 
 ### src/enable.rs
@@ -1035,7 +1035,7 @@ else runs on modules built for real (`enabletest`, the Shellwords demo).
 | `enabling_a_unit_that_is_already_on_says_so_and_the_log_does_not_show_a_second_switch` | ported (already) | `TestEnableDisableAndShadowOnTheCommandLine` ("was already on; nothing changed", no "On: ", `log`: "switched on, FORCED" and "switched on (it was already on)") |
 | `the_mcp_enable_tool_waits_for_the_recording_lock` | ported (new) | `TestParityEnableWaitsForTheRecordingLock` (enable.Run, which the MCP tool runs, waits while the test holds `.go-anything/recording.lock`, and finishes once it is let go; fixed in round 2) |
 | `typescript_callers_get_rust_until_disabled` | ported (already) | `TestEnableThenDisableLeavesTheFileByteForByte/ts` and `TestCallersGetGoUntilDisabledAndTheSwitchesSendThemBack/ts` |
-| `a_wasm_crate_is_switched_on_through_its_wrapper` | not applicable | the wasm bridge is planned, not built (`core.BridgeWasm`: "not in the first milestone"); every port is a C shared library behind `index.cjs` |
+| `a_wasm_crate_is_switched_on_through_its_wrapper` | ported (new), pass (added 2026-12-04 with the Android profile and the wasm bridge) | `TestTSWasmEndToEnd`: `enable` binds the original to `index.cjs` (the block names `<lib>.wasm`, never koffi), the switched-on original answers through the built module under `GO_ANYTHING_MODE=new`, and `disable` restores the file byte for byte |
 | `two_crates_with_one_name_keep_their_own_library` | not applicable | cargo's shared target folder; each Go port module builds into its own `build/` (internal/cache) |
 | `go_takes_the_root_as_profile_does` | ported (already) | `TestGoReadsItsArguments` (cli: both spellings, "cannot be used with", "`--rounds` must be at least 1", "rounds are agent turns") |
 | `enable_only_rebinds_selected_functions_and_updates_when_expanded` | ported (already) | `TestCallersGetGoUntilDisabledAndTheSwitchesSendThemBack` (`--only`: the rest stays the original's), `TestDisableAfterAPartialEnableReportsOnlyWhatWasOn` (growing the selection updates the block in place, one block, byte for byte), `TestEnableDisableAndShadowOnTheCommandLine` ("not selected (--only), kept in the original") |
@@ -1205,8 +1205,8 @@ the `mini`, `aliases`, `async` and `monorepo` fixtures of testdata/fixtures/anal
 | --- | --- |
 | Total | 50 |
 | Ported (already) | 12 (2 of them only in part: 7.39, 7.40; 4 found in the review of the not-applicable rows, 2026-12-04) |
-| Ported (new) | 32 (2 in that review) |
-| Not applicable | 6 |
+| Ported (new) | 35 (2 in that review; 3 added the same day with the Android profile and the wasm bridge) |
+| Not applicable | 3 |
 | Missing | 0 |
 
 Rows 7.25, 7.31, 7.43 and 7.48 are counted under "new" and also name existing tests.
@@ -1217,9 +1217,9 @@ Rows 7.25, 7.31, 7.43 and 7.48 are counted under "new" and also name existing te
 | --- | --- | --- | --- |
 | 7.1 | refresh_keeps_the_original_name_for_raw_rust_identifiers | ported (new), pass | `TestParityLoopRefreshKeepsTheOriginalNameOfAnExportSpelledOtherwiseInGo`: the Go counterpart of `r#type` is an export named `type` (a Go keyword), ported as `Type`. |
 | 7.2 | bridge_writes_a_crate_and_never_overwrites_it | ported (new), pass (fixed in bridge/codegen, round 2) | `TestParityLoopBridgeWritesAModuleAndNeverOverwritesIt` |
-| 7.3 | bridge_refuses_a_js_kind_for_a_unit_in_another_language | not applicable | `--kind` (napi, wasm, pyo3) exists only in the reference; go-anything has one kind and no `--kind` flag |
+| 7.3 | bridge_refuses_a_js_kind_for_a_unit_in_another_language | ported (new), pass (added 2026-12-04 with the Android profile and the wasm bridge) | `TestWasmKindIsForTSUnits`: `--kind wasm` for a Python unit is refused, and an unknown kind too |
 | 7.4 | diff_rejects_an_empty_recording | ported (new), pass (fixed in harness, round 2) | `TestParityLoopDiffRejectsAnEmptyRecording` |
-| 7.5 | record_rejects_a_device_on_host_before_saving_settings | not applicable | `--device` / `--profile android`: Android runs of a Rust crate. go-anything has no Android target. |
+| 7.5 | record_rejects_a_device_on_host_before_saving_settings | ported (new), pass (added 2026-12-04 with the Android profile and the wasm bridge) | `TestAndroidFlagsNeedTheAndroidProfile` (internal/cli): `record --device` without `--profile android` is refused before anything is read or saved |
 | 7.6 | record_points_a_decoded_parameter_at_inputs | ported (new) | `TestParityLoopRecordPointsADecodedParameterAtInputs` (internal/cli) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | 7.7 | record_and_diff_catch_a_behavior_change | ported (new), pass | `TestParityLoopRecordAndDiffCatchABehaviorChange`: 360 generated cases plus traps; the tab bug fails only `count` at `return $ (value)` in one group; the redacted form shows no values; a late `start` fails at `$.start`; the right port matches every case. It also checks the recording's integrity (a removed case is seen, an appended one is not). |
 | 7.8 | diff_replays_large_strings_with_lone_surrogates | ported (new), pass | `TestParityLoopDiffOfHandWrittenCases/a_large_string_with_a_lone_surrogate`. A Go `string` cannot hold a lone surrogate (goany refuses it by design), so the port takes `goany.Value` and gets the 200,001 `$utf16` units. |
@@ -1250,7 +1250,7 @@ Rows 7.25, 7.31, 7.43 and 7.48 are counted under "new" and also name existing te
 | 7.33 | java_record_reads_classpath_for_classes_outside_the_tree | ported (new) | `TestParityLoopJavaRecordReadsClasspathForClassesOutsideTheTree` (`internal/harness/parity_loop_jvm_test.go`) |
 | 7.34 | java_classes_bridge_record_and_diff | ported (already) | `TestJavaEndToEnd` (`internal/harness/java_test.go`): the fixture bridged, recorded with the real JDK, a correct port matching every case, wrong ports refused. Its batch half differs by decision: Java units refuse `--batch` (DECISIONS.md 25) |
 | 7.35 | kotlin_functions_bridge_record_and_diff | ported (already) | `TestKotlinPortedMatchesAndWrongPortsFail` (`internal/harness/kotlin_test.go`) |
-| 7.36 | android_build_installs_a_jni_library | not applicable | Android/JNI build of a Rust crate. Not a go-anything target. |
+| 7.36 | android_build_installs_a_jni_library | ported (new), pass (added 2026-12-04 with the Android profile and the wasm bridge) | `TestAndroidBuildJavaForEveryKindOfABI` (arm64-v8a and x86 with the NDK, JNI symbol and 16 KB checks, `jniLibs/<abi>/`) and `TestAndroidBuildKotlin`; skipped with the reason where no NDK is installed |
 | 7.37 | batches_keep_items_in_rust | ported (already) | internal/bridge `TestBridgeAndRefreshAddBatchesOrRefuseThem` (a structured result is refused and the module is left as it was; a bad `fn:param` is refused; a port's index replaces the default one) and internal/gate `TestBatchCheckRefusesABatchThatDiffers/a_wrong_rank` (a port index's own `Rank` is called). `rayon`/`Float64Array` are Rust/napi-only. |
 | 7.38 | custom_batch_index_is_checked_by_diff_and_gate_while_default_index_is_not_checked_twice | ported (new) | `TestParityLoopACustomBatchIndexIsCheckedByDiffAndGate`: the per-item diff passes, and gate's `batch` check refuses a CountIndex that answers count+1; the diff side is PENDING. Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | 7.39 | custom_batch_check_preserves_handwritten_tests_and_enforces_tolerance_and_rank_edges | ported (already), in part | internal/gate `TestBatchCheckRefusesABatchThatDiffers` (value, order, rank) and `TestBatchCheckPassesTheDefaultIndexAndThePortsOwn`. Not ported: the whole-number vs 2^52 tolerance edges, the rank threshold above 2^53, known-diffs entries that switch ok to error, and `enable` refusing an unverified batch. The handwritten `tests/rust_anything_batch.rs` collision has no Go counterpart: Go's check runs a program under `.go-anything/batchcheck-*` and writes nothing into the port. |
@@ -1382,23 +1382,23 @@ The 31, by whose change would close them:
 | Section | Reference tests | Ported (already) | Ported (new) | Not applicable |
 | --- | --- | --- | --- | --- |
 | 1. bridge and codegen | 108 | 25 | 66 | 17 |
-| 2. harness, process, pin | 90 | 27 | 52 | 11 |
+| 2. harness, process, pin | 90 | 27 | 53 | 10 |
 | 3. recording, mismatch, from_tests | 92 | 44 | 48 | 0 |
 | 4. fuzz, report, card, port_map, cache | 90 | 34 | 44 | 12 |
-| 5. enable, shadow, switch | 43 | 17 | 24 | 2 |
+| 5. enable, shadow, switch | 43 | 17 | 25 | 1 |
 | 6. native.rs | 43 | 0 | 40 | 3 |
-| 7. loop.rs | 50 | 12 | 32 | 6 |
-| **Total** | **516** | **159** | **306** | **51** |
+| 7. loop.rs | 50 | 12 | 35 | 3 |
+| **Total** | **516** | **159** | **311** | **46** |
 
 Missing: 0. Every `#[test]` of the files above has exactly one row; a script compared the names
 in the tables with the reference's (`tests/loop.rs` has 50: `grep -c` finds 52, two of them in
-string literals). Of the 465 ported tests, none ends in PENDING since the pass of 2026-12-04 (section 8).
+string literals). Of the 470 ported tests, none ends in PENDING since the pass of 2026-12-04 (section 8).
 
 The not-applicable rows, by reason: Go as a source language where Rust, its counterpart here, keeps
 the construct in Rust; Rust-only build and binding concerns (cargo, napi, PyO3, `--kind`, the
 shared target folder, the allocator, rustup, rustix); most of `cache.rs` (DECISIONS.md section 8:
-no shared target folder, no `owners.json`, no publish step); and Android and wasm, which another
-session ports.
+no shared target folder, no `owners.json`, no publish step). The Android and wasm rows were ported
+on 2026-12-04 with the Android profile and the wasm bridge.
 
 The PENDING pass, 2026-12-04, on branch `claude/upbeat-bhaskara-4a2c02` (macOS arm64, Go 1.27.4,
 node 26.8.1, no JDK): `go test -count=1 -timeout 90m -json ./...` ran 3,028 tests and subtests:

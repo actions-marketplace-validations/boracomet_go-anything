@@ -38,6 +38,13 @@ func GeneratedGoFiles(m *core.Manifest) (map[string][]byte, error) {
 		return nil, err
 	}
 	files := map[string][]byte{"main.go": main, "wire.go": wire, "goany/goany.go": Runtime, "goany/wire.go": WireRuntime}
+	if m.Kind == core.BridgeWasm {
+		wasm, err := MainWasmGo(m)
+		if err != nil {
+			return nil, err
+		}
+		files[WasmMainFile] = wasm
+	}
 	if len(m.Classes) > 0 {
 		files["goany/objects.go"] = Objects
 	}
@@ -292,6 +299,71 @@ func ` + ABIWire + `(op, handle C.int64_t, in *C.uint8_t, length C.size_t, out *
 func main() {}
 `
 	return gofmt("main.go", src)
+}
+
+// WasmMainFile is the entry points of a wasm bridge: built for GOOS=wasip1 only (the name says
+// so), where cgo is off and main.go, which imports "C", is left out.
+const WasmMainFile = "main_wasip1.go"
+
+// MainWasmGo is main_wasip1.go: the WebAssembly module's exports, the JSON wire of docs/wire.md
+// over its linear memory. The host asks GoAnythingAlloc for a buffer, writes the request into it,
+// calls GoAnythingCall, which answers with the answer's address and length packed in one
+// uint64 (address << 32 | length), and frees both buffers with GoAnythingFree.
+func MainWasmGo(m *core.Manifest) ([]byte, error) {
+	serve := "goany.Serve(in, funcs)"
+	if len(m.Classes) > 0 {
+		serve = "goany.ServeAll(in, funcs, classes)"
+	}
+	src := generated + `//go:build wasip1
+
+// The WebAssembly module of the Go port of ` + "`" + m.Unit + "`" + ` (GOOS=wasip1 GOARCH=wasm, built by
+// ` + "`" + core.Name + ` build` + "`" + ` with -buildmode=c-shared: a WASI reactor). index.cjs loads it.
+package main
+
+import (
+	"unsafe"
+
+	"` + LibName(m) + `/goany"
+)
+
+// held are the buffers the host was handed and has not freed, by address: holding them keeps them
+// alive, and Go's collector does not move what it keeps.
+var held = map[uint32][]byte{}
+
+// GoAnythingAlloc is a buffer of size bytes for the host to write a request into.
+//
+//go:wasmexport GoAnythingAlloc
+func GoAnythingAlloc(size uint32) uint32 {
+	b := make([]byte, size+1) // one more, so that an empty buffer has an address too
+	p := uint32(uintptr(unsafe.Pointer(&b[0])))
+	held[p] = b
+	return p
+}
+
+// GoAnythingFree frees a buffer of GoAnythingAlloc or an answer of GoAnythingCall.
+//
+//go:wasmexport GoAnythingFree
+func GoAnythingFree(p uint32) { delete(held, p) }
+
+// GoAnythingCall answers the request of length bytes at request: {"fn", "args"} as UTF-8 JSON.
+// It returns the answer's address << 32 | its length; free it with GoAnythingFree.
+//
+//go:wasmexport GoAnythingCall
+func GoAnythingCall(request, length uint32) uint64 {
+	buf, ok := held[request]
+	if !ok || int(length) >= len(buf) {
+		return 0
+	}
+	in := buf[:length]
+	out := ` + serve + `
+	p := GoAnythingAlloc(uint32(len(out)))
+	copy(held[p], out)
+	return uint64(p)<<32 | uint64(len(out))
+}
+
+func main() {}
+`
+	return gofmt(WasmMainFile, src)
 }
 
 func gofmt(name, src string) ([]byte, error) {

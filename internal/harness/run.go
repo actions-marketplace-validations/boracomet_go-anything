@@ -149,8 +149,19 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 		if err != nil {
 			return nil, err
 		}
-		name, args := drv.Command(Run{Mode: string(s), Script: driver, Inputs: inputsFile, ModuleDir: moduleDir, Manifest: m,
-			RuntimeArgs: nodeArgs, Before: runExtras(ctx).before, StripOnly: runExtras(ctx).stripOnly})
+		r := Run{Mode: string(s), Script: driver, Inputs: inputsFile, ModuleDir: moduleDir, Manifest: m,
+			RuntimeArgs: nodeArgs, Before: runExtras(ctx).before, StripOnly: runExtras(ctx).stripOnly}
+		name, args := drv.Command(r)
+		if dev := deviceOf(ctx); dev != nil {
+			ad, ok := drv.(androidDriver)
+			if !ok {
+				return nil, CheckAndroid(m)
+			}
+			env := deviceEnv(append(pin.Environ(nil, pinned), sideEnv(ctx, m, s, root)...))
+			if name, args, err = ad.AndroidCommand(r, dev, env); err != nil {
+				return nil, err
+			}
+		}
 		run := driverRun{name: name, args: args, dir: root, env: sideEnv(ctx, m, s, root), pinned: pinned, sandbox: box}
 		next, err := runDriver(ctx, run, len(cases), func(i int, o outcome) {
 			if i >= skip {

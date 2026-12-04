@@ -310,67 +310,111 @@ public final class %[4]s {
 
     private static final String LIB = "%[2]s";
     private static final String[] PACKAGES = {%[5]s};
-    private static volatile MethodHandle call;
-    private static MethodHandle free;
+    // Android's runtime (ART) has no FFM API: there the library is a JNI library (built by
+    // `+"`go-anything build --profile android`"+`), loaded with System.load or System.loadLibrary. The
+    // two ways live in nested classes, so ART never loads the FFM one.
+    private static final boolean ANDROID = "The Android Project".equals(System.getProperty("java.vendor"));
 
-    private static Path locate() {
-        String property = System.getProperty("go-anything.lib." + LIB);
-        if (property != null && !property.isEmpty()) {
-            return Paths.get(property);
-        }
-        String env = System.getenv("GO_ANYTHING_LIB_%[3]s");
-        if (env != null && !env.isEmpty()) {
-            return Paths.get(env);
-        }
-        String file = System.mapLibraryName(LIB);
-        for (String dir : System.getProperty("java.library.path", "").split(File.pathSeparator)) {
-            if (!dir.isEmpty() && Files.isRegularFile(Paths.get(dir, file))) {
-                return Paths.get(dir, file);
+    /** The JNI entry point the Android library exports ({@code go-anything build --profile android}). */
+    static final class Jni {
+        private Jni() {}
+
+        private static boolean loaded;
+
+        static synchronized void load() {
+            if (loaded) {
+                return;
             }
+            String property = System.getProperty("go-anything.lib." + LIB);
+            if (property != null && !property.isEmpty()) {
+                System.load(property);
+            } else {
+                System.loadLibrary(LIB);
+            }
+            loaded = true;
         }
-        throw new UnsatisfiedLinkError("go-anything: no " + file + ": set -Dgo-anything.lib." + LIB
-            + "=<port module>/build/" + file + " (run `+"`go-anything build`"+` first)");
+
+        static native byte[] call(byte[] request);
     }
 
-    private static synchronized void load() {
-        if (call != null) {
-            return;
+    /** The library loaded with the FFM API, on a desktop JVM. */
+    static final class Ffm {
+        private Ffm() {}
+
+        private static volatile MethodHandle call;
+        private static MethodHandle free;
+
+        private static Path locate() {
+            String property = System.getProperty("go-anything.lib." + LIB);
+            if (property != null && !property.isEmpty()) {
+                return Paths.get(property);
+            }
+            String env = System.getenv("GO_ANYTHING_LIB_%[3]s");
+            if (env != null && !env.isEmpty()) {
+                return Paths.get(env);
+            }
+            String file = System.mapLibraryName(LIB);
+            for (String dir : System.getProperty("java.library.path", "").split(File.pathSeparator)) {
+                if (!dir.isEmpty() && Files.isRegularFile(Paths.get(dir, file))) {
+                    return Paths.get(dir, file);
+                }
+            }
+            throw new UnsatisfiedLinkError("go-anything: no " + file + ": set -Dgo-anything.lib." + LIB
+                + "=<port module>/build/" + file + " (run `+"`go-anything build`"+` first)");
         }
-        SymbolLookup lookup = SymbolLookup.libraryLookup(locate(), Arena.global());
-        Linker linker = Linker.nativeLinker();
-        free = linker.downcallHandle(lookup.find("GoAnythingFree").orElseThrow(),
-            FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
-        call = linker.downcallHandle(lookup.find("GoAnythingCall").orElseThrow(),
-            FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+
+        private static synchronized void load() {
+            if (call != null) {
+                return;
+            }
+            SymbolLookup lookup = SymbolLookup.libraryLookup(locate(), Arena.global());
+            Linker linker = Linker.nativeLinker();
+            free = linker.downcallHandle(lookup.find("GoAnythingFree").orElseThrow(),
+                FunctionDescriptor.ofVoid(ValueLayout.ADDRESS));
+            call = linker.downcallHandle(lookup.find("GoAnythingCall").orElseThrow(),
+                FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS));
+        }
+
+        static byte[] call(byte[] request, String name) {
+            if (call == null) {
+                load();
+            }
+            try (Arena arena = Arena.ofConfined()) {
+                MemorySegment in = arena.allocate(request.length + 1);
+                MemorySegment.copy(request, 0, in, ValueLayout.JAVA_BYTE, 0, request.length);
+                MemorySegment length = arena.allocate(ValueLayout.JAVA_LONG);
+                MemorySegment out = (MemorySegment) call.invokeExact(in, (long) request.length, length);
+                if (out.equals(MemorySegment.NULL)) {
+                    throw new GoPanic("go-anything: no answer from `+"`\" + name + \"`"+`");
+                }
+                long n = length.get(ValueLayout.JAVA_LONG, 0);
+                byte[] bytes = out.reinterpret(n).toArray(ValueLayout.JAVA_BYTE);
+                free.invokeExact(out);
+                return bytes;
+            } catch (GoPanic e) {
+                throw e;
+            } catch (Throwable e) {
+                throw new GoPanic("go-anything: calling the Go library failed: " + e);
+            }
+        }
     }
 
     /** Sends one request and returns the answer: {@code ok}, {@code error} or {@code panic}, {@code args_after}, {@code stdout}. */
     @SuppressWarnings("unchecked")
     public static Map<String, Object> call(String name, Object... args) {
-        if (call == null) {
-            load();
-        }
         byte[] request = ("{\"fn\":" + GoAnythingJson.write(name) + ",\"args\":"
             + GoAnythingJson.write(Arrays.asList(args)) + "}").getBytes(StandardCharsets.UTF_8);
-        String text;
-        try (Arena arena = Arena.ofConfined()) {
-            MemorySegment in = arena.allocate(request.length + 1);
-            MemorySegment.copy(request, 0, in, ValueLayout.JAVA_BYTE, 0, request.length);
-            MemorySegment length = arena.allocate(ValueLayout.JAVA_LONG);
-            MemorySegment out = (MemorySegment) call.invokeExact(in, (long) request.length, length);
-            if (out.equals(MemorySegment.NULL)) {
+        byte[] bytes;
+        if (ANDROID) {
+            Jni.load();
+            bytes = Jni.call(request);
+            if (bytes == null) {
                 throw new GoPanic("go-anything: no answer from `+"`\" + name + \"`"+`");
             }
-            long n = length.get(ValueLayout.JAVA_LONG, 0);
-            byte[] bytes = out.reinterpret(n).toArray(ValueLayout.JAVA_BYTE);
-            free.invokeExact(out);
-            text = new String(bytes, StandardCharsets.UTF_8);
-        } catch (GoPanic e) {
-            throw e;
-        } catch (Throwable e) {
-            throw new GoPanic("go-anything: calling the Go library failed: " + e);
+        } else {
+            bytes = Ffm.call(request, name);
         }
-        return (Map<String, Object>) GoAnythingJson.parse(text);
+        return (Map<String, Object>) GoAnythingJson.parse(new String(bytes, StandardCharsets.UTF_8));
     }
 
     /** The value a changed argument has after the call, converted to its declared type. */
@@ -543,4 +587,81 @@ public final class %[2]s {
     }
 %[5]s}
 `, m.Unit, class, modeEnv, killSwitch, methods.String(), strings.Join(imports, "\n")+"\n"), nil
+}
+
+// JNIClass is the class whose static native `call(byte[])` the Android library implements
+// (`build --profile android`), in JNI's spelling (slashes, `$` for a nested class): Java's
+// `goanything/<Native>$Jni`, Kotlin's `goanything/<lib>/GAJni`. Empty for other languages.
+func JNIClass(m *core.Manifest) string {
+	switch m.Language {
+	case core.LangJava:
+		return "goanything/" + JavaNative(m) + "$Jni"
+	case core.LangKotlin:
+		return "goanything/" + LibName(m) + "/GAJni"
+	}
+	return ""
+}
+
+// JNISymbol is the C name of the JNI function for `method` of class (JNIClass's spelling), as the
+// JNI specification mangles it: `_` is `_1`, `$` and other non-ASCII-alphanumerics `_0xxxx`, and
+// each `/` a `_`.
+func JNISymbol(class, method string) string {
+	var b strings.Builder
+	b.WriteString("Java_")
+	mangle := func(s string) {
+		for _, r := range s {
+			switch {
+			case r == '/':
+				b.WriteByte('_')
+			case r == '_':
+				b.WriteString("_1")
+			case r == ';':
+				b.WriteString("_2")
+			case r == '[':
+				b.WriteString("_3")
+			case r < 0x80 && (r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9'):
+				b.WriteRune(r)
+			default:
+				fmt.Fprintf(&b, "_0%04x", r)
+			}
+		}
+	}
+	mangle(class)
+	b.WriteByte('_')
+	mangle(method)
+	return b.String()
+}
+
+// JNIGlue is the C file the Android build adds to the port module (`goanything_jni_android.c`,
+// compiled for GOOS=android only): the JNI function JNIClass declares, handing the request to
+// GoAnythingCall and the answer back as a byte[].
+func JNIGlue(m *core.Manifest) string {
+	return `// Code generated by ` + core.Name + ` build --profile android. DO NOT EDIT.
+// The JNI entry point of the Android library: ` + strings.ReplaceAll(JNIClass(m), "/", ".") + `.call(byte[]) answers
+// through ` + core.ABICall + ` (docs/wire.md). Built for GOOS=android only (the file name says so).
+#include <jni.h>
+#include <stddef.h>
+#include "_cgo_export.h"
+
+JNIEXPORT jbyteArray JNICALL ` + JNISymbol(JNIClass(m), "call") + `(JNIEnv *env, jclass cls, jbyteArray request) {
+  (void)cls;
+  jsize n = (*env)->GetArrayLength(env, request);
+  jbyte *in = (*env)->GetByteArrayElements(env, request, NULL);
+  if (in == NULL) {
+    return NULL;
+  }
+  size_t outLen = 0;
+  char *out = ` + core.ABICall + `((char *)in, (size_t)n, &outLen);
+  (*env)->ReleaseByteArrayElements(env, request, in, JNI_ABORT);
+  if (out == NULL) {
+    return NULL;
+  }
+  jbyteArray answer = (*env)->NewByteArray(env, (jsize)outLen);
+  if (answer != NULL) {
+    (*env)->SetByteArrayRegion(env, answer, 0, (jsize)outLen, (const jbyte *)out);
+  }
+  ` + core.ABIFree + `(out);
+  return answer;
+}
+`
 }

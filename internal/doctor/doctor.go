@@ -166,8 +166,9 @@ func Run(r Runner, goos string) Report {
 		gofmtCheck(r, goos),
 		cgoCheck(r, goos),
 	}, append(languageChecks(r, goos),
-		optionalTool(r, "staticcheck", "honnef.co/go/tools/cmd/staticcheck@latest"),
-		optionalTool(r, "govulncheck", "golang.org/x/vuln/cmd/govulncheck@latest"))...)}
+		append(androidChecks(r),
+			optionalTool(r, "staticcheck", "honnef.co/go/tools/cmd/staticcheck@latest"),
+			optionalTool(r, "govulncheck", "golang.org/x/vuln/cmd/govulncheck@latest"))...)...)}
 }
 
 // languageChecks check the runtime of every registered language, in the order of their names.

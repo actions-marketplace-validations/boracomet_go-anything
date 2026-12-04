@@ -539,7 +539,8 @@ func shape(tool spec.Tool, res result) (jsonv.Value, error) {
 	}
 	members := []jsonv.Member{{Key: "output", Value: jsonv.StringValue(strings.TrimRight(res.stdout, "\n"))}}
 	if tool.Name == "build" {
-		if path, ok := strings.CutPrefix(strings.TrimSpace(res.stdout), "Built "); ok {
+		// One library is the artifact; the Android build prints a line per ABI and has none.
+		if path, ok := strings.CutPrefix(strings.TrimSpace(res.stdout), "Built "); ok && !strings.Contains(path, "\n") {
 			members = append([]jsonv.Member{{Key: "artifact", Value: jsonv.StringValue(path)}}, members...)
 		}
 	}

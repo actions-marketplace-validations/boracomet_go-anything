@@ -997,3 +997,38 @@ func TestParityTheCommandsRefuseABadLanguageOrToleranceFirst(t *testing.T) {
 		t.Skip("PENDING (" + strings.Join(pending, "; ") + ")")
 	}
 }
+
+// rust-anything's `kind_profile_and_keep_reject_unknown_or_non_string_values` for the two enums
+// go-anything has since the wasm bridge and the Android profile: `kind` and `profile` name their
+// values, and refuse another value or another type.
+func TestParityKindAndProfileRejectUnknownOrNonStringValues(t *testing.T) {
+	dir := q(t.TempDir())
+	for _, c := range []struct{ tool, args, want string }{
+		{"bridge", `{"root":` + dir + `,"unit":"a.ts","kind":"pyo3"}`, `"cshared" or "wasm"`},
+		{"bridge", `{"root":` + dir + `,"unit":"a.ts","kind":42}`, "`kind` must be a string"},
+		{"record", `{"module":` + dir + `,"profile":"ios"}`, `"host" or "android"`},
+		{"build", `{"module":` + dir + `,"profile":true}`, "`profile` must be a string"},
+		{"diff", `{"module":` + dir + `,"profile":"gpu"}`, `"host" or "android"`},
+		{"build", `{"module":` + dir + `,"abi":["mips"]}`, `"arm64-v8a"`},
+		{"build", `{"module":` + dir + `,"api":21}`, "`api`"},
+	} {
+		s := refusal(t, c.tool, c.args)
+		if s["code"] != "invalid_arguments" || !strings.Contains(message(s), c.want) {
+			t.Errorf("%s %s: %v", c.tool, c.args, s)
+		}
+	}
+}
+
+// rust-anything's `record_reads_device_before_it_runs_the_test_command`: a `device` that is not
+// a string is refused while the arguments are read, before the test command runs.
+func TestParityRecordReadsDeviceBeforeItRunsTheTestCommand(t *testing.T) {
+	dir := t.TempDir()
+	marker := filepath.Join(dir, "ran")
+	s := refusal(t, "record", `{"module":`+q(dir)+`,"profile":"android","device":5,"test_command":["touch",`+q(marker)+`]}`)
+	if !strings.Contains(message(s), "`device` must be a string") {
+		t.Fatalf("%v", s)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("the test command ran before the refusal")
+	}
+}

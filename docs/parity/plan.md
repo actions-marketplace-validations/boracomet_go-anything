@@ -45,10 +45,11 @@ The pass/PENDING split inside each section's own count is the one its slice meas
 finished. Fixes made later by another slice (the C, Ruby, PHP and Swift readers, `go --help`)
 turned several of those skips into passing tests; section 8 is the list of what still skips.
 
-Of the 63 not applicable left after the review of 2026-12-04 (below), most are: Go as a source
+Of the 59 not applicable left after the review of 2026-12-04 (below) and the Android profile and
+wasm bridge of the same day, most are: Go as a source
 language (Go is the target; where Rust, its counterpart here, has the behavior, the row is ported
-with Rust), Rust-only details (raw identifiers, the allocator, `--kind`, clippy, rb-sys, the
-generated Rust extension), Android and wasm (another session's), and three features that are not
+with Rust), Rust-only details (raw identifiers, the allocator, clippy, rb-sys, the
+generated Rust extension), and three features that are not
 built: packaging a CLI front door, wiring a library's units through its front door, and `bench`
 for Swift.
 
@@ -987,8 +988,8 @@ stands in for the built port where only the harness is under test.
 | Count | `src/go.rs` | `tests/loop.rs` | Total |
 | --- | --- | --- | --- |
 | ported, already in the repository | 19 | 14 | 33 |
-| ported, added by this slice | 1 (1 pass) | 28 (26 pass; 13 were PENDING until 2026-12-04; 2 added and 4 found already ported in the review of the not-applicable rows, 2026-12-04) | 29 (29 pass) |
-| not applicable | 1 | 8 | 9 |
+| ported, added by this slice | 1 (1 pass) | 31 (29 pass; 13 were PENDING until 2026-12-04; 2 added and 4 found already ported in the review of the not-applicable rows, 2026-12-04; 3 added that day with the Android profile and the wasm bridge) | 32 (32 pass) |
+| not applicable | 1 | 5 | 6 |
 | missing | 0 | 0 | 0 |
 
 ### src/go.rs
@@ -1023,9 +1024,9 @@ stands in for the built port where only the harness is under test.
 | --- | --- | --- |
 | `refresh_keeps_the_original_name_for_raw_rust_identifiers` | not applicable | Rust raw identifiers (`r#type`); a Go export is capitalised (`codegen.GoExported`) and can never be a keyword |
 | `bridge_writes_a_crate_and_never_overwrites_it` | ported (added) | `TestParityBridgeWritesAModuleAndNeverOverwritesIt`: exports and signatures pass; the refusal's wording and the blocked unit differ (below) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
-| `bridge_refuses_a_js_kind_for_a_unit_in_another_language` | not applicable | `--kind` (napi, wasm, pyo3) exists only in the reference; go-anything has one kind and no `--kind` flag |
+| `bridge_refuses_a_js_kind_for_a_unit_in_another_language` | ported (added) | `TestWasmKindIsForTSUnits` (internal/harness) (added 2026-12-04 with the Android profile and the wasm bridge) |
 | `diff_rejects_an_empty_recording` | ported (added) | `TestParityDiffRejectsAnEmptyRecording` Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
-| `record_rejects_a_device_on_host_before_saving_settings` | not applicable | `--device` / `--profile android`: Android is not in go-anything |
+| `record_rejects_a_device_on_host_before_saving_settings` | ported (added) | `TestAndroidFlagsNeedTheAndroidProfile` (internal/cli) (added 2026-12-04 with the Android profile and the wasm bridge) |
 | `record_points_a_decoded_parameter_at_inputs` | ported (added) | `TestParityRecordPointsADecodedParameterAtInputs` Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `record_and_diff_catch_a_behavior_change` | ported (added) | `TestParityRecordAndDiffCatchABehaviorChange` (redaction through `diff --json --redact`) |
 | `diff_replays_large_strings_with_lone_surrogates` | ported (added) | `TestParityDiffReplaysLargeStringsWithLoneSurrogates` |
@@ -1056,7 +1057,7 @@ stands in for the built port where only the harness is under test.
 | `java_record_reads_classpath_for_classes_outside_the_tree` | ported, added | `TestParityLoopJavaRecordReadsClasspathForClassesOutsideTheTree` (`internal/harness/parity_loop_jvm_test.go`) |
 | `java_classes_bridge_record_and_diff` | ported, already | `TestJavaEndToEnd` (`internal/harness/java_test.go`): the fixture bridged, recorded with the real JDK, a correct port matching every case, wrong ports refused. Its batch half differs by decision: Java units refuse `--batch` (DECISIONS.md 25) |
 | `kotlin_functions_bridge_record_and_diff` | ported, already | `TestKotlinPortedMatchesAndWrongPortsFail` (`internal/harness/kotlin_test.go`) |
-| `android_build_installs_a_jni_library` | not applicable | Android is not in go-anything |
+| `android_build_installs_a_jni_library` | ported (added) | `TestAndroidBuildJavaForEveryKindOfABI`, `TestAndroidBuildKotlin` (internal/harness; skip without an NDK) (added 2026-12-04 with the Android profile and the wasm bridge) |
 | `batches_keep_items_in_rust` | ported (already) | `TestBridgeAndRefreshAddBatchesOrRefuseThem` (internal/bridge), `TestBatchesRefuseWhatTheReferenceRefuses`, `TestEveryKindOfBatchGeneratesCodeThatParses`, `TestFindIndexReadsTheIndexAPortDefines` (internal/codegen), `TestBatchesTSEndToEnd` |
 | `custom_batch_index_is_checked_by_diff_and_gate_while_default_index_is_not_checked_twice` | ported (already) | gate half: `TestBatchCheckPassesTheDefaultIndexAndThePortsOwn`, `TestBatchCheckRefusesABatchThatDiffers`, `TestGateRunsTheBatchCheck` (internal/gate). Batch results in `diff` and the MCP `diff` are not built (docs/STATUS.md "Not built yet"); the default index is checked on purpose |
 | `custom_batch_check_preserves_handwritten_tests_and_enforces_tolerance_and_rank_edges` | not applicable | the batch check program is written to a temporary folder (no hand-written file to collide with), and it compares with the recorded tolerance and ranks as `TestParityBatchCheck...` in internal/gate do |
@@ -1110,8 +1111,8 @@ argument is Go's `module`.
 | Count | |
 | --- | --- |
 | ported, already in the repository | 33 |
-| ported, added by this slice | 68 (68 pass since 2026-12-04) |
-| not applicable | 15 |
+| ported, added by this slice | 69 (69 pass since 2026-12-04; one added that day with the Android profile) |
+| not applicable | 14 |
 | missing | 0 |
 
 ### src/setup.rs
@@ -1158,7 +1159,7 @@ server, and, when the arguments pass, the real command as a child process.
 | `end_state_is_one_of_three_names_or_none` | not applicable | an MCP `end_state` argument; go-anything's `bridge` tool has no end state, and the argument is refused as unknown (`TestParityABadArgumentIsInvalidArguments`) |
 | `allocator_defaults_only_when_omitted` | not applicable | the reference chooses a Rust allocator (mimalloc, rusty_alloc) for batches; Go has its own runtime allocator and no choice (PLAN.md term table) |
 | `bridge_refuses_a_bad_allocator_before_writing_anything` | ported (added) | `TestParityBridgeRefusesABadArgumentBeforeWritingAnything` (Go form: `allocator`, `kind` and a bad `lang` refused, no module written) |
-| `kind_profile_and_keep_reject_unknown_or_non_string_values` | ported (added) | `keep`: `TestParityABadArgumentIsInvalidArguments`; Go has one bridge kind and no android profile |
+| `kind_profile_and_keep_reject_unknown_or_non_string_values` | ported (added) | `keep`: `TestParityABadArgumentIsInvalidArguments`; `kind` (`cshared`/`wasm`), `profile` (`host`/`android`), `abi` and `api`: `TestParityKindAndProfileRejectUnknownOrNonStringValues` (added 2026-12-04 with the Android profile and the wasm bridge) |
 | `bridge_refuses_a_bad_kind_before_writing_anything` | ported (added) | `TestParityBridgeRefusesABadArgumentBeforeWritingAnything` |
 | `speaks_mcp` | ported (already) | `TestInitializeAndToolList`, `TestBadArgumentsAreRefusedByName` |
 | `initialize_negotiates_protocol_version` | ported (added) | `TestParityInitializeNegotiatesProtocolVersion` |
@@ -1182,7 +1183,7 @@ server, and, when the arguments pass, the real command as a child process.
 | `answers_ping_during_a_slow_call_and_honors_cancel` | ported (added) | `TestParityAnswersPingDuringASlowCallAndHonorsCancel` (fixed: a `null` token) |
 | `app_record_rejects_non_string_array_effect_response` | ported (added) | `TestParityABadArgumentIsInvalidArguments` |
 | `app_record_rejects_non_string_array_args_and_fresh` | ported (added) | same test; `null` is not given: `TestParityAStringArgumentIsNotGivenWhenAbsentOrNull` |
-| `record_reads_device_before_it_runs_the_test_command` | not applicable | no android profile, no `device` |
+| `record_reads_device_before_it_runs_the_test_command` | ported (added) | `TestParityRecordReadsDeviceBeforeItRunsTheTestCommand` (added 2026-12-04 with the Android profile and the wasm bridge) |
 | `a_string_argument_of_the_wrong_type_is_refused_by_go_record_and_diff` | ported (added) | `go`'s `agent` and `function`: `TestParityAnArgumentOfTheWrongTypeIsRefusedByNameBeforeAnythingRuns`; `device`, `jni_libs`: no android profile |
 | `a_list_argument_that_is_not_an_array_of_strings_is_refused_not_dropped` | ported (added) | `TestParityAnArgumentOfTheWrongTypeIsRefusedByNameBeforeAnythingRuns` (nothing written) |
 | `app_record_and_app_replay_reject_zero_or_negative_timeout` | ported (added) | `TestParityAppRecordAndAppReplayRejectZeroOrNegativeTimeout` (fixed: "1 second") |
@@ -1243,7 +1244,7 @@ server, and, when the arguments pass, the real command as a child process.
 | `package_dry_run_names_what_it_counts` | ported (added) | `TestParityPackageDryRunNamesWhatItCounts` (cli) |
 | `napi_package_without_a_fallback_says_so` | ported (added) | `TestParityAnNPMPackageWithoutAFallbackSaysSo` |
 | `python_package_is_a_maturin_project_named_like_the_original` | ported (already) | `TestWheelOfThePythonDemo` (Go form: a wheel built by `build_wheel.py`, not maturin), `TestOriginalVersion`, `TestPythonModuleNames` |
-| `wasm_package_needs_a_build` | not applicable | `package` covers the C shared library bridge only; a wasm bridge is refused (`TestRefusals`) |
+| `wasm_package_needs_a_build` | not applicable | `package` covers the C shared library bridge only; a wasm bridge (which `bridge --kind wasm` makes since 2026-12-04) is refused (`TestRefusals`) |
 | `cli_package_runs_the_front_door_and_falls_back_to_the_pinned_original` | not applicable | packaging a CLI front door (`package --bin`) is not built: `package` packs unit port modules only. A real gap, listed as a follow-up in docs/STATUS.md |
 | `cli_package_refuses_a_binary_older_than_the_wired_crates` | not applicable | packaging a CLI front door (`package --bin`) is not built: `package` packs unit port modules only. A real gap, listed as a follow-up in docs/STATUS.md |
 | `cli_package_refuses_an_original_that_is_not_the_recorded_one` | not applicable | packaging a CLI front door (`package --bin`) is not built: `package` packs unit port modules only. A real gap, listed as a follow-up in docs/STATUS.md |

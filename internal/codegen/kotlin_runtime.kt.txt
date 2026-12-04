@@ -347,44 +347,21 @@ object GAErrors {
     }
 }
 
-/** The Go library, loaded once: `-Dgo-anything.lib.__LIB__=<path>`, else `java.library.path`. */
+/**
+ * The Go library, loaded once: on a desktop JVM with the FFM API (`-Dgo-anything.lib.__LIB__=<path>`,
+ * else `java.library.path`); on Android, whose runtime (ART) has no FFM API, as the JNI library
+ * `go-anything build --profile android` builds (`System.load` of that property, else
+ * `System.loadLibrary`). The two ways are objects of their own, so ART never loads the FFM one.
+ */
 object GANative {
-    private val call: MethodHandle
-    private val free: MethodHandle
-
-    init {
-        val path = System.getProperty("go-anything.lib.__LIB__") ?: run {
-            val file = System.mapLibraryName("__LIB__")
-            (System.getProperty("java.library.path") ?: "").split(java.io.File.pathSeparator)
-                .map { Path.of(it, file) }.firstOrNull { Files.isRegularFile(it) }?.toString()
-                ?: throw IllegalStateException(
-                    "go-anything: no Go library for __LIB__: run `go-anything build`, then pass " +
-                        "-Dgo-anything.lib.__LIB__=<path to $file> (or put its folder on java.library.path)"
-                )
-        }
-        val lookup = SymbolLookup.libraryLookup(Path.of(path), Arena.global())
-        val linker = Linker.nativeLinker()
-        call = linker.downcallHandle(
-            lookup.find("GoAnythingCall").orElseThrow(),
-            FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS),
-        )
-        free = linker.downcallHandle(lookup.find("GoAnythingFree").orElseThrow(), FunctionDescriptor.ofVoid(ValueLayout.ADDRESS))
-    }
+    private val android = "The Android Project" == System.getProperty("java.vendor")
 
     /** Calls the port of `name` with `args`: its answer, `{"ok"}`, `{"error"}` or `{"panic"}`. */
     fun call(name: String, args: List<Any?>): Map<String, Any?> {
         val request = GAJson.write(linkedMapOf("fn" to name, "args" to args)).toByteArray(StandardCharsets.UTF_8)
-        Arena.ofConfined().use { arena ->
-            val buffer = arena.allocate(request.size.toLong() + 1)
-            MemorySegment.copy(request, 0, buffer, ValueLayout.JAVA_BYTE, 0L, request.size)
-            val size = arena.allocate(ValueLayout.JAVA_LONG)
-            val answer = call.invokeWithArguments(buffer, request.size.toLong(), size) as MemorySegment
-            if (answer.address() == 0L) throw IllegalStateException("go-anything: no answer from `$name`")
-            val n = size.get(ValueLayout.JAVA_LONG, 0L)
-            val text = String(answer.reinterpret(n).toArray(ValueLayout.JAVA_BYTE), StandardCharsets.UTF_8)
-            free.invokeWithArguments(answer)
-            return GAJson.parse(text) as Map<String, Any?>
-        }
+        val answer = (if (android) GAJni.call(request) else GAFfm.call(request))
+            ?: throw IllegalStateException("go-anything: no answer from `$name`")
+        return GAJson.parse(String(answer, StandardCharsets.UTF_8)) as Map<String, Any?>
     }
 
     /** The argument `name` after the call, when the port changed it. */
@@ -463,5 +440,54 @@ object GAShadow {
             if (mismatches <= 10) System.err.println("[go-anything] mismatch in $name: expected $e, got $a")
         }
         return expected.getOrThrow()
+    }
+}
+
+/** The JNI entry point of the Android library (`go-anything build --profile android`). */
+object GAJni {
+    init {
+        val path = System.getProperty("go-anything.lib.__LIB__")
+        if (!path.isNullOrEmpty()) System.load(path) else System.loadLibrary("__LIB__")
+    }
+
+    @JvmStatic external fun call(request: ByteArray): ByteArray?
+}
+
+/** The library loaded with the FFM API, on a desktop JVM. */
+object GAFfm {
+    private val call: MethodHandle
+    private val free: MethodHandle
+
+    init {
+        val path = System.getProperty("go-anything.lib.__LIB__") ?: run {
+            val file = System.mapLibraryName("__LIB__")
+            (System.getProperty("java.library.path") ?: "").split(java.io.File.pathSeparator)
+                .map { Path.of(it, file) }.firstOrNull { Files.isRegularFile(it) }?.toString()
+                ?: throw IllegalStateException(
+                    "go-anything: no Go library for __LIB__: run `go-anything build`, then pass " +
+                        "-Dgo-anything.lib.__LIB__=<path to $file> (or put its folder on java.library.path)"
+                )
+        }
+        val lookup = SymbolLookup.libraryLookup(Path.of(path), Arena.global())
+        val linker = Linker.nativeLinker()
+        call = linker.downcallHandle(
+            lookup.find("GoAnythingCall").orElseThrow(),
+            FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG, ValueLayout.ADDRESS),
+        )
+        free = linker.downcallHandle(lookup.find("GoAnythingFree").orElseThrow(), FunctionDescriptor.ofVoid(ValueLayout.ADDRESS))
+    }
+
+    fun call(request: ByteArray): ByteArray? {
+        Arena.ofConfined().use { arena ->
+            val buffer = arena.allocate(request.size.toLong() + 1)
+            MemorySegment.copy(request, 0, buffer, ValueLayout.JAVA_BYTE, 0L, request.size)
+            val size = arena.allocate(ValueLayout.JAVA_LONG)
+            val answer = call.invokeWithArguments(buffer, request.size.toLong(), size) as MemorySegment
+            if (answer.address() == 0L) return null
+            val n = size.get(ValueLayout.JAVA_LONG, 0L)
+            val bytes = answer.reinterpret(n).toArray(ValueLayout.JAVA_BYTE)
+            free.invokeWithArguments(answer)
+            return bytes
+        }
     }
 }
