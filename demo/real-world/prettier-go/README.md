@@ -58,7 +58,10 @@ Prettier does.
 `scripts/error-cases.mjs` makes cases from Prettier 3.10.1's own fixtures (every file under
 `tests/format/**/_errors_`, and every js, jsx and typescript fixture with a character put in,
 two lines joined, `with {` written `assert {`) and records what Prettier answers;
-`port/errors_test.go` (`PRETTIER_GO_ERROR_CASES=<file>`) compares. Four seeds, 14,316 cases:
+`port/errors_test.go` compares (`PRETTIER_GO_ERROR_CASES=<file>`; without it, the committed
+`port/testdata/error-cases.jsonl.gz`: 880 cases made the same way from the recorded real
+JavaScript and TypeScript files under 8 KB, eight seeds, 85 Babel errors answered, all
+identical; `node scripts/error-cases.mjs --app-cases go/app-cases <file>` writes it). Four seeds, 14,316 cases:
 955 Babel errors answered, all identical (message, position and frame); 0 cases where the port
 answers an error Prettier does not have, or prints where Prettier fails. Making them found nine
 places where the port printed what Babel rejects (a trailing comma in a declaration list, a line
