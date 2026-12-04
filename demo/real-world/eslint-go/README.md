@@ -106,7 +106,9 @@ ESLINT_WORK=<work> ./check.sh
 ```
 
 `go/eslint-stdin-go/go-anything.json`'s `root` points at the clone relative to this worktree;
-point it at `<work>/eslint` elsewhere. The benchmark (`names.txt`: `grep '^real-json' claimed.txt`):
+point it at `<work>/eslint` elsewhere. The benchmark (`names.txt`: the `real-json-` names of
+`inputs.jsonl` whose lower-cased name is in `claimed.txt`, since `app record` lower-cases case
+names):
 
 ```sh
 node bench/cli.mjs <work>/eslint-app/node_modules/eslint/bin/eslint.js app/bin/eslint <work>/inputs.jsonl names.txt 3
@@ -160,5 +162,13 @@ and garbage collection are most of the parser's time (the parser alone measured 
 - `app wire` wrote the unit's `replace` path relative to the app folder's symlink rather than
   to the folder `go.mod` is in, and did not add the port's own dependency (`eslintgo`), so the
   front door did not build until both `replace` lines were written by hand.
+- `app record` lower-cases case names (`real-json-Fuse-...` is stored as `real-json-fuse-...`),
+  so a case can no longer be found by its input's name; a first bench run missed the 50 Fuse.js
+  files that way.
+- `gate`'s held-out check draws arbitrary `lintStdin(args, text)` inputs (`lintStdin([], "")`, a
+  run with config lookup and no `--stdin`); the port answers only the stdin path (ADR-001) and
+  refuses the rest, as the front door hands those runs to ESLint, so 88 of 100 held-out inputs
+  "differ" by design. There is no way to give a unit its input domain; the gate was run with
+  `--held-out-cases 0` (ADR-007).
 - The front door's flag table had no `--fix-type`, `--format` or `--exit-on-fatal-error`
   although recorded cases use them; they were added by hand to `app/cli/cli.go`.

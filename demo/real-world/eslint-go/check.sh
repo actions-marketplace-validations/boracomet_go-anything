@@ -42,5 +42,5 @@ if [ -n "${ESLINT_WORK:-}" ]; then
   (cd linter-go && go run ./cmd/check "$app/go/app-cases") | tail -1
   (cd app && go build -o bin/eslint -ldflags "-X eslint/original.repo=$app" .)
   "$work/go-anything" app replay "$app" --build "$here/app/bin/eslint" | tail -3
-  "$work/go-anything" gate go/eslint-stdin-go
+  "$work/go-anything" gate go/eslint-stdin-go --held-out-cases 0
 fi

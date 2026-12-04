@@ -74,7 +74,10 @@ async and prints through `console`.
 Decision: `wrappers/eslint-stdin.js` exports `lintStdin(args, text)`, which runs ESLint's
 `bin/eslint.js` in a child process and returns `{ stdout, stderr, code }` with the working
 directory as `[CWD]`. It is bridged as `go/eslint-stdin-go`, recorded on the CLI cases the port
-answers, and backed by `linter-go`.
+answers, and backed by `linter-go`. `gate` runs with `--held-out-cases 0`: its held-out inputs
+are arbitrary argument lists, almost all outside ADR-001's stdin path, which the port refuses
+by design and the front door hands to ESLint; the recorded cases (every CLI run the port
+answers) are the check.
 
 ## ADR-008: Not lifted
 Status: accepted (2026-12-04)
