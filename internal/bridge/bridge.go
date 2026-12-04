@@ -38,6 +38,9 @@ type Options struct {
 	Out string
 	// Name is the module name (`textkit-go`); empty means the unit's name with `-go`.
 	Name string
+	// Kind is how the original loads the port: the C shared library (the default, empty) or, for
+	// a TS/JS unit, a WebAssembly module (`--kind wasm`).
+	Kind core.BridgeKind
 	// Force writes the generated files of a module that exists already. port/port.go is never
 	// overwritten.
 	Force bool
@@ -397,6 +400,10 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 		return nil, &core.MissingStep{Lang: lang, Step: core.StepWrapper,
 			Why: fmt.Sprintf("source language %q: this milestone bridges %s", lang, core.ShortList(codegen.Wrappers.Languages()))}
 	}
+	kind, err := bridgeKind(opts.Kind, lang)
+	if err != nil {
+		return nil, err
+	}
 	name := opts.Name
 	if name == "" {
 		name = DefaultName(opts.Unit)
@@ -442,7 +449,7 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 	}
 	m := &core.Manifest{
 		Schema: core.ManifestSchema, Root: filepath.ToSlash(rel), Unit: opts.Unit, Language: lang,
-		Kind: core.BridgeCShared, ModuleName: name, Exports: []core.Export{}, Classes: []core.Class{},
+		Kind: kind, ModuleName: name, Exports: []core.Export{}, Classes: []core.Class{},
 		Kept: []core.Kept{}, Batches: []core.Batch{},
 	}
 	var notes []string
@@ -866,4 +873,20 @@ func manifestRoot(moduleDir, root string) (string, error) {
 		return filepath.Rel(moduleDir, root)
 	}
 	return root, nil
+}
+
+// bridgeKind is the kind a bridge is made with: the C shared library unless `--kind wasm` asks
+// for a WebAssembly module, which only a TS/JS unit has (rust-anything's `--kind napi|wasm`;
+// `napi` is the C shared library here).
+func bridgeKind(kind core.BridgeKind, lang core.Lang) (core.BridgeKind, error) {
+	switch kind {
+	case "", core.BridgeCShared, "napi":
+		return core.BridgeCShared, nil
+	case core.BridgeWasm:
+		if lang != core.LangTS {
+			return "", fmt.Errorf("--kind wasm is for TS/JS units; this unit is %s and is bridged with the C shared library", lang.DisplayName())
+		}
+		return core.BridgeWasm, nil
+	}
+	return "", fmt.Errorf("invalid --kind %q: use cshared or wasm", kind)
 }

@@ -109,6 +109,7 @@ koffi), which keeps the original's names, parameters, defaults and exception cla
 	f.StringVar(&lang, "lang", "", "source language (python or ts); detected when left out")
 	f.StringVar(&opts.Out, "out", "", "the port module's folder (default <repo>/go/<unit>-go)")
 	f.StringVar(&opts.Name, "name", "", "the module name (default <unit>-go)")
+	f.StringVar((*string)(&opts.Kind), "kind", "", "TS/JS units: `cshared` (the C shared library, loaded with koffi; the default) or `wasm` (a WebAssembly module, GOOS=wasip1, that Node runs with no package)")
 	f.BoolVar(&opts.Force, "force", false, "write the generated files of an existing port module again (port/port.go is kept)")
 	f.StringVar(&exports, "exports", "", `read the unit's exports from this JSON file instead of the language plugin: {"files", "exports", "classes", "kept"}`)
 	f.StringArrayVar(&opts.Keep, "keep", nil, "keep an export in the original: `name` or `name: reason` (repeatable)")

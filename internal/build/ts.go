@@ -17,7 +17,10 @@ func init() { Setups.Register(core.LangTS, tsSetup{}) }
 // tsSetup installs the koffi package index.cjs loads the library with.
 type tsSetup struct{}
 
-func (tsSetup) AfterBuild(ctx context.Context, moduleDir string, _ *core.Manifest) error {
+func (tsSetup) AfterBuild(ctx context.Context, moduleDir string, m *core.Manifest) error {
+	if m.Kind == core.BridgeWasm {
+		return nil // index.cjs runs the WebAssembly module with Node alone
+	}
 	return ensureKoffi(ctx, moduleDir)
 }
 

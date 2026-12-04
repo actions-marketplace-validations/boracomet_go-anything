@@ -188,6 +188,8 @@ func Tools() []Tool {
 					Description: "Source language of the unit; detected when omitted."},
 				{Name: "out", Kind: String, Flag: "out", Description: "The port module's folder; defaults to `<root>/go/<unit>-go`."},
 				{Name: "name", Kind: String, Flag: "name", Description: "The module name; defaults to `<unit>-go`."},
+				{Name: "kind", Kind: String, Flag: "kind", Enum: []string{"cshared", "wasm"},
+					Description: "TS/JS units: the C shared library loaded with koffi (default) or a WebAssembly module (GOOS=wasip1) that runs with no package. Other languages have their own bridge."},
 				{Name: "force", Kind: Boolean, Flag: "force",
 					Description: "Write the generated files of an existing port module again (port/port.go is kept)."},
 				{Name: "exports", Kind: String, Flag: "exports",
