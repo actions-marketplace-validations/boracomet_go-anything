@@ -1,0 +1,4 @@
+bin.name = "prettier"
+args = ["--stdin-filepath", "real/fuse/docs/api/methods.md"]
+status.code = 0
+fs.sandbox = true

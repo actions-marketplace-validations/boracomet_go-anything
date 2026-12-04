@@ -1,0 +1,4 @@
+bin.name = "prettier"
+args = ["--stdin-filepath", "real/json-server/src/observer.ts"]
+status.code = 0
+fs.sandbox = true

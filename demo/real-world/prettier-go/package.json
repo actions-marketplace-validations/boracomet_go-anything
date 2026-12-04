@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "name": "prettier-go-original",
+  "description": "The original the port is checked against: Prettier 3.10.1 from npm, pinned",
+  "dependencies": {
+    "prettier": "3.10.1"
+  }
+}

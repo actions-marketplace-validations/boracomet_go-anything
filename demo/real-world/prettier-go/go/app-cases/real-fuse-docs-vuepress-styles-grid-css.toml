@@ -1,0 +1,4 @@
+bin.name = "prettier"
+args = ["--stdin-filepath", "real/fuse/docs/.vuepress/styles/grid.css"]
+status.code = 0
+fs.sandbox = true

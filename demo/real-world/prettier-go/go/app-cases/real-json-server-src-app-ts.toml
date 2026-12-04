@@ -1,0 +1,4 @@
+bin.name = "prettier"
+args = ["--stdin-filepath", "real/json-server/src/app.ts"]
+status.code = 0
+fs.sandbox = true

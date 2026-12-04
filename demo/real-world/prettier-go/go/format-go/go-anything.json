@@ -1,0 +1,37 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/go/format.ts",
+  "language": "ts",
+  "kind": "cshared",
+  "module_name": "format-go",
+  "exports": [
+    {
+      "name": "format",
+      "file": "src/go/format.ts",
+      "line": 7,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "options",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Promise\u003cunknown\u003e",
+      "is_async": true,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [],
+  "batches": null
+}

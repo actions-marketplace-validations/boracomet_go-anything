@@ -1,0 +1,4 @@
+bin.name = "prettier"
+args = ["--stdin-filepath", "real/ms/src/index.test.ts"]
+status.code = 0
+fs.sandbox = true

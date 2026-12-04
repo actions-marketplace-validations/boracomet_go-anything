@@ -1,0 +1,5 @@
+[error] real/fuse/src/search/extended/SuffixExactMatch.js: SyntaxError: Unexpected character '👍'. (1:12)
+[error] > 1 | naïve café 👍🏽
+[error]     |            ^
+[error]   2 | second line
+[error]   3 |

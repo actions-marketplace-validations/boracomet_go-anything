@@ -1,0 +1,14 @@
+{
+  "unit": "src/go/format.ts",
+  "files": 1,
+  "fingerprint": "426012a8a01cc384",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false
+  },
+  "cases": 107,
+  "cases_hash": "00be006f1fb4ccb1",
+  "generated": 107,
+  "dropped": 0
+}
