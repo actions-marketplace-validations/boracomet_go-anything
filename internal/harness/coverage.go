@@ -21,6 +21,8 @@ const coverageDir = "coverage"
 type extras struct {
 	env    []string
 	before []string
+	// stripOnly: node strips types without transforming them (V8's offsets must be the file's).
+	stripOnly bool
 }
 
 type extrasKey struct{}
@@ -86,8 +88,23 @@ func Coverage(ctx context.Context, moduleDir string, files []string, nodeArgs []
 	if err != nil {
 		return nil, err
 	}
-	if _, err := runSide(withExtras(ctx, x), moduleDir, m, original, inputs, nodeArgs); err != nil {
+	outs, err := runSide(withExtras(ctx, x), moduleDir, m, original, inputs, nodeArgs)
+	if err != nil {
 		return nil, err
+	}
+	if x.stripOnly && needsTransform(outs) {
+		// The original loads only transformed, as rust-anything retries on
+		// ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX; its transformed files are then left out.
+		if err := os.RemoveAll(dir); err != nil {
+			return nil, err
+		}
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return nil, err
+		}
+		x.stripOnly = false
+		if _, err := runSide(withExtras(ctx, x), moduleDir, m, original, inputs, nodeArgs); err != nil {
+			return nil, err
+		}
 	}
 	real, err := filepath.EvalSymlinks(root)
 	if err != nil {

@@ -1,6 +1,9 @@
 package selftest
 
-import "github.com/boracomet/go-anything/internal/core"
+import (
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/doctor"
+)
 
 func init() {
 	registerOriginal(spec{
@@ -14,6 +17,9 @@ func init() {
 			// rust-anything's selftest names `javac` as Java's tool.
 			if !jdkRuns("javac") || !jdkRuns("java") {
 				return "javac missing (Java)"
+			}
+			if why := doctor.JDKTooOld("javac", "java"); why != "" {
+				return why + " (Java)"
 			}
 			return ""
 		},

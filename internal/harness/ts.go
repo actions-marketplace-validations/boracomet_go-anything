@@ -37,7 +37,11 @@ func (tsDriver) Script() (string, []byte) {
 }
 
 func (tsDriver) Command(r Run) (string, []string) {
-	args := append(append(append([]string(nil), stripTypesArgs()...), r.RuntimeArgs...), r.Script, r.Inputs, r.Mode)
+	args := append([]string(nil), stripTypesArgs()...)
+	if !r.StripOnly {
+		args = append(args, transformTypesArgs()...)
+	}
+	args = append(append(args, r.RuntimeArgs...), r.Script, r.Inputs, r.Mode)
 	switch r.Mode {
 	case "port":
 		args = append(args, filepath.Join(r.ModuleDir, "index.cjs"))
@@ -111,13 +115,31 @@ var stripTypesArgs = sync.OnceValue(func() []string {
 	if v, ok := doctor.ParseVersion(string(out)); ok && needsStripTypesFlag(v) {
 		args = append(args, "--experimental-strip-types", "--no-warnings=ExperimentalWarning")
 	}
-	// Where node can transform TS, not only strip it, an original with parameter properties or
-	// enums loads too (rust-anything's transform_flag). Node 26 no longer has the flag.
-	if exec.Command("node", "--experimental-transform-types", "--no-warnings", "-e", "0").Run() == nil {
-		args = append(args, "--experimental-transform-types")
-	}
 	return args
 })
+
+// transformTypesArgs: where node can transform TS, not only strip it, an original with parameter
+// properties or enums loads too (rust-anything's transform_flag). Node 26 no longer has the flag.
+// A transformed file comes with a source map, and V8's coverage offsets then point into the
+// transformed text: a coverage run strips types only (Run.StripOnly) and transforms only when the
+// original needs it.
+var transformTypesArgs = sync.OnceValue(func() []string {
+	if exec.Command("node", "--experimental-transform-types", "--no-warnings", "-e", "0").Run() == nil {
+		return []string{"--experimental-transform-types"}
+	}
+	return nil
+})
+
+// needsTransform is whether a run that only stripped types met TS that node loads only
+// transformed (ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX: an enum, a parameter property, a namespace).
+func needsTransform(outs []outcome) bool {
+	for _, o := range outs {
+		if e, ok := o.Result.Get("error"); ok && strings.Contains(e.Str(), "not supported in strip-only mode") {
+			return true
+		}
+	}
+	return false
+}
 
 // needsStripTypesFlag is whether node at version v strips types only with the flag.
 func needsStripTypesFlag(v doctor.Version) bool {
@@ -146,7 +168,7 @@ func (tsDriver) ErrorsAgree(expected, actual jsonv.Value, o mismatch.Options) bo
 
 // CoverageRun has node write V8's own coverage into dir.
 func (tsDriver) CoverageRun(_, dir string, _ []string) (extras, error) {
-	return extras{env: []string{"NODE_V8_COVERAGE=" + dir}}, nil
+	return extras{env: []string{"NODE_V8_COVERAGE=" + dir}, stripOnly: true}, nil
 }
 
 func (tsDriver) CoverageReport(dir, root string, files []string) *core.Coverage {

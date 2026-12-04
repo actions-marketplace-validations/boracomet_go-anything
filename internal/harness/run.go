@@ -150,7 +150,7 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 			return nil, err
 		}
 		name, args := drv.Command(Run{Mode: string(s), Script: driver, Inputs: inputsFile, ModuleDir: moduleDir, Manifest: m,
-			RuntimeArgs: nodeArgs, Before: runExtras(ctx).before})
+			RuntimeArgs: nodeArgs, Before: runExtras(ctx).before, StripOnly: runExtras(ctx).stripOnly})
 		run := driverRun{name: name, args: args, dir: root, env: sideEnv(m, s, root), pinned: pinned, sandbox: box}
 		next, err := runDriver(ctx, run, len(cases), func(i int, o outcome) {
 			if i >= skip {

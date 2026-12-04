@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/jsonv"
 )
 
 // The demos are real ports with real recordings: the coverage the harness measures on their
@@ -57,5 +58,17 @@ func TestSpansWritesRanges(t *testing.T) {
 	}
 	if core.Spans(nil) != "" {
 		t.Error("no lines, no spans")
+	}
+}
+
+// A run that only stripped types and met an enum is run again transformed.
+func TestNeedsTransformReadsNodesStripOnlyError(t *testing.T) {
+	enum, _ := jsonv.Parse([]byte(`{"error":"TypeScript enum is not supported in strip-only mode","error_type":"SyntaxError"}`))
+	other, _ := jsonv.Parse([]byte(`{"error":"boom","error_type":"Error"}`))
+	if !needsTransform([]outcome{{Result: other}, {Result: enum}}) {
+		t.Error("an enum the run could not strip needs the transform")
+	}
+	if needsTransform([]outcome{{Result: other}, {Left: "timed out"}}) {
+		t.Error("an ordinary error does not")
 	}
 }

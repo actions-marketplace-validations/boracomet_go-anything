@@ -13,6 +13,7 @@ import (
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/doctor"
 	_ "github.com/boracomet/go-anything/internal/languages"
 	"github.com/boracomet/go-anything/internal/shadow"
 )
@@ -25,9 +26,8 @@ func TestKotlinShadowComparesAndReturnsTheOriginal(t *testing.T) {
 			t.Skip("needs kotlinc, java and go")
 		}
 	}
-	// macOS ships a `java` that only asks for a JDK to be installed.
-	if err := exec.Command("java", "-version").Run(); err != nil {
-		t.Skipf("java does not run: %v", err)
+	if why := doctor.JDKTooOld("java"); why != "" {
+		t.Skip(why)
 	}
 	src := filepath.Join("..", "..", "testdata", "fixtures", "kotlin")
 	repo := filepath.Join(t.TempDir(), "repo")

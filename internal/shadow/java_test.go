@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/boracomet/go-anything/internal/build"
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/doctor"
 	"github.com/boracomet/go-anything/internal/shadow"
 )
 
@@ -21,9 +23,8 @@ func TestJavaShadowComparesAndReturnsTheOriginal(t *testing.T) {
 			t.Skip("needs javac, java and go")
 		}
 	}
-	// macOS ships a `javac` that only asks for a JDK to be installed.
-	if err := exec.Command("javac", "-version").Run(); err != nil {
-		t.Skipf("javac does not run: %v", err)
+	if why := doctor.JDKTooOld("javac", "java"); why != "" {
+		t.Skip(why)
 	}
 	src := filepath.Join("..", "..", "demo", "java-jdk")
 	repo := filepath.Join(t.TempDir(), "repo")
@@ -82,8 +83,13 @@ public class Caller {
 		if out, err := exec.Command("javac", append([]string{"-encoding", "UTF-8", "-d", classes}, sources...)...).CombinedOutput(); err != nil {
 			t.Fatalf("javac: %v\n%s", err, out)
 		}
-		lib, _ := filepath.Glob(filepath.Join(dir, "build", "libjdk_go.*"))
-		cmd := exec.Command("java", "--enable-native-access=ALL-UNNAMED", "-Dgo-anything.lib.jdk_go="+lib[0], "-cp", classes, "Caller")
+		// The build also writes the cgo header, libjdk_go.h, next to the library.
+		m, err := core.ReadManifest(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lib := build.Library(dir, m)
+		cmd := exec.Command("java", "--enable-native-access=ALL-UNNAMED", "-Dgo-anything.lib.jdk_go="+lib, "-cp", classes, "Caller")
 		var stderr strings.Builder
 		cmd.Stderr = &stderr
 		stdout, err := cmd.Output()

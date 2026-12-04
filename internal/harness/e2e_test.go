@@ -12,6 +12,7 @@ import (
 	"github.com/boracomet/go-anything/internal/bridge"
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/doctor"
 	"github.com/boracomet/go-anything/internal/harness"
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/recording"
@@ -38,6 +39,16 @@ func need(t *testing.T, tools ...string) {
 				t.Skipf("%s does not run: %v", tool, err)
 			}
 		}
+	}
+	// A Java or Kotlin port's wrapper loads the Go library through the FFM API (JDK 22+).
+	var jdk []string
+	for _, tool := range tools {
+		if tool == "java" || tool == "javac" {
+			jdk = append(jdk, tool)
+		}
+	}
+	if why := doctor.JDKTooOld(jdk...); why != "" {
+		t.Skip(why)
 	}
 }
 

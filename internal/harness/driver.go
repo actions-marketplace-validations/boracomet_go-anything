@@ -37,6 +37,8 @@ type Run struct {
 	RuntimeArgs []string
 	// Before go before the script: a wrapper the run is measured under (Python's coverage).
 	Before []string
+	// StripOnly: node strips the original's types and does not transform them (a coverage run).
+	StripOnly bool
 	// MinMs is bench's least time per side, in milliseconds.
 	MinMs string
 }
