@@ -1,0 +1,93 @@
+# Roadmap
+
+What comes after v0.2.0, in the order it is planned. Each item says why, what done looks like, and a
+rough size. What runs today is in [docs/STATUS.md](docs/STATUS.md); decisions already made are in
+[DECISIONS.md](DECISIONS.md). Contributions are welcome on any item: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Next: fixes, detectors, installation
+
+### 1. Five known bugs (small)
+
+Found by trying rust-anything's open issues against go-anything v0.2.0:
+
+- A Python `async def` is bridged; its call returns a coroutine, so no port can match. It should
+  stay in Python with the reason.
+- A Python function that returns a `lambda` or an inner `def` is bridged; a port that returns a
+  constant can pass `gate`. It should stay in Python.
+- An executable Python CLI without a `.py` extension (a shebang script) is not seen: `analyze` finds
+  no source files and `obligations` takes the repository for a TypeScript library. Discovery should
+  read the shebang, and every command should accept `--lang`.
+- A C function that prints with `putc` (also `fputc`, `putchar`, `puts`, `fputs`, `dprintf`,
+  `fwrite` to stdout) is bridged, while `printf` is caught; a port that prints nothing passes `diff`.
+- C does not count `getenv` (nor `secure_getenv`, `gethostname`, `getpid`, `getlogin`) as reading the
+  environment.
+
+Done when each has a test, and a `selftest` plant for the ones a wrong port could pass.
+
+### 2. Clock, randomness and environment detectors, every language (medium)
+
+rust-anything widened these lists in every language (for example Python `time.localtime` and
+`strftime`, PHP `gmdate` and `getmypid`, C `clock_gettime`, C# `Environment.TickCount`, Swift
+`DispatchTime.now`, Java `ThreadLocalRandom` and `Set.of` ordering, Ruby `Dir.tmpdir`, TS/JS
+`process.hrtime` and `os.tmpdir`, PowerShell time-only `[datetime]` parses), and accepted a space
+before the parenthesis. Bring go-anything's lists up to the same set, with the reference's tests.
+
+### 3. Installation beyond `go install` (medium)
+
+- A Homebrew tap (`brew install boracomet/tap/go-anything`), a Scoop bucket, `.deb` and `.rpm`
+  packages and a Nix flake, made by the release workflow (GoReleaser is the likely tool).
+- The npm package published, with one optional package per platform instead of a download at install.
+- An "Install" section in the README and on the site with each of these.
+
+### 4. Issues for contributors (small)
+
+Open the confirmed bugs above, and the rust-anything issues that also apply here, as small
+"good first issue" issues with a way to reproduce each.
+
+## Then: speed and Laravel Go
+
+### 5. Profile-guided builds (medium)
+
+`profile`, `go` and `bench` already run real workloads. Save a Go CPU profile of the port while
+`bench` runs and build the module with `-pgo`, so every port gets the compiler's profile-guided
+optimizations. Done when `bench` reports the speed-up with and without the profile.
+
+### 6. Following Laravel Go (medium)
+
+Laravel Go is in beta and released three versions in its first three days. Pin the `go.laravel.com`
+version in the generated app, have `doctor` and `app drift` say when a newer one exists, run the
+Laravel Go demo against the latest release on a schedule, and have `setup` offer Laravel Go's own
+agent skills in a Laravel project.
+
+## Later: new capabilities
+
+### 7. Replaying outside services (large)
+
+`app record --effects http` already sends a server's outbound HTTP to a local sink. Keep what the
+outside service answered, and give the same answers to the Go side in `app replay` and `app shadow`,
+so apps that call LLMs, payment APIs or other services can be checked without calling them twice.
+
+### 8. From shadow traffic to cases (medium)
+
+Let `app shadow` keep the real requests whose answers differed as new recorded cases (with secret
+values left out), and log a privacy-preserving description of each difference: the first differing
+byte offset and a hash of each side.
+
+### 9. Express → Go (large)
+
+The Laravel → Laravel Go path, for Express apps: a front door on `net/http` (or chi/Gin) that answers
+the ported routes in Go and proxies the rest to Node, with route-by-route fallback rates and `app lift`
+at zero. `obligations` already reads Express routes. Rails and Django have no official Go framework;
+they wait.
+
+### 10. What Go 1.27 makes possible (medium, optional)
+
+- The JSON wire on `encoding/json/v2` for modules on Go 1.27 or newer.
+- Generic methods: bridge the generic methods of Java, C#, Kotlin and TS classes that stay in the
+  original today.
+- When Go 1.28 is released (February 2027), raise the minimum Go version from 1.25 to 1.27.
+
+## Rough size
+
+Items 1 to 4 together are about a day of work; 5 and 6 about a day; 7 to 10 several days. They are
+estimates, not commitments.

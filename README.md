@@ -16,7 +16,7 @@ Migrate your app to Go, and check it still behaves the same.
 
 <p align="center"><i>"You shall not pass... until <code>gate</code> does."</i><br>Gondalf the Gopher</p>
 
-<p align="center"><b>Documentation:</b> <a href="docs/how-it-works.md">docs/how-it-works.md</a></p>
+<p align="center"><b>Documentation:</b> <a href="docs/how-it-works.md">docs/how-it-works.md</a> · <b>Roadmap:</b> <a href="ROADMAP.md">ROADMAP.md</a></p>
 
 <p align="center">A Go port of <a href="https://github.com/erkamyaman/rust-anything">rust-anything</a> by Erkam Yaman.</p>
 
