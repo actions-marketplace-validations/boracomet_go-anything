@@ -222,7 +222,7 @@ func TestParityPowerShellModulesGetTheirBridgeNotesAndImportOrder(t *testing.T) 
 		"Tools.psd1": "@{\n    ModuleVersion = '1.0.0'\n    RootModule = 'Tools.psm1'\n    RequiredModules = @('PSReadLine')\n}\n",
 		"Tools.psm1": ". \"$PSScriptRoot/Private/Strings.ps1\"\nImport-Module Pester\n\nfunction Get-Key {\n    param([string]$Name)\n" +
 			"    if ($Name -eq 'id') { return $null }\n    Format-Key $Name\n}\n\nExport-ModuleMember -Function Get-Key\n",
-		"Private/Strings.ps1":  "function Format-Key {\n    param([string]$Name)\n    $Name.ToLowerInvariant() -replace '\\s+', '-'\n}\n",
+		"Private/Strings.ps1":   "function Format-Key {\n    param([string]$Name)\n    $Name.ToLowerInvariant() -replace '\\s+', '-'\n}\n",
 		"tests/Tools.Tests.ps1": "Describe 'Get-Key' { It 'works' { Get-Key 'A' | Should -Be 'a' } }\n",
 	})
 	r := parityRun(t, root, analyze.Options{WholeApp: true})
