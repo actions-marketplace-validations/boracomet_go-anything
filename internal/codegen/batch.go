@@ -92,7 +92,10 @@ func PlanBatches(m *core.Manifest) ([]BatchPlan, error) {
 	// rust-anything's ensure_batch_support: these wrappers have no batch classes yet, so every
 	// `--batch` is refused the same way, by `bridge` and by `refresh --batch`.
 	switch m.Language {
-	case core.LangC, core.LangPHP, core.LangSwift:
+	// Java, Kotlin, C# and Rust wrappers have no batch class either: a batch there would be Go
+	// code no caller can reach (rust-anything refuses C#, and has Java and Kotlin batch classes
+	// go-anything's FFM wrappers do not have yet; DECISIONS.md).
+	case core.LangC, core.LangPHP, core.LangSwift, core.LangJava, core.LangKotlin, core.LangCSharp, core.LangRust:
 		return nil, fmt.Errorf("`--batch` is not available for %s units yet", m.Language.DisplayName())
 	}
 	funcs, err := Plan(m)

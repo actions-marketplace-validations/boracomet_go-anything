@@ -10,6 +10,8 @@ import (
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/obligations/evidence"
+	"github.com/boracomet/go-anything/internal/obligations/standing"
 )
 
 // coverageListed is how many exports without a case the detail of `coverage` names before it
@@ -144,7 +146,39 @@ func coverageCheck(ctx context.Context, h core.Harness, harnessErr error, module
 	if casesErr != nil {
 		return fail("coverage", with(fmt.Sprintf("%s is not read: %v", core.CasesFile, casesErr))), measured
 	}
-	missing := exportsWithoutCase(m, cases)
+	// An export the repository's decisions waive, or a person bound by hand, needs no case
+	// (rust-anything's coverage_check); a decisions file that cannot be read fails the check
+	// rather than waiving nothing or everything.
+	waived := map[string]bool{}
+	if root, err := m.OriginalRoot(moduleDir); err == nil {
+		ids, err := standing.WaivedIDs(root)
+		if err != nil {
+			return fail("coverage", with(fmt.Sprintf("the waived obligations could not be read: %v", err))), measured
+		}
+		waived = ids
+		if _, err := os.Stat(filepath.Join(root, evidence.BindingsFile)); err == nil {
+			_, bound, err := standing.CheckAndBound(root)
+			if err != nil {
+				return fail("coverage", with(fmt.Sprintf("the obligations bound by hand could not be read: %v", err))), measured
+			}
+			for _, id := range bound {
+				waived[id] = true
+			}
+		}
+	}
+	files := map[string]string{}
+	for _, e := range m.Exports {
+		files[e.Name] = e.File
+	}
+	for _, c := range m.Classes {
+		files[c.Name] = c.File
+	}
+	var missing []string
+	for _, name := range exportsWithoutCase(m, cases) {
+		if !waived["export:"+strings.ReplaceAll(files[name], `\`, "/")+"#"+name] {
+			missing = append(missing, name)
+		}
+	}
 	if len(missing) == 0 {
 		if line == "" {
 			return pass("coverage", "every export has a recorded case"), measured

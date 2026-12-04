@@ -150,8 +150,8 @@ func (p *printer) embed() (doc.Doc, bool) {
 }
 
 // textToDoc formats embedded code through o.Embed. Prettier ignores an embedded formatting
-// error (the code is printed as is); this port cannot tell an unported language from a
-// syntax error, so any failure makes the whole file unsupported.
+// error (src/main/print-embedded.js: the code is printed as is): a syntax error the port is
+// sure of (options.SyntaxError) is that; any other failure makes the whole file unsupported.
 func (p *printer) textToDoc(parser, text, filepath string) (doc.Doc, bool) {
 	if p.o.Embed == nil {
 		p.fail(unsupported("markdown: embedded %s code (no Embed)", parser))
@@ -164,6 +164,10 @@ func (p *printer) textToDoc(parser, text, filepath string) (doc.Doc, bool) {
 	}
 	d, err := p.o.Embed(parser, text, o)
 	if err != nil {
+		var se *options.SyntaxError
+		if errors.As(err, &se) {
+			return nil, false
+		}
 		if !errors.Is(err, options.ErrUnsupported) {
 			err = unsupported("markdown: embedded %s: %v", parser, err)
 		}

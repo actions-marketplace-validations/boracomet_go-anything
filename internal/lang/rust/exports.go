@@ -28,6 +28,10 @@ type Func struct {
 
 var printMacro = regexp.MustCompile(`\b(print|println)!\s*[(\[{]`)
 
+// errMacro writes to standard error, which no recording reads (rust-anything keeps a Go `log.` or
+// `os.Stderr` writer the same way, tests/unobserved_effects.rs).
+var errMacro = regexp.MustCompile(`\b(eprint|eprintln|dbg)!\s*[(\[{]|\bstd::io::stderr\s*\(|\bio::stderr\s*\(`)
+
 // Functions reads the top-level `pub fn`s of one file's text.
 func Functions(source []byte) ([]Func, error) {
 	tree, err := syntax.Parse(syntax.Rust, source)
@@ -88,6 +92,8 @@ func Functions(source []byte) ([]Func, error) {
 			f.Kept = "is `extern`: it is a C ABI function already"
 		case printMacro.MatchString(body):
 			f.Kept = "prints to standard output, which the Rust driver does not capture yet"
+		case errMacro.MatchString(body):
+			f.Kept = "prints to standard error (`" + strings.TrimRight(errMacro.FindString(body), "([{ ") + "`): the recording only compares return values, not output"
 		}
 		if f.Kept == "" {
 			for _, p := range f.Params {

@@ -207,6 +207,33 @@ when its driver dies of a signal; a user's `diff` reports the crash as the case'
 On GitHub, run 47267357608 on that branch passed all three `ci` jobs: `test` on Ubuntu and on
 macOS (with Node 24 and JDK 25), and `demos`.
 
+On 2026-12-04, on branch `claude/sharp-hofstadter-aad05e`, every parity row marked not
+applicable (except Android and wasm) was reviewed; the rows with a Go counterpart were ported and
+the behavior implemented where it was missing, each run by its tests in that session:
+
+- `record`, `bench` and `fuzz --resolve-from <folder>` (and the tools' `resolve_from`): a TS/JS
+  original's npm imports its tree has not installed resolve from that folder's node_modules.
+- `map --json` says per port whether it is `enabled` and the `port` version it saw.
+- `gate` on a unit `app lift` folded into the app runs the source and recording checks and a
+  `lifted` check (believed only while `go/app/original` and every `original.` call are gone),
+  not `build`, `api` and `behavior`. `coverage` honours waived and hand-bound obligations, and
+  fails when `go/obligations-decisions.toml` cannot be read.
+- The obligations registry lists the exports of every language, not only TS/JS and Python.
+- Java and Kotlin follow the app state a unit reaches through helpers in other files, by
+  qualified name; `bridge`'s refusal of a unit with nothing to cross lists each kept export and
+  why. The Rust plugin keeps a function that writes to standard error.
+- `--batch` is refused for Java, Kotlin, C# and Rust, whose wrappers have no batch class
+  (DECISIONS 25). The C# codec builds an exception from (message) alone unless it is an
+  `ArgumentException`.
+- The module table has the reference's Java, C# and Kotlin rows; Gradle comments are stripped
+  quote-aware; a Maven module, or a build script without sources, is Java; PowerShell `<# #>`
+  help is not counted as code.
+
+`docs/parity/{core,app,gate,plan}.md` end with what the review changed. Left not built, each a
+row that stays not applicable: packaging a CLI front door (`package --bin`), wiring a library's
+units through its front door (and lifting it), `bench` for Swift, a Rust original's `&mut`
+parameters and `println!` (the Rust driver records neither), and Java and Kotlin batch classes.
+
 Not checked yet: `go` with a real coding agent; `setup` against a real home folder; a port of a
 library someone uses in production. The Linux sandbox has run in CI only (one test: a write
 into the repository and a connection to this machine are both refused).
@@ -242,14 +269,18 @@ Not run yet: `service`, `app`, the lifted binary and the benchmark, which wait f
 after that.
 
 [demo/real-world/prettier-go](../demo/real-world/prettier-go/README.md): Prettier 3.10.1 behind a
-Go front door (JavaScript, TypeScript, JSON, CSS, SCSS, Less, Markdown, YAML and GraphQL ported).
-On 2026-12-04 (macOS arm64, Apple M2 Pro, Go 1.27.4, Node 26.8.1) `check.sh --bench` ran:
-`print-doc-go` 2,300/2,300 and `format-go` 107/107 with `gate` passed (`size` by ADR-007),
-`app replay` 413/413 at 16.5% fallback (syntax-error traps and 6 real files stay on Prettier),
-and the benchmark on the 59 JS/TS files of ms, Fuse.js and json-server, one process per file:
-59/59 identical, Prettier 5,534 ms, Go 628 ms (8.8x; 14.6x on the 56 files that need no
-fallback; measured on a machine shared with other sessions). `app lift`
-was not run (fallback is not zero).
+Go front door (JavaScript, TypeScript, JSON, CSS, SCSS, Less, Markdown, YAML and GraphQL ported,
+and Babel's "Unexpected character" and "Missing semicolon" errors with Prettier's message and
+code frame). On 2026-12-04 (macOS arm64, Apple M2 Pro, Go 1.27.4, Node 26.8.1) `check.sh --bench`
+ran: `print-doc-go` 2,300/2,300 and `format-go` 107/107 with `gate` passed (`size` by ADR-007),
+`app replay` 413/413 at 4.6% fallback (19 cases: TypeScript, postcss and json5 syntax-error traps
+and 3 Markdown files; rust-anything's `prettier-rs` reports 7.9% on its 17,224 cases; this
+corpus was at 16.5% before the Babel errors), and the benchmark on the 59 JS/TS files of ms,
+Fuse.js and json-server, one process per file: 59/59 identical with no fallback, Prettier
+5,007 ms, Go 363 ms (13.8x; measured on a machine shared with other sessions, load 11 to 14).
+The Babel errors were checked on 14,316 cases made from Prettier's fixtures
+(`scripts/error-cases.mjs`): 955 answered, all identical, none answered where Prettier formats.
+`app lift` was not run (fallback is not zero).
 
 [demo/real-world/eslint-go](../demo/real-world/eslint-go/README.md): the whole ESLint 10.15.0
 port rust-anything made (its `eslint-rs`), from ESLint's JavaScript: acorn, acorn-jsx and

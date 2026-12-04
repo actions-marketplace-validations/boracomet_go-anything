@@ -15,9 +15,11 @@ import (
 	"github.com/boracomet/go-anything/internal/analyze"
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/enable"
 	// The languages `analyze` reads, to list the units no port covers.
 	_ "github.com/boracomet/go-anything/internal/languages"
 	"github.com/boracomet/go-anything/internal/recording"
+	"github.com/boracomet/go-anything/internal/state"
 )
 
 // MapFile is what `map --write` writes, relative to the repository.
@@ -53,6 +55,11 @@ type Port struct {
 	Language     string `json:"language"`
 	LanguageName string `json:"language_name"`
 	Kind         string `json:"kind"`
+	// Enabled: `enable` left its block in the original's files, so its callers reach the port.
+	Enabled bool `json:"enabled"`
+	// PortVersion is state.PortVersion of the module: a new value for every change to port/ or to
+	// what it was recorded and built from (rust-anything's `port`).
+	PortVersion string `json:"port"`
 	// InGo are the functions and classes the port provides; KeptInOriginal those that stay.
 	InGo            []string  `json:"in_go"`
 	KeptInOriginal  []string  `json:"kept_in_original"`
@@ -298,8 +305,9 @@ func covers(unit string, u analyze.UnitReport) bool {
 func port(root, dir string, m *core.Manifest, entries []audit.Entry) Port {
 	p := Port{
 		Unit: m.Unit, Language: string(m.Language), LanguageName: m.Language.DisplayName(), Kind: string(m.Kind),
-		InGo: []string{}, KeptInOriginal: []string{},
+		InGo: []string{}, KeptInOriginal: []string{}, PortVersion: state.PortVersion(dir),
 	}
+	p.Enabled, _ = enable.IsEnabled(dir)
 	for _, e := range m.Exports {
 		p.InGo = append(p.InGo, e.Name)
 	}

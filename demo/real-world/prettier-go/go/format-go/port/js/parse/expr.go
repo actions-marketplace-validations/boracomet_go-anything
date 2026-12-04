@@ -307,7 +307,7 @@ func (p *parser) parseParenthesizedArrow(allowAmbiguity, allowRT bool) *ast.Node
 	if !allowAmbiguity && p.tok() != tArrow && p.tok() != tLBrace {
 		return nil
 	}
-	p.expect(tArrow)
+	p.expectArrow()
 	body := p.parseArrowBody(isAsync, allowRT)
 	if !allowRT && hasReturnColon && p.tok() != tColon {
 		return nil
@@ -335,7 +335,7 @@ func (p *parser) parseArrowBody(isAsync, allowRT bool) *ast.Node {
 }
 
 func (p *parser) parseSimpleArrow(st int, param *ast.Node, allowRT, isAsync bool) *ast.Node {
-	p.expect(tArrow)
+	p.expectArrow()
 	body := p.parseArrowBody(isAsync, allowRT)
 	return p.fin(node("ArrowFunctionExpression", st, 0)).Set("async", isAsync).Set("body", body).Set("expression", body.Type != "BlockStatement").
 		Set("generator", false).Set("id", nil).Set("params", []*ast.Node{param})
@@ -1639,4 +1639,14 @@ func regexValue(pattern, flags string) any {
 		}
 	}
 	return &ast.Regex{Pattern: pattern, Flags: flags}
+}
+
+// expectArrow consumes an arrow function's `=>`. TypeScript's parser takes a line break
+// before it (its checker reports it); Babel throws "Unexpected token" there, a line break
+// inside a comment included.
+func (p *parser) expectArrow() {
+	if p.s.babel && p.tok() == tArrow && p.nl() {
+		fail("line break before '=>'")
+	}
+	p.expect(tArrow)
 }

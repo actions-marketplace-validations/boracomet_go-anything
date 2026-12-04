@@ -24,6 +24,8 @@ if (typeof nodeModule.registerHooks === 'function') {
   const aliases = JSON.parse(process.env.GO_ANYTHING_PATHS || '[]')
     .sort(([a], [b]) => aliasPriority(b) - aliasPriority(a))
   const workspace = JSON.parse(process.env.GO_ANYTHING_WORKSPACE || '{}')
+  // --resolve-from: npm packages the original's tree has not installed come from this folder.
+  const extra = process.env.GO_ANYTHING_RESOLVE_FROM
   const workspaceTargets = (specifier) => {
     for (const [name, src] of Object.entries(workspace)) {
       if (specifier === name) return [`${src}/index`]
@@ -70,6 +72,8 @@ if (typeof nodeModule.registerHooks === 'function') {
           for (const candidate of sourceCandidates(path)) {
             if (isFile(candidate)) return next(pathToFileURL(candidate).href, context)
           }
+        } else if (extra) {
+          return next(specifier, { ...context, parentURL: pathToFileURL(`${extra}/`).href })
         }
         throw error
       }

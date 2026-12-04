@@ -135,7 +135,7 @@ like every other, and the wrapper is a crate in the port module's `rust/` folder
 `<original>-go`, the original's library name, module path and signatures, answered by the Go
 library through `dlopen`. A caller switches to the port by depending on it in place of the
 original. `enable` and `shadow` do nothing else. `record --pin-clock`, `--from-tests` and `profile`
-do not run Rust originals.
+do not run Rust originals, and `--batch` is refused.
 
 - **What crosses.** The unit's top-level `pub fn`s that code outside the crate can call. `String`,
   `&str` and `&String` are `string`; every integer up to 64 bits is `int64`; `f32`/`f64` are
