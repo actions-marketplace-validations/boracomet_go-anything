@@ -310,7 +310,7 @@ for SQLite) moved to Laravel Go v0.2.0. On 2026-12-04 (macOS arm64, Apple M2 Pro
 Go 1.27.4) `check.sh` cloned it and ran: the PHP app 58/58 against its recording (58 requests, a
 SQLite dump after each); a fresh `app front-door --laravel-go` 58/58 at 100% fallback; the ported
 Laravel Go app 58/58 at 0% fallback; `obligations --check` with nothing blocking (one case binding,
-125 waived obligations and six attested families, each an ADR in the demo); `app lift`, then
+137 waived obligations and six attested families, each an ADR in the demo; the 12 PHP exports, listed since PHP exports are read, are waived as the app's internals, as the reference's rule gives exports no exception for a server); `app lift`, then
 58/58 against the lifted binary with `artisan` moved away. Ported in four steps, 58/58 at each:
 fallback 91.4%, 53.4%, 32.8%, 1.7%, 0%. `app lift` on the first step was refused (53 of 58 cases
 fall back). Benchmark (three runs, medians, load average 12 to 25 from other sessions): Laravel Go

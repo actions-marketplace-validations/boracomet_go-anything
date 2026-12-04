@@ -149,4 +149,6 @@ driver is already in the generated options.
   shape only (the `jwt` normalizer), not used for a later request; the seeded tokens are.
 - `GET /up` renders Laravel's page with the time it took; the time is a wildcard.
 - One person's decisions are in `go/DECISIONS.md`: the 124 `env()` reads of Laravel's config files
-  and the skeleton's `inspire` command are waived, and the families are attested.
+  and the skeleton's `inspire` command are waived; so are the app's 12 static factories and policy
+  functions that `obligations` lists as PHP exports (ADR-004): exports block an app's lift as they
+  do a library's, and these are reached only through the recorded routes. The families are attested.
