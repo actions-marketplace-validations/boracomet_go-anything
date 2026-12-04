@@ -237,3 +237,37 @@ and for ffmpeg's `av_match_list` separator one that makes `strchr` read past the
 undefined answer no port owes. The reference's held-out draws only calls the signature allows
 (`conforms`); its Rust port takes the C type itself (`i8`), so such a value never fits there.
 This keeps that promise without a demo-specific rule or a tolerance.
+
+## 20. `--batch` is refused where the wrapper has no batch class
+
+**Decision.** `bridge --batch` and `refresh --batch` refuse Java, Kotlin, C# and Rust units with
+"`--batch` is not available for <language> units yet", as they already did for C, PHP, Swift and
+PowerShell.
+
+**Why.** Those wrappers (FFM for Java and Kotlin, P/Invoke for C#, the `dlopen` crate for Rust)
+write no `<Function>Batch` class, so the batch was Go code no caller could reach while `bridge`
+reported success. rust-anything refuses C# the same way (`ensure_batch_support`); its Java and
+Kotlin batch classes (JNI) have no FFM counterpart here yet, which is a gap, not a choice.
+
+## 21. Calls through other files follow the declaring class
+
+**Decision.** Java and Kotlin follow the state a unit reaches through helpers in other files of the
+repository (`lang.OutsideState`, rust-anything's `outside_state`), and an owner-qualified call
+matches a function by its qualified name (`b.PostDataHelper.createQueryTV`, Kotlin's `Decl.Path`).
+Java writes a call without an owner as `Class.method`, so a kept reason names
+`` calls `Query.getContinuationQuery` `` as the reference does.
+
+**Why.** A function whose only call is to a helper in another package that reads a singleton was
+bridged as pure: its port would answer with no app state at all. Matching on the bare method name
+instead would keep a caller of `PureHelper.value` because `StatefulHelper.value` reads state.
+
+## 22. `--resolve-from` is a context value of the harness
+
+**Decision.** `record`, `bench` and `fuzz` take `--resolve-from <folder>` (and the MCP tools
+`resolve_from`): `harness.ResolveFrom` puts the folder, made absolute and checked, in the run's
+context, and the original's side of a TS/JS run gets `GO_ANYTHING_RESOLVE_FROM`, which
+`driver.mjs` uses to retry a bare import its tree has not installed. `report` takes no such flag:
+it reads the rows `bench` saved and runs nothing, where rust-anything's `report` benchmarks.
+
+**Why.** A context value reaches every run a command starts (diff inside bench, every fuzz round)
+without a field in `core`'s shared option types.

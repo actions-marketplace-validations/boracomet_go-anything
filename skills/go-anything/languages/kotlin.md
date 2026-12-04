@@ -15,7 +15,8 @@ port module's `kotlin/` folder:
 Run with `--enable-native-access=ALL-UNNAMED -Dgo-anything.lib.<lib>=<module>/build/lib<lib>.dylib`
 (or put `build/` on `java.library.path`). There is no `enable` for Kotlin: `shadow` writes
 `shadow/<name>.shadow.kt`, the original file with each ported function running both sides and
-returning the original's answer, which you compile in place of the original file.
+returning the original's answer, which you compile in place of the original file. `--batch` is
+refused: the wrapper has no batch class yet.
 
 ## What `bridge` makes of a function
 

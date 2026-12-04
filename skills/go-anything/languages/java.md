@@ -11,7 +11,7 @@ rust-anything loads its Rust library through JNI; a Go c-shared library exports 
 which FFM calls with no C glue. There is no `enable` for Java (rust-anything has none either):
 `shadow` writes `shadow/Shadow<Name>.java` (class `goanything.Shadow<Name>`), whose methods run the
 original and the port and return the original's answer; compile it with the original classes and
-`java/goanything/`.
+`java/goanything/`. `--batch` is refused: the wrapper has no batch class yet.
 
 ## What `bridge` makes of a method
 

@@ -11,7 +11,7 @@ strsim = { package = "strsim-go", path = "go/strsim-go/rust" }
 ```
 
 `enable` and `shadow` say the same and do nothing else. `record --pin-clock`, `--from-tests` and
-`profile` do not run Rust originals.
+`profile` do not run Rust originals, and `--batch` is refused: the crate has no batch type yet.
 
 ## What `bridge` makes of a function
 
