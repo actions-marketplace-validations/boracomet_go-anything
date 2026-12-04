@@ -143,7 +143,11 @@ func lift(repo string, opts Options) (*Outcome, error) {
 	goDir := filepath.Join(repo, core.GoDir)
 
 	var blockers []string
-	if len(state.Units) == 0 {
+	if state.IsLaravelGo() {
+		// A Laravel Go front door has no units: its routes are ported in go/app itself, and its
+		// replay below says whether any request still falls back.
+		blockers = append(blockers, frontdoor.LaravelLiftBlockers(appDir, state, codeOnly)...)
+	} else if len(state.Units) == 0 {
 		blockers = append(blockers, "no unit is wired yet: run `"+core.Name+" app wire` first")
 	}
 	type unitDir struct {
@@ -170,7 +174,7 @@ func lift(repo string, opts Options) (*Outcome, error) {
 		units = append(units, unitDir{u, dir})
 	}
 	main, _ := os.ReadFile(filepath.Join(appDir, "main.go"))
-	if !frontdoor.IsGeneratedMain(string(main), state) && strings.Contains(codeOnly(string(main)), "original.") {
+	if !state.IsLaravelGo() && !frontdoor.IsGeneratedMain(string(main), state) && strings.Contains(codeOnly(string(main)), "original.") {
 		blockers = append(blockers, "main.go was changed and still calls the original: remove the `original` import, `original.ReportFallbacks()` and `original.Run` by hand, then lift again")
 	}
 
@@ -191,7 +195,11 @@ func lift(repo string, opts Options) (*Outcome, error) {
 			if len(names) > 10 {
 				names = append(append([]string{}, names[:10]...), fmt.Sprintf("and %d more", len(f.Names)-10))
 			}
-			blockers = append(blockers, fmt.Sprintf("%d of %d cases still fall back to the original (%s): wire units for them", f.Cases, f.Total, strings.Join(names, ", ")))
+			fix := "wire units for them"
+			if state.IsLaravelGo() {
+				fix = "port their routes to go/app/routes (app replay lists them by route)"
+			}
+			blockers = append(blockers, fmt.Sprintf("%d of %d cases still fall back to the original (%s): %s", f.Cases, f.Total, strings.Join(names, ", "), fix))
 		}
 	}
 	for _, u := range units {

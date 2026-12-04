@@ -1,0 +1,12 @@
+[request]
+method = "GET"
+path = "/api/health"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+access-control-allow-origin = ""
+cache-control = "no-cache, private"
+content-type = "text/html; charset=UTF-8"

@@ -1,0 +1,1 @@
+{"message":"The user.username field is required. (and 1 more error)","errors":{"user.username":["The user.username field is required."],"user.email":["The user.email field must be a valid email address."]}}

@@ -27,8 +27,8 @@ func init() {
 
 func appFrontDoorCmd() *cobra.Command {
 	var (
-		check, noCheck, library, asJSON bool
-		commands                        []string
+		check, noCheck, library, asJSON, laravelGo bool
+		commands                                   []string
 	)
 	cmd := &cobra.Command{
 		Use:   "front-door [repo]",
@@ -41,14 +41,20 @@ request no unit answers; a library gets a module for its public API, unit by uni
 found when nothing is recorded and there is no main and no server, or with --library). Each
 fallback is counted (` + "GO_ANYTHING_FALLBACK_LOG" + `) and journaled (` + "GO_ANYTHING_FALLBACK_JOURNAL" + `), so
 replaying the fresh front door gives 100% passed at 100% fallback. It never overwrites go/app:
-the code is yours from then on.`,
+the code is yours from then on.
+
+--laravel-go makes a server's front door a Laravel Go application (go.laravel.com, module app):
+its router answers the routes ported to Go in routes/web.go and routes/api.go, its fallback
+hands every other request, untouched by Laravel Go's middleware, to the original (php artisan
+serve), and the routes of the Laravel app still to port are listed in those files. app replay --build reports the fallback per route,
+and app lift refuses while any recorded case falls back.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			repo := "."
 			if len(args) == 1 {
 				repo = args[0]
 			}
-			out, err := frontdoor.FrontDoor(frontdoor.Options{Repo: repo, Check: check && !noCheck, Library: library, Commands: commands})
+			out, err := frontdoor.FrontDoor(frontdoor.Options{Repo: repo, Check: check && !noCheck, Library: library, Commands: commands, LaravelGo: laravelGo})
 			if err != nil {
 				return err
 			}
@@ -85,6 +91,8 @@ the code is yours from then on.`,
 				switch {
 				case len(out.API) > 0:
 					fmt.Fprintf(w, "Every export is still only in the original (wiring a library's units is not built yet).\n")
+				case out.Kind == string(frontdoor.LaravelGo):
+					fmt.Fprintf(w, "A Laravel Go app; every request goes to the original. Port a route: a handler in go/app/handlers, a line in go/app/routes/api.go or web.go, `go build -o bin/%s .` in go/app, then %s app replay %s --build go/app/bin/%s (see go/app/AGENTS.md)\n", out.Binary, core.Name, repo, out.Binary)
 				case len(out.Routes) == 0:
 					fmt.Fprintf(w, "Every command runs the original. After a unit passes gate: %s app wire %s <unit> --command <name>\n", core.Name, repo)
 				default:
@@ -101,6 +109,7 @@ the code is yours from then on.`,
 	f.BoolVar(&check, "check", true, "build the front door and replay the recorded cases against it")
 	f.BoolVar(&noCheck, "no-check", false, "only write the files; skip the build and replay")
 	f.BoolVar(&library, "library", false, "treat the repository as a library even if it has a main: the front door is a Go module with the public API (found by default when nothing is recorded and there is no main and no server)")
+	f.BoolVar(&laravelGo, "laravel-go", false, "for a recorded server: make go/app a Laravel Go application (go.laravel.com) whose router answers the ported routes and proxies the rest to the original")
 	f.StringSliceVar(&commands, "command", nil, "subcommands for the front door (skips command inference); repeatable or comma-separated")
 	f.BoolVar(&asJSON, "json", false, "print the machine-readable report as JSON")
 	return cmd

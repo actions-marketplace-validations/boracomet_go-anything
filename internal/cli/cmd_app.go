@@ -288,6 +288,20 @@ func sayReplay(w io.Writer, out *app.ReplayOutcome) {
 	fmt.Fprintf(w, "%d/%d cases passed\n", out.Passed, out.Total)
 	if out.Fallback != nil {
 		fmt.Fprintf(w, "Fallback rate: %.1f%% (%d/%d)\n", out.Fallback.Rate*100, out.Fallback.Cases, out.Fallback.Total)
+		if routes := out.Fallback.Routes; len(routes) > 0 && out.Fallback.Cases > 0 {
+			ported := 0
+			for _, r := range routes {
+				if r.FellBack == 0 {
+					ported++
+				}
+			}
+			fmt.Fprintf(w, "Routes answered in Go: %d/%d; still falling back:\n", ported, len(routes))
+			for _, r := range routes {
+				if r.FellBack > 0 {
+					fmt.Fprintf(w, "  %s  %d/%d cases\n", r.Route, r.FellBack, r.Cases)
+				}
+			}
+		}
 	}
 	if len(out.Groups) > 0 {
 		fmt.Fprintf(w, "%s in %s:\n", counted(len(out.Groups), "distinct difference"), counted(len(out.Failures), "case"))

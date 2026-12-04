@@ -1,0 +1,72 @@
+[[waive]]
+adr = "ADR-001"
+date = "2026-12-04"
+reason = "Laravel's skeleton quote command (routes/console.php); it serves no request and the Laravel Go skeleton has its own inspire command"
+items = ["command:routes/console.php#inspire"]
+
+[[waive]]
+adr = "ADR-002"
+date = "2026-12-04"
+reason = "config/*.php read these for Laravel's own services; the recorded server ran with the demo's .env, and the Laravel Go app reads only APP_KEY and DATABASE_URL from its own .env"
+pattern = "env:*"
+items = ["env:APP_DEBUG", "env:APP_ENV", "env:APP_FAKER_LOCALE", "env:APP_FALLBACK_LOCALE", "env:APP_KEY", "env:APP_LOCALE", "env:APP_MAINTENANCE_DRIVER", "env:APP_MAINTENANCE_STORE", "env:APP_NAME", "env:APP_PREVIOUS_KEYS", "env:APP_TIMEZONE", "env:APP_URL", "env:AUTH_GUARD", "env:AUTH_MODEL", "env:AUTH_PASSWORD_BROKER", "env:AUTH_PASSWORD_RESET_TOKEN_TABLE", "env:AUTH_PASSWORD_TIMEOUT", "env:AWS_ACCESS_KEY_ID", "env:AWS_BUCKET", "env:AWS_DEFAULT_REGION", "env:AWS_ENDPOINT", "env:AWS_SECRET_ACCESS_KEY", "env:AWS_URL", "env:AWS_USE_PATH_STYLE_ENDPOINT", "env:BEANSTALKD_QUEUE", "env:BEANSTALKD_QUEUE_HOST", "env:BEANSTALKD_QUEUE_RETRY_AFTER", "env:CACHE_PREFIX", "env:CACHE_STORE", "env:CORS_ALLOWED_HEADERS", "env:CORS_ALLOWED_METHODS", "env:CORS_ALLOWED_ORIGINS", "env:DB_CACHE_CONNECTION", "env:DB_CACHE_LOCK_CONNECTION", "env:DB_CACHE_LOCK_TABLE", "env:DB_CACHE_TABLE", "env:DB_CHARSET", "env:DB_COLLATION", "env:DB_CONNECTION", "env:DB_DATABASE", "env:DB_FOREIGN_KEYS", "env:DB_HOST", "env:DB_PASSWORD", "env:DB_PORT", "env:DB_QUEUE", "env:DB_QUEUE_CONNECTION", "env:DB_QUEUE_RETRY_AFTER", "env:DB_QUEUE_TABLE", "env:DB_SOCKET", "env:DB_URL", "env:DB_USERNAME", "env:DYNAMODB_CACHE_TABLE", "env:DYNAMODB_ENDPOINT", "env:FILESYSTEM_DISK", "env:LOG_CHANNEL", "env:LOG_DAILY_DAYS", "env:LOG_DEPRECATIONS_CHANNEL", "env:LOG_DEPRECATIONS_TRACE", "env:LOG_LEVEL", "env:LOG_PAPERTRAIL_HANDLER", "env:LOG_SLACK_EMOJI", "env:LOG_SLACK_USERNAME", "env:LOG_SLACK_WEBHOOK_URL", "env:LOG_STACK", "env:LOG_STDERR_FORMATTER", "env:LOG_SYSLOG_FACILITY", "env:MAIL_EHLO_DOMAIN", "env:MAIL_ENCRYPTION", "env:MAIL_FROM_ADDRESS", "env:MAIL_FROM_NAME", "env:MAIL_HOST", "env:MAIL_LOG_CHANNEL", "env:MAIL_MAILER", "env:MAIL_PASSWORD", "env:MAIL_PORT", "env:MAIL_SENDMAIL_PATH", "env:MAIL_URL", "env:MAIL_USERNAME", "env:MEMCACHED_HOST", "env:MEMCACHED_PASSWORD", "env:MEMCACHED_PERSISTENT_ID", "env:MEMCACHED_PORT", "env:MEMCACHED_USERNAME", "env:MYSQL_ATTR_SSL_CA", "env:PAPERTRAIL_PORT", "env:PAPERTRAIL_URL", "env:POSTMARK_TOKEN", "env:QUEUE_CONNECTION", "env:QUEUE_FAILED_DRIVER", "env:REDIS_CACHE_CONNECTION", "env:REDIS_CACHE_DB", "env:REDIS_CACHE_LOCK_CONNECTION", "env:REDIS_CLIENT", "env:REDIS_CLUSTER", "env:REDIS_DB", "env:REDIS_HOST", "env:REDIS_PASSWORD", "env:REDIS_PORT", "env:REDIS_PREFIX", "env:REDIS_QUEUE", "env:REDIS_QUEUE_CONNECTION", "env:REDIS_QUEUE_RETRY_AFTER", "env:REDIS_URL", "env:REDIS_USERNAME", "env:RESEND_KEY", "env:SESSION_CONNECTION", "env:SESSION_COOKIE", "env:SESSION_DOMAIN", "env:SESSION_DRIVER", "env:SESSION_ENCRYPT", "env:SESSION_EXPIRE_ON_CLOSE", "env:SESSION_HTTP_ONLY", "env:SESSION_LIFETIME", "env:SESSION_PARTITIONED_COOKIE", "env:SESSION_PATH", "env:SESSION_SAME_SITE", "env:SESSION_SECURE_COOKIE", "env:SESSION_STORE", "env:SESSION_TABLE", "env:SLACK_BOT_USER_DEFAULT_CHANNEL", "env:SLACK_BOT_USER_OAUTH_TOKEN", "env:SQS_PREFIX", "env:SQS_QUEUE", "env:SQS_SUFFIX"]
+
+[[attest]]
+adr = "ADR-003"
+date = "2026-12-04"
+family = "export"
+reason = "Laravel app: its surface is the 21 routes of routes/api.php and withRouting's /up, each with recorded cases; the one artisan command is the skeleton's inspire; PHP exports and error paths are not read by any detector, and every error the routes answer (401, 403, 404, 422, 500) is a recorded case"
+state = "unknown"
+obligations = 0
+unlisted = 0
+fingerprint = "7a2489e4c1982465"
+
+[[attest]]
+adr = "ADR-003"
+date = "2026-12-04"
+family = "command"
+reason = "Laravel app: its surface is the 21 routes of routes/api.php and withRouting's /up, each with recorded cases; the one artisan command is the skeleton's inspire; PHP exports and error paths are not read by any detector, and every error the routes answer (401, 403, 404, 422, 500) is a recorded case"
+state = "enumerated"
+obligations = 1
+unlisted = 0
+fingerprint = "d3154fda1715902c"
+
+[[attest]]
+adr = "ADR-003"
+date = "2026-12-04"
+family = "flag"
+reason = "Laravel app: its surface is the 21 routes of routes/api.php and withRouting's /up, each with recorded cases; the one artisan command is the skeleton's inspire; PHP exports and error paths are not read by any detector, and every error the routes answer (401, 403, 404, 422, 500) is a recorded case"
+state = "none-found"
+obligations = 0
+unlisted = 0
+fingerprint = "900c51fe3fcf9110"
+
+[[attest]]
+adr = "ADR-003"
+date = "2026-12-04"
+family = "route"
+reason = "Laravel app: its surface is the 21 routes of routes/api.php and withRouting's /up, each with recorded cases; the one artisan command is the skeleton's inspire; PHP exports and error paths are not read by any detector, and every error the routes answer (401, 403, 404, 422, 500) is a recorded case"
+state = "enumerated"
+obligations = 21
+unlisted = 0
+fingerprint = "abef9ff31643db34"
+
+[[attest]]
+adr = "ADR-003"
+date = "2026-12-04"
+family = "env"
+reason = "Laravel app: its surface is the 21 routes of routes/api.php and withRouting's /up, each with recorded cases; the one artisan command is the skeleton's inspire; PHP exports and error paths are not read by any detector, and every error the routes answer (401, 403, 404, 422, 500) is a recorded case"
+state = "enumerated"
+obligations = 124
+unlisted = 0
+fingerprint = "1c37545be27cba7b"
+
+[[attest]]
+adr = "ADR-003"
+date = "2026-12-04"
+family = "error-path"
+reason = "Laravel app: its surface is the 21 routes of routes/api.php and withRouting's /up, each with recorded cases; the one artisan command is the skeleton's inspire; PHP exports and error paths are not read by any detector, and every error the routes answer (401, 403, 404, 422, 500) is a recorded case"
+state = "unknown"
+obligations = 0
+unlisted = 0
+fingerprint = "7a2489e4c1982465"

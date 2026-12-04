@@ -323,10 +323,29 @@ func (g *gapFinder) skippedDirs(files []string) []gap {
 		if !(holdsSource(parent) || underSrcRoot(parent)) {
 			continue
 		}
+		if ignoresItsFiles(g.root, dir) {
+			// The folder's own .gitignore ignores everything in it: files a tool generates
+			// (Laravel's bootstrap/cache), not source.
+			continue
+		}
 		paths := per[dir]
 		gaps = append(gaps, gap{allFamilies(), paths[0] + ":1", fmt.Sprintf("`%s` is skipped by name but sits inside the source directory `%s` and holds %d file(s) (%s)", name, parent, len(paths), example(paths))})
 	}
 	return gaps
+}
+
+// ignoresItsFiles: the folder's own .gitignore has a `*` line.
+func ignoresItsFiles(root, dir string) bool {
+	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(dir), ".gitignore"))
+	if err != nil {
+		return false
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if strings.TrimSpace(line) == "*" {
+			return true
+		}
+	}
+	return false
 }
 
 // declaresBin: a `package.json` of the workspace declares an executable (`bin`).

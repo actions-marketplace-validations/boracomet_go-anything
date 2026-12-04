@@ -15,6 +15,7 @@ import (
 	"github.com/boracomet/go-anything/internal/obligations/standing"
 
 	// The detectors of the registry: each registers itself from init.
+	_ "github.com/boracomet/go-anything/internal/obligations/php"
 	_ "github.com/boracomet/go-anything/internal/obligations/python"
 	_ "github.com/boracomet/go-anything/internal/obligations/ts"
 )
@@ -150,7 +151,7 @@ person's to make.`,
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&language, "lang", "", "Source language (python, ts); detected from the repository when omitted")
+	f.StringVar(&language, "lang", "", "Source language (python, ts, php, ...); detected from the repository when omitted")
 	f.BoolVar(&write, "write", false, "Write the ledger to "+obligations.LedgerFile+" in the repository instead of printing it")
 	f.BoolVar(&asJSON, "json", false, "Print the machine-readable ledger (schema `"+obligations.Schema+"`)")
 	f.BoolVar(&withEvid, "evidence", false, "Link each obligation to the recorded cases that exercise it, and list the ones with no case")

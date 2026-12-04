@@ -1,0 +1,18 @@
+[request]
+method = "POST"
+path = "/api/articles/how-to-train-your-dragon/comments"
+body = "{\"comment\": {\"body\": \"Thank you so much! <3\"}}"
+
+[request.headers]
+Accept = "application/json"
+Authorization = "Token eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjQxMDI0NDQ4MDAsInVzZXJfaWQiOiIwMTkxZDZhMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDMifQ.1IqMyEGnDJGRqGpSu0xKE3B47lPDFaow1AhqhYddIeQ"
+Content-Type = "application/json"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+access-control-allow-origin = ""
+cache-control = "no-cache, private"
+content-type = "application/json"

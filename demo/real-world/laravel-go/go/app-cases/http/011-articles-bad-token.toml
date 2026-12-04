@@ -1,0 +1,17 @@
+[request]
+method = "GET"
+path = "/api/articles"
+
+[request.headers]
+Accept = "application/json"
+Authorization = "Token nope"
+
+[response]
+status = 401
+optional_headers = []
+
+[response.headers]
+access-control-allow-origin = ""
+cache-control = "no-cache, private"
+content-type = "application/json"
+www-authenticate = ""

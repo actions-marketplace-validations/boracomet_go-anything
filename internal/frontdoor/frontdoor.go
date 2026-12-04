@@ -33,10 +33,15 @@ type Options struct {
 	Library bool
 	// Commands are explicit CLI subcommands; they skip inference from the recorded cases.
 	Commands []string
+	// LaravelGo makes a server's front door a Laravel Go application (go.laravel.com): its router
+	// answers the routes ported to Go and the original answers the rest.
+	LaravelGo bool
 }
 
 // Outcome is what `app front-door` did.
 type Outcome struct {
+	// Kind is `laravel-go` for a Laravel Go front door, "" otherwise.
+	Kind     string   `json:"kind,omitempty"`
 	Dir      string   `json:"dir"`
 	Binary   string   `json:"binary"`
 	Commands []string `json:"commands"`
@@ -79,6 +84,9 @@ func FrontDoor(opts Options) (*Outcome, error) {
 	config, err := app.LoadConfig(repo)
 	if err != nil {
 		return nil, err
+	}
+	if opts.LaravelGo && (config == nil || opts.Library || !config.IsServer()) {
+		return nil, fmt.Errorf("--laravel-go is for a recorded server: run `%s app record --http -- php artisan serve --port {port}` first", core.Name)
 	}
 	if config == nil || opts.Library {
 		if len(opts.Commands) > 0 {
@@ -135,14 +143,21 @@ func FrontDoor(opts Options) (*Outcome, error) {
 		if http.ReadyRequest != nil {
 			ready = *http.ReadyRequest
 		}
-		files = append(files,
-			genFile{"main.go", strings.ReplaceAll(httpMainGo, "MODULE", module)},
-			genFile{"original/original.go", httpOriginalGo(config.Run, len(http.Fresh) == 0, readySecs, ready)},
-			genFile{"original/proc_unix.go", procUnixGo},
-			genFile{"original/proc_other.go", procOtherGo},
-			genFile{"original/journal.go", journalGo},
-			genFile{"units/units.go", httpUnitsGo(module, state)},
-		)
+		if opts.LaravelGo {
+			state.Kind, state.Module = LaravelGo, LaravelGoModule
+			lfiles, lnotes := laravelGoFiles(repo, config, readySecs, ready, len(http.Fresh) == 0)
+			files = append(files[:1], lfiles[1:]...)
+			notes = append(notes, lnotes...)
+		} else {
+			files = append(files,
+				genFile{"main.go", strings.ReplaceAll(httpMainGo, "MODULE", module)},
+				genFile{"original/original.go", httpOriginalGo(config.Run, len(http.Fresh) == 0, readySecs, ready)},
+				genFile{"original/proc_unix.go", procUnixGo},
+				genFile{"original/proc_other.go", procOtherGo},
+				genFile{"original/journal.go", journalGo},
+				genFile{"units/units.go", httpUnitsGo(module, state)},
+			)
+		}
 	} else {
 		cases, err := recordedArgs(repo)
 		if err != nil {
@@ -177,6 +192,9 @@ func FrontDoor(opts Options) (*Outcome, error) {
 		return nil, err
 	}
 	out := &Outcome{Dir: dir, Binary: binary, Commands: commands, Routes: routes, API: []APIUnit{}, Flags: flags, Notes: notes}
+	if state.IsLaravelGo() {
+		out.Kind = string(LaravelGo)
+	}
 	for _, f := range files {
 		out.Files = append(out.Files, f.path)
 	}
@@ -212,7 +230,7 @@ func (f genFile) write(dir string) error {
 func Build(repo string, s *State) (string, error) {
 	dir := filepath.Join(repo, filepath.FromSlash(AppDir))
 	env := append(os.Environ(), "GOFLAGS=-mod=mod", "GOWORK=off")
-	if len(s.Units) > 0 {
+	if len(s.Units) > 0 || s.IsLaravelGo() {
 		tidy := exec.Command("go", "mod", "tidy")
 		tidy.Dir, tidy.Env = dir, env
 		if out, err := tidy.CombinedOutput(); err != nil {
@@ -358,6 +376,9 @@ func wire(repo string, opts WireOptions) (*WireOutcome, error) {
 	}
 	if state.Lifted {
 		return nil, errors.New("the app is lifted: there is no fallback left to wire around; call the port from units/ directly")
+	}
+	if state.IsLaravelGo() {
+		return nil, errLaravelWire
 	}
 	if state.IsLibrary() {
 		return nil, fmt.Errorf("%s is a library: wiring a library's units into its front door is not built yet (the public API is in %s)", state.Name, filepath.Join(repo, filepath.FromSlash(AppDir), StateFile))

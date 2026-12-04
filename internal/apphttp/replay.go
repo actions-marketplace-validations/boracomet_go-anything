@@ -2,6 +2,7 @@ package apphttp
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/boracomet/go-anything/internal/effects"
@@ -265,8 +266,108 @@ func (server) Replay(ctx context.Context, r app.ServerReplay) (*app.ReplayOutcom
 			fellBack = []string{}
 		}
 		out.Fallback = &app.Fallback{Cases: len(fellBack), Total: out.Total, Rate: float64(len(fellBack)) / float64(max(out.Total, 1)), Names: fellBack}
+		out.Fallback.Routes = routeFallbacks(r.Repo, specs, answers)
 	}
 	return out, nil
+}
+
+// routeFallbacks groups the cases by the route that answers them: the route of the obligations
+// ledger (go/OBLIGATIONS.json, written by `obligations --write`) whose method and path fit the
+// request, the most literal one first; else the request's method and path.
+func routeFallbacks(repo string, specs []*spec, answers []answer) []app.RouteFallback {
+	patterns := ledgerRoutes(repo)
+	index := map[string]int{}
+	var out []app.RouteFallback
+	for i, s := range specs {
+		path, _, _ := strings.Cut(s.req.Path, "?")
+		key := routeFor(patterns, s.req.Method, path)
+		at, ok := index[key]
+		if !ok {
+			at = len(out)
+			index[key] = at
+			out = append(out, app.RouteFallback{Route: key})
+		}
+		out[at].Cases++
+		if a := answers[i]; a.fellBack != nil && *a.fellBack {
+			out[at].FellBack++
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Route < out[j].Route })
+	return out
+}
+
+// ledgerRoutes are the route names (`GET /api/users/{user}`) of the repository's obligations
+// ledger; none when it was not written.
+func ledgerRoutes(repo string) []string {
+	data, err := os.ReadFile(filepath.Join(repo, core.GoDir, "OBLIGATIONS.json"))
+	if err != nil {
+		return nil
+	}
+	var ledger struct {
+		Obligations []struct {
+			Family string `json:"family"`
+			Name   string `json:"name"`
+		} `json:"obligations"`
+	}
+	if json.Unmarshal(data, &ledger) != nil {
+		return nil
+	}
+	var out []string
+	for _, o := range ledger.Obligations {
+		if o.Family == "route" {
+			out = append(out, o.Name)
+		}
+	}
+	return out
+}
+
+// routeFor is the most literal ledger route that answers a request: `{name}` (or `{name:conv}`,
+// `<name>`, `:name`) takes one segment, a last `*` the rest; ANY, ALL and `*` take any method, and
+// GET takes HEAD.
+func routeFor(patterns []string, method, path string) string {
+	best, bestParams := "", -1
+	segs := strings.Split(strings.Trim(path, "/"), "/")
+	for _, p := range patterns {
+		m, route, ok := strings.Cut(p, " ")
+		if !ok {
+			continue
+		}
+		if m != method && m != "ANY" && m != "ALL" && m != "*" && !(m == "GET" && method == "HEAD") {
+			continue
+		}
+		pats := strings.Split(strings.Trim(route, "/"), "/")
+		params, fits := 0, true
+		for i, pat := range pats {
+			if pat == "*" && i == len(pats)-1 {
+				params += 100
+				break
+			}
+			if i >= len(segs) {
+				fits = false
+				break
+			}
+			param := strings.HasPrefix(pat, "{") && strings.HasSuffix(pat, "}") || strings.HasPrefix(pat, "<") && strings.HasSuffix(pat, ">") || strings.HasPrefix(pat, ":")
+			switch {
+			case param && segs[i] != "":
+				params++
+			case pat != segs[i]:
+				fits = false
+			}
+			if !fits {
+				break
+			}
+			if i == len(pats)-1 && len(segs) != len(pats) {
+				fits = false
+			}
+		}
+		if fits && (bestParams < 0 || params < bestParams) {
+			best, bestParams = p, params
+		}
+	}
+	if best == "" {
+		return method + " " + path
+	}
+	return best
 }
 
 // compareResponse lists how a response differs from the recorded one: the status, each header

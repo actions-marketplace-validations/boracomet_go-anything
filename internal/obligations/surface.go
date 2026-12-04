@@ -60,6 +60,8 @@ func GrammarOf(p string) (syntax.Grammar, bool) {
 		return syntax.TSX, true
 	case ".js", ".mjs", ".cjs", ".jsx":
 		return syntax.JavaScript, true
+	case ".php":
+		return syntax.PHP, true
 	}
 	return "", false
 }

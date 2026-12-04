@@ -1,0 +1,15 @@
+[request]
+method = "GET"
+path = "/api/articles?favorited=jane"
+
+[request.headers]
+Accept = "application/json"
+
+[response]
+status = 500
+optional_headers = []
+
+[response.headers]
+access-control-allow-origin = ""
+cache-control = "no-cache, private"
+content-type = "application/json"

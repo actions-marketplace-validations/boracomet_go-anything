@@ -1,0 +1,16 @@
+[request]
+method = "POST"
+path = "/api/profiles/nobody/follow"
+
+[request.headers]
+Accept = "application/json"
+Authorization = "Token eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjQxMDI0NDQ4MDAsInVzZXJfaWQiOiIwMTkxZDZhMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDEifQ.G3fY6q0SUH7FXjDz5vNkdcHVTG16b5Q_kh09jrotJQc"
+
+[response]
+status = 404
+optional_headers = []
+
+[response.headers]
+access-control-allow-origin = ""
+cache-control = "no-cache, private"
+content-type = "application/json"

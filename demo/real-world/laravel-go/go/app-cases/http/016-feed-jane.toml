@@ -1,0 +1,16 @@
+[request]
+method = "GET"
+path = "/api/articles/feed"
+
+[request.headers]
+Accept = "application/json"
+Authorization = "Token eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJleHAiOjQxMDI0NDQ4MDAsInVzZXJfaWQiOiIwMTkxZDZhMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAwMDIifQ.1f8YDSSzDvZFnQNTqFVsfe_Ttl0bDJa8nY8yuMiSH8s"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+access-control-allow-origin = ""
+cache-control = "no-cache, private"
+content-type = "application/json"

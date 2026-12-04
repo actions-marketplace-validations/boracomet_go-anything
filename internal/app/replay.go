@@ -64,6 +64,16 @@ type Fallback struct {
 	Total int      `json:"total"`
 	Rate  float64  `json:"rate"`
 	Names []string `json:"names"`
+	// Routes is the fallback per route of a server: the route the obligations ledger
+	// (go/OBLIGATIONS.json) gives a request, else the request's method and path.
+	Routes []RouteFallback `json:"routes,omitempty"`
+}
+
+// RouteFallback is how many of a route's cases fell back to the original.
+type RouteFallback struct {
+	Route    string `json:"route"`
+	Cases    int    `json:"cases"`
+	FellBack int    `json:"fell_back"`
 }
 
 // Group is a difference several failing cases share: the same field, path (indices dropped)
@@ -782,6 +792,13 @@ func ReportMarkdown(out *ReplayOutcome) string {
 	}
 	if out.Fallback != nil {
 		fmt.Fprintf(&b, "Fallback rate: %.1f%% (%d/%d cases answered by the original)\n\n", out.Fallback.Rate*100, out.Fallback.Cases, out.Fallback.Total)
+		if len(out.Fallback.Routes) > 0 {
+			b.WriteString("| Route | Cases | Answered by the original |\n| --- | ---: | ---: |\n")
+			for _, r := range out.Fallback.Routes {
+				fmt.Fprintf(&b, "| `%s` | %d | %d |\n", strings.ReplaceAll(r.Route, "|", `\|`), r.Cases, r.FellBack)
+			}
+			b.WriteString("\n")
+		}
 	} else {
 		b.WriteString("Fallback rate: not reported by this build\n\n")
 	}
