@@ -3,6 +3,7 @@ package astutils
 import (
 	"bufio"
 	"encoding/json"
+	"eslintgo/internal/workdir"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -20,7 +21,7 @@ import (
 
 // The dumps are written by demo/real-world/eslint-go/scripts/astutils-dump.cjs (espree's tree
 // and what ast-utils.js computes on it); ASTUTILS_DUMP_DIR overrides where they are read from.
-const defaultDumpDir = "/Users/boradev/Desktop/golay/.ref/eslint-work/astutils"
+var defaultDumpDir = workdir.Path("astutils")
 
 type dumpLine struct {
 	Src  string `json:"src"`

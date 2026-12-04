@@ -3,6 +3,7 @@ package scope
 import (
 	"bufio"
 	"encoding/json"
+	"eslintgo/internal/workdir"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,7 +19,7 @@ import (
 
 // The dumps are written by demo/real-world/eslint-go/scripts/scope-dump.cjs (espree's tree and
 // eslint-scope's analysis of it); SCOPE_DUMP_DIR overrides where they are read from.
-const defaultDumpDir = "/Users/boradev/Desktop/golay/.ref/eslint-work/scope"
+var defaultDumpDir = workdir.Path("scope")
 
 type dumpLine struct {
 	Src  string `json:"src"`

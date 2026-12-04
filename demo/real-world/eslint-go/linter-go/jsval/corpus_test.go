@@ -5,18 +5,19 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
+	"eslintgo/internal/workdir"
 	"math"
 	"os"
 	"strings"
 	"testing"
 )
 
-// TestCorpus compares with what Node printed (scripts/linter-jsval-corpus.cjs); set
-// JSVAL_CORPUS to the corpus file.
+// TestCorpus compares with what Node printed (scripts/linter-jsval-corpus.cjs): the file
+// JSVAL_CORPUS names, else linter/jsval-corpus.jsonl in the work folder (internal/workdir).
 func TestCorpus(t *testing.T) {
 	path := os.Getenv("JSVAL_CORPUS")
 	if path == "" {
-		t.Skip("JSVAL_CORPUS not set")
+		path = workdir.Require(t, "linter", "jsval-corpus.jsonl")
 	}
 	f, err := os.Open(path)
 	if err != nil {

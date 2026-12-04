@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"eslintgo/internal/workdir"
 	"fmt"
 	"io"
 	"math"
@@ -17,7 +18,7 @@ import (
 	"testing"
 )
 
-const corpusPath = "/Users/boradev/Desktop/golay/.ref/eslint-work/regexpp/corpus.jsonl"
+var corpusPath = workdir.Path("regexpp", "corpus.jsonl")
 
 // --- a JSON writer that matches JSON.stringify ---------------------------------------------
 

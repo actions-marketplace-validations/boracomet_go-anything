@@ -1,13 +1,14 @@
 package parser
 
 // Compares the parser with espree on the corpus scripts/espree-dump.cjs records (default
-// /Users/boradev/Desktop/golay/.ref/eslint-work/parser/dump.jsonl, or $ESPREE_DUMP): the whole
+// .ref/eslint-work/parser/dump.jsonl (see internal/workdir), or $ESPREE_DUMP): the whole
 // tree (every ast.Node field), tokens, comments, ForOfStatement's await, and errors with their
 // message, index, line and column. Skipped when the dump is missing.
 
 import (
 	"bufio"
 	"encoding/json"
+	"eslintgo/internal/workdir"
 	"fmt"
 	"math"
 	"os"
@@ -46,7 +47,7 @@ func dumpPath() string {
 	if p := os.Getenv("ESPREE_DUMP"); p != "" {
 		return p
 	}
-	return "/Users/boradev/Desktop/golay/.ref/eslint-work/parser/dump.jsonl"
+	return workdir.Path("parser", "dump.jsonl")
 }
 
 func recordOptions(r *dumpRecord) Options {
@@ -371,7 +372,7 @@ func TestCompareExtra(t *testing.T) {
 // BenchmarkLargestFiles parses the largest real files of the corpus.
 func BenchmarkLargestFiles(b *testing.B) {
 	for _, name := range []string{"eslint/lib/rules/utils/ast-utils.js", "eslint/lib/linter/code-path-analysis/code-path-state.js", "real/Fuse/dist/fuse.js", "eslint/lib/rules/indent.js"} {
-		data, err := os.ReadFile("/Users/boradev/Desktop/golay/.ref/eslint-work/" + name)
+		data, err := os.ReadFile(workdir.Path(name))
 		if err != nil {
 			b.Skip(err)
 		}

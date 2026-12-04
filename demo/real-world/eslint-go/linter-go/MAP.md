@@ -5,7 +5,7 @@ their JavaScript. Every Go file starts with a comment naming the JavaScript file
 Port the JavaScript, function by function, keeping its names (camelCase to Go's MixedCaps) and
 its order of operations: output must be byte-identical to ESLint's.
 
-The JavaScript is read from the clone at `/Users/boradev/Desktop/golay/.ref/eslint-work/eslint`
+The JavaScript is read from the clone at `.ref/eslint-work/eslint` (the repository root's `.ref`, made by `scripts/setup.sh`; tests find it through `internal/workdir` or `$GO_ANYTHING_ESLINT_WORK`)
 (`lib/`, and `node_modules/` for the packages), never copied as JavaScript into the repo.
 rust-anything's Rust port (`.ref/rust-anything/demo/real-world/eslint-rs`) may be read for where
 the traps are, never copied: port from the JavaScript.

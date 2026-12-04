@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"eslintgo/internal/workdir"
 	"os"
 	"strings"
 	"syscall"
@@ -22,7 +23,7 @@ func TestCPUTimeLargestFiles(t *testing.T) {
 		t.Skip("set PARSER_CPUTIME=1")
 	}
 	for _, name := range []string{"eslint/lib/rules/utils/ast-utils.js", "eslint/lib/linter/code-path-analysis/code-path-state.js", "real/Fuse/dist/fuse.js", "eslint/lib/rules/indent.js"} {
-		data, err := os.ReadFile("/Users/boradev/Desktop/golay/.ref/eslint-work/" + name)
+		data, err := os.ReadFile(workdir.Path(name))
 		if err != nil {
 			t.Skip(err)
 		}

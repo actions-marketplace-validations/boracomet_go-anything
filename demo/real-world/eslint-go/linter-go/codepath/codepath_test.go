@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"eslintgo/internal/workdir"
 	"fmt"
 	"io"
 	"os"
@@ -21,7 +22,7 @@ func dumpDir() string {
 	if d := os.Getenv("CODEPATH_DUMPS"); d != "" {
 		return d
 	}
-	return "/Users/boradev/Desktop/golay/.ref/eslint-work/codepath"
+	return workdir.Path("codepath")
 }
 
 type recorder struct {
