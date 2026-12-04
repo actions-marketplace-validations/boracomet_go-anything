@@ -3,3 +3,9 @@
 module eslint
 
 go 1.25
+
+replace eslint_stdin_go => ../go/eslint-stdin-go
+
+require eslintgo v0.0.0
+
+replace eslintgo => ../linter-go

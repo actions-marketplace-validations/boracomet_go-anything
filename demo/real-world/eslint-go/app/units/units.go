@@ -2,7 +2,23 @@
 // go-anything.json; it is rewritten on every wire.
 package units
 
-import "eslint/cli"
+import (
+	"os"
+
+	"eslint/cli"
+	"eslint/units/eslint_stdin"
+)
+
+// sentToOriginal: `GO_ANYTHING_UNIT_<NAME>=original` sends that unit back to the original.
+func sentToOriginal(unit string) bool { return os.Getenv("GO_ANYTHING_UNIT_"+unit) == "original" }
 
 // Dispatch runs a wired command; false when no unit answers it.
-func Dispatch(_ string, _ *cli.Matches) (int, bool) { return 0, false }
+func Dispatch(command string, matches *cli.Matches) (int, bool) {
+	switch command {
+	case "eslint":
+		if !sentToOriginal("ESLINT_STDIN") {
+			return eslint_stdin.Run(command, matches), true
+		}
+	}
+	return 0, false
+}

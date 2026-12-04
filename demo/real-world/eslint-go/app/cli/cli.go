@@ -31,7 +31,10 @@ func (m *Matches) Values(id string) []string { return m.Flags[id] }
 
 var rootFlags = []Flag{
 	{ID: "color", Long: "color", Short: "", Value: false},
+	{ID: "exit-on-fatal-error", Long: "exit-on-fatal-error", Short: "", Value: false},
 	{ID: "fix-dry-run", Long: "fix-dry-run", Short: "", Value: false},
+	{ID: "fix-type", Long: "fix-type", Short: "", Value: false},
+	{ID: "format", Long: "format", Short: "", Value: false},
 	{ID: "global", Long: "global", Short: "", Value: false},
 	{ID: "help", Long: "help", Short: "", Value: false},
 	{ID: "max-warnings", Long: "max-warnings", Short: "", Value: false},
