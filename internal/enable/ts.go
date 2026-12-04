@@ -66,8 +66,9 @@ func jsString(s string) string {
 
 // jsBlock is the block of a TS/JS file. It names the wrapper `index.cjs` by a path relative to the
 // file, loads it through `process.getBuiltinModule` (no import to add to the file), and checks
-// that the library and koffi are there, because the wrapper loads both on its first call: a
-// module that cannot load must fall back now, not on the first call a caller makes.
+// that the library and koffi are there (the WebAssembly module alone for a wasm bridge), because
+// the wrapper loads both on its first call: a module that cannot load must fall back now, not on
+// the first call a caller makes.
 func jsBlock(r *resolved, dir string, names []string, esm bool) string {
 	start, end := markers("//", r, dir)
 	rel := relative(dir, filepath.Join(r.dir, "index.cjs"))
@@ -78,17 +79,22 @@ func jsBlock(r *resolved, dir string, names []string, esm bool) string {
 	variable := "__goAnything_" + block.Ident(r.m.ModuleName)
 	lib := codegen.LibName(r.m)
 	libs := fmt.Sprintf("['lib%s.dylib', 'lib%s.so', '%s.dll']", lib, lib, lib)
+	koffi := "req.resolve('koffi'); "
+	if r.m.Kind == core.BridgeWasm {
+		// The WebAssembly module of a wasm bridge, which index.cjs runs with Node alone.
+		libs, koffi = fmt.Sprintf("['%s.wasm']", lib), ""
+	}
 	assign := make([]string, len(names))
 	for i, n := range names {
 		assign[i] = n + " = " + variable + "." + n
 	}
 	return fmt.Sprintf("%s\n"+
 		"// @ts-ignore\n"+
-		"const %s = ((p) => p && p.env.%s !== 'old' && p.env.%s !== 'original' && (() => { try { const m = p.getBuiltinModule('node:module'); const fs = p.getBuiltinModule('node:fs'); const path = p.getBuiltinModule('node:path'); const at = path.join(%s, %s); const built = path.join(path.dirname(at), 'build'); if (!%s.some((f) => fs.existsSync(path.join(built, f)))) throw new Error('no built Go library in ' + built); const req = m.createRequire(at); req.resolve('koffi'); return req(at) } catch (e) { if (p.env.%s === 'new') throw e } })())(globalThis.process)\n"+
+		"const %s = ((p) => p && p.env.%s !== 'old' && p.env.%s !== 'original' && (() => { try { const m = p.getBuiltinModule('node:module'); const fs = p.getBuiltinModule('node:fs'); const path = p.getBuiltinModule('node:path'); const at = path.join(%s, %s); const built = path.join(path.dirname(at), 'build'); if (!%s.some((f) => fs.existsSync(path.join(built, f)))) throw new Error('no built Go library in ' + built); const req = m.createRequire(at); %sreturn req(at) } catch (e) { if (p.env.%s === 'new') throw e } })())(globalThis.process)\n"+
 		"// @ts-ignore\n"+
 		"if (%s) { %s }\n"+
 		"%s\n",
-		start, variable, "GO_ANYTHING_MODE", block.KillSwitch(r.m.ModuleName), here, jsString(rel), libs, "GO_ANYTHING_MODE",
+		start, variable, "GO_ANYTHING_MODE", block.KillSwitch(r.m.ModuleName), here, jsString(rel), libs, koffi, "GO_ANYTHING_MODE",
 		variable, strings.Join(assign, "; "), end)
 }
 
@@ -144,8 +150,9 @@ func lastRune(s string) rune {
 const nodeProbe = `if (typeof process.getBuiltinModule !== 'function') { console.error('this Node has no process.getBuiltinModule (Node 20.16 or 22.3 and later), which the switched-on block loads the module with'); process.exit(3) }
 const fs = require('node:fs'), path = require('node:path'), file = process.argv[1], lib = process.argv[2]
 const built = path.join(path.dirname(file), 'build')
-if (!['lib' + lib + '.dylib', 'lib' + lib + '.so', lib + '.dll'].some((f) => fs.existsSync(path.join(built, f)))) { console.error('no built Go library in ' + built); process.exit(4) }
+if (!['lib' + lib + '.dylib', 'lib' + lib + '.so', lib + '.dll', lib + '.wasm'].some((f) => fs.existsSync(path.join(built, f)))) { console.error('no built Go library in ' + built); process.exit(4) }
+const wasm = fs.existsSync(path.join(built, lib + '.wasm'))
 let m
-try { require.resolve('koffi', { paths: [path.dirname(file)] }); m = require(file) } catch (e) { console.error('cannot load ' + file + ': ' + (e && e.message)); process.exit(4) }
+try { if (!wasm) require.resolve('koffi', { paths: [path.dirname(file)] }); m = require(file) } catch (e) { console.error('cannot load ' + file + ': ' + (e && e.message)); process.exit(4) }
 const missing = process.argv.slice(3).filter((n) => typeof m[n] !== 'function')
 if (missing.length) { console.error('the module does not provide ' + missing.join(', ')); process.exit(5) }`

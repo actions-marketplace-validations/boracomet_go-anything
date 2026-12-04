@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/boracomet/go-anything/internal/bridge"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/enable"
 	"github.com/boracomet/go-anything/internal/harness"
 )
 
@@ -59,6 +61,29 @@ func TestTSWasmEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	callerView(t, repo, "node", "caller.mjs")
+
+	// rust-anything's `a_wasm_crate_is_switched_on_through_its_wrapper`: `enable` binds the
+	// original file to index.cjs, which runs the module (GO_ANYTHING_MODE=new fails rather than
+	// fall back to the original), and `disable` restores the file.
+	before, _ := os.ReadFile(filepath.Join(repo, "src", "nums.ts"))
+	if _, err := enable.Enable(dir, enable.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	marked, _ := os.ReadFile(filepath.Join(repo, "src", "nums.ts"))
+	if !strings.Contains(string(marked), "index.cjs") || !strings.Contains(string(marked), "strlib_go.wasm") || strings.Contains(string(marked), "koffi") {
+		t.Fatalf("the block does not bind the wasm wrapper:\n%s", marked)
+	}
+	cmd := exec.Command("node", "--no-warnings", "--input-type=module", "-e", "const u = await import('./src/nums.ts'); console.log(u.clamp(5, 0, 3), u.clamp(NaN, 0, 3))")
+	cmd.Dir, cmd.Env = repo, append(os.Environ(), "GO_ANYTHING_MODE=new")
+	if got, err := cmd.CombinedOutput(); err != nil || strings.TrimSpace(string(got)) != "3 NaN" {
+		t.Fatalf("the switched-on original through the wasm port: %v\n%s", err, got)
+	}
+	if _, err := enable.Disable(dir); err != nil {
+		t.Fatal(err)
+	}
+	if after, _ := os.ReadFile(filepath.Join(repo, "src", "nums.ts")); !bytes.Equal(after, before) {
+		t.Fatalf("disable left:\n%s", after)
+	}
 
 	t.Run("off by one", func(t *testing.T) {
 		plant(t, dir, tsPortWith(map[string]string{"OFFSET": "+ 1"}), "total", "return", "value")

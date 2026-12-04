@@ -65,7 +65,8 @@ func Supported(m *core.Manifest) error {
 	if _, err := Switches.For(m.Language, m, ""); err != nil {
 		return err
 	}
-	if m.Kind != core.BridgeCShared {
+	// A TS/JS unit's wasm bridge is switched through the same index.cjs.
+	if m.Kind != core.BridgeCShared && !(m.Kind == core.BridgeWasm && m.Language == core.LangTS) {
 		return &core.MissingStep{Lang: m.Language, Step: core.StepEnable, Why: notInPlace(m.Language, m.Kind, Switches.Languages())}
 	}
 	return nil
