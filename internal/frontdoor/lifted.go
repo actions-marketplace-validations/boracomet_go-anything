@@ -28,7 +28,9 @@ func Lock(repo string) (func(), error) { return lockRepo(repo) }
 // is the front door's own, which the lift replaces.
 func GeneratedMain(s *State) string {
 	text := strings.ReplaceAll(cliMainGo, "MODULE", s.Module)
-	if s.isHTTP() {
+	if s.IsLaravelGo() {
+		text = laravelMainGo
+	} else if s.isHTTP() {
 		text = strings.ReplaceAll(httpMainGo, "MODULE", s.Module)
 	}
 	out, err := format.Source([]byte(text))
@@ -161,6 +163,9 @@ func dropSwitch(text string) string {
 // fallback when it is still the generated one, no original/ package, units/units.go without the
 // kill switches, and the state marked lifted.
 func LiftApp(appDir string, s *State) error {
+	if s.IsLaravelGo() {
+		return laravelLiftApp(appDir, s)
+	}
 	main := filepath.Join(appDir, "main.go")
 	current, err := os.ReadFile(main)
 	if err != nil {
