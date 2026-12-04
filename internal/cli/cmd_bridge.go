@@ -19,6 +19,7 @@ import (
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/fromtests"
+	"github.com/boracomet/go-anything/internal/gate"
 	"github.com/boracomet/go-anything/internal/harness"
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/lang"
@@ -50,8 +51,8 @@ func bridgeCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "bridge <repo> <unit>",
 		Short: "Write the port module of a unit: stubs to port, the cgo side and the wrapper callers load",
-		Long: `<repo> is the repository root; <unit> is a unit id from analyze, or a source file inside a
-unit to bridge on its own.
+		Long: `<repo> is the repository root; <unit> is a unit id from analyze,
+or a source file inside a unit to bridge on its own.
 
 bridge writes <repo>/go/<unit>-go/: go.mod, go-anything.json, port/port.go with one typed
 stub per export (the only file you write), the generated cgo side (main.go, wire.go) and the
@@ -317,6 +318,17 @@ every later run (pinned.json), and writes pinned/pinned.go for the port to read 
 			}
 			if err == nil {
 				fmt.Fprintln(w, comparisonLine(mismatch.Options{FloatTolerance: m.FloatTolerance, IgnoreKeyOrder: m.IgnoreKeyOrder, Messages: m.Messages}, 0))
+			}
+			// How much of the original the recorded cases ran (rust-anything's record measures it
+			// and prints `Coverage:`); a harness that cannot measure leaves the line out.
+			if err == nil && out.Cases > 0 {
+				if sources, serr := (gate.SourceOriginal{}).SourceFiles(m, dir); serr == nil {
+					if cov, cerr := harness.Coverage(cmd.Context(), dir, sources, opts.NodeArgs); cerr == nil {
+						if line := gate.CoverageLine(cov); line != "" {
+							fmt.Fprintf(w, "Coverage: %s\n", line)
+						}
+					}
+				}
 			}
 			if len(out.Decoded) > 0 {
 				fmt.Fprintf(w, "Decoded inside: %s: %s\n", strings.Join(out.Decoded, ", "), lang.DecodedInputAdvice)

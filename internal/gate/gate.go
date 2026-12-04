@@ -370,10 +370,20 @@ func readComparison(moduleDir string, m *core.Manifest, cases []core.Case) Compa
 	if entries, err := knownDiffs(moduleDir); err == nil {
 		c.KnownDiffs = len(entries)
 	}
-	if !m.Messages {
+	// C, Swift and Rust errors have no class: they match on their text, so none goes unchecked
+	// (rust-anything's `by_class`, with Rust where it has Go).
+	byClass := m.Language != core.LangC && m.Language != core.LangSwift && m.Language != core.LangRust
+	if !m.Messages && byClass {
 		n := 0
+		// A class scenario counts once when any step threw (rust-anything's `recorded_errors`).
 		for _, cs := range cases {
-			if cs.Error != nil {
+			threw := cs.Error != nil
+			for _, step := range cs.Results {
+				if _, ok := step.Get("error"); ok {
+					threw = true
+				}
+			}
+			if threw {
 				n++
 			}
 		}
