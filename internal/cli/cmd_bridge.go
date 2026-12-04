@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/boracomet/go-anything/internal/android"
 	"io"
 	"os"
 	"path/filepath"
@@ -146,20 +147,54 @@ caller, and a changed type is read back into the manifest. port/port.go is never
 }
 
 func buildCmd() *cobra.Command {
-	return &cobra.Command{
+	var profile, ndk, jniLibs string
+	var abis []string
+	var api int
+	cmd := &cobra.Command{
 		Use:   "build [module]",
-		Short: "Build the port module's C shared library (go build -buildmode=c-shared)",
+		Short: "Build the port module's C shared library (go build -buildmode=c-shared), or with --profile android the JNI library for Android ABIs into jniLibs/",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := moduleArg(args)
-			lib, err := build.Build(cmd.Context(), dir)
+			if err := checkProfile(profile); err != nil {
+				return err
+			}
+			if profile == "host" {
+				if len(abis) > 0 || cmd.Flags().Changed("api") || ndk != "" || jniLibs != "" {
+					return errors.New("`--abi`, `--api`, `--ndk` and `--jni-libs` need `--profile android`")
+				}
+				lib, err := build.Build(cmd.Context(), dir)
+				if err != nil {
+					return err
+				}
+				fmt.Fprintf(cmd.OutOrStdout(), "Built %s\n", filepath.Join(dir, build.Dir, filepath.Base(lib)))
+				return nil
+			}
+			report, err := android.Build(cmd.Context(), dir, android.Options{ABIs: abis, API: api, NDK: ndk, Out: jniLibs})
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "Built %s\n", filepath.Join(dir, build.Dir, filepath.Base(lib)))
+			for _, l := range report.Libraries {
+				fmt.Fprintf(cmd.OutOrStdout(), "Built %s (%d JNI entry points checked, API %d)\n", l.Path, l.EntryPoints, report.API)
+			}
 			return nil
 		},
 	}
+	f := cmd.Flags()
+	f.StringVar(&profile, "profile", "host", "target: `host` (this machine) or `android` (needs the Android NDK; Java and Kotlin units)")
+	f.StringArrayVar(&abis, "abi", nil, "Android ABI to build; repeatable. Defaults to arm64-v8a, armeabi-v7a and x86_64")
+	f.IntVar(&api, "api", android.DefaultAPI, "Android API level the libraries target (at least 26)")
+	f.StringVar(&ndk, "ndk", "", "Android NDK root; found from ANDROID_NDK_HOME or the SDK when omitted")
+	f.StringVar(&jniLibs, "jni-libs", "", "where to install the Android libraries; defaults to <module>/jniLibs")
+	return cmd
+}
+
+// checkProfile refuses a --profile other than host and android.
+func checkProfile(profile string) error {
+	if profile != "host" && profile != "android" {
+		return fmt.Errorf("invalid --profile %q: use host or android", profile)
+	}
+	return nil
 }
 
 func moduleArg(args []string) string {
