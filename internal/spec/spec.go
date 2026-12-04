@@ -688,16 +688,19 @@ func Tools() []Tool {
 		},
 		{
 			Name: "app_front_door", Title: "Scaffold Go front door", Command: []string{"app", "front-door"}, JSON: true,
-			Hints:   Hints{OpenWorld: true},
-			CLIOnly: []string{"library"}, // library front doors are not built yet
-			Description: "Scaffold `<repo>/go/app`, the Go entry point for a CLI or server: for a CLI, a parser for the " +
-				"recorded commands and flags, every command running the original with the same argv, stdin and env; for a " +
-				"server, a net/http server that starts the original on a port of its own and proxies every route no unit " +
-				"answers. Each fallback is counted and journaled (GO_ANYTHING_FALLBACK_JOURNAL). Builds it and replays the " +
-				"cases: 100% passed at 100% fallback. Needs app_record first; never overwrites go/app.",
+			Hints: Hints{OpenWorld: true},
+			Description: "Scaffold `<repo>/go/app`, the Go entry point for a CLI, server or library: for a CLI, a parser for " +
+				"the recorded commands and flags, every command running the original with the same argv, stdin and env; for " +
+				"a server, a net/http server that starts the original on a port of its own and proxies every route no unit " +
+				"answers; for a library, a Go module for its public API, unit by unit. Each fallback is counted and " +
+				"journaled (GO_ANYTHING_FALLBACK_JOURNAL). Builds it and replays the cases: 100% passed at 100% fallback. " +
+				"Needs app_record first (a library does not); never overwrites go/app.",
 			Params: []Param{
 				{Name: "repo", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
 				{Name: "check", Kind: Boolean, Flag: "check", Negatable: true, Description: "Build and replay (default true)."},
+				{Name: "library", Kind: Boolean, Flag: "library",
+					Description: "Treat the repository as a library even if it has a main: the front door is a Go module with the " +
+						"public API. Found by default when nothing is recorded and there is no main and no server."},
 				{Name: "commands", Kind: Strings, Flag: "command",
 					Description: "Explicit CLI subcommands (skips command inference from recorded cases)."},
 			},

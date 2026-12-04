@@ -423,7 +423,7 @@ Runs the original's code or commands.
 
 Tool `app_front_door` · CLI `go-anything app front-door`
 
-Scaffold `<repo>/go/app`, the Go entry point for a CLI or server: for a CLI, a parser for the recorded commands and flags, every command running the original with the same argv, stdin and env; for a server, a net/http server that starts the original on a port of its own and proxies every route no unit answers. Each fallback is counted and journaled (GO_ANYTHING_FALLBACK_JOURNAL). Builds it and replays the cases: 100% passed at 100% fallback. Needs app_record first; never overwrites go/app.
+Scaffold `<repo>/go/app`, the Go entry point for a CLI, server or library: for a CLI, a parser for the recorded commands and flags, every command running the original with the same argv, stdin and env; for a server, a net/http server that starts the original on a port of its own and proxies every route no unit answers; for a library, a Go module for its public API, unit by unit. Each fallback is counted and journaled (GO_ANYTHING_FALLBACK_JOURNAL). Builds it and replays the cases: 100% passed at 100% fallback. Needs app_record first (a library does not); never overwrites go/app.
 
 Runs the original's code or commands.
 
@@ -431,6 +431,7 @@ Runs the original's code or commands.
 | --- | --- | --- | --- |
 | `repo` | string | yes | Repository root. |
 | `check` | boolean |  | Build and replay (default true). |
+| `library` | boolean |  | Treat the repository as a library even if it has a main: the front door is a Go module with the public API. Found by default when nothing is recorded and there is no main and no server. |
 | `commands` | string[] |  | Explicit CLI subcommands (skips command inference from recorded cases). |
 
 ## Wire unit into app

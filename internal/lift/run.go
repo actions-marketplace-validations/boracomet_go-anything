@@ -125,6 +125,14 @@ func lift(repo string, opts Options) (*Outcome, error) {
 	if state.Lifted {
 		return nil, fmt.Errorf("%s is already lifted", appDir)
 	}
+	if state.IsLibrary() {
+		// A library front door has no recorded cases; its units are wired through their bindings,
+		// which is not built yet, so the only lift there is to refuse is the one with no unit.
+		if len(state.Units) > 0 {
+			return nil, errors.New("lifting a library is not built yet")
+		}
+		return refused([]string{"no unit is wired yet: run `" + core.Name + " app wire` first"}, []Item{}, ""), nil
+	}
 	config, err := app.LoadConfig(repo)
 	if err != nil {
 		return nil, err

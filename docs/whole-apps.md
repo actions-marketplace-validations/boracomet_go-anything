@@ -132,6 +132,10 @@ go-anything app wire . textkit                          # 100% again, lower fall
   fallback. It builds and replays to show it; `--no-check` only writes the files. It never
   overwrites `go/app`: the code is yours from then on. `--command` names the subcommands when it
   cannot infer them.
+- A library (nothing recorded, and `analyze --whole-app` finds no main and no server; or
+  `--library`) gets `go/app` as a Go module for its public API: `go-anything.json` lists each unit
+  with its exports (`api`), and `lib.go` names the units still only in the original. Its replay is
+  0/0 cases with every export falling back; with no export found it says what to check instead.
 - `app wire <repo> <unit>` runs `gate` on the unit's port module (`--skip-gate` if it just passed),
   makes `go/app` require it, writes `units/<unit>/<unit>.go` once for you or your agent to fill in
   (read the arguments or the request, call the port, answer what the original answers), routes the
@@ -235,6 +239,8 @@ next `app record` can remove stale cases).
   it. `internal/lift` exists, but no command is registered.
 - **`app shadow`** (live traffic through a proxy): not a command. `app --help` lists `drift`,
   `front-door`, `record`, `replay` and `wire` only.
-- **Library front doors**: `app front-door --library` says "not built yet".
+- **Wiring a library's units**: `app front-door` scaffolds a library's front door, but `app wire`
+  refuses a library (the reference wires a library unit through its bindings and shadow drop-in,
+  and replays each wired unit's recorded cases), and `app lift` only reports that no unit is wired.
 - **`analyze --whole-app`**: `analyze --help` has no `--whole-app` flag.
 - **A CLI front door in `package`**: `package` covers a port module, not a whole app.

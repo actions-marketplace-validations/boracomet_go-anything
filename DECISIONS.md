@@ -193,3 +193,16 @@ fixed by `refresh`. `enable` runs gate's pre-build checks (`gate.EnablePreflight
 contents read an older bridge's generated code, or the pinned helper's cgo, as the port's and
 failed `unsafe` and `size` on it, a verdict about code the person never wrote. The reference's
 `enable_preflight` (gate.rs:1813) runs the same checks before switching on.
+
+## 17. A library front door is a Go module that lists the public API
+
+**Decision.** `app front-door --library` (or a repository with nothing recorded that `analyze`
+reads as a library) writes `go/app`, a Go module whose `lib.go` names each unit of the public
+API and its exports, as `analyze` and the language plugin find them; with no exports found it
+says so and suggests `app record` and checking the folder is the root. Until a unit is wired,
+the original answers every export: the replay is 0/0 cases at a 100% fallback rate.
+
+**Why.** It is the reference's library path (`front_door.rs`, `library.rs`). Go has no
+re-export of a package, so the reference's `pub use text_rs::port as text;` has no one-line
+counterpart; wiring a library's units through their bindings is left for when a library port
+needs it, and the file says which units are still only in the original.

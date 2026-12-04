@@ -8,7 +8,8 @@
 // reference's clap parser is a small matcher in `cli/cli.go`, its axum server is net/http), a
 // unit is a port module required with a `replace` directive instead of a path dependency, and
 // each unit's glue is a package of its own, `units/<unit>/`, so a helper file written beside it
-// survives every rewrite of `units/units.go`. Libraries (`--library`) are not built yet.
+// survives every rewrite of `units/units.go`. A library (`--library`, or a repository with no main
+// and no server) gets a module for its public API, unit by unit (library.go).
 package frontdoor
 
 import (
@@ -60,6 +61,8 @@ type State struct {
 	Kind Kind `json:"kind,omitempty"`
 	// Routes are a server's recorded requests, as `METHOD /path`, to choose routes from.
 	Routes []string `json:"routes,omitempty"`
+	// API is a library's public API, unit by unit.
+	API []APIUnit `json:"api,omitempty"`
 	// Module is the Go module path of the front door (`go/app/go.mod`).
 	Module string `json:"module"`
 	// Binary is the program `go build` writes in `go/app/bin/`.
@@ -76,6 +79,10 @@ type WiredUnit struct {
 	Commands []string `json:"commands"`
 	Routes   []string `json:"routes,omitempty"`
 	Switch   string   `json:"switch"`
+	// Unit is, for a library, the unit id the module ports.
+	Unit string `json:"unit,omitempty"`
+	// Kept are, for a library, the exports that stay in the original language.
+	Kept []string `json:"kept,omitempty"`
 }
 
 func (s *State) isHTTP() bool { return s.Kind == HTTP }

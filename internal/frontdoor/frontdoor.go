@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/boracomet/go-anything/internal/analyze"
 	"github.com/boracomet/go-anything/internal/app"
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/core"
@@ -27,7 +28,8 @@ type Options struct {
 	Repo string
 	// Check builds the front door and replays the recorded cases against it.
 	Check bool
-	// Library treats the repository as a library: not built yet.
+	// Library treats the repository as a library even when it has a main (a demo, a test
+	// runner): the front door is a Go module with the public API.
 	Library bool
 	// Commands are explicit CLI subcommands; they skip inference from the recorded cases.
 	Commands []string
@@ -35,14 +37,16 @@ type Options struct {
 
 // Outcome is what `app front-door` did.
 type Outcome struct {
-	Dir      string                      `json:"dir"`
-	Binary   string                      `json:"binary"`
-	Commands []string                    `json:"commands"`
-	Routes   []string                    `json:"routes"`
-	Flags    map[string]map[string]*Flag `json:"flags"`
-	Files    []string                    `json:"files"`
-	Notes    []string                    `json:"notes,omitempty"`
-	Replay   *app.ReplayOutcome          `json:"replay"`
+	Dir      string   `json:"dir"`
+	Binary   string   `json:"binary"`
+	Commands []string `json:"commands"`
+	Routes   []string `json:"routes"`
+	// API is a library's public API, unit by unit.
+	API    []APIUnit                   `json:"api"`
+	Flags  map[string]map[string]*Flag `json:"flags"`
+	Files  []string                    `json:"files"`
+	Notes  []string                    `json:"notes,omitempty"`
+	Replay *app.ReplayOutcome          `json:"replay"`
 }
 
 func canonical(path string) (string, error) {
@@ -72,15 +76,26 @@ func FrontDoor(opts Options) (*Outcome, error) {
 			return nil, fmt.Errorf("`--command` `%s` must be a word (letters, digits, `-`, `_`)", c)
 		}
 	}
-	if opts.Library {
-		return nil, errors.New("library front doors are not built yet: `app front-door --library` comes in a later step of milestone M4")
-	}
 	config, err := app.LoadConfig(repo)
 	if err != nil {
 		return nil, err
 	}
-	if config == nil {
-		return nil, fmt.Errorf("no recorded cases in %s: run `%s app record` first", app.Dir(repo), core.Name)
+	if config == nil || opts.Library {
+		if len(opts.Commands) > 0 {
+			return nil, errors.New("`--command` only applies to CLI front doors, not libraries")
+		}
+		report, err := analyze.Run(repo, analyze.Options{WholeApp: true})
+		if err != nil {
+			return nil, err
+		}
+		shape := "library"
+		if report.WholeApp != nil {
+			shape = report.WholeApp.Shape
+		}
+		if !opts.Library && shape != "library" {
+			return nil, fmt.Errorf("no recorded cases in %s: run `%s app record` first (or --library if this %s is used as a library)", app.Dir(repo), core.Name, shape)
+		}
+		return libraryFrontDoor(repo, opts, report)
 	}
 	binary := packageName(config.Name)
 	module := moduleName(binary)
@@ -161,7 +176,7 @@ func FrontDoor(opts Options) (*Outcome, error) {
 	if err := state.save(repo); err != nil {
 		return nil, err
 	}
-	out := &Outcome{Dir: dir, Binary: binary, Commands: commands, Routes: routes, Flags: flags, Notes: notes}
+	out := &Outcome{Dir: dir, Binary: binary, Commands: commands, Routes: routes, API: []APIUnit{}, Flags: flags, Notes: notes}
 	for _, f := range files {
 		out.Files = append(out.Files, f.path)
 	}
@@ -343,6 +358,9 @@ func wire(repo string, opts WireOptions) (*WireOutcome, error) {
 	}
 	if state.Lifted {
 		return nil, errors.New("the app is lifted: there is no fallback left to wire around; call the port from units/ directly")
+	}
+	if state.IsLibrary() {
+		return nil, fmt.Errorf("%s is a library: wiring a library's units into its front door is not built yet (the public API is in %s)", state.Name, filepath.Join(repo, filepath.FromSlash(AppDir), StateFile))
 	}
 	appDir := filepath.Join(repo, filepath.FromSlash(AppDir))
 	moduleDir, err := findUnit(repo, opts.Unit)
