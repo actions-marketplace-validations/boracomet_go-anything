@@ -44,11 +44,29 @@ them during development (`scripts/expect.mjs`).
 Consequences: the recorded corpus is far smaller than rust-anything's 17,224 cases, which
 mostly were Prettier's fixtures with option variants; the claim here is about real files.
 
-## ADR-005: Errors stay on Prettier
-Status: accepted (2026-12-04)
-Decision: a syntax error, an invalid option, a config file, an ignore file, a file under
-node_modules: Prettier answers. The one error the front door prints itself is "No parser could
-be inferred", which needs no parser.
+## ADR-005: Errors stay on Prettier, except the Babel errors the port is sure of
+Status: accepted (2026-12-04), amended (2026-12-04)
+Decision: an invalid option, a config file, an ignore file, a file under node_modules, and any
+syntax error the port is not sure of: Prettier answers. The front door prints "No parser could
+be inferred" itself (it needs no parser), and, since the amendment, two errors of Prettier's
+babel parser (@babel/parser 8.1.0): "Unexpected character 'c'." (the tokenizer meets a
+character no token starts with; thrown) and "Missing semicolon." (recorded, thrown once the
+parse ends), with Prettier's `[error] file: SyntaxError: … (line:column)` line and
+@babel/code-frame's frame, exit code 2, when no colors could apply.
+Context: rust-anything left every error to Prettier. Here the 300 traps are mostly non-ASCII
+text fed to a parser, so errors decide the fallback rate (16.5% before, 46 of the 68 cases one
+of these two errors, 3 more real files a missing semicolon before `assert`).
+How the port is sure: it already rests on "the port formats a text only when Babel reads it
+and Prettier prints it the same". The text before the character (or the whole text), with a
+semicolon put where each is missing, must be a text the port formats; Babel then reads it
+without error, so the original's errors are those missing semicolons and the character. A word
+Babel or one of Prettier's Babel plugins reads with what follows (`async`, `module`, `struct`,
+`as`, …) next to a missing semicolon, `await` (module and script read it differently), a flow
+pragma, `|>` and `%A` make the answer unsure. Checked on 14,316 cases made from Prettier's own
+fixtures (`scripts/error-cases.mjs`, four seeds): 955 Babel errors answered, all identical; 0
+cases where the port answers and Prettier does not.
+Consequences: TypeScript's, postcss's and the JSON parsers' errors still go to Prettier (16 of
+the traps).
 
 ## ADR-006: Equivalence bar
 Status: accepted (2026-12-04)

@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"path"
 	"strings"
+	"unicode/utf8"
 
 	"format_go/port/js/ast"
 	"format_go/port/options"
@@ -38,12 +39,18 @@ type parser struct {
 	inClassDecl bool
 	inOutOK     bool // type parameters may have in/out (class, interface, type alias)
 	notArrow    map[int]bool
+	// babel is the mode BabelErrors parses in: a missing semicolon where Babel's semicolon()
+	// would report one is recorded in semis (Babel's MissingSemicolon, recoverable) and the
+	// parse goes on; a character Babel's tokenizer refuses panics with babelInvalid.
+	babel bool
+	semis []int
 }
 
 type pstate struct {
 	sc      scanState
 	lastEnd int
 	ctx     ctx
+	nsemis  int
 }
 
 // Parse parses text as Prettier's typescript parser does for filepath (the extension decides
@@ -51,6 +58,13 @@ type pstate struct {
 // Any syntax error, or anything not implemented, returns an error wrapping
 // options.ErrUnsupported.
 func Parse(text, filepath string) (prog *ast.Program, err error) {
+	return ParseJS(text, filepath, false)
+}
+
+// ParseJS is Parse; with babel (Prettier's babel parser on a .js, .mjs, .cjs or .jsx file) a
+// character Babel's tokenizer refuses where TypeScript's skips it as whitespace (U+0085,
+// U+200B) is an error too.
+func ParseJS(text, filepath string, babel bool) (prog *ast.Program, err error) {
 	ext := strings.ToLower(path.Ext(filepath))
 	p := &parser{src: text, paren: map[*ast.Node]bool{}, notArrow: map[int]bool{}, checkedFns: map[*ast.Node]bool{}}
 	var jsxGuess []bool
@@ -58,6 +72,7 @@ func Parse(text, filepath string) (prog *ast.Program, err error) {
 	case ".js", ".mjs", ".cjs", ".jsx":
 		p.jsFile = true
 		p.s.jsx = true
+		p.s.babel = babel
 	case ".ts", ".mts", ".cts":
 	case ".tsx":
 		p.s.jsx = true
@@ -75,6 +90,10 @@ func Parse(text, filepath string) (prog *ast.Program, err error) {
 		if r := recover(); r != nil {
 			if pe, ok := r.(parseError); ok {
 				prog, err = nil, options.Unsupported("typescript parser: %s", pe.msg)
+				return
+			}
+			if bi, ok := r.(babelInvalid); ok {
+				prog, err = nil, options.Unsupported("babel: unexpected character %q at %d", bi.c, bi.pos)
 				return
 			}
 			panic(r)
@@ -112,11 +131,12 @@ func (p *parser) next() tok {
 	return p.s.scan()
 }
 
-func (p *parser) save() pstate { return pstate{p.s.save(), p.lastEnd, p.ctx} }
+func (p *parser) save() pstate { return pstate{p.s.save(), p.lastEnd, p.ctx, len(p.semis)} }
 func (p *parser) restore(st pstate) {
 	p.s.restore(st.sc)
 	p.lastEnd = st.lastEnd
 	p.ctx = st.ctx
+	p.semis = p.semis[:st.nsemis]
 }
 
 // lookAhead runs fn and rewinds; an error inside counts as false.
@@ -235,6 +255,56 @@ func (p *parser) parseSemicolon() {
 	if !p.canParseSemicolon() {
 		p.unexpected(";")
 	}
+}
+
+// asiSemicolon is parseSemicolon where Babel calls semicolon() (statements, declarations,
+// class properties): in babel mode a missing one is Babel's recoverable MissingSemicolon at
+// the end of the previous token.
+func (p *parser) asiSemicolon() {
+	if p.babel && p.tok() != tSemi && !p.canParseSemicolon() {
+		if babelContextual[p.wordBefore(p.lastEnd)] || p.tok() == tIdent && babelContinues[p.val()] {
+			// A word Babel or one of the plugins Prettier enables may read with what follows
+			// (`async x`, `module {`, `struct S`): not sure it is a missing semicolon there.
+			fail("missing semicolon after a contextual word")
+		}
+		p.semis = append(p.semis, p.lastEnd)
+		return
+	}
+	p.parseSemicolon()
+}
+
+// babelContextual are words that start or continue a construct in @babel/parser 8.1.0 with
+// the plugins Prettier's babel parser enables (or in TypeScript and Flow syntax).
+var babelContextual = map[string]bool{
+	"async": true, "await": true, "yield": true, "let": true, "using": true, "of": true,
+	"get": true, "set": true, "static": true, "accessor": true, "as": true, "from": true,
+	"module": true, "struct": true, "source": true, "defer": true, "import": true, "export": true,
+	"type": true, "interface": true, "declare": true, "abstract": true, "enum": true,
+	"namespace": true, "global": true, "opaque": true, "readonly": true, "private": true,
+	"public": true, "protected": true, "override": true, "satisfies": true,
+	"asserts": true, "is": true, "infer": true, "keyof": true, "unique": true, "out": true,
+	"in": true, "sync": true, "do": true, "function": true, "class": true,
+}
+
+// babelContinues are words that may continue the statement before them in Babel's grammar
+// (`export { a } as …`, `x as T`, `of`, `from`). Not `assert`: Babel 8 has no import
+// assertions, so `import x from "y" assert {…}` is a missing semicolon there.
+var babelContinues = map[string]bool{
+	"as": true, "from": true, "with": true, "of": true, "satisfies": true, "is": true,
+	"implements": true, "extends": true, "accessor": true, "in": true, "instanceof": true,
+}
+
+// wordBefore is the identifier or keyword that ends at end, or "".
+func (p *parser) wordBefore(end int) string {
+	i := end
+	for i > 0 {
+		r, n := utf8.DecodeLastRuneInString(p.src[:i])
+		if !isIDPart(r) {
+			break
+		}
+		i -= n
+	}
+	return p.src[i:end]
 }
 
 func (p *parser) fin(n *ast.Node) *ast.Node {
@@ -573,7 +643,7 @@ func (p *parser) parseStatement() *ast.Node {
 			if !p.canParseSemicolon() {
 				label = p.parseIdentifier()
 			}
-			p.parseSemicolon()
+			p.asiSemicolon()
 			return p.fin(node(t, st, 0)).Set("label", label)
 		case "return":
 			st := p.start()
@@ -582,7 +652,7 @@ func (p *parser) parseStatement() *ast.Node {
 			if !p.canParseSemicolon() {
 				arg = p.allowIn(p.parseExpression)
 			}
-			p.parseSemicolon()
+			p.asiSemicolon()
 			return p.fin(node("ReturnStatement", st, 0)).Set("argument", arg)
 		case "with":
 			st := p.start()
@@ -601,14 +671,14 @@ func (p *parser) parseStatement() *ast.Node {
 				fail("Line break not permitted here.")
 			}
 			arg := p.allowIn(p.parseExpression)
-			p.parseSemicolon()
+			p.asiSemicolon()
 			return p.fin(node("ThrowStatement", st, 0)).Set("argument", arg)
 		case "try", "catch", "finally":
 			return p.parseTry()
 		case "debugger":
 			st := p.start()
 			p.next()
-			p.parseSemicolon()
+			p.asiSemicolon()
 			return p.fin(node("DebuggerStatement", st, 0))
 		case "async", "interface", "type", "module", "namespace", "declare", "const", "enum", "export", "import",
 			"private", "protected", "public", "abstract", "accessor", "static", "readonly", "global":
@@ -629,8 +699,8 @@ func (p *parser) parseExpressionOrLabeledStatement() *ast.Node {
 		return p.fin(node("LabeledStatement", st, 0)).Set("body", body).Set("label", expr)
 	}
 	// parseErrorForMissingSemicolonAfter reports nothing after a bare `declare`.
-	if !(expr.Type == "Identifier" && !p.paren[expr] && expr.S("name") == "declare" && expr.End-expr.Start == 7) {
-		p.parseSemicolon()
+	if p.babel || !(expr.Type == "Identifier" && !p.paren[expr] && expr.S("name") == "declare" && expr.End-expr.Start == 7) {
+		p.asiSemicolon()
 	} else if p.tok() == tSemi {
 		p.next()
 	}
@@ -835,7 +905,15 @@ func (p *parser) parseVariableDeclarationList(inFor bool) *ast.Node {
 		p.ctx.disallowIn = inFor
 		for {
 			decls = append(decls, p.parseVariableDeclaration(!inFor, kind))
-			if !p.optional(tComma) || !(p.isBindingIdentifier() || p.tok() == tLBrace || p.tok() == tLBracket || p.tok() == tPrivate) {
+			if !p.optional(tComma) {
+				break
+			}
+			if !(p.isBindingIdentifier() || p.tok() == tLBrace || p.tok() == tLBracket || p.tok() == tPrivate) {
+				if p.s.babel {
+					// TypeScript's list takes a trailing comma; Babel's parseVar expects a
+					// declaration after every comma.
+					p.unexpected("declaration")
+				}
 				break
 			}
 		}
@@ -869,7 +947,7 @@ func (p *parser) parseVariableDeclaration(allowExclamation bool, kind string) *a
 
 func (p *parser) parseVariableStatement(st int, m *mods) *ast.Node {
 	decl := p.parseVariableDeclarationList(false)
-	p.parseSemicolon()
+	p.asiSemicolon()
 	decl.Start = st
 	p.fin(decl)
 	decl.Set("declare", m.has("declare"))
@@ -1677,6 +1755,7 @@ func (p *parser) parsePropertyOrMethod(st int, m *mods) *ast.Node {
 	if p.tok() == tSemi {
 		p.next()
 	} else if !p.canParseSemicolon() {
+		// Babel's parseClassMember throws "Unexpected token" here: not a recorded error.
 		p.unexpected(";")
 	}
 	isAbstract, isAccessor := m.has("abstract"), m.has("accessor")
@@ -1863,7 +1942,7 @@ func (p *parser) parseModuleSpecifier() *ast.Node {
 
 func (p *parser) parseImportAttributes() []*ast.Node {
 	out := emptyList()
-	if p.is("with") || p.is("assert") && !p.nl() {
+	if p.is("with") || p.is("assert") && !p.nl() && !p.babel {
 		p.next()
 		p.expect(tLBrace)
 		for p.tok() != tRBrace {
@@ -1958,7 +2037,7 @@ func (p *parser) parseImport(st int, m *mods) *ast.Node {
 	}
 	src := p.parseModuleSpecifier()
 	attrs := p.parseImportAttributes()
-	p.parseSemicolon()
+	p.asiSemicolon()
 	kind := "value"
 	if phase == "type" {
 		kind = "type"
@@ -2066,7 +2145,7 @@ func (p *parser) parseExportDeclaration(st int, m *mods) *ast.Node {
 		p.expectWord("from")
 		src := p.parseModuleSpecifier()
 		attrs := p.parseImportAttributesIf(true)
-		p.parseSemicolon()
+		p.asiSemicolon()
 		n = p.fin(node("ExportAllDeclaration", st, 0)).Set("attributes", attrs).Set("exported", exported).Set("exportKind", kind).Set("source", src)
 	} else {
 		specs := p.parseNamedSpecifiers(false)
@@ -2076,7 +2155,7 @@ func (p *parser) parseExportDeclaration(st int, m *mods) *ast.Node {
 			src = p.parseModuleSpecifier()
 		}
 		attrs := p.parseImportAttributesIf(src != nil)
-		p.parseSemicolon()
+		p.asiSemicolon()
 		n = p.fin(node("ExportNamedDeclaration", st, 0)).Set("attributes", attrs).Set("declaration", nil).Set("exportKind", kind).Set("source", src).Set("specifiers", specs)
 	}
 	p.ctx.await = saved
@@ -2087,7 +2166,7 @@ func (p *parser) parseExportDeclaration(st int, m *mods) *ast.Node {
 }
 
 func (p *parser) parseImportAttributesIf(ok bool) []*ast.Node {
-	if ok && (p.is("with") || p.is("assert")) && !p.nl() {
+	if ok && (p.is("with") || p.is("assert") && !p.babel) && !p.nl() {
 		return p.parseImportAttributes()
 	}
 	return emptyList()
@@ -2101,7 +2180,7 @@ func (p *parser) parseExportAssignment(st int, m *mods) *ast.Node {
 		p.expectWord("default")
 	}
 	e := p.parseAssignmentExpression(true)
-	p.parseSemicolon()
+	p.asiSemicolon()
 	p.ctx.await = saved
 	if m != nil {
 		fail("Modifiers cannot appear here.")
@@ -2110,4 +2189,59 @@ func (p *parser) parseExportAssignment(st int, m *mods) *ast.Node {
 		return p.fin(node("TSExportAssignment", st, 0)).Set("expression", e)
 	}
 	return p.fin(node("ExportDefaultDeclaration", st, 0)).Set("declaration", e).Set("exportKind", "value")
+}
+
+// BabelResult is what a parse in Babel's error mode found (see BabelErrors).
+type BabelResult struct {
+	// Semis are the byte offsets of Babel's MissingSemicolon errors, in the order Babel
+	// records them: where a semicolon is missing and Babel's semicolon() goes on without it.
+	Semis []int
+	// Invalid is the byte offset of the first character Babel's tokenizer refuses, or -1;
+	// Char is that character.
+	Invalid int
+	Char    rune
+	// Complete is true when the parse reached the end of the text (no other error).
+	Complete bool
+}
+
+// BabelErrors parses text (a .js, .mjs, .cjs or .jsx file) as Parse does, except that a
+// semicolon missing where Babel's semicolon() would record MissingSemicolon is recorded and
+// skipped, `assert` is not an import attributes keyword (Babel 8 knows only `with`), and the
+// parse stops at the first character Babel's tokenizer refuses. It is the parse of
+// @babel/parser 8.1.0 with errorRecovery for those two errors only; the caller checks the
+// rest (see port's babelSyntaxError).
+func BabelErrors(text, filepath string) (res BabelResult) {
+	res.Invalid = -1
+	ext := strings.ToLower(path.Ext(filepath))
+	switch ext {
+	case ".js", ".mjs", ".cjs", ".jsx":
+	default:
+		return res
+	}
+	p := &parser{paren: map[*ast.Node]bool{}, notArrow: map[int]bool{}, checkedFns: map[*ast.Node]bool{}, babel: true}
+	p.jsFile = true
+	p.s.jsx = true
+	p.s.babel = true
+	src := text
+	if strings.HasPrefix(src, "#!") {
+		src = "//" + src[2:]
+	}
+	p.src = src
+	p.s.src = src
+	defer func() {
+		if r := recover(); r != nil {
+			switch e := r.(type) {
+			case parseError:
+				res.Complete = false
+			case babelInvalid:
+				res.Invalid, res.Char = e.pos, e.c
+			default:
+				panic(r)
+			}
+		}
+		res.Semis = append([]int(nil), p.semis...)
+	}()
+	p.parseSourceFile(ext)
+	res.Complete = true
+	return res
 }

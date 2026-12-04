@@ -1,6 +1,7 @@
 package port
 
 import (
+	"errors"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -145,6 +146,10 @@ func coreFormat(text string, o *options.Options) (string, error) {
 	}
 	d, err := TextToDoc(o.Parser, text, o)
 	if err != nil {
+		var se *options.SyntaxError
+		if errors.As(err, &se) {
+			se.Locate(text)
+		}
 		return "", err
 	}
 	return doc.PrintDocToString(d, o.DocOptions()), nil
