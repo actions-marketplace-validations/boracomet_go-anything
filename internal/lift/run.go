@@ -195,7 +195,11 @@ func lift(repo string, opts Options) (*Outcome, error) {
 			if len(names) > 10 {
 				names = append(append([]string{}, names[:10]...), fmt.Sprintf("and %d more", len(f.Names)-10))
 			}
-			blockers = append(blockers, fmt.Sprintf("%d of %d cases still fall back to the original (%s): wire units for them", f.Cases, f.Total, strings.Join(names, ", ")))
+			fix := "wire units for them"
+			if state.IsLaravelGo() {
+				fix = "port their routes to go/app/routes (app replay lists them by route)"
+			}
+			blockers = append(blockers, fmt.Sprintf("%d of %d cases still fall back to the original (%s): %s", f.Cases, f.Total, strings.Join(names, ", "), fix))
 		}
 	}
 	for _, u := range units {

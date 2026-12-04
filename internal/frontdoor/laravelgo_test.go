@@ -77,6 +77,9 @@ func TestTheLaravelGoFrontDoorIsALaravelGoApp(t *testing.T) {
 			t.Errorf("routes/api.go lacks %q:\n%s", want, api)
 		}
 	}
+	if !strings.Contains(api, "\tToOriginal(route, cfg) // go-anything") {
+		t.Errorf("routes/api.go does not end with the fallback to the original:\n%s", api)
+	}
 	if strings.Contains(api, "/api/posts") {
 		t.Error("routes/api.go keeps the /api prefix Laravel Go adds itself")
 	}
@@ -165,6 +168,9 @@ func TestTheLaravelGoLiftRemovesTheFallbackAndRefusesWhatStillReachesIt(t *testi
 		if _, err := os.Stat(filepath.Join(stage, filepath.FromSlash(gone))); err == nil {
 			t.Errorf("%s is still there after the lift", gone)
 		}
+	}
+	if a := read(t, filepath.Join(stage, "routes", "api.go")); strings.Contains(a, "ToOriginal") || !strings.Contains(a, "func API(") {
+		t.Errorf("the lifted api.go still falls back:\n%s", a)
 	}
 	if b := read(t, filepath.Join(stage, "routes", "bare.go")); strings.Contains(b, "ToOriginal") || !strings.Contains(b, "func Bare(") {
 		t.Errorf("the lifted bootstrap still mounts the fallback:\n%s", b)

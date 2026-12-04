@@ -1,0 +1,1 @@
+{"message":"The user.username field is required. (and 2 more errors)","errors":{"user.username":["The user.username field is required."],"user.email":["The user.email field is required."],"user.password":["The user.password field must be between 4 and 200 characters."]}}

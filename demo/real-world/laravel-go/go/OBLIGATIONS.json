@@ -1,0 +1,1233 @@
+{
+  "schema": "go-anything/obligations@1",
+  "language": "php",
+  "shape": "server",
+  "families": [
+    {
+      "family": "export",
+      "completeness": "unknown",
+      "count": 0,
+      "reason": "the PHP scan lists exported functions only; classes, values and types are not listed",
+      "detectors": [
+        "php-function-exports"
+      ]
+    },
+    {
+      "family": "command",
+      "completeness": "enumerated",
+      "count": 1,
+      "reason": "what the detectors recognise is listed; another way of declaring one would not be seen",
+      "detectors": [
+        "php-laravel-artisan",
+        "laravel-artisan"
+      ]
+    },
+    {
+      "family": "flag",
+      "completeness": "none-found",
+      "count": 0,
+      "reason": "laravel-artisan declares no flag",
+      "detectors": [
+        "php-laravel-artisan",
+        "laravel-artisan"
+      ]
+    },
+    {
+      "family": "route",
+      "completeness": "enumerated",
+      "count": 21,
+      "reason": "what the detectors recognise is listed; another way of declaring one would not be seen",
+      "detectors": [
+        "php-laravel-routes",
+        "laravel"
+      ]
+    },
+    {
+      "family": "env",
+      "completeness": "enumerated",
+      "count": 124,
+      "reason": "what the detectors recognise is listed; another way of declaring one would not be seen",
+      "detectors": [
+        "php-env"
+      ]
+    },
+    {
+      "family": "error-path",
+      "completeness": "unknown",
+      "count": 0,
+      "reason": "no error-path detector for PHP yet",
+      "detectors": []
+    }
+  ],
+  "obligations": [
+    {
+      "id": "command:routes/console.php#inspire",
+      "family": "command",
+      "name": "inspire",
+      "site": "routes/console.php:6",
+      "unit": "routes/",
+      "detail": null
+    },
+    {
+      "id": "route:bootstrap/app.php#GET /up",
+      "family": "route",
+      "name": "GET /up",
+      "site": "bootstrap/app.php:13",
+      "unit": "bootstrap/",
+      "detail": "Laravel's health route (withRouting health:)"
+    },
+    {
+      "id": "route:routes/api.php#DELETE /api/articles/{slug}",
+      "family": "route",
+      "name": "DELETE /api/articles/{slug}",
+      "site": "routes/api.php:22",
+      "unit": "routes/",
+      "detail": "handler ArticleController@deleteArticle; middleware AuthenticateAndGuard, checkPolicy:canDeleteArticle"
+    },
+    {
+      "id": "route:routes/api.php#DELETE /api/articles/{slug}/comments/{commentId}",
+      "family": "route",
+      "name": "DELETE /api/articles/{slug}/comments/{commentId}",
+      "site": "routes/api.php:30",
+      "unit": "routes/",
+      "detail": "handler CommentController@deleteComment; middleware AuthenticateAndGuard, checkPolicy:canDeleteComment"
+    },
+    {
+      "id": "route:routes/api.php#DELETE /api/articles/{slug}/favorite",
+      "family": "route",
+      "name": "DELETE /api/articles/{slug}/favorite",
+      "site": "routes/api.php:25",
+      "unit": "routes/",
+      "detail": "handler FavoriteController@unfavorite; middleware AuthenticateAndGuard"
+    },
+    {
+      "id": "route:routes/api.php#DELETE /api/profiles/{username}/follow",
+      "family": "route",
+      "name": "DELETE /api/profiles/{username}/follow",
+      "site": "routes/api.php:45",
+      "unit": "routes/",
+      "detail": "handler FollowController@unfollow; middleware AuthenticateAndGuard"
+    },
+    {
+      "id": "route:routes/api.php#GET /api/articles",
+      "family": "route",
+      "name": "GET /api/articles",
+      "site": "routes/api.php:17",
+      "unit": "routes/",
+      "detail": "handler ArticleController@listArticles; middleware Authenticate"
+    },
+    {
+      "id": "route:routes/api.php#GET /api/articles/feed",
+      "family": "route",
+      "name": "GET /api/articles/feed",
+      "site": "routes/api.php:19",
+      "unit": "routes/",
+      "detail": "handler ArticleController@feedArticles; middleware AuthenticateAndGuard"
+    },
+    {
+      "id": "route:routes/api.php#GET /api/articles/{slug}",
+      "family": "route",
+      "name": "GET /api/articles/{slug}",
+      "site": "routes/api.php:20",
+      "unit": "routes/",
+      "detail": "handler ArticleController@getSingleArticle; middleware Authenticate"
+    },
+    {
+      "id": "route:routes/api.php#GET /api/articles/{slug}/comments",
+      "family": "route",
+      "name": "GET /api/articles/{slug}/comments",
+      "site": "routes/api.php:28",
+      "unit": "routes/",
+      "detail": "handler CommentController@getComments; middleware Authenticate"
+    },
+    {
+      "id": "route:routes/api.php#GET /api/health",
+      "family": "route",
+      "name": "GET /api/health",
+      "site": "routes/api.php:14",
+      "unit": "routes/",
+      "detail": "handler closure"
+    },
+    {
+      "id": "route:routes/api.php#GET /api/profiles/{username}",
+      "family": "route",
+      "name": "GET /api/profiles/{username}",
+      "site": "routes/api.php:42",
+      "unit": "routes/",
+      "detail": "handler ProfileController@getProfile; middleware Authenticate"
+    },
+    {
+      "id": "route:routes/api.php#GET /api/tags",
+      "family": "route",
+      "name": "GET /api/tags",
+      "site": "routes/api.php:34",
+      "unit": "routes/",
+      "detail": "handler ArticleController@getTags"
+    },
+    {
+      "id": "route:routes/api.php#GET /api/user",
+      "family": "route",
+      "name": "GET /api/user",
+      "site": "routes/api.php:36",
+      "unit": "routes/",
+      "detail": "handler UserController@getCurrentUser; middleware AuthenticateAndGuard"
+    },
+    {
+      "id": "route:routes/api.php#POST /api/articles",
+      "family": "route",
+      "name": "POST /api/articles",
+      "site": "routes/api.php:18",
+      "unit": "routes/",
+      "detail": "handler ArticleController@postArticle; middleware AuthenticateAndGuard"
+    },
+    {
+      "id": "route:routes/api.php#POST /api/articles/{slug}/comments",
+      "family": "route",
+      "name": "POST /api/articles/{slug}/comments",
+      "site": "routes/api.php:29",
+      "unit": "routes/",
+      "detail": "handler CommentController@postComment; middleware AuthenticateAndGuard"
+    },
+    {
+      "id": "route:routes/api.php#POST /api/articles/{slug}/favorite",
+      "family": "route",
+      "name": "POST /api/articles/{slug}/favorite",
+      "site": "routes/api.php:24",
+      "unit": "routes/",
+      "detail": "handler FavoriteController@makeFavorite; middleware AuthenticateAndGuard"
+    },
+    {
+      "id": "route:routes/api.php#POST /api/profiles/{username}/follow",
+      "family": "route",
+      "name": "POST /api/profiles/{username}/follow",
+      "site": "routes/api.php:44",
+      "unit": "routes/",
+      "detail": "handler FollowController@makeFollow; middleware AuthenticateAndGuard"
+    },
+    {
+      "id": "route:routes/api.php#POST /api/users",
+      "family": "route",
+      "name": "POST /api/users",
+      "site": "routes/api.php:38",
+      "unit": "routes/",
+      "detail": "handler UserController@registerUser"
+    },
+    {
+      "id": "route:routes/api.php#POST /api/users/login",
+      "family": "route",
+      "name": "POST /api/users/login",
+      "site": "routes/api.php:39",
+      "unit": "routes/",
+      "detail": "handler UserController@login"
+    },
+    {
+      "id": "route:routes/api.php#PUT /api/articles/{slug}",
+      "family": "route",
+      "name": "PUT /api/articles/{slug}",
+      "site": "routes/api.php:21",
+      "unit": "routes/",
+      "detail": "handler ArticleController@updateArticle; middleware AuthenticateAndGuard, checkPolicy:canUpdateArticle"
+    },
+    {
+      "id": "route:routes/api.php#PUT /api/user",
+      "family": "route",
+      "name": "PUT /api/user",
+      "site": "routes/api.php:37",
+      "unit": "routes/",
+      "detail": "handler UserController@updateSettings; middleware AuthenticateAndGuard"
+    },
+    {
+      "id": "env:APP_DEBUG",
+      "family": "env",
+      "name": "APP_DEBUG",
+      "site": "config/app.php:42",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:APP_ENV",
+      "family": "env",
+      "name": "APP_ENV",
+      "site": "config/app.php:29",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:APP_FAKER_LOCALE",
+      "family": "env",
+      "name": "APP_FAKER_LOCALE",
+      "site": "config/app.php:85",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:APP_FALLBACK_LOCALE",
+      "family": "env",
+      "name": "APP_FALLBACK_LOCALE",
+      "site": "config/app.php:83",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:APP_KEY",
+      "family": "env",
+      "name": "APP_KEY",
+      "site": "config/app.php:100",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:APP_LOCALE",
+      "family": "env",
+      "name": "APP_LOCALE",
+      "site": "config/app.php:81",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:APP_MAINTENANCE_DRIVER",
+      "family": "env",
+      "name": "APP_MAINTENANCE_DRIVER",
+      "site": "config/app.php:122",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:APP_MAINTENANCE_STORE",
+      "family": "env",
+      "name": "APP_MAINTENANCE_STORE",
+      "site": "config/app.php:123",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:APP_NAME",
+      "family": "env",
+      "name": "APP_NAME",
+      "site": "config/app.php:16",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:APP_PREVIOUS_KEYS",
+      "family": "env",
+      "name": "APP_PREVIOUS_KEYS",
+      "site": "config/app.php:104",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:APP_TIMEZONE",
+      "family": "env",
+      "name": "APP_TIMEZONE",
+      "site": "config/app.php:68",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:APP_URL",
+      "family": "env",
+      "name": "APP_URL",
+      "site": "config/app.php:55",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:AUTH_GUARD",
+      "family": "env",
+      "name": "AUTH_GUARD",
+      "site": "config/auth.php:17",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:AUTH_MODEL",
+      "family": "env",
+      "name": "AUTH_MODEL",
+      "site": "config/auth.php:65",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:AUTH_PASSWORD_BROKER",
+      "family": "env",
+      "name": "AUTH_PASSWORD_BROKER",
+      "site": "config/auth.php:18",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:AUTH_PASSWORD_RESET_TOKEN_TABLE",
+      "family": "env",
+      "name": "AUTH_PASSWORD_RESET_TOKEN_TABLE",
+      "site": "config/auth.php:96",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:AUTH_PASSWORD_TIMEOUT",
+      "family": "env",
+      "name": "AUTH_PASSWORD_TIMEOUT",
+      "site": "config/auth.php:113",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:AWS_ACCESS_KEY_ID",
+      "family": "env",
+      "name": "AWS_ACCESS_KEY_ID",
+      "site": "config/cache.php:82",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:AWS_BUCKET",
+      "family": "env",
+      "name": "AWS_BUCKET",
+      "site": "config/filesystems.php:52",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:AWS_DEFAULT_REGION",
+      "family": "env",
+      "name": "AWS_DEFAULT_REGION",
+      "site": "config/cache.php:84",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:AWS_ENDPOINT",
+      "family": "env",
+      "name": "AWS_ENDPOINT",
+      "site": "config/filesystems.php:54",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:AWS_SECRET_ACCESS_KEY",
+      "family": "env",
+      "name": "AWS_SECRET_ACCESS_KEY",
+      "site": "config/cache.php:83",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:AWS_URL",
+      "family": "env",
+      "name": "AWS_URL",
+      "site": "config/filesystems.php:53",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:AWS_USE_PATH_STYLE_ENDPOINT",
+      "family": "env",
+      "name": "AWS_USE_PATH_STYLE_ENDPOINT",
+      "site": "config/filesystems.php:55",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:BEANSTALKD_QUEUE",
+      "family": "env",
+      "name": "BEANSTALKD_QUEUE",
+      "site": "config/queue.php:49",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:BEANSTALKD_QUEUE_HOST",
+      "family": "env",
+      "name": "BEANSTALKD_QUEUE_HOST",
+      "site": "config/queue.php:48",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:BEANSTALKD_QUEUE_RETRY_AFTER",
+      "family": "env",
+      "name": "BEANSTALKD_QUEUE_RETRY_AFTER",
+      "site": "config/queue.php:50",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:CACHE_PREFIX",
+      "family": "env",
+      "name": "CACHE_PREFIX",
+      "site": "config/cache.php:106",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:CACHE_STORE",
+      "family": "env",
+      "name": "CACHE_STORE",
+      "site": "config/cache.php:18",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:CORS_ALLOWED_HEADERS",
+      "family": "env",
+      "name": "CORS_ALLOWED_HEADERS",
+      "site": "config/cors.php:26",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:CORS_ALLOWED_METHODS",
+      "family": "env",
+      "name": "CORS_ALLOWED_METHODS",
+      "site": "config/cors.php:20",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:CORS_ALLOWED_ORIGINS",
+      "family": "env",
+      "name": "CORS_ALLOWED_ORIGINS",
+      "site": "config/cors.php:22",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_CACHE_CONNECTION",
+      "family": "env",
+      "name": "DB_CACHE_CONNECTION",
+      "site": "config/cache.php:43",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_CACHE_LOCK_CONNECTION",
+      "family": "env",
+      "name": "DB_CACHE_LOCK_CONNECTION",
+      "site": "config/cache.php:45",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_CACHE_LOCK_TABLE",
+      "family": "env",
+      "name": "DB_CACHE_LOCK_TABLE",
+      "site": "config/cache.php:46",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_CACHE_TABLE",
+      "family": "env",
+      "name": "DB_CACHE_TABLE",
+      "site": "config/cache.php:44",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_CHARSET",
+      "family": "env",
+      "name": "DB_CHARSET",
+      "site": "config/database.php:54",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_COLLATION",
+      "family": "env",
+      "name": "DB_COLLATION",
+      "site": "config/database.php:55",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_CONNECTION",
+      "family": "env",
+      "name": "DB_CONNECTION",
+      "site": "config/database.php:19",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_DATABASE",
+      "family": "env",
+      "name": "DB_DATABASE",
+      "site": "config/database.php:37",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_FOREIGN_KEYS",
+      "family": "env",
+      "name": "DB_FOREIGN_KEYS",
+      "site": "config/database.php:39",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_HOST",
+      "family": "env",
+      "name": "DB_HOST",
+      "site": "config/database.php:48",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_PASSWORD",
+      "family": "env",
+      "name": "DB_PASSWORD",
+      "site": "config/database.php:52",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_PORT",
+      "family": "env",
+      "name": "DB_PORT",
+      "site": "config/database.php:49",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_QUEUE",
+      "family": "env",
+      "name": "DB_QUEUE",
+      "site": "config/queue.php:41",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_QUEUE_CONNECTION",
+      "family": "env",
+      "name": "DB_QUEUE_CONNECTION",
+      "site": "config/queue.php:39",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_QUEUE_RETRY_AFTER",
+      "family": "env",
+      "name": "DB_QUEUE_RETRY_AFTER",
+      "site": "config/queue.php:42",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_QUEUE_TABLE",
+      "family": "env",
+      "name": "DB_QUEUE_TABLE",
+      "site": "config/queue.php:40",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_SOCKET",
+      "family": "env",
+      "name": "DB_SOCKET",
+      "site": "config/database.php:53",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_URL",
+      "family": "env",
+      "name": "DB_URL",
+      "site": "config/database.php:36",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DB_USERNAME",
+      "family": "env",
+      "name": "DB_USERNAME",
+      "site": "config/database.php:51",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DYNAMODB_CACHE_TABLE",
+      "family": "env",
+      "name": "DYNAMODB_CACHE_TABLE",
+      "site": "config/cache.php:85",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:DYNAMODB_ENDPOINT",
+      "family": "env",
+      "name": "DYNAMODB_ENDPOINT",
+      "site": "config/cache.php:86",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:FILESYSTEM_DISK",
+      "family": "env",
+      "name": "FILESYSTEM_DISK",
+      "site": "config/filesystems.php:16",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:LOG_CHANNEL",
+      "family": "env",
+      "name": "LOG_CHANNEL",
+      "site": "config/logging.php:21",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:LOG_DAILY_DAYS",
+      "family": "env",
+      "name": "LOG_DAILY_DAYS",
+      "site": "config/logging.php:72",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:LOG_DEPRECATIONS_CHANNEL",
+      "family": "env",
+      "name": "LOG_DEPRECATIONS_CHANNEL",
+      "site": "config/logging.php:35",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:LOG_DEPRECATIONS_TRACE",
+      "family": "env",
+      "name": "LOG_DEPRECATIONS_TRACE",
+      "site": "config/logging.php:36",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:LOG_LEVEL",
+      "family": "env",
+      "name": "LOG_LEVEL",
+      "site": "config/logging.php:64",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:LOG_PAPERTRAIL_HANDLER",
+      "family": "env",
+      "name": "LOG_PAPERTRAIL_HANDLER",
+      "site": "config/logging.php:88",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:LOG_SLACK_EMOJI",
+      "family": "env",
+      "name": "LOG_SLACK_EMOJI",
+      "site": "config/logging.php:80",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:LOG_SLACK_USERNAME",
+      "family": "env",
+      "name": "LOG_SLACK_USERNAME",
+      "site": "config/logging.php:79",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:LOG_SLACK_WEBHOOK_URL",
+      "family": "env",
+      "name": "LOG_SLACK_WEBHOOK_URL",
+      "site": "config/logging.php:78",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:LOG_STACK",
+      "family": "env",
+      "name": "LOG_STACK",
+      "site": "config/logging.php:57",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:LOG_STDERR_FORMATTER",
+      "family": "env",
+      "name": "LOG_STDERR_FORMATTER",
+      "site": "config/logging.php:101",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:LOG_SYSLOG_FACILITY",
+      "family": "env",
+      "name": "LOG_SYSLOG_FACILITY",
+      "site": "config/logging.php:111",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MAIL_EHLO_DOMAIN",
+      "family": "env",
+      "name": "MAIL_EHLO_DOMAIN",
+      "site": "config/mail.php:49",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MAIL_ENCRYPTION",
+      "family": "env",
+      "name": "MAIL_ENCRYPTION",
+      "site": "config/mail.php:45",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MAIL_FROM_ADDRESS",
+      "family": "env",
+      "name": "MAIL_FROM_ADDRESS",
+      "site": "config/mail.php:112",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MAIL_FROM_NAME",
+      "family": "env",
+      "name": "MAIL_FROM_NAME",
+      "site": "config/mail.php:113",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MAIL_HOST",
+      "family": "env",
+      "name": "MAIL_HOST",
+      "site": "config/mail.php:43",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MAIL_LOG_CHANNEL",
+      "family": "env",
+      "name": "MAIL_LOG_CHANNEL",
+      "site": "config/mail.php:75",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MAIL_MAILER",
+      "family": "env",
+      "name": "MAIL_MAILER",
+      "site": "config/mail.php:17",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MAIL_PASSWORD",
+      "family": "env",
+      "name": "MAIL_PASSWORD",
+      "site": "config/mail.php:47",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MAIL_PORT",
+      "family": "env",
+      "name": "MAIL_PORT",
+      "site": "config/mail.php:44",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MAIL_SENDMAIL_PATH",
+      "family": "env",
+      "name": "MAIL_SENDMAIL_PATH",
+      "site": "config/mail.php:70",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MAIL_URL",
+      "family": "env",
+      "name": "MAIL_URL",
+      "site": "config/mail.php:42",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MAIL_USERNAME",
+      "family": "env",
+      "name": "MAIL_USERNAME",
+      "site": "config/mail.php:46",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MEMCACHED_HOST",
+      "family": "env",
+      "name": "MEMCACHED_HOST",
+      "site": "config/cache.php:67",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MEMCACHED_PASSWORD",
+      "family": "env",
+      "name": "MEMCACHED_PASSWORD",
+      "site": "config/cache.php:60",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MEMCACHED_PERSISTENT_ID",
+      "family": "env",
+      "name": "MEMCACHED_PERSISTENT_ID",
+      "site": "config/cache.php:57",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MEMCACHED_PORT",
+      "family": "env",
+      "name": "MEMCACHED_PORT",
+      "site": "config/cache.php:68",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MEMCACHED_USERNAME",
+      "family": "env",
+      "name": "MEMCACHED_USERNAME",
+      "site": "config/cache.php:59",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:MYSQL_ATTR_SSL_CA",
+      "family": "env",
+      "name": "MYSQL_ATTR_SSL_CA",
+      "site": "config/database.php:61",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:PAPERTRAIL_PORT",
+      "family": "env",
+      "name": "PAPERTRAIL_PORT",
+      "site": "config/logging.php:91",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:PAPERTRAIL_URL",
+      "family": "env",
+      "name": "PAPERTRAIL_URL",
+      "site": "config/logging.php:90",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:POSTMARK_TOKEN",
+      "family": "env",
+      "name": "POSTMARK_TOKEN",
+      "site": "config/services.php:18",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:QUEUE_CONNECTION",
+      "family": "env",
+      "name": "QUEUE_CONNECTION",
+      "site": "config/queue.php:16",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:QUEUE_FAILED_DRIVER",
+      "family": "env",
+      "name": "QUEUE_FAILED_DRIVER",
+      "site": "config/queue.php:107",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:REDIS_CACHE_CONNECTION",
+      "family": "env",
+      "name": "REDIS_CACHE_CONNECTION",
+      "site": "config/cache.php:76",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:REDIS_CACHE_DB",
+      "family": "env",
+      "name": "REDIS_CACHE_DB",
+      "site": "config/database.php:168",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:REDIS_CACHE_LOCK_CONNECTION",
+      "family": "env",
+      "name": "REDIS_CACHE_LOCK_CONNECTION",
+      "site": "config/cache.php:77",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:REDIS_CLIENT",
+      "family": "env",
+      "name": "REDIS_CLIENT",
+      "site": "config/database.php:146",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:REDIS_CLUSTER",
+      "family": "env",
+      "name": "REDIS_CLUSTER",
+      "site": "config/database.php:149",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:REDIS_DB",
+      "family": "env",
+      "name": "REDIS_DB",
+      "site": "config/database.php:159",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:REDIS_HOST",
+      "family": "env",
+      "name": "REDIS_HOST",
+      "site": "config/database.php:155",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:REDIS_PASSWORD",
+      "family": "env",
+      "name": "REDIS_PASSWORD",
+      "site": "config/database.php:157",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:REDIS_PORT",
+      "family": "env",
+      "name": "REDIS_PORT",
+      "site": "config/database.php:158",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:REDIS_PREFIX",
+      "family": "env",
+      "name": "REDIS_PREFIX",
+      "site": "config/database.php:150",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:REDIS_QUEUE",
+      "family": "env",
+      "name": "REDIS_QUEUE",
+      "site": "config/queue.php:69",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:REDIS_QUEUE_CONNECTION",
+      "family": "env",
+      "name": "REDIS_QUEUE_CONNECTION",
+      "site": "config/queue.php:68",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:REDIS_QUEUE_RETRY_AFTER",
+      "family": "env",
+      "name": "REDIS_QUEUE_RETRY_AFTER",
+      "site": "config/queue.php:70",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:REDIS_URL",
+      "family": "env",
+      "name": "REDIS_URL",
+      "site": "config/database.php:154",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:REDIS_USERNAME",
+      "family": "env",
+      "name": "REDIS_USERNAME",
+      "site": "config/database.php:156",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:RESEND_KEY",
+      "family": "env",
+      "name": "RESEND_KEY",
+      "site": "config/services.php:28",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SESSION_CONNECTION",
+      "family": "env",
+      "name": "SESSION_CONNECTION",
+      "site": "config/session.php:76",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SESSION_COOKIE",
+      "family": "env",
+      "name": "SESSION_COOKIE",
+      "site": "config/session.php:130",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SESSION_DOMAIN",
+      "family": "env",
+      "name": "SESSION_DOMAIN",
+      "site": "config/session.php:159",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SESSION_DRIVER",
+      "family": "env",
+      "name": "SESSION_DRIVER",
+      "site": "config/session.php:21",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SESSION_ENCRYPT",
+      "family": "env",
+      "name": "SESSION_ENCRYPT",
+      "site": "config/session.php:50",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SESSION_EXPIRE_ON_CLOSE",
+      "family": "env",
+      "name": "SESSION_EXPIRE_ON_CLOSE",
+      "site": "config/session.php:37",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SESSION_HTTP_ONLY",
+      "family": "env",
+      "name": "SESSION_HTTP_ONLY",
+      "site": "config/session.php:185",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SESSION_LIFETIME",
+      "family": "env",
+      "name": "SESSION_LIFETIME",
+      "site": "config/session.php:35",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SESSION_PARTITIONED_COOKIE",
+      "family": "env",
+      "name": "SESSION_PARTITIONED_COOKIE",
+      "site": "config/session.php:215",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SESSION_PATH",
+      "family": "env",
+      "name": "SESSION_PATH",
+      "site": "config/session.php:146",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SESSION_SAME_SITE",
+      "family": "env",
+      "name": "SESSION_SAME_SITE",
+      "site": "config/session.php:202",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SESSION_SECURE_COOKIE",
+      "family": "env",
+      "name": "SESSION_SECURE_COOKIE",
+      "site": "config/session.php:172",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SESSION_STORE",
+      "family": "env",
+      "name": "SESSION_STORE",
+      "site": "config/session.php:104",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SESSION_TABLE",
+      "family": "env",
+      "name": "SESSION_TABLE",
+      "site": "config/session.php:89",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SLACK_BOT_USER_DEFAULT_CHANNEL",
+      "family": "env",
+      "name": "SLACK_BOT_USER_DEFAULT_CHANNEL",
+      "site": "config/services.php:34",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SLACK_BOT_USER_OAUTH_TOKEN",
+      "family": "env",
+      "name": "SLACK_BOT_USER_OAUTH_TOKEN",
+      "site": "config/services.php:33",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SQS_PREFIX",
+      "family": "env",
+      "name": "SQS_PREFIX",
+      "site": "config/queue.php:59",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SQS_QUEUE",
+      "family": "env",
+      "name": "SQS_QUEUE",
+      "site": "config/queue.php:60",
+      "unit": "config/",
+      "detail": "env()"
+    },
+    {
+      "id": "env:SQS_SUFFIX",
+      "family": "env",
+      "name": "SQS_SUFFIX",
+      "site": "config/queue.php:61",
+      "unit": "config/",
+      "detail": "env()"
+    }
+  ],
+  "unresolved": []
+}

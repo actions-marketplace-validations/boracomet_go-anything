@@ -53,7 +53,11 @@ copied back. The original is never touched. Exits 1 when the lift is refused.`,
 			} else {
 				lift.Say(w, out.Checklist)
 				if out.Lifted {
-					fmt.Fprintf(w, "Lifted: %s is pure Go (%s)\n", out.Binary, strings.Join(out.Units, ", "))
+					if len(out.Units) == 0 {
+						fmt.Fprintf(w, "Lifted: %s is pure Go\n", out.Binary)
+					} else {
+						fmt.Fprintf(w, "Lifted: %s is pure Go (%s)\n", out.Binary, strings.Join(out.Units, ", "))
+					}
 					if out.Replay != nil {
 						sayReplay(w, out.Replay)
 					}
