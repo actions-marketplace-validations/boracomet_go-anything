@@ -624,6 +624,10 @@ func Tools() []Tool {
 			),
 				Param{Name: "float_file", Kind: Strings, Flag: "float-file",
 					Description: "Written files of raw floats, compared value by value within float_tolerance: `PATH=f32le` or `PATH=f64le`. Saved with the cases."},
+				Param{Name: "sandbox", Kind: Boolean, Flag: "sandbox",
+					Description: "Run the original with no network, the repository read-only and a CPU limit and, on Linux only, a memory limit: " +
+						"bubblewrap on Linux, sandbox-exec on macOS. Fails when the tool is missing rather than recording unsandboxed. " +
+						"On macOS loopback stays open for http and effects; on Linux they do not combine with it."},
 			)...),
 		},
 		{

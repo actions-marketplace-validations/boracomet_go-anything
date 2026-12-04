@@ -31,7 +31,8 @@ type Sandbox struct {
 	Scratch string
 	// Writable are more folders it may write to (the recording's work folder).
 	Writable []string
-	// Loopback keeps loopback open: a server go-anything sends requests to (macOS only).
+	// Loopback keeps loopback open: a server go-anything sends requests to, and the effect
+	// sinks (macOS only; refused on Linux).
 	Loopback bool
 }
 
@@ -121,7 +122,7 @@ func (s Sandbox) Wrap(cmd *exec.Cmd) (*exec.Cmd, error) {
 // command line can be checked on any system.
 func (s Sandbox) wrap(goos, tool string, cmd *exec.Cmd) (*exec.Cmd, error) {
 	if s.Loopback && goos == "linux" {
-		return nil, errors.New("`--sandbox` gives the original a network of its own on Linux (bubblewrap's --unshare-net), so no loopback is shared with go-anything: it cannot reach a server's port. Record it without `--sandbox`; on macOS loopback stays open")
+		return nil, errors.New("`--sandbox` gives the original a network of its own on Linux (bubblewrap's --unshare-net), so no loopback is shared with go-anything: it cannot reach a server's port (`--http`) or let the original reach local effect sinks (`--effects`). Record those without `--sandbox`; on macOS loopback stays open")
 	}
 	if cmd.Err != nil {
 		return nil, StartError(cmd, cmd.Err)

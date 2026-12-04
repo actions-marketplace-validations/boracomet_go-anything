@@ -80,7 +80,7 @@ func TestParityPauHelperRunsCases(t *testing.T) {
 	workers, _ := strconv.Atoi(os.Getenv(pauHelperEnv + "_WORKERS"))
 	items := make([]int, max(workers, 1))
 	parMap(items, func(int) error {
-		_, err := runCase([]string{"/bin/sh", "-c", script}, ".", newCase(nil), 60*time.Second, "", nil)
+		_, err := runCase([]string{"/bin/sh", "-c", script}, ".", newCase(nil), 60*time.Second, "", nil, false)
 		return err
 	})
 }
@@ -135,7 +135,7 @@ func TestParityReplayDeadlineCoversDescendantsThatKeepPipesOpen(t *testing.T) {
 	pauNeed(t, "sleep")
 	for _, script := range []string{"sleep 6 & wait", "sleep 6 & exit 0"} {
 		start := time.Now()
-		run, err := runCase([]string{"/bin/sh", "-c", script}, ".", newCase(nil), 200*time.Millisecond, "", nil)
+		run, err := runCase([]string{"/bin/sh", "-c", script}, ".", newCase(nil), 200*time.Millisecond, "", nil, false)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -151,7 +151,7 @@ func TestParityReplayDeadlineCoversDescendantsThatKeepPipesOpen(t *testing.T) {
 func TestParityADescendantClosingStdoutAfterTheChildIsCaptured(t *testing.T) {
 	pauNeed(t, "sleep")
 	start := time.Now()
-	run, err := runCase([]string{"/bin/sh", "-c", "(sleep 0.7; echo late) & exit 0"}, ".", newCase(nil), 5*time.Second, "", nil)
+	run, err := runCase([]string{"/bin/sh", "-c", "(sleep 0.7; echo late) & exit 0"}, ".", newCase(nil), 5*time.Second, "", nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestParityADescendantClosingStdoutAfterTheChildIsCaptured(t *testing.T) {
 func TestParityReplayDeadlineCoversADaemonThatLeftTheProcessGroup(t *testing.T) {
 	pauNeed(t, "python3")
 	start := time.Now()
-	run, err := runCase([]string{"python3", "-c", "import os, time\nif os.fork() == 0:\n    os.setsid()\n    time.sleep(8)\n"}, ".", newCase(nil), 300*time.Millisecond, "", nil)
+	run, err := runCase([]string{"python3", "-c", "import os, time\nif os.fork() == 0:\n    os.setsid()\n    time.sleep(8)\n"}, ".", newCase(nil), 300*time.Millisecond, "", nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}

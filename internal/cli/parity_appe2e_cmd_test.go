@@ -17,6 +17,7 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/lift"
 	"github.com/boracomet/go-anything/internal/mcp"
+	"github.com/boracomet/go-anything/internal/process"
 	"github.com/boracomet/go-anything/internal/spec"
 )
 
@@ -254,6 +255,9 @@ func TestParityAppE2ELiftStripsBridgeBindingsInEveryLanguage(t *testing.T) {
 // tests/sandbox.rs `a_sandboxed_app_recording_has_no_network_and_cannot_write_the_source`.
 func TestParityAppE2EASandboxedAppRecordingHasNoNetworkAndCannotWriteTheSource(t *testing.T) {
 	appNeed(t, "python3")
+	if _, err := process.SandboxReady(); err != nil {
+		t.Skipf("no sandbox here: %v", err)
+	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -295,9 +299,6 @@ except OSError:
 	}
 	os.Remove(filepath.Join(repo, "marker.txt"))
 	errOut, status := record(true)
-	if status != 0 && strings.Contains(errOut, "not built yet") {
-		t.Skipf("PENDING (app, cli/cmd_app.go): `app record --sandbox` is not built (`record --sandbox` for units is): %s", strings.TrimSpace(errOut))
-	}
 	if status != 0 || stdout("ping") != "blocked\n" || stdout("touch") != "blocked\n" {
 		t.Errorf("%d %s %q %q", status, errOut, stdout("ping"), stdout("touch"))
 	}

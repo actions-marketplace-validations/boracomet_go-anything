@@ -9,9 +9,12 @@ package harness_test
 import (
 	"bytes"
 	"context"
+	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -644,14 +647,99 @@ func TestParityHarnessAFloatToleranceOutOfRangeGetsTheRangeMessage(t *testing.T)
 }
 
 // sandbox.rs `a_sandboxed_app_recording_has_no_network_and_cannot_write_the_source` and
-// `a_sandboxed_server_still_answers_on_loopback_or_says_why_not`.
+// `a_sandboxed_server_still_answers_on_loopback_or_says_why_not`: the same command line recorded
+// with and without `app record --sandbox`, and a server recorded with --http in the sandbox,
+// which still answers on loopback on macOS and is refused with the reason on Linux.
 func TestParityHarnessASandboxedAppRecording(t *testing.T) {
 	need(t, "python3")
 	sandboxRuns(t)
-	root := phsProject(t, map[string]string{"probe.py": "print('done')\n"})
-	_, err := phsCLI(t, "app", "record", root, "--no-traps", "--sandbox", "--", "python3", "probe.py")
-	if err != nil && strings.Contains(err.Error(), "--sandbox") {
-		t.Skip("PENDING (app/cli): `app record --sandbox` refuses to run (\"" + firstLineOf(err.Error()) + "\"), so an app recording (a command line, or a server with --http) cannot run the original without network and with its source read-only; reference tests/sandbox.rs a_sandboxed_app_recording_has_no_network_and_cannot_write_the_source, a_sandboxed_server_still_answers_on_loopback_or_says_why_not")
-	}
-	t.Fatalf("`app record --sandbox` exists now: port the two sandbox.rs app tests in full (%v)", err)
+	t.Run("a_sandboxed_app_recording_has_no_network_and_cannot_write_the_source", func(t *testing.T) {
+		listener, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer listener.Close()
+		port := listener.Addr().(*net.TCPAddr).Port
+		root, err := filepath.EvalSymlinks(phsProject(t, map[string]string{"probe.py": `import os
+import socket
+import sys
+
+try:
+    if sys.argv[1] == "ping":
+        socket.create_connection(("127.0.0.1", int(sys.argv[2])), timeout=5).close()
+    else:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "marker.txt"), "w") as f:
+            f.write("x")
+    print("done")
+except OSError:
+    print("blocked")
+`}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		inputs := filepath.Join(root, "inputs.jsonl")
+		os.WriteFile(inputs, []byte(fmt.Sprintf("{\"name\": \"ping\", \"args\": [\"ping\", \"%d\"]}\n{\"name\": \"touch\", \"args\": [\"touch\"]}\n", port)), 0o644)
+		record := func(sandbox bool) {
+			t.Helper()
+			args := []string{"app", "record", root, "--no-traps", "--inputs", inputs}
+			if sandbox {
+				args = append(args, "--sandbox")
+			}
+			if out, err := phsCLI(t, append(args, "--", "python3", "probe.py")...); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+		}
+		stdout := func(name string) string {
+			data, err := os.ReadFile(filepath.Join(root, "go", "app-cases", name+".stdout"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			return string(data)
+		}
+
+		record(false)
+		if stdout("ping") != "done\n" || stdout("touch") != "done\n" {
+			t.Fatalf("%q %q", stdout("ping"), stdout("touch"))
+		}
+		if err := os.Remove(filepath.Join(root, "marker.txt")); err != nil {
+			t.Fatal(err)
+		}
+
+		record(true)
+		if got := stdout("ping"); got != "blocked\n" {
+			t.Errorf("ping: %q", got)
+		}
+		if got := stdout("touch"); got != "blocked\n" {
+			t.Errorf("touch: %q", got)
+		}
+		if _, err := os.Stat(filepath.Join(root, "marker.txt")); err == nil {
+			t.Error("the sandboxed original wrote into the source tree")
+		}
+	})
+	t.Run("a_sandboxed_server_still_answers_on_loopback_or_says_why_not", func(t *testing.T) {
+		fixture := filepath.Join("..", "..", "testdata", "fixtures", "app", "http", "python")
+		files := map[string]string{}
+		for _, name := range []string{"server.py", "README.md"} {
+			data, err := os.ReadFile(filepath.Join(fixture, name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			files[name] = string(data)
+		}
+		root := phsProject(t, files)
+		out, err := phsCLI(t, "app", "record", root, "--http", "--no-traps", "--sandbox", "--", "python3", "server.py")
+		hello, helloErr := os.ReadFile(filepath.Join(root, "go", "app-cases", "http", "example-001-get-hello.body"))
+		if runtime.GOOS == "linux" {
+			if err == nil || !strings.Contains(err.Error(), "--sandbox") || !strings.Contains(err.Error(), "loopback") {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			return
+		}
+		if err != nil {
+			t.Fatalf("%v\n%s", err, out)
+		}
+		if helloErr != nil || string(hello) != `{"message":"hello"}` {
+			t.Fatalf("%v %q", helloErr, hello)
+		}
+	})
 }
