@@ -20,6 +20,11 @@ Migrate your app to Go, and check it still behaves the same.
 
 <p align="center">A Go port of <a href="https://github.com/erkamyaman/rust-anything">rust-anything</a> by Erkam Yaman.</p>
 
+> [!TIP]
+> **New: Laravel → Laravel Go.** Move a Laravel app to the official [Laravel Go](https://github.com/laravel/go)
+> framework route by route, every response checked against the running PHP app. See
+> [Laravel → Laravel Go](#laravel--laravel-go).
+
 > [!NOTE]
 > Go Anything is being built. This README describes the whole design; [docs/STATUS.md](docs/STATUS.md) says which commands run today.
 
@@ -94,6 +99,21 @@ replayed identically by the ported Laravel Go app at 0% fallback and then lifted
 hidden for the final replay. On an Apple M2 Pro, Laravel Go answered 2.4x to 12.9x the requests
 per second of PHP's built-in server with 8 workers, and its handlers ran 2.8x to 6.4x faster in
 process. How it works and what Laravel Go does not have yet: [docs/laravel.md](docs/laravel.md).
+
+## Real-world ports
+
+Real code someone else wrote, taken through go-anything's loop. Each demo's README says what was run,
+on what machine and with what result; speed figures were measured while other work ran on the same
+machine, so they are lower bounds.
+
+| Demo | What | Result |
+| --- | --- | --- |
+| [laravel-go](demo/real-world/laravel-go/README.md) | a Laravel 11 RealWorld API moved to Laravel Go | 58/58 requests identical, 0% fallback, lifted; 2.4x to 12.9x the requests per second of PHP |
+| [prettier-go](demo/real-world/prettier-go/README.md) | Prettier 3.10.1, whole (JS/TS, CSS/SCSS/Less, Markdown, YAML, GraphQL) | 59/59 real files byte for byte, 13.8x one process per file; 4.6% fallback (rust-anything: 7.9%) |
+| [eslint-go](demo/real-world/eslint-go/README.md) | ESLint 10.15.0 and its 90 rules, whole | 11,149/11,149 runs identical, 3.4% fallback; 19.5x on 441 real files |
+| [ffmpeg-go](demo/real-world/ffmpeg-go/README.md) | 12 modules of FFmpeg's libavutil (C) | 59,425 calls match, `gate` passes on each |
+| [fuse-go](demo/real-world/fuse-go/README.md) | Fuse.js's relevance scoring | 3,422/3,422 cases, 180/180 searches ranked as Fuse ranks them |
+| [json-server-go](demo/real-world/json-server-go/README.md) | json-server's four pure units | 1,428 and 858 cases match |
 
 ## Languages
 
