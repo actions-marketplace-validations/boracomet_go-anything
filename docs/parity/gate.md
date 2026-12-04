@@ -352,7 +352,7 @@ Status words: **ported-already** (a Go test existed before this pass), **ported*
 pass), **n/a** (Rust-specific, or a later milestone: the reason is given), **PENDING** (the
 behavior lives in another area; the Go test is skipped with a `PENDING:` line).
 
-Count: 44 reference tests. 3 ported-already, 25 ported, 16 n/a, 0 PENDING (the two that waited for `enable`, `disable` and `map` pass now; the one before them is listed under its owner; 2 more earlier `PENDING`
+Count: 44 reference tests. 3 ported-already, 27 ported, 14 n/a, 0 PENDING (the two Android rows of `doctor` were ported on 2026-12-04 with the Android profile; the two that waited for `enable`, `disable` and `map` pass now; the one before them is listed under its owner; 2 more earlier `PENDING`
 Go tests for the halves of ported tests, see below).
 
 ### src/audit.rs (7 tests)
@@ -416,8 +416,8 @@ Go tests for the halves of ported tests, see below).
 | `windows_cargo_fix_has_one_command_per_line` | n/a | `cargo` and `rustup` are Rust's toolchain |
 | `windows_on_arm_adds_the_arm64_tools` | n/a | the MSVC Build Tools for ARM64: same as above |
 | `fixes_of_several_lines_line_up` | ported | `doctor.TestFixesOfSeveralLinesLineUp` |
-| `adb_is_a_row_of_its_own_and_never_required` | n/a | Android: M5 (`android*`) |
-| `missing_build_tools_name_the_sdkmanager_fix` | n/a | Android: M5 |
+| `adb_is_a_row_of_its_own_and_never_required` | ported (added 2026-12-04 with the Android profile and the wasm bridge) | `TestADBIsARowOfItsOwnAndNeverRequired` |
+| `missing_build_tools_name_the_sdkmanager_fix` | ported (added 2026-12-04 with the Android profile and the wasm bridge) | `TestMissingBuildToolsNameTheSdkmanagerFix` |
 | `php_requires_the_ffi_extension_and_stays_optional` | n/a | PHP is a source language: M5. What it says about any optional runtime (outdated, names the minimum, has a fix, stays optional) is ported: `doctor.TestAnOldOptionalRuntimeIsOutdatedAndStaysOptional`. |
 | `install_md_names_the_runtime_minimums_doctor_checks` | ported | `doctor.TestInstallMdNamesTheRuntimeMinimumsDoctorChecks` (reads `docs/install.md`: Go, python3 and node minimums as `doctor` has them; a runtime added to `doctor` without the doc fails it) |
 
@@ -471,12 +471,12 @@ What the three reference modules have that ours lacked or did differently, and w
 | `ParseVersion` did not read a Swift banner and accepted a part over 32 bits; no Java parser | fixed; `ParseJavaVersion` added (both are used by M5) |
 | the C compiler fix was a sentence; the reference's fixes are commands | fixed for macOS and Linux. Windows keeps its sentence: no Windows machine to check a `winget` package against. |
 | `Text` printed an extra empty fix line for a fix ending in a newline | fixed |
-| rows for the other source languages: ruby, java, javac, kotlinc, php (with the FFI check), dotnet, pwsh, swiftc, wasm-bindgen, and the Android rows (NDK, adb, build-tools, Rust targets) | left: M5. Each lands with its language. |
+| rows for the other source languages: ruby, java, javac, kotlinc, php (with the FFI check), dotnet, pwsh, swiftc, wasm-bindgen, and the Android rows (NDK, adb, build-tools, Rust targets) | left: M5. Each lands with its language. The Android NDK, adb and build-tools rows landed with the Android profile (`internal/doctor/android.go`, none required); the Rust targets row has no counterpart, since Go cross-compiles for GOOS=android with its own toolchain. |
 | `cc` as a row | not needed: `cgo` builds and runs a program, which proves the compiler better than `cc --version` |
 | `mcp server` row (required): starts `<exe> mcp`, asks `initialize` and `tools/list`, expects both in 10 s | left: M3 (`mcp`) |
 | agent rows (required, per agent found: `<agent> mcp`, `<agent> skill`) and the `agents` rows when none is found or HOME is unset; `Entry`, `entry_state`, `skill_state`, `read_entry` for Claude, Codex (TOML), Cursor, Gemini, OpenCode | left: M3 (`setup`) |
 | `sandbox` row (bubblewrap or sandbox-exec, for `record --sandbox`) | left: M2 round 2 (`process`, `--sandbox`); the row needs `process::sandbox_ready` |
-| `wasm32-unknown-unknown` row | left: the wasm bridge milestone. Go builds `GOOS=wasip1` with the toolchain, so the row may need no counterpart. |
+| `wasm32-unknown-unknown` row | not applicable: the wasm bridge builds `GOOS=wasip1` with the Go toolchain itself, which the `go` row already checks; there is no target to add. |
 | the `node` detail adds `; works, but `profile` through `npx` or `npm run` may need Node 24` below Node 24 | left: M3 (`profile`) |
 | the reference probes in parallel (threads) and with a 60 s limit; ours one after the other, 2 minutes | kept: the whole report takes about 1 s here; the fake runner of the tests is not for concurrent use |
 | the required set: reference `cargo`, `mcp server`, each agent's setup; ours `go` 1.25, `gofmt`, `cgo` | intended: Go is the target; `python3`, `node`, `staticcheck`, `govulncheck` optional |
@@ -540,12 +540,12 @@ passes `diff` and the verdict says messages were not compared; with it that port
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
 | `unbuilt_ts_napi_crate_reports_run_build_first` | ported | `TestParityCLIUnbuiltTSModuleReportsRunBuildFirst`: bridge a TS unit, `record`, then `diff` answers exactly "no built library in <dir>/build (run `go-anything build <dir>` first)". The `bench` and `fuzz` assertions wait for those commands (M2 round 1). |
-| `unbuilt_ts_wasm_crate_reports_run_build_first` | not applicable | The wasm bridge (`GOOS=wasip1`) is a later milestone; `kind` is `cshared` only. |
+| `unbuilt_ts_wasm_crate_reports_run_build_first` | ported (added 2026-12-04 with the Android profile and the wasm bridge) | `TestTSWasmEndToEnd`: `diff` of a recorded, unbuilt wasm bridge says "no built library in ... (run `go-anything build ...` first)" |
 | `unbuilt_python_crate_reports_run_build_first` | ported | `TestParityCLIUnbuiltPythonModuleReportsRunBuildFirst` (hand-written manifest and recording, no runtime needed). `bench` half: M2 round 1. |
 | `unbuilt_go_crate_reports_run_build_first` | not applicable | Go is not a source language here (the last milestone has Rust as one, M5). |
 | `a_port_that_exits_zero_does_not_reuse_the_previous_green_verdict` | ported | `TestParityCLIAPortThatExitsZeroDoesNotReuseThePreviousGreenVerdict`: a correct TS port passes 2/2, then a port that calls `os.Exit(0)` fails 0/2 and `diff` exits non-zero. The message differs by design: the reference's driver writes one result file per run and says "wrote no result this run"; go-anything's drivers answer case by case, start a new driver after a dead one and show the unanswered cases as "the process ended before it answered". The test asserts that text. |
 | `a_port_must_throw_the_recorded_error_class_and_never_panic` | ported | `TestParityCLIAPortMustThrowTheRecordedErrorClassAndNeverPanic` (TS/JS): the exact port 3/0, always `TypeError` 1/2, plain `Error` 2/1, a Go `panic` 1/2, and a recording without error classes lets any non-panic throw agree, 3/0. The wasm-trap case is not applicable. PENDING: `diff --json` has no `untyped_errors` and `diff` has no note "... carry no error class ..." for a legacy recording. Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
-| `diff_refuses_a_library_older_than_the_port_for_every_kind` | ported | `TestParityCLIDiffRefusesALibraryOlderThanThePort` for Python and TS/JS (a built library, `build/lib*.dylib` or `.so`, older than `port/port.go`). PENDING: `harness.checkBuilt` only looks for the file, so `diff` loads the stale library; the reference refuses with "<lib> is older than the crate's sources, so diff would test the previous port; run `go-anything build <dir>` first". The wasm, Go, C, Java, Kotlin, Ruby and "split" (Cargo path dependency) shapes are not applicable (M5, or Cargo-specific). Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
+| `diff_refuses_a_library_older_than_the_port_for_every_kind` | ported | `TestParityCLIDiffRefusesALibraryOlderThanThePort` for Python and TS/JS (a built library, `build/lib*.dylib` or `.so`, older than `port/port.go`). PENDING: `harness.checkBuilt` only looks for the file, so `diff` loads the stale library; the reference refuses with "<lib> is older than the crate's sources, so diff would test the previous port; run `go-anything build <dir>` first". The wasm, Go, C, Java, Kotlin, Ruby and "split" (Cargo path dependency) shapes are not applicable (M5, or Cargo-specific). Since 2026-12-04 the wasm shape is `TestTSWasmEndToEnd/a_stale_module` (`build/<lib>.wasm`), and the Android one (`jniLibs/<abi>/lib<lib>.so` on a device) `TestAndroidDeviceRecordAndDiffJava`. Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `a_fuzz_run_that_compared_nothing_is_not_reported_as_a_pass` | not applicable | `fuzz`, M2 round 1. |
 
 ### tests/diff_missing_folder.rs
@@ -599,8 +599,8 @@ passes `diff` and the verdict says messages were not compared; with it that port
 | --- | --- |
 | Total | 37 |
 | Ported already (before this pass) | 0 |
-| Ported in this pass | 14 (all pass; the last PENDING closed on 2026-12-04) |
-| Not applicable | 23 (M5 source languages and Windows C: 9; the wasm bridge: 1; `bench`, `fuzz`, `report`, `shadow`, `enable`, `disable`, `map`, `--resolve-from`: 8; MCP, M3: 2; `app`, M4: 2; the website: 1) |
+| Ported in this pass | 15 (all pass; the last PENDING closed on 2026-12-04; `unbuilt_ts_wasm_crate_reports_run_build_first` added the same day with the wasm bridge) |
+| Not applicable | 22 (M5 source languages and Windows C: 9; `bench`, `fuzz`, `report`, `shadow`, `enable`, `disable`, `map`, `--resolve-from`: 8; MCP, M3: 2; `app`, M4: 2; the website: 1) |
 | Missing still | 0 |
 
 Go tests written: 16 in `internal/cli/parity_{support,messages,diff,json}_test.go` (the support

@@ -29,6 +29,7 @@ Write the port module of one unit, `<root>/go/<unit>-go/`: go.mod, go-anything.j
 | `lang` | string |  | Source language of the unit; detected when omitted. |
 | `out` | string |  | The port module's folder; defaults to `<root>/go/<unit>-go`. |
 | `name` | string |  | The module name; defaults to `<unit>-go`. |
+| `kind` | string |  | TS/JS units: the C shared library loaded with koffi (default) or a WebAssembly module (GOOS=wasip1) that runs with no package. Other languages have their own bridge. |
 | `force` | boolean |  | Write the generated files of an existing port module again (port/port.go is kept). |
 | `exports` | string |  | Read the unit's exports from this JSON file instead of the language plugin: {"files", "exports", "classes", "kept"}. |
 | `keep` | string[] |  | Exports to keep in the original: `name` or `name: reason`. |
@@ -68,19 +69,26 @@ Runs the original's code or commands.
 | `allow_dropped` | integer |  | Let record leave out up to this many generated inputs it could not record (the original ended the run). Default 0: record fails and keeps the old recording. gate refuses a recording that dropped any. |
 | `test_command` | string[] |  | TS/JS or Python: also record every call the original's own test suite makes to the unit's functions. The test command as words, e.g. ["npx", "jest"] or ["pytest"]; it runs in the original's folder. Cannot be combined with sandbox. |
 | `pin_clock` | boolean |  | TS/JS and Python: true pins the clock and random numbers on both sides while recording and diffing (TZ=UTC, Date.now, new Date, Math.random; time.time, datetime.now, date.today, random), kept for later runs; false stops pinning. |
-| `sandbox` | boolean |  | Run the original with no network, its repository read-only and a CPU limit and, on Linux only, a memory limit: bubblewrap on Linux, sandbox-exec on macOS. Fails when the tool is missing rather than recording unsandboxed. |
+| `profile` | string |  | Record on this machine (default) or on a connected Android device (Java and Kotlin units). |
+| `device` | string |  | Android device serial; picked automatically when only one is connected. |
+| `sandbox` | boolean |  | Run the original with no network, its repository read-only and a CPU limit and, on Linux only, a memory limit: bubblewrap on Linux, sandbox-exec on macOS. Fails when the tool is missing rather than recording unsandboxed. Not with test_command or profile android. |
 
 ## Build port module
 
 Tool `build` · CLI `go-anything build`
 
-Build the port module's C shared library into build/ (go build -buildmode=c-shared), the one binary every source language loads.
+Build the port module: its C shared library into build/ (go build -buildmode=c-shared), the one binary every source language loads, or its WebAssembly module for a wasm bridge. With `profile: "android"`, build the JNI library for Android ABIs into `jniLibs/` (Java and Kotlin units; needs the Android NDK).
 
 Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `profile` | string |  | Build for this machine (default) or for Android. |
+| `abi` | string[] |  | Android ABIs; defaults to arm64-v8a, armeabi-v7a and x86_64. |
+| `api` | integer |  | Android API level (at least 26; default 26). |
+| `ndk` | string |  | Android NDK root; found from ANDROID_NDK_HOME or the SDK when omitted. |
+| `jni_libs` | string |  | Where to install the Android libraries; defaults to `<module>/jniLibs`. |
 
 ## Diff port against recording
 
@@ -98,6 +106,9 @@ Runs the original's code or commands.
 | `allow_large_tolerance` | boolean |  | Allow a float_tolerance above 1e-6. |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
 | `redact` | boolean |  | Mismatches as shapes only: where they differ, types, lengths and hashes, never values or arguments; safe to paste into an issue or hand to another agent. |
+| `profile` | string |  | Diff on this machine (default) or on a connected Android device, against the library built for its ABI (Java and Kotlin units). |
+| `device` | string |  | Android device serial; picked automatically when only one is connected. |
+| `jni_libs` | string |  | Android libraries folder to diff; defaults to `<module>/jniLibs`. |
 
 ## Profile a workload
 

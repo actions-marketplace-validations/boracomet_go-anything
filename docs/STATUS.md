@@ -22,11 +22,14 @@ The full plan, with the reference modules each milestone ports, is in [PLAN.md](
 
 | Command or package | State |
 | --- | --- |
-| `doctor` | Works. The M1 subset: Go 1.25 or newer, gofmt, a working C compiler for cgo, python3, node, and staticcheck and govulncheck as optional. Exits non-zero only when a required check fails. |
+| `doctor` | Works. The M1 subset: Go 1.25 or newer, gofmt, a working C compiler for cgo, python3, node, and staticcheck and govulncheck as optional; the Android NDK, adb and the SDK's build-tools as optional rows. Exits non-zero only when a required check fails. |
 | `rules <repo>` and `rules <repo> --add "<rule>"` | Works. Reads and appends `go/RULES.md`, with the file format of rust-anything's `rules.rs`. Two adds at once keep both rules on unix; the lock is not taken on Windows yet. |
 | `analyze <repo>` | Works for Python and TS/JS. Units, waves, readiness, priority, "start here", the risks with `file:line`, as Markdown and as `--json` (schema `go-anything/analyze@1`). `--whole-app` is not built. |
 | `bridge <repo> <unit>` | Works for Python and TS/JS functions. Reads the unit's exports through the language plugin and writes the port module: `go.mod`, `go-anything.json`, stubs in `port/port.go`, the generated `main.go`, `wire.go` and `goany/goany.go`, and the wrapper the original's callers load. Classes, generators, callables and `**kwargs` stay in the original, each with its reason. |
-| `build <module>` | Works. Builds the C shared library into `build/`. |
+| `build <module>` | Works. Builds the C shared library into `build/` (a wasm bridge: `build/<lib>.wasm`). |
+| `build --profile android` | Works for Java and Kotlin units (DECISIONS 21): one JNI library per ABI (arm64-v8a, armeabi-v7a and x86_64 by default; x86 with `--abi`) into `jniLibs/<abi>/`, built by Go for GOOS=android with the NDK's clang, API 26 or higher, the JNI entry point and the two C symbols checked with `llvm-nm`, 16 KB LOAD alignment of the 64-bit libraries checked with `llvm-readelf`. NDK discovery: `--ndk`, `ANDROID_NDK_HOME`/`ANDROID_NDK_ROOT`, the newest complete NDK of `ANDROID_HOME`/`ANDROID_SDK_ROOT`, the usual SDK folders. Run on 2026-12-04 with NDK 28.2.13676358 for arm64-v8a, x86 and x86_64 (armeabi-v7a only by hand, `go build` with the same flags). |
+| `record` / `diff --profile android [--device S] [--jni-libs D]` | Works for Java and Kotlin units: the original (record) or the wrapper over the library built for the device's ABI (diff) runs under ART on a connected device, dexed with the SDK's d8 and started with `app_process` through adb; `diff` refuses a missing or stale `jniLibs` library. Run on 2026-12-04 on an emulator (AVD `Medium_Phone_API_37.0`, system image android-37.0 google_apis_playstore, arm64-v8a): the Java fixture recorded 489 cases and the Kotlin fixture 197, and both ports diffed under ART. A port written against the desktop JVM differed there in 6 cases, all whitespace splitting (ART's regex `\s` is Unicode, docs/pitfalls.md); with `strings.Fields` every case matched. Never run on a physical device. `bench` has no Android profile. |
+| `bridge --kind wasm` | Works for TS/JS units (DECISIONS 20): the port as a WASI module (`GOOS=wasip1`, `//go:wasmexport`), run by `index.cjs` with no package. `record`, `diff`, `gate` and `enable`/`disable` work against it; run on the TS fixture by the harness tests (every recorded case matches, four planted bugs refused, the callers run it, `enable` switches it in place) and by hand through the CLI on `src/nums.ts` (227/227, `gate` passed with held-out inputs). Calls take the JSON wire only; `package` does not cover it. The default bridge is still the C shared library. |
 | `record <module>` | Works for Python and TS/JS functions. Runs the original on generated inputs, the semantic traps and `--inputs`, and writes `cases.jsonl` with the arguments after the call and what was printed. |
 | `diff <module>` | Works for Python and TS/JS functions. Replays every recorded case through the wrapper and reports where each first differs; exits 1 when any case differs. |
 | Classes and methods | `bridge`, `record` and `diff` take a class of the unit across the bridge for Python and TS/JS: objects live in Go behind a handle, a recorded scenario is a constructor and a sequence of calls, and `diff` locates a difference at `call N`. Run by the harness tests only; neither demo has a class. |
@@ -279,7 +282,7 @@ What the M1 areas leave out, with the reference module each comes from:
 - `analyze`: `--whole-app` (`whole_app`), and the nine other source languages (`lang/*`).
 - `bridge`, `build`, `record`, `diff`: classes and methods, batches (`codegen_batch*`), the binary
   wire (`wire`), `refresh`, `record --from-tests` (`from_tests`), `--pin-clock` (`pin`),
-  `--sandbox` (`process`), Android (`android*`) and the wasm bridge.
+  `--sandbox` (`process`). Android (`android*`) and the wasm bridge landed on 2026-12-04 (see above).
 - `selftest`: one planted bug is not caught in either language, a port that prints extra output
   (`prints-extra-output`). `selftest` lists it as a known gap and still exits 0.
 - `gate`, `selftest`, `audit`: ported, see above. Not in them yet: `--accept-dropped`, the `[[waive]]`
@@ -289,8 +292,9 @@ What the M1 areas leave out, with the reference module each comes from:
 - `doctor` and `rules`: ported, see above. The reference's agent setup and MCP checks in `doctor`
   wait for M3.
 
-Not built yet in the unit loop: the binary wire for class methods, `bench` timing batches, wasm,
-Android, and `doctor` checking for the sandbox tool. `diff` checks custom batch indexes (`Batch
+Not built yet in the unit loop: the binary wire for class methods, `bench` timing batches, the
+binary wire inside a wasm module, `package` for a wasm bridge, `bench --profile android`, and
+`doctor` checking for the sandbox tool. `diff` checks custom batch indexes (`Batch
 <Index> (<fn>):` lines, `batches` in `--json`); `gate` checks them with fresh items too, and
 neither checks a default index (DECISIONS 13).
 
