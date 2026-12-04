@@ -203,6 +203,9 @@ load. It was not reproduced on macOS or in Linux containers (arm64, and amd64 un
 `GODEBUG=asyncpreemptoff=1` does not stop it. The PowerShell end-to-end test runs `diff` again
 when its driver dies of a signal; a user's `diff` reports the crash as the case's outcome.
 
+On GitHub, run 47267357608 on that branch passed all three `ci` jobs: `test` on Ubuntu and on
+macOS (with Node 24 and JDK 25), and `demos`.
+
 Not checked yet: `go` with a real coding agent; `setup` against a real home folder; a port of a
 library someone uses in production. The Linux sandbox has run in CI only (one test: a write
 into the repository and a connection to this machine are both refused).
