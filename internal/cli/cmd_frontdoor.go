@@ -44,9 +44,9 @@ replaying the fresh front door gives 100% passed at 100% fallback. It never over
 the code is yours from then on.
 
 --laravel-go makes a server's front door a Laravel Go application (go.laravel.com, module app):
-its router answers the routes ported to Go in routes/web.go and routes/api.go, one bare route
-proxies every other request to the original (php artisan serve), and the routes of the Laravel
-app still to port are listed in those files. app replay --build reports the fallback per route,
+its router answers the routes ported to Go in routes/web.go and routes/api.go, its fallback
+hands every other request, untouched by Laravel Go's middleware, to the original (php artisan
+serve), and the routes of the Laravel app still to port are listed in those files. app replay --build reports the fallback per route,
 and app lift refuses while any recorded case falls back.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
