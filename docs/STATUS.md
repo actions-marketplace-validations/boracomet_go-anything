@@ -68,6 +68,16 @@ README's sense, not "verified": no library someone uses in production has been p
 
 ## How it was checked
 
+Android and the wasm bridge, on 2026-12-04, on macOS (arm64) with Go 1.27.4, JDK 27, Node 26 and the
+Android SDK already on the machine (NDK 28.2.13676358, build-tools 36.0.0, an emulator with the
+android-37.0 arm64-v8a image), on branch `claude/angry-khorana-7abfdc`: both gofmts printed nothing,
+`go vet ./...` passed, and `go test -count=1 -timeout 90m ./...` with the emulator running passed in
+63 of 64 packages. The one failure, `internal/cli`'s `TestDocsToolsMdMatchesTheToolTable`, came from
+`docs/tools.md` regenerated after that run had started; `internal/cli` and `internal/mcp` then passed
+again. Run, not only compiled: the Android build for arm64-v8a, x86 and x86_64, on-device record and
+diff (Java and Kotlin), and the wasm loop and `enable`. armeabi-v7a was built only by hand
+with the same flags; nothing ran on a physical device.
+
 On 2026-12-02, on macOS (arm64) with Go 1.27.4, on branch `claude/m1-docs-small-cmds-5a4e82`:
 
 - `gofmt -l .` printed nothing.
