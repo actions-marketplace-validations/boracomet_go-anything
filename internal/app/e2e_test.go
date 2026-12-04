@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/boracomet/go-anything/internal/app"
 )
@@ -248,6 +249,12 @@ func TestATimestampWithAndWithoutTheNormalizer(t *testing.T) {
 		"inputs.jsonl": `{"name": "stamp", "args": []}` + "\n",
 	}
 	repo := oneOff(t, files)
+	// Without the normalizer the recording keeps what both runs printed, the minute included, so a
+	// replay in the next minute differs. Record and replay take a few seconds: start well inside a
+	// minute.
+	if s := time.Now().Second(); s > 45 {
+		time.Sleep(time.Duration(61-s) * time.Second)
+	}
 	out := record(t, app.RecordOptions{Repo: repo, Run: []string{"python3", "stamp.py"}, Inputs: filepath.Join(repo, "inputs.jsonl")})
 	if !slices.Equal(out.Noisy, []string{"stamp"}) {
 		t.Errorf("without the normalizer the runs differ: %+v", out.Noise)
