@@ -1,0 +1,15 @@
+[request]
+method = "GET"
+path = "/api/articles?limit=1&offset=1"
+
+[request.headers]
+Accept = "application/json"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+access-control-allow-origin = ""
+cache-control = "no-cache, private"
+content-type = "application/json"

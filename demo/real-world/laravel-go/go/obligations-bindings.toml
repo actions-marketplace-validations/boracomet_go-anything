@@ -1,0 +1,6 @@
+# Cases that exercise an obligation the automatic rule cannot bind on its own.
+
+[[bind]]
+obligation = "route:routes/api.php#GET /api/articles/feed"
+cases = ["http:016-feed-jane", "http:018-feed-offset", "http:039-feed-after-follow"]
+reason = "Laravel matches the literal /api/articles/feed before /api/articles/{slug}; these cases answer the feed's articles, not an article named feed"

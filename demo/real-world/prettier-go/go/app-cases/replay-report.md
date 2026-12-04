@@ -1,9 +1,9 @@
 # App replay
 
-Build: `demo/real-world/prettier-go/go/app/bin/prettier`
+Build: `go/app/bin/prettier`
 
 Passed: 413/413
 
-Fallback rate: 16.5% (68/413 cases answered by the original)
+Fallback rate: 4.6% (19/413 cases answered by the original)
 
 Every case matches.

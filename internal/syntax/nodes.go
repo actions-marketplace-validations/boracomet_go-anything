@@ -90,8 +90,11 @@ func CodeLines(text string, comment []string) int {
 		}
 	}
 	for _, c := range comment {
-		if c == "=begin" {
+		switch c {
+		case "=begin":
 			return rubyCodeLines(text, comment)
+		case "<#":
+			return powerShellCodeLines(text, comment)
 		}
 	}
 	n := 0

@@ -159,7 +159,7 @@ func FileExports(path string, source []byte) []lang.Fn {
 	defer tree.Close()
 	var out []lang.Fn
 	fieldsOf := map[*sitter.Node][]string{}
-	publicStatics(tree.Root(), source, func(body *sitter.Node, className, _ string, m *sitter.Node) {
+	publicStatics(tree.Root(), source, func(body *sitter.Node, className, qualifiedClass string, m *sitter.Node) {
 		fields, ok := fieldsOf[body]
 		if !ok {
 			fields = staticMutableFields(body, source)
@@ -214,8 +214,9 @@ func FileExports(path string, source []byte) []lang.Fn {
 		out = append(out, lang.Fn{
 			Export: core.Export{Name: name, File: path, Line: syntax.Line(m), Params: params, Returns: returns,
 				Mutates: mutates, Prints: prints},
-			Blocker: blocker,
-			Calls:   calls,
+			Blocker:   blocker,
+			Calls:     calls,
+			Qualified: qualifiedClass + "." + name,
 		})
 	})
 	// The driver and the bridge name a method by its name alone: every overload of a name
@@ -403,14 +404,11 @@ func calls(body *sitter.Node, src []byte, class string) []string {
 		obj := syntax.Field(n, "object")
 		switch {
 		case obj == nil:
-			add(syntax.Text(name, src))
+			// A call without an owner is to the method's own class; the chain names it
+			// `Class.method`, as the reader of the reason finds it.
+			add(class + "." + syntax.Text(name, src))
 		case obj.Kind() == "identifier" || obj.Kind() == "field_access":
-			owner := strings.Join(strings.Fields(syntax.Text(obj, src)), "")
-			if owner == class {
-				add(syntax.Text(name, src))
-			} else {
-				add(owner + "." + syntax.Text(name, src))
-			}
+			add(strings.Join(strings.Fields(syntax.Text(obj, src)), "") + "." + syntax.Text(name, src))
 		}
 		return true
 	})

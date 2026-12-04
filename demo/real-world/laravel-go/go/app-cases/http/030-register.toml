@@ -1,0 +1,17 @@
+[request]
+method = "POST"
+path = "/api/users"
+body = "{\"user\": {\"username\": \"alice\", \"email\": \"alice@example.com\", \"password\": \"alicealice\"}}"
+
+[request.headers]
+Accept = "application/json"
+Content-Type = "application/json"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+access-control-allow-origin = ""
+cache-control = "no-cache, private"
+content-type = "application/json"

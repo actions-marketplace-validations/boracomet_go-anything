@@ -137,7 +137,9 @@ func TestParityASwiftCaseThatAnsweredBeforeTheKillIsNotTimedOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv(EnvCaseTimeout, "1")
-	rec, err := Record(context.Background(), dir, RecordOptions{Cases: 1, Inputs: inputs})
+	// Only the given input: a generated one (the generator draws MaxInt64) overflows x + 1, which
+	// traps in Swift, and is not what this test is about.
+	rec, err := Record(context.Background(), dir, RecordOptions{Cases: 0, Inputs: inputs})
 	if err != nil {
 		t.Fatal(err)
 	}

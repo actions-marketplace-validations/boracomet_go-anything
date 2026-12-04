@@ -12,6 +12,7 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/lang"
+	"github.com/boracomet/go-anything/internal/laravel"
 	"github.com/boracomet/go-anything/internal/modules"
 	"github.com/boracomet/go-anything/internal/walk"
 )
@@ -32,6 +33,23 @@ type WholeApp struct {
 	Pieces []Piece `json:"pieces"`
 	// Decisions are questions for the user, numbered, each with a recommended answer.
 	Decisions []Decision `json:"decisions"`
+	// Framework is the web framework the app is built on, when one has a Go target of its own
+	// (a Laravel app goes to Laravel Go); nil otherwise.
+	Framework *Framework `json:"framework,omitempty"`
+}
+
+// Framework is a framework app and where each of its parts goes in the framework's Go target.
+type Framework struct {
+	// Name is `laravel`.
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	// Target is the Go framework the port goes to (`Laravel Go v0.2.0 (beta)`), Module its
+	// module path.
+	Target   string   `json:"target"`
+	Module   string   `json:"module"`
+	Evidence []string `json:"evidence"`
+	// Parts are the app's parts, the ones the target has no counterpart for first.
+	Parts []laravel.Part `json:"parts"`
 }
 
 // EntryPoint is a way into the app.
@@ -526,6 +544,20 @@ func wholeApp(root string, an lang.Analyzer, ws *lang.Workspace, r *Report) *Who
 	})
 
 	app := &WholeApp{Shape: shape, EntryPoints: entries, Dependencies: deps, Pieces: pieces}
+	if l := laravel.Detect(root); l != nil {
+		app.Framework = &Framework{Name: "laravel", Version: l.Version, Target: laravel.GoRelease, Module: laravel.GoModule, Evidence: l.Evidence, Parts: laravel.Parts(root, l)}
+		if isFileAt(root, "artisan") && !hasEntry(app.EntryPoints, "artisan") {
+			app.EntryPoints = append(app.EntryPoints, EntryPoint{Kind: "cli", Path: "artisan", Name: strPtr("artisan"),
+				Evidence: "Laravel's console: `php artisan serve` serves routes/*.php, and its commands become laravel.Command"})
+		}
+		for i := range app.Dependencies {
+			if contains(app.Dependencies[i].Names, "laravel/framework") {
+				d := &app.Dependencies[i]
+				d.Go, d.Fit = strPtr(laravel.GoModule), "partial"
+				d.Note = "the official Laravel Go framework (" + laravel.GoRelease + "): part by part in the Framework table"
+			}
+		}
+	}
 	app.Decisions = decisions(root, an, r, app)
 	return app
 }
@@ -546,10 +578,12 @@ func decisions(root string, an lang.Analyzer, r *Report, app *WholeApp) []Decisi
 		}
 	}
 	var rec string
-	switch app.Shape {
-	case "server":
+	switch {
+	case app.Framework != nil && app.Framework.Name == "laravel":
+		rec = "Yes: record the PHP app (`app record --http -- php artisan serve --port {port}`), then a Laravel Go front door (`app front-door --laravel-go`) answers the routes ported to Laravel Go and proxies every other request to the PHP app"
+	case app.Shape == "server":
 		rec = "Yes: a `net/http` front door (`app front-door`) takes the server over first"
-	case "cli":
+	case app.Shape == "cli":
 		rec = "Yes: a cobra front door (`app front-door`) takes every command over first"
 	default:
 		rec = "Yes: the Go package's exported API becomes the library's front door"
@@ -557,6 +591,29 @@ func decisions(root string, an lang.Analyzer, r *Report, app *WholeApp) []Decisi
 	ask("shape", fmt.Sprintf("The app is a %s, entered through %s. Port every entry point, in that shape?",
 		app.Shape, strings.Join(entries, ", ")), rec)
 
+	if f := app.Framework; f != nil && f.Name == "laravel" {
+		var missing []string
+		for _, p := range f.Parts {
+			if p.Fit == "none" {
+				missing = append(missing, p.Part)
+			}
+		}
+		gap := "Every part found has a Laravel Go counterpart"
+		if len(missing) > 0 {
+			gap = "Laravel Go has no counterpart yet for: " + strings.Join(missing, ", ")
+		}
+		ask("framework",
+			fmt.Sprintf("This is a Laravel %s app. Port it to the official Laravel Go framework (%s, %s), route by route, with the PHP app answering what is not ported? %s.", f.Version, f.Module, f.Target, gap),
+			"Yes: port the routes to handlers in a Laravel Go app (routes/web.go, routes/api.go) one at a time, check each against the recorded PHP app with `app replay --build`, and keep what Laravel Go lacks in PHP behind the front door until it is rewritten")
+		for _, p := range f.Parts {
+			if p.Fit != "none" {
+				continue
+			}
+			ask("laravel "+p.Part,
+				fmt.Sprintf("%s (%s): %s. Rewrite it for Laravel Go, or keep it in PHP behind the front door?", p.Part, p.Found, strings.TrimRight(p.Note, ".")),
+				"Keep it in PHP behind the front door while the routes move; rewrite it once nothing else falls back, proved by its recorded cases")
+		}
+	}
 	if an.Lang() == core.LangTS && hasElectron(root) {
 		ask("desktop shell",
 			"This is an Electron app. Its main process is Node code that can move to Go; its windows are web pages. Port the main-process logic and keep the web UI?",
@@ -578,6 +635,10 @@ func decisions(root string, an lang.Analyzer, r *Report, app *WholeApp) []Decisi
 		if u.Status != Blocked {
 			continue
 		}
+		if app.Framework != nil && app.Framework.Name == "laravel" && len(u.Notes) > 0 && strings.Contains(u.Notes[0], "`laravel/framework`") {
+			// Laravel itself has a Go target: the framework decision covers it.
+			continue
+		}
 		why := "see its risks"
 		if len(u.Notes) > 0 {
 			why = strings.TrimRight(u.Notes[0], ".")
@@ -588,6 +649,10 @@ func decisions(root string, an lang.Analyzer, r *Report, app *WholeApp) []Decisi
 	}
 	for _, dep := range app.Dependencies {
 		if dep.tooling && dep.UsedBy == 0 {
+			continue
+		}
+		if app.Framework != nil && app.Framework.Name == "laravel" && laravel.Covers(dep.Name) {
+			// The framework table says where Laravel's own packages go.
 			continue
 		}
 		users := "declared, no unit imports it"
@@ -636,6 +701,20 @@ func decisions(root string, an lang.Analyzer, r *Report, app *WholeApp) []Decisi
 	}
 	out = append(out, goDecisions(r, len(out))...)
 	return out
+}
+
+func isFileAt(root, rel string) bool {
+	info, err := os.Stat(filepath.Join(root, filepath.FromSlash(rel)))
+	return err == nil && info.Mode().IsRegular()
+}
+
+func hasEntry(entries []EntryPoint, path string) bool {
+	for _, e := range entries {
+		if e.Path == path {
+			return true
+		}
+	}
+	return false
 }
 
 // hasElectron reports whether package.json depends on electron.

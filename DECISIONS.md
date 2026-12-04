@@ -238,7 +238,111 @@ undefined answer no port owes. The reference's held-out draws only calls the sig
 (`conforms`); its Rust port takes the C type itself (`i8`), so such a value never fits there.
 This keeps that promise without a demo-specific rule or a tolerance.
 
-## 20. The wasm bridge is a WASI reactor (`GOOS=wasip1`), run by a shim in `index.cjs`
+## 20. A Laravel app goes to Laravel Go through a front door that is a Laravel Go app
+
+**Decision.** `app front-door --laravel-go` writes `go/app` as a Laravel Go application (`module
+app`, `go.laravel.com` v0.2.0) instead of the `net/http` front door with port modules: a route is
+ported as a handler in `go/app/handlers` and a line in `routes/api.go` or `routes/web.go`, and
+`app wire` refuses this front door. The flag is explicit; `analyze --whole-app` recommends it for
+a Laravel app. Laravel Go is beta: the mapping in `internal/laravel` and the generated code follow
+v0.2.0's own docs, and the version is a constant there.
+
+**Why.** The target is a framework, not a set of pure units: what moves is routes, middleware,
+validation and models, which belong in the Laravel Go app's own layout, the one its docs, its
+`laravel` CLI and its tests expect. Port modules bridged into PHP would not end as a Laravel Go
+app. rust-anything has no Laravel path to follow; this is go-anything's own.
+
+## 21. The Laravel Go front door marks a fallback inside Laravel Go and proxies outside it
+
+**Decision.** `ToOriginal` is a Laravel Go fallback route (at the root in `routes/bare.go`, and at
+the end of `routes/api.go`, since Laravel Go answers an unknown `/api` path with a JSON 404 of its
+own unless the app registers a fallback there first). It only marks the request; `WithOriginal`,
+wrapped around the whole app, then proxies the request as it came in, and discards whatever Laravel
+Go wrote. A 405 with `Allow` from Laravel Go's router is a fallback too. `app lift` removes exactly
+the generated `ToOriginal(route, cfg) // go-anything: ...` lines, `routes/original.go` and
+`original/`, and refuses any other reference to the fallback.
+
+**Why.** A catch-all route (`/{path...}`) would hide every fallback, the port's own 404 included,
+so the last behaviour could never be answered in Go before the lift; a fallback is what Laravel Go
+runs only when nothing matches, and a prefix's own fallback wins over the root's. Proxying from
+inside Laravel Go would run its global middleware on the original's requests (method spoofing,
+trimming, a host check that answers 400) and add its headers to the original's answers. The 405
+rule exists because Laravel Go answers a known path with an unknown method before any fallback,
+while the original may still have that method's route to port.
+
+## 22. The generated Laravel Go app does what Laravel (PHP) does by default
+
+**Decision.** The generated `bootstrap/app.go` removes Laravel Go's `SecurityHeaders`, `TrustHosts`
+and `HandleCORS` middleware, reads its settings from its own `.env` (`bootstrap.Root`, the folder
+above `bin/`) with its base path there too, and `bootstrap.Serve` drops the `X-Request-Id` header
+Laravel Go's kernel adds to every answer.
+
+**Why.** A 1:1 port answers what the original answers. Laravel PHP sends none of those headers by
+default and checks no host; the replay of the demo failed on each of them. Laravel Go reads the
+same variable names as Laravel with other allowed values (`LOG_CHANNEL=stack` is refused), so
+reading the PHP app's `.env` stopped it from starting; its static files come from `<base>/public`,
+which in the PHP app's folder holds `index.php`. The kernel sets `X-Request-Id` after every
+middleware has run, so only a wrapper around the server can take it off.
+
+## 23. The fallback rate is reported per route of the obligations ledger
+
+**Decision.** `app replay` of a server adds `fallback.routes` (and a table in the report): for each
+route, its cases and how many fell back. A request's route is the route of `go/OBLIGATIONS.json`
+its method and path fit (`{name}` one segment, a final `*` the rest, ANY any method, GET takes
+HEAD), the most literal first, else the request's method and path.
+
+**Why.** Porting a framework app goes route by route, so the question at each step is which routes
+still fall back. The ledger already names the routes as the framework declares them; when it was not
+written, the request itself is still a useful key. It is read from the file, so replay does not run
+the detectors.
+
+## 24. PHP obligations: Laravel's routes, commands and env reads, closed-world
+
+**Decision.** Three PHP detectors read every `Route::` chain, artisan command and `env()`-style read
+with tree-sitter; any form they do not read is a site. `routes/api.php` is under `/api`, Laravel's
+default, and a non-default `apiPrefix` or a file mounted under another prefix is a site. A folder
+whose own `.gitignore` has a `*` line (Laravel's `bootstrap/cache`) is generated, and no longer a
+gap.
+
+**Why.** The same rule as the Python and TypeScript detectors (docs/pitfalls.md, "Obligations"):
+the registry must not call a family complete because a detector failed to see a form. Laravel's
+generated caches would otherwise leave every Laravel app's families partial.
+
+## 25. `--batch` is refused where the wrapper has no batch class
+
+**Decision.** `bridge --batch` and `refresh --batch` refuse Java, Kotlin, C# and Rust units with
+"`--batch` is not available for <language> units yet", as they already did for C, PHP, Swift and
+PowerShell.
+
+**Why.** Those wrappers (FFM for Java and Kotlin, P/Invoke for C#, the `dlopen` crate for Rust)
+write no `<Function>Batch` class, so the batch was Go code no caller could reach while `bridge`
+reported success. rust-anything refuses C# the same way (`ensure_batch_support`); its Java and
+Kotlin batch classes (JNI) have no FFM counterpart here yet, which is a gap, not a choice.
+
+## 26. Calls through other files follow the declaring class
+
+**Decision.** Java and Kotlin follow the state a unit reaches through helpers in other files of the
+repository (`lang.OutsideState`, rust-anything's `outside_state`), and an owner-qualified call
+matches a function by its qualified name (`b.PostDataHelper.createQueryTV`, Kotlin's `Decl.Path`).
+Java writes a call without an owner as `Class.method`, so a kept reason names
+`` calls `Query.getContinuationQuery` `` as the reference does.
+
+**Why.** A function whose only call is to a helper in another package that reads a singleton was
+bridged as pure: its port would answer with no app state at all. Matching on the bare method name
+instead would keep a caller of `PureHelper.value` because `StatefulHelper.value` reads state.
+
+## 27. `--resolve-from` is a context value of the harness
+
+**Decision.** `record`, `bench` and `fuzz` take `--resolve-from <folder>` (and the MCP tools
+`resolve_from`): `harness.ResolveFrom` puts the folder, made absolute and checked, in the run's
+context, and the original's side of a TS/JS run gets `GO_ANYTHING_RESOLVE_FROM`, which
+`driver.mjs` uses to retry a bare import its tree has not installed. `report` takes no such flag:
+it reads the rows `bench` saved and runs nothing, where rust-anything's `report` benchmarks.
+
+**Why.** A context value reaches every run a command starts (diff inside bench, every fuzz round)
+without a field in `core`'s shared option types.
+
+## 28. The wasm bridge is a WASI reactor (`GOOS=wasip1`), run by a shim in `index.cjs`
 
 **Decision.** `bridge --kind wasm` (TS/JS units only, as rust-anything's `--kind wasm`) builds the
 port as a WASI module: `GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared` into
@@ -262,7 +366,7 @@ demo, benchmark and the binary wire use it (the two have not been timed against 
 wasm bridge is for code that must also run where no native library loads, as in rust-anything
 (A4).
 
-## 21. Android: Go's own cross-compiler with the NDK's clang, and a JNI entry point next to FFM
+## 29. Android: Go's own cross-compiler with the NDK's clang, and a JNI entry point next to FFM
 
 **Decision.** `build --profile android` builds the port with `GOOS=android GOARCH=<arm64|arm|
 amd64|386> CGO_ENABLED=1 CC=<NDK>/…/<target><api>-clang go build -buildmode=c-shared`, one

@@ -123,8 +123,8 @@ Every test added here is named `TestParity...` and lives in a `parity_<topic>_te
 | Count | |
 | --- | --- |
 | ported, already in the repository | 16 |
-| ported, added by this slice | 41 (41 pass; the last PENDING was closed before 2026-12-04) |
-| not applicable | 12 |
+| ported, added by this slice | 49 (41 pass; the last PENDING was closed before 2026-12-04; 8 added in the review of the not-applicable rows, 2026-12-04) |
+| not applicable | 4 |
 | missing | 0 |
 
 Two tests skipped as PENDING when this slice was written: the ported `coverage_..._link_out` and a test added beside
@@ -134,7 +134,7 @@ Two tests skipped as PENDING when this slice was written: the ported `coverage_.
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `a_unit_lifted_into_the_app_is_known_by_its_crate_name` | not applicable | whole-app `lift` (`lifted_into`): M4 |
+| `a_unit_lifted_into_the_app_is_known_by_its_crate_name` | ported (new) | `TestParityAUnitLiftedIntoTheAppIsKnownByItsName` (`internal/gate/parity_lifted_test.go`). Added in this review: `gate` on a unit `app lift` folded into the app runs the source and recording checks and a `lifted` check, not `build`, `api` and `behavior` |
 | `the_behavior_line_never_counts_an_accepted_case_as_a_plain_match` | ported | `TestParityTheBehaviorLineNeverCountsAnAcceptedCaseAsAPlainMatch` (the Go function takes exact matches first, the reference all matches); the accepted half also in `TestKnownDiffsNeedToBeReadBeforeTheyCount` |
 | `known_diffs_added_counts_from_the_last_passing_gate_only` | ported | `TestParityKnownDiffsAddedCountsFromTheLastPassingGateOnly` (no baseline, a baseline from before the count, a baseline with one) |
 | `a_stub_macro_with_a_space_or_other_brackets_is_a_stub` | ported | `TestParityAStubSpelledOddlyIsAStubAndAStringIsNot` (Go form: spaces in `panic ( ... )`, a body that only panics, a computed message; words in a string are not a stub) |
@@ -149,9 +149,9 @@ Two tests skipped as PENDING when this slice was written: the ported `coverage_.
 | `common_numbers_are_never_suspicious` | ported (already) | `TestSignificantDigitsAndWellKnownNumbers` (same lists) |
 | `literals_leave_out_recorded_error_text` | ported | `TestParityRecordedErrorTextIsNeverARecordedValue` (three recorded error texts the original does not spell, all in the port). The class-scenario line of the Rust test: classes, M2 round 1 |
 | `literals_fail_from_three_recorded_values_the_original_does_not_spell` | ported | `TestParityLiteralsFailFromThreeRecordedValuesTheOriginalDoesNotSpell` (honest, two, three, marked, names the recording) |
-| `the_clippy_detail_starts_at_the_error_not_at_the_build_summary` | not applicable | clippy prints its summary and manifest warnings after the error; `go vet` and `staticcheck` print the findings only (the last 15 lines hold them; the cheat "a finding of go vet" checks `port.go` is named) |
+| `the_clippy_detail_starts_at_the_error_not_at_the_build_summary` | not applicable | clippy prints its summary and manifest warnings after the error, so the reference cuts its output at the first error; `go vet` and `staticcheck` print only their findings, which the last 15 lines hold, and go-anything has no clippy step |
 | `size_check_says_1_line_for_singular_source` | ported (already) | `TestSizeSaysOneLineForASingularSource` |
-| `a_failed_fmt_check_on_a_lifted_crate_has_its_fix_line` | not applicable | a lifted crate: M4. The Go side of what it guards, a failed `gofmt` has its fix line and the detail does not repeat it: `TestParityAFailedGofmtCheckHasItsFixLine` |
+| `a_failed_fmt_check_on_a_lifted_crate_has_its_fix_line` | ported (new) | `TestParityAFailedGofmtCheckOnALiftedUnitHasItsFixLine` (`internal/gate/parity_lifted_test.go`) |
 | `a_failed_size_check_gives_its_advice_once_in_the_fix_line` | ported | `TestParityAFailedSizeCheckGivesItsAdviceOnceInTheFixLine` |
 | `a_size_decision_lets_a_larger_port_pass_and_says_so` | ported (already) | `TestASizeDecisionLetsALargerPortPassAndSaysSo` |
 | `a_port_over_its_size_decision_still_fails` | ported (already) | `TestAPortOverItsSizeDecisionStillFails` |
@@ -172,8 +172,8 @@ Two tests skipped as PENDING when this slice was written: the ported `coverage_.
 | `a_table_cannot_hide_in_an_ignored_hidden_or_after_a_cfg_test_line` | ported | `TestParityATableCannotHideInAnIgnoredHiddenOrConstrainedFile` (Go form: a `.gitignore` naming it, a hidden folder, a `//go:build` line, a stray file next to `go.mod`; a `_test.go` file is left out) |
 | `recorded_literal_markers_excuse_two_values_need_a_reason_and_are_counted` | ported | `TestParityRecordedLiteralMarkersExcuseTwoValuesNeedAReasonAndAreCounted` (two, three, three bare, `markerCounts`) |
 | `the_port_may_not_run_the_original_or_include_its_recording` | ported | `TestParityThePortMayNotRunTheOriginalOrIncludeItsRecording` (`exec.Command`, `//go:embed` of the recording, `GO_ANYTHING_REPO`, `runtime.Caller`, `syscall.LoadLibrary`, a copy of the recording read by content, an unrelated data file, a test file). `include_bytes!` outside the crate and `#[path]` have no Go form: `go:embed` cannot leave the package folder |
-| `a_build_script_a_proc_macro_and_extra_build_dependencies_are_the_bridges_or_absent` | not applicable | `build.rs`, proc macros and build-dependencies are Cargo's; Go has no build script (cgo and foreign source are refused by `unsafe`: `TestUnsafeRefusesLinknamePluginAndReflectTricks`, the cheat "cgo in the port"). Its path-dependency half: `TestRuntimeReadsAPathDependencyLikeThePort` |
-| `a_path_module_of_a_path_dependency_is_found_from_the_file_that_declares_it` | not applicable | `#[path = "..."] mod`: Rust modules; the Go path dependency (`replace x => ../x`) is `TestRuntimeReadsAPathDependencyLikeThePort` |
+| `a_build_script_a_proc_macro_and_extra_build_dependencies_are_the_bridges_or_absent` | not applicable | Cargo's `build.rs`, proc macros and `[build-dependencies]`; a Go module has no build script, and cgo or foreign source is refused by the `unsafe` check (`TestUnsafeRefusesLinknamePluginAndReflectTricks`) |
+| `a_path_module_of_a_path_dependency_is_found_from_the_file_that_declares_it` | not applicable | Rust's `#[path = "..."] mod` inside a path dependency; a Go package is its folder. The Go path dependency (`replace x => ../x`) is `TestRuntimeReadsAPathDependencyLikeThePort` |
 | `an_include_inside_a_path_dependency_is_judged_from_that_crate_not_the_bridged_one` | ported | `TestParityAnEmbedInsideAPathDependencyIsJudgedFromThatModule` |
 | `panics_are_not_hidden_by_a_cfg_test_line_a_string_or_a_helper` | ported | `TestParityPanicsAreNotHiddenByATestFileAStringOrAHelper` (the helper also in `TestPanicsInAHelperAFailingExportCallsAreFoundAndSayWhoCallsIt`) |
 | `an_infallible_mark_needs_a_reason_and_is_counted` | ported (already) | `TestInfallibleExcusesAPanicOnlyWithAReasonInARealComment` |
@@ -181,15 +181,15 @@ Two tests skipped as PENDING when this slice was written: the ported `coverage_.
 | `a_recording_may_not_shrink_since_the_last_passing_gate` | ported (already) | `TestARecordingThatShrankFailsUnlessSaidOutLoud` |
 | `coverage_fails_for_an_export_without_a_case_and_names_it` | ported (already) | `TestAnExportWithNoRecordedCaseFailsTheRecording`: the Go `recording` check names the export (`no recorded case for half`); the reference's `export:path#name` ids are the obligations registry: M4 |
 | `coverage_passes_when_every_export_has_a_case` | ported (already) | `TestACleanPortPassesEveryCheck` (`recording` passes) |
-| `coverage_passes_for_an_export_the_decisions_waive` | not applicable | `obligations waive` and the `[[waive]]` table: M4 (`obligations/*`) |
-| `coverage_fails_when_the_decisions_cannot_be_read` | not applicable | the waived obligations: M4. The unreadable decisions file for `size` is `TestAnOversizedPortFailsWhenTheDecisionsCannotBeRead` |
+| `coverage_passes_for_an_export_the_decisions_waive` | ported (new) | `TestParityCoveragePassesForAnExportTheDecisionsWaive` (`internal/gate/parity_coverage_waive_test.go`). Fixed in this review: `coverage` did not read `go/obligations-decisions.toml` or the hand bindings |
+| `coverage_fails_when_the_decisions_cannot_be_read` | ported (new) | `TestParityCoverageFailsWhenTheDecisionsCannotBeRead` (`internal/gate/parity_coverage_waive_test.go`) |
 | `coverage_without_any_case_file_fails_every_export` | ported (already) | `TestNothingRecordedFailsBehaviorAndSaysToRecord`, `TestDeletedCasesWithRecordedFromLeftBehindFail`: the gate fails and says to record; it does not list the exports one by one (a difference of wording, not of refusal) |
 | `coverage_fails_with_the_reason_when_the_cases_are_a_link_out` | ported | `TestParityACasesFileThatIsALinkOutOfTheModuleIsRefused`. (Was; `coverage` opens `cases.jsonl` under a guard: a link out of the module or a file that is not ordinary fails with "cases.jsonl is not opened: why".) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `coverage_fails_with_the_reason_when_the_cases_are_not_an_ordinary_file` | ported | `TestParityACasesFileThatIsNotAnOrdinaryFileIsRefused` (fails with `is a directory`, not as a missing case; the reference's wording is "cases.jsonl is not opened: <why>") |
-| `coverage_ids_match_the_registry_and_waive_for_a_python_unit` | not applicable | the obligations registry: M4 |
-| `coverage_ids_match_the_registry_and_waive_for_a_c_unit` | not applicable | the obligations registry; C as a source language: M4 and M5 |
-| `a_lifted_flag_is_believed_only_while_the_app_has_no_way_back_to_the_original` | not applicable | whole-app `lift`: M4 |
-| `test_ranges_cover_only_the_item_under_the_attribute` | not applicable | `#[cfg(test)]` item ranges; Go test code is a `_test.go` file (`TestLiteralsDoNotCountTestsCommentsOrAMarkerInAString`, `TestPanicsInTestFilesAreLeftOutAndTheRealOneIsStillFound`) |
+| `coverage_ids_match_the_registry_and_waive_for_a_python_unit` | ported (new) | `TestParityCoverageIDsMatchTheRegistryAndWaiveForAPythonUnit` (`internal/gate/parity_coverage_waive_test.go`): the one id the registry does not know is the reference's, `export:src/textkit/stack.py#Stack` |
+| `coverage_ids_match_the_registry_and_waive_for_a_c_unit` | ported (new) | `TestParityCoverageIDsMatchTheRegistryAndWaiveForACUnit` (`internal/gate/parity_coverage_waive_test.go`). Fixed in this review: the registry listed no export of a language other than TS/JS and Python; it now reads them from the plugin (`internal/obligations/other_facts.go`, the reference's `other_facts`) |
+| `a_lifted_flag_is_believed_only_while_the_app_has_no_way_back_to_the_original` | ported (new) | `TestParityALiftedFlagIsBelievedOnlyWhileTheAppHasNoWayBackToTheOriginal` (`internal/gate/parity_lifted_test.go`): `go/app/original` or a unit file calling `original.` fails `lifted` |
+| `test_ranges_cover_only_the_item_under_the_attribute` | not applicable | the byte ranges of `#[cfg(test)]` items inside a Rust source file; Go test code is a separate `_test.go` file, left out whole (`TestLiteralsDoNotCountTestsCommentsOrAMarkerInAString`, `TestPanicsInTestFilesAreLeftOutAndTheRealOneIsStillFound`) |
 
 ### src/error_paths.rs
 
@@ -223,7 +223,7 @@ in `internal/gate/parity_tolerance_test.go` and drive its exported API, the real
 | --- | --- | --- |
 | `a_large_tolerance_needs_to_be_asked_for` | ported | `TestParityALargeToleranceNeedsToBeAskedFor` (`harness.Record` and `diff` refuse 0.5 without `--allow-large-tolerance`; the range check comes first for 2.0). Go has no `check_bounded` function: the check is inline in `harness.Record` and `cli diff` |
 | `json_numbers_within_tolerance` | ported | `TestParityJSONNumbersWithinTolerance` (Python keeps `3` and `3.0` apart as `{"$float":"3.0"}`; plain JSON `3` and `3.0` are equal to `jsonv.Equal`, which a recording cannot produce). Floats written as `{"$float"}` markers:, below Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
-| `output_lines_within_tolerance` | not applicable | `line_close` is used only by the whole-app replay (`app.rs`): M4 |
+| `output_lines_within_tolerance` | ported (new) | `TestParityOutputLinesWithinTolerance` (`internal/app/parity_appunit_text_test.go`): `app replay`'s `lineClose` |
 | `mismatches_within_tolerance_count_as_passed` | ported | `TestParityMismatchesWithinToleranceAreForgivenOneByOne` (the reference's three mismatches) and `TestParityMismatchesWithinToleranceCountAsPassedWithTheRealHarness` (a real bridge, record, build and `diff`: rounding differences fail exactly, pass under 1e-9, and a port wrong by a tenth still fails). Go has no `apply`: `harness.compare` decides per case with `mismatch.Same` |
 | `tolerance_is_checked` | ported | `TestParityToleranceIsChecked` |
 
@@ -253,7 +253,7 @@ Statuses:
   PENDING only in part says which part.
 - **not applicable**: Rust-specific, a language that is not built yet (M5), or a later milestone.
 
-Counts: 2 ported (already), 33 ported (new), 19 not applicable, 0 missing.
+Counts: 8 ported (already), 44 ported (new), 2 not applicable, 0 missing (the review of the not-applicable rows on 2026-12-04 ported 11 and found 6 already ported).
 
 ### tests/held_out.rs
 
@@ -265,7 +265,7 @@ Counts: 2 ported (already), 33 ported (new), 19 not applicable, 0 missing.
 | `a_python_port_that_matches_every_recorded_case_but_not_other_inputs_fails_gate` | ported (new) | `TestParityHeldOutPythonPortThatMatchesEveryRecordedCaseButNotOtherInputsFailsGate` (includes `tag` with a keyword-only parameter) |
 | `a_correct_python_port_passes_the_held_out_check_with_float_arguments` | ported (new) | `TestParityHeldOutCorrectPythonPortPassesWithFloatArguments`; the reference calls `fuzz::held_out` for its counts, here they are read from the gate's line (`N fresh and M perturbed`) |
 | `an_all_keyword_python_function_gets_perturbed_held_out_inputs` | ported (new) | `TestParityHeldOutAllKeywordPythonFunctionGetsPerturbedInputs` |
-| `a_language_whose_ports_nobody_has_run_skips_the_check_and_says_why` | not applicable | `fuzz::unsupported(language, kind)` is a table of the Rust bridge kinds (PyO3, napi, JSON dispatcher). One C shared library carries every language, and the held-out check runs for each one that has a plugin |
+| `a_language_whose_ports_nobody_has_run_skips_the_check_and_says_why` | not applicable | `fuzz::unsupported(language, kind)` lists the (language, Rust bridge kind) pairs nobody has run end to end (a PyO3 Ruby port, ...); go-anything has one bridge kind for every language, and the held-out check runs through the harness each language has |
 | `inputs_that_cannot_be_recorded_fail_instead_of_reading_as_a_pass` | ported (new) | `TestParityHeldOutInputsThatCannotBeRecordedFailInsteadOfReadingAsAPass`: with the original hanging on every input, `held-out` fails with "generated, and none could be recorded". The `fuzz` half is `TestParityFuzzInputsThatCannotBeRecordedFailAndLeaveTheRecordingAlone`, which passes now that `fuzz` is merged. (Both were.) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `a_run_with_nothing_new_to_try_passes_and_says_so` | ported (new) | `TestParityHeldOutRunWithNothingNewToTryPassesAndSaysSo` |
 | `an_int_beyond_i64_entry_keeps_held_out_draws_that_overflow_from_failing_gate` | ported (new) | `TestParityHeldOutIntBeyondInt64EntryKeepsDrawsThatOverflowFromFailingGate`. (Was; the held-out replay now reads `known-diffs.jsonl`, and the fresh half now comes from `record`'s generator, which draws `MaxInt64`, so a draw reaches an int beyond int64.) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
@@ -292,23 +292,23 @@ All in `internal/gate/parity_effects_test.go`, through `bridge.Bridge` and the r
 | `typescript_keeps_a_class_with_a_rest_parameter` | ported (new) | `TestParityEffectsTypeScriptKeepsAClassWithARestParameter` |
 | `python_bridges_mutators_and_printers_and_keeps_what_it_cannot_see` | ported (new) | `TestParityEffectsPythonBridgesMutatorsAndPrintersAndKeepsWhatItCannotSee` |
 | `a_method_that_changes_an_argument_or_prints_stays_with_its_class` | ported (new) | `TestParityEffectsAMethodThatChangesAnArgumentOrPrintsStaysWithItsClass` (classes are kept whole until M2 round 1 bridges them) |
-| `go_bridges_slice_mutators_and_printers_and_keeps_what_it_cannot_see` | not applicable | Go as a source language (Rust takes its place, M5) |
-| `java_bridges_collection_mutators_and_printers_and_keeps_what_it_cannot_see` | not applicable | Java, M5 |
-| `kotlin_bridges_collection_mutators_and_printers_and_keeps_what_it_cannot_see` | not applicable | Kotlin, M5 |
-| `csharp_bridges_collection_mutators_and_printers_and_keeps_what_it_cannot_see` | not applicable | C#, M5 |
-| `ruby_bridges_mutators_and_printers_and_keeps_what_it_cannot_see` | not applicable | Ruby, M5 |
-| `php_bridges_printers_and_reference_parameters_and_keeps_what_it_cannot_see` | not applicable | PHP, M5 |
-| `powershell_keeps_mutators` | not applicable | PowerShell, M5 |
-| `swift_keeps_voids_and_printers` | not applicable | Swift, M5 |
-| `c_keeps_a_void_function_without_out_parameters_but_records_back_the_out_ones` | not applicable | C, M5 |
+| `go_bridges_slice_mutators_and_printers_and_keeps_what_it_cannot_see` | not applicable | Go as a source language. Its Rust counterpart is half ported: `TestParityEffectsRustKeepsAStandardErrorPrinterAndBridgesItsPureNeighbour` (`internal/gate/parity_effects_more_test.go`; the Rust plugin now keeps `eprintln!`/`dbg!` writers, fixed in this review). The other half does not hold for Rust: a `&mut` parameter and `println!` stay in Rust because the Rust driver records neither the arguments after the call nor standard output (`internal/lang/rust/exports.go`) |
+| `java_bridges_collection_mutators_and_printers_and_keeps_what_it_cannot_see` | ported (new) | `TestParityEffectsJavaBridgesCollectionMutatorsAndPrintersAndKeepsWhatItCannotSee` (`internal/gate/parity_effects_more_test.go`) |
+| `kotlin_bridges_collection_mutators_and_printers_and_keeps_what_it_cannot_see` | ported (new) | `TestParityEffectsKotlinBridgesCollectionMutatorsAndPrintersAndKeepsWhatItCannotSee` (`internal/gate/parity_effects_more_test.go`) |
+| `csharp_bridges_collection_mutators_and_printers_and_keeps_what_it_cannot_see` | ported (new) | `TestParityEffectsCSharpBridgesCollectionMutatorsAndPrintersAndKeepsWhatItCannotSee` (`internal/gate/parity_effects_more_test.go`) |
+| `ruby_bridges_mutators_and_printers_and_keeps_what_it_cannot_see` | ported (already) | `TestParityEffectsRubyBridgesMutatorsAndPrintersAndKeepsWhatItCannotSee` (`internal/gate/parity_effects_langs_test.go`; app.md lists it too) |
+| `php_bridges_printers_and_reference_parameters_and_keeps_what_it_cannot_see` | ported (already) | `TestParityEffectsPHPBridgesPrintersAndReferenceParametersAndKeepsWhatItCannotSee` (`internal/gate/parity_effects_langs_test.go`) |
+| `powershell_keeps_mutators` | ported (new) | `TestParityEffectsPowerShellKeepsMutators` (`internal/gate/parity_effects_more_test.go`) |
+| `swift_keeps_voids_and_printers` | ported (already) | `TestParityEffectsSwiftKeepsVoidsAndPrinters` (`internal/gate/parity_effects_langs_test.go`) |
+| `c_keeps_a_void_function_without_out_parameters_but_records_back_the_out_ones` | ported (already) | `TestParityEffectsCKeepsAVoidFunctionWithoutOutParametersButRecordsBackTheOutOnes` (`internal/gate/parity_effects_langs_test.go`) |
 | `a_function_that_returns_nothing_is_kept_even_when_it_does_nothing_visible` | ported (new) | `TestParityEffectsAFunctionThatReturnsNothingIsKeptEvenWhenItDoesNothingVisible`: the TS and Python rows; the Go, Java, C# and PHP rows are M5 |
-| `go_function_returning_only_an_error_is_bridged_because_the_error_is_recorded` | not applicable | Go as a source language, M5 |
+| `go_function_returning_only_an_error_is_bridged_because_the_error_is_recorded` | ported (new) | `TestParityEffectsRustFunctionReturningOnlyAnErrorIsBridged` (`internal/gate/parity_effects_more_test.go`), with Rust, go-anything's counterpart of a Go source: `Result<(), String>` is bridged |
 | `typescript_keeps_function_valued_and_instance_valued_parameters` | ported (new) | `TestParityEffectsTypeScriptKeepsFunctionValuedAndInstanceValuedParameters` |
 | `untyped_javascript_keeps_a_parameter_it_calls` | ported (new) | `TestParityEffectsUntypedJavaScriptKeepsAParameterItCalls` |
-| `go_keeps_a_named_type_it_cannot_generate` | not applicable | Go as a source language, M5 |
+| `go_keeps_a_named_type_it_cannot_generate` | ported (new) | `TestParityEffectsRustKeepsANamedTypeItCannotGenerate` (`internal/gate/parity_effects_more_test.go`), with Rust as the source: a function taking the crate's enum or struct is kept, the type named in its reason |
 | `python_keeps_a_string_parameter_a_number_would_not_cover` | ported (new) | `TestParityEffectsPythonKeepsAStringParameterANumberWouldNotCover` (the parameter is `unknown`) |
-| `c_keeps_an_array_pointer_and_its_length` | not applicable | C, M5 |
-| `ruby_keeps_a_symbol_parameter` | not applicable | Ruby, M5 |
+| `c_keeps_an_array_pointer_and_its_length` | ported (already) | `TestParityEffectsCKeepsAnArrayPointerAndItsLength` (`internal/gate/parity_effects_langs_test.go`) |
+| `ruby_keeps_a_symbol_parameter` | ported (already) | `TestParityEffectsRubyKeepsASymbolParameter` (`internal/gate/parity_effects_langs_test.go`) |
 | `exports_that_read_the_environment_or_shared_state_are_kept` | ported (new) | `TestParityEffectsExportsThatReadTheEnvironmentOrSharedStateAreKept`: the Python half; the Ruby half is M5 |
 | `typescript_tells_property_keys_and_quoted_methods_from_types` | ported (new) | `TestParityEffectsTypeScriptTellsPropertyKeysAndQuotedMethodsFromTypes` |
 
@@ -318,13 +318,13 @@ All new tests in `internal/gate/parity_security_test.go`.
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `csharp_project_allowlists_nullable_and_implicit_usings` | not applicable | C# project file generator, M5 |
-| `powershell_wrapper_avoids_args_variable_collision_and_sanitizes_unit` | not applicable | PowerShell wrapper, M5 |
+| `csharp_project_allowlists_nullable_and_implicit_usings` | ported (new) | `TestParityCSharpProjectAllowlistsNullableAndImplicitUsings` (`internal/harness/parity_security_csharp_test.go`) |
+| `powershell_wrapper_avoids_args_variable_collision_and_sanitizes_unit` | ported (new) | `TestParityPowerShellWrapperAvoidsArgsVariableCollisionAndSanitizesUnit` (`internal/codegen/parity_security_powershell_test.go`) |
 | `error_paths_panics_scans_past_top_cfg_test_module` | ported (already) | `TestPanicsInTestFilesAreLeftOutAndTheRealOneIsStillFound` (`checks_test.go`): a Go test is in a `_test.go` file, never in a module of the file it tests; the check leaves test files out and still finds the real panic |
 | `wire_template_enforces_i64_float_bounds_and_255_field_index_cap` | ported (new) | `TestParitySecurityWireRefusesAFloatOutsideInt64InsteadOfWrappingIt`: the bound is checked on the behavior of the `goany` runtime every port module embeds (floats beyond int64 are refused, in-range whole floats read). Subtest `the smallest int64 spelled as a float` is PENDING (bridge, `internal/codegen/goany`): `-9223372036854775808.0` is refused, where the reference accepts `f >= i64::MIN`. The 255-field index cap belongs to the binary wire, not built (`PLAN.md`) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
-| `powershell_output_type_keeps_array_brackets` | not applicable | PowerShell, M5 |
-| `swift_scan_flags_additive_overflow_trap` | not applicable | Swift, M5 |
-| `kotlin_expression_body_without_return_type_is_blocked` | not applicable | Kotlin, M5 |
+| `powershell_output_type_keeps_array_brackets` | ported (new) | `TestParityPowerShellOutputTypeKeepsArrayBrackets` (`internal/lang/powershell/parity_security_test.go`) |
+| `swift_scan_flags_additive_overflow_trap` | ported (new) | `TestParitySwiftScanFlagsAdditiveOverflowTrap` (`internal/lang/swift/parity_security_test.go`) |
+| `kotlin_expression_body_without_return_type_is_blocked` | ported (new) | `TestParityKotlinExpressionBodyWithoutReturnTypeIsBlocked` (`internal/lang/kotlin/parity_security_test.go`) |
 | `python_requirements_rejects_parent_traversal` | ported (new) | `TestParitySecurityPythonRequirementsRefuseParentTraversal` |
 | `tsconfig_cyclic_extends_and_wildcard_paths_are_safe` | ported (new) | `TestParitySecurityTsconfigCyclicExtendsAndWildcardPathsAreSafe` |
 | `generated_go_java_python_templates_include_safety_guards` | ported (new) | `TestParitySecurityACyclicContainerIsAnErrorNotACrash`: the built Python wrapper and the TS wrapper are handed a cyclic list and must raise an ordinary exception (measured: `RecursionError`, `TypeError`) and keep working. The C `len > isize::MAX` and `memcpy` guards, the PyO3 `sys.modules` lookup and the Java JNI `exception_check` are specific to those generators (M5, or PyO3) |
@@ -522,18 +522,18 @@ passes `diff` and the verdict says messages were not compared; with it that port
 | --- | --- | --- |
 | `napi_ports_are_held_to_the_recorded_message_only_with_messages` | ported | `TestParityCLIMessagesTSPortIsHeldToTheRecordedMessageOnlyWithMessages`. Passes: class-only verdict 2/0, `--messages` saved in `go-anything.json` and `recorded-from.json`, the wrong message fails 1/1, the recorded message passes 2/0, `--no-messages` goes back. PENDING: `diff --json` has no `comparison.unchecked_messages`, `diff` does not print "error messages not compared: 1 recorded error checked by class only" (it prints "errors compared by class (record --messages compares messages too)" with no count), `diff --json` has no `schema`. Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `python_ports_are_held_to_the_recorded_message_only_with_messages` | ported | `TestParityCLIMessagesPythonPortIsHeldToTheRecordedMessageOnlyWithMessages`, same flow and same difference. Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
-| `the_ruby_driver_compares_messages_when_asked` | not applicable | Ruby is a source language of M5. |
-| `the_php_driver_compares_messages_when_asked` | not applicable | PHP, M5. |
-| `the_powershell_driver_compares_messages_when_asked` | not applicable | PowerShell, M5. |
-| `the_java_driver_compares_messages_when_asked` | not applicable | Java, M5. |
-| `the_csharp_driver_compares_messages_when_asked` | not applicable | C#, M5. |
+| `the_ruby_driver_compares_messages_when_asked` | ported (new) | `TestParityCLIMessagesTheRubyPortIsHeldToTheRecordedMessageOnlyWithMessages` (`internal/cli/parity_messages_langs_test.go`): go-anything compares in Go for every language, so the promise is held end to end on the real original: by class 2/0, with `record --messages` 1/1, the recorded message 2/0 |
+| `the_php_driver_compares_messages_when_asked` | ported (new) | `TestParityCLIMessagesThePHPPortIsHeldToTheRecordedMessageOnlyWithMessages` (`internal/cli/parity_messages_langs_test.go`): go-anything compares in Go for every language, so the promise is held end to end on the real original: by class 2/0, with `record --messages` 1/1, the recorded message 2/0 |
+| `the_powershell_driver_compares_messages_when_asked` | ported (new) | `TestParityCLIMessagesThePowerShellPortIsHeldToTheRecordedMessageOnlyWithMessages` (`internal/cli/parity_messages_langs_test.go`): go-anything compares in Go for every language, so the promise is held end to end on the real original: by class 2/0, with `record --messages` 1/1, the recorded message 2/0 |
+| `the_java_driver_compares_messages_when_asked` | ported (new) | `TestParityCLIMessagesTheJavaPortIsHeldToTheRecordedMessageOnlyWithMessages` (`internal/cli/parity_messages_langs_test.go`): go-anything compares in Go for every language, so the promise is held end to end on the real original: by class 2/0, with `record --messages` 1/1, the recorded message 2/0 |
+| `the_csharp_driver_compares_messages_when_asked` | ported (new) | `TestParityCLIMessagesTheCSharpPortIsHeldToTheRecordedMessageOnlyWithMessages` (`internal/cli/parity_messages_langs_test.go`): go-anything compares in Go for every language, so the promise is held end to end on the real original: by class 2/0, with `record --messages` 1/1, the recorded message 2/0 |
 
 ### tests/error_resolution.rs
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `csharp_error_resolution_matches_qualified_and_nested_exceptions_and_falls_back` | not applicable | C# driver (`DriverCodec.Error`), M5. |
-| `php_error_resolution_matches_namespaced_throwables_and_falls_back` | not applicable | PHP wrapper (`Codec::error`), M5. Python and TS/JS rebuild the error class from its name in the generated wrapper; `internal/codegen` and `internal/harness` tests cover that. |
+| `csharp_error_resolution_matches_qualified_and_nested_exceptions_and_falls_back` | ported (new) | `TestParityCSharpErrorResolutionMatchesQualifiedAndNestedExceptionsAndFallsBack` (`internal/codegen/parity_errors_test.go`), the generated codec run by `dotnet`. Fixed in this review: the codec tried the two-string constructors of every exception type, so `MultiArgException(a, b)` was made; it now does so only for `ArgumentException` and its kin, whose lone string is the parameter name |
+| `php_error_resolution_matches_namespaced_throwables_and_falls_back` | ported (new) | `TestParityPHPErrorResolutionMatchesNamespacedThrowablesAndFallsBack` (`internal/codegen/parity_errors_test.go`), the generated codec run by `php` |
 
 ### tests/diff_before_build.rs
 
@@ -542,11 +542,11 @@ passes `diff` and the verdict says messages were not compared; with it that port
 | `unbuilt_ts_napi_crate_reports_run_build_first` | ported | `TestParityCLIUnbuiltTSModuleReportsRunBuildFirst`: bridge a TS unit, `record`, then `diff` answers exactly "no built library in <dir>/build (run `go-anything build <dir>` first)". The `bench` and `fuzz` assertions wait for those commands (M2 round 1). |
 | `unbuilt_ts_wasm_crate_reports_run_build_first` | ported (added 2026-12-04 with the Android profile and the wasm bridge) | `TestTSWasmEndToEnd`: `diff` of a recorded, unbuilt wasm bridge says "no built library in ... (run `go-anything build ...` first)" |
 | `unbuilt_python_crate_reports_run_build_first` | ported | `TestParityCLIUnbuiltPythonModuleReportsRunBuildFirst` (hand-written manifest and recording, no runtime needed). `bench` half: M2 round 1. |
-| `unbuilt_go_crate_reports_run_build_first` | not applicable | Go is not a source language here (the last milestone has Rust as one, M5). |
+| `unbuilt_go_crate_reports_run_build_first` | ported (new) | `TestParityCLIUnbuiltModuleOfEveryLanguageReportsRunBuildFirst` (`internal/cli/parity_missing_more_test.go`): Go is the target here, so every source language go-anything has, Rust included, is checked |
 | `a_port_that_exits_zero_does_not_reuse_the_previous_green_verdict` | ported | `TestParityCLIAPortThatExitsZeroDoesNotReuseThePreviousGreenVerdict`: a correct TS port passes 2/2, then a port that calls `os.Exit(0)` fails 0/2 and `diff` exits non-zero. The message differs by design: the reference's driver writes one result file per run and says "wrote no result this run"; go-anything's drivers answer case by case, start a new driver after a dead one and show the unanswered cases as "the process ended before it answered". The test asserts that text. |
 | `a_port_must_throw_the_recorded_error_class_and_never_panic` | ported | `TestParityCLIAPortMustThrowTheRecordedErrorClassAndNeverPanic` (TS/JS): the exact port 3/0, always `TypeError` 1/2, plain `Error` 2/1, a Go `panic` 1/2, and a recording without error classes lets any non-panic throw agree, 3/0. The wasm-trap case is not applicable. PENDING: `diff --json` has no `untyped_errors` and `diff` has no note "... carry no error class ..." for a legacy recording. Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
-| `diff_refuses_a_library_older_than_the_port_for_every_kind` | ported | `TestParityCLIDiffRefusesALibraryOlderThanThePort` for Python and TS/JS (a built library, `build/lib*.dylib` or `.so`, older than `port/port.go`). PENDING: `harness.checkBuilt` only looks for the file, so `diff` loads the stale library; the reference refuses with "<lib> is older than the crate's sources, so diff would test the previous port; run `go-anything build <dir>` first". The wasm, Go, C, Java, Kotlin, Ruby and "split" (Cargo path dependency) shapes are not applicable (M5, or Cargo-specific). Since 2026-12-04 the wasm shape is `TestTSWasmEndToEnd/a_stale_module` (`build/<lib>.wasm`), and the Android one (`jniLibs/<abi>/lib<lib>.so` on a device) `TestAndroidDeviceRecordAndDiffJava`. Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
-| `a_fuzz_run_that_compared_nothing_is_not_reported_as_a_pass` | not applicable | `fuzz`, M2 round 1. |
+| `diff_refuses_a_library_older_than_the_port_for_every_kind` | ported | `TestParityCLIDiffRefusesALibraryOlderThanThePort` for Python and TS/JS (a built library, `build/lib*.dylib` or `.so`, older than `port/port.go`). PENDING: `harness.checkBuilt` only looks for the file, so `diff` loads the stale library; the reference refuses with "<lib> is older than the crate's sources, so diff would test the previous port; run `go-anything build <dir>` first". The wasm, Go, C, Java, Kotlin, Ruby and "split" (Cargo path dependency) shapes are not applicable (M5, or Cargo-specific). Was PENDING for the difference described here; fixed, and passes since 2026-12-04. Since 2026-12-04 the wasm shape is `TestTSWasmEndToEnd/a_stale_module` (`build/<lib>.wasm`), and the Android one (`jniLibs/<abi>/lib<lib>.so` on a device) `TestAndroidDeviceRecordAndDiffJava`. |
+| `a_fuzz_run_that_compared_nothing_is_not_reported_as_a_pass` | ported (already) | `TestParityAFuzzRunWithNoFreshCasesSaysSoInsteadOfReadingLikeAPass` (`internal/fuzz/parity_fuzz_test.go`): `--keep all` with seed 5, then the same seed finds no fresh case, `cases` 0 and `failed` 0, never "0/0" |
 
 ### tests/diff_missing_folder.rs
 
@@ -554,53 +554,53 @@ passes `diff` and the verdict says messages were not compared; with it that port
 | --- | --- | --- |
 | `diff_on_a_missing_folder_says_to_run_bridge_first` | ported | `TestParityCLIDiffOnAMissingFolderSaysToRunBridgeFirst`. Passes: the error names the folder and does not say to `record`. PENDING: it says "<dir> is not a port module made by `go-anything bridge`: open <dir>/go-anything.json: ..." (`core.ReadManifest`), not "run `go-anything bridge` first". Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `diff_on_a_crate_without_cases_still_says_to_record_first` | ported | `TestParityCLIDiffOnAModuleWithoutCasesStillSaysToRecordFirst`: a manifest and no `cases.jsonl` says "run `go-anything record` first" and not to bridge. |
-| `diff_on_a_recorded_and_built_c_unit_says_windows_has_no_fork` (Windows only) | not applicable | C is a source language of M5; the C driver forks per case. |
+| `diff_on_a_recorded_and_built_c_unit_says_windows_has_no_fork` (Windows only) | ported (already) | `TestParityCUnitsRecordOnlyWhereTheDriverCanFork` (`internal/harness/parity_c_test.go`): the refusal `diff` and `record` give on Windows ("Windows has no fork", "WSL"), checked with the platform passed in, since the tests do not run on Windows |
 
 ### tests/missing_crate.rs
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `disable_on_a_missing_folder_says_to_bridge_first` | not applicable | `enable`/`disable`, M2 round 1 (switching). The same promise on the commands that exist: `TestParityCLIEveryCommandOnAMissingFolderNamesItAndSaysToBridgeFirst` (`diff`, `build`, `record`, `gate`;, same difference as above). Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
-| `report_takes_resolve_from_like_bench_and_fuzz` | not applicable | `report`, `bench`, `fuzz` and `--resolve-from`, M2 round 1. |
-| `report_on_a_missing_folder_says_to_bridge_first` | not applicable | `report`, M2 round 1. |
-| `shadow_on_a_missing_folder_says_to_bridge_first` | not applicable | `shadow`, M2 round 1. |
+| `disable_on_a_missing_folder_says_to_bridge_first` | ported (new) | `TestParityCLIDisableReportAndShadowOnAMissingFolderSayToBridgeFirst` (`internal/cli/parity_missing_more_test.go`) |
+| `report_takes_resolve_from_like_bench_and_fuzz` | ported (new) | `TestParityCLIRecordResolvesNpmPackagesFromTheResolveFromFolder` (`internal/cli/parity_missing_more_test.go`): a TS original imports a package its tree has not installed; `record` fails without `--resolve-from` and records the call with it. `report` itself takes no such flag: it runs no node (DECISIONS.md 27) |
+| `report_on_a_missing_folder_says_to_bridge_first` | ported (new) | `TestParityCLIDisableReportAndShadowOnAMissingFolderSayToBridgeFirst` |
+| `shadow_on_a_missing_folder_says_to_bridge_first` | ported (new) | `TestParityCLIDisableReportAndShadowOnAMissingFolderSayToBridgeFirst` |
 | `a_folder_without_a_manifest_still_names_the_manifest` | ported | `TestParityCLIAFolderWithoutAManifestStillNamesTheManifest`, on `diff`, `build`, `record`, `gate` (the reference used `disable`). Passes: the error names `go-anything.json`. PENDING: no "run `go-anything bridge` first". Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `enable_partial_without_cases_says_to_record_first` | ported | `TestParityCLIDiffWithoutCasesNamesTheFileAndSaysToRecordFirst` (`diff` reads `cases.jsonl` straight away like `enable --partial` does). Passes: "run `go-anything record` first", not a bare file error. PENDING: it says "no recording in <dir>", the reference "no cases.jsonl in <dir>" (`core.ReadCases`). Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
-| `bench_and_report_reject_zero_min_ms` | not applicable | `bench`, `report`, M2 round 1. |
-| `bench_on_missing_resolve_from_names_the_folder` | not applicable | `bench` and `--resolve-from`, M2 round 1. |
+| `bench_and_report_reject_zero_min_ms` | ported (new) | `TestParityCLIBenchRejectsZeroMinMs` (`internal/cli/parity_missing_more_test.go`). The `report` half has no counterpart: go-anything's `report` reads the rows `bench` saved and times nothing, so it has no `--min-ms` (DECISIONS.md 27) |
+| `bench_on_missing_resolve_from_names_the_folder` | ported (new) | `TestParityCLIBenchRecordAndFuzzOnAMissingResolveFromNameTheFolder` (`internal/cli/parity_missing_more_test.go`). Added in this review: `record`, `bench` and `fuzz --resolve-from` (DECISIONS.md 27) |
 
 ### tests/json_output.rs
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
 | `version_json_lists_the_schema_of_every_output` | ported | `TestParityCLIVersionJSONListsTheSchemaOfEveryOutput`, for the commands that exist (`gate`, `diff`, `selftest`, `error`; `map`, `report`, `enable`, `disable` are not built). PENDING: `--version --json` is "unknown flag: --json", and `--version` prints "go-anything version 0.0.0-dev" (cobra's default), the reference "go-anything <version>". Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
-| `map_says_which_units_are_on_and_which_port_version_it_saw` | not applicable | `map`, `enable`, `disable`: M2 round 1. |
+| `map_says_which_units_are_on_and_which_port_version_it_saw` | ported (new) | `TestParityMapSaysWhichUnitsAreOnAndWhichPortVersionItSaw` (`internal/cli/parity_map_switch_test.go`). Fixed in this review: `map --json` had no `enabled` and no `port` (the 16-digit port version) |
 | `a_failure_under_json_is_json_on_stdout` | ported | `TestParityCLIAFailureUnderJSONIsJSONOnStdout`, through `Execute` for `gate --json` and `diff --json` on a missing module: exit status 2, the `go-anything/error@1` object on stdout with its code (`not_bridged`), and a stderr line starting `error:` as rust-anything prints it. Was PENDING; passes since 2026-12-04. |
 
 ### tests/cli_help.rs
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `website_cli_help_matches_the_binary` | not applicable | Compares the binary's help with `website/content/cli-help.json`; the website is not carried over. What carries over, the walk, is `TestParityCLIEveryCommandHelpWorksAndListsItsSubcommands` (passes): every command's `--help` works, names the command, and lists exactly the subcommands the command has (cobra's own `completion` and `help` left out, as the reference leaves out `help`). |
+| `website_cli_help_matches_the_binary` | not applicable | compares the binary's help with the reference's `website/content/cli-help.json`; go-anything has no website (CLAUDE.md: the reference's site and domain are not carried over). The walk itself is `TestParityCLIEveryCommandHelpWorksAndListsItsSubcommands` |
 
 ### tests/tools.rs
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `every_tool_parameter_has_a_cli_option_and_back` | not applicable | The MCP server, M3 (`mcp`). |
+| `every_tool_parameter_has_a_cli_option_and_back` | ported (already) | `TestEveryToolArgumentHasACommandLineOptionAndBack` (`internal/cli/cmd_agents_test.go`) |
 | `bridge_help_names_the_bindings_and_accepts_a_source_file` | ported | `TestParityCLIBridgeHelpNamesTheBindingsAndAcceptsASourceFile`, command-line half: `bridge --help` names cgo, ctypes and koffi (the Go counterparts of the reference's napi-rs, PyO3, cgo, ...). PENDING: nothing says the unit may be "a source file inside a unit" (`bridge`'s arguments have no description). That a source file is accepted is exercised by the bridge calls of the other parity tests (`src/guard.ts`, `check.ts`). The MCP tool description half is M3. Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
-| `docs_tools_md_matches_the_tool_list` | not applicable | `docs/tools.md` is generated from the MCP tool list, M3. |
-| `app_record_and_front_door_help_name_servers_and_libraries_like_the_mcp_tools` | not applicable | `app`, M4. |
-| `replay_timeout_says_its_default_is_the_one_record_saved` | not applicable | `app replay`, M4. |
+| `docs_tools_md_matches_the_tool_list` | ported (already) | `TestDocsToolsMdMatchesTheToolTable` (`internal/cli/cmd_agents_test.go`; `UPDATE_TOOLS_DOC=1` rewrites `docs/tools.md`) |
+| `app_record_and_front_door_help_name_servers_and_libraries_like_the_mcp_tools` | ported (already) | `TestParityAppRecordAndFrontDoorHelpNameServersAndLibraries` (`internal/cli/parity_agents_test.go`) |
+| `replay_timeout_says_its_default_is_the_one_record_saved` | ported (already) | `TestParityReplayTimeoutSaysItsDefaultIsTheOneRecordSaved` (`internal/cli/parity_agents_test.go`) |
 
 ### Counts
 
 | | Reference tests |
 | --- | --- |
 | Total | 37 |
-| Ported already (before this pass) | 0 |
-| Ported in this pass | 15 (all pass; the last PENDING closed on 2026-12-04; `unbuilt_ts_wasm_crate_reports_run_build_first` added the same day with the wasm bridge) |
-| Not applicable | 22 (M5 source languages and Windows C: 9; `bench`, `fuzz`, `report`, `shadow`, `enable`, `disable`, `map`, `--resolve-from`: 8; MCP, M3: 2; `app`, M4: 2; the website: 1) |
+| Ported already (before this pass) | 6 (found in the review of the not-applicable rows, 2026-12-04) |
+| Ported in this pass | 30 (all pass; 15 of them in that review; `unbuilt_ts_wasm_crate_reports_run_build_first` added the same day with the wasm bridge) |
+| Not applicable | 1 (the website) |
 | Missing still | 0 |
 
 Go tests written: 16 in `internal/cli/parity_{support,messages,diff,json}_test.go` (the support
@@ -639,3 +639,15 @@ One test still skips with `PENDING:`, measured by the full run of 2026-12-04:
 The other rows this section listed (float markers under a tolerance, `goany.Int64` of the smallest
 int64 as a float, bridging a unit with a syntax error, `diff`'s verdict, the older library,
 `bridge --help`, `--version --json`, exit status 2) pass.
+
+## Review of the not-applicable rows (2026-12-04)
+
+Every row marked not applicable was read again against go-anything as it is now, with Java,
+Kotlin, C#, PowerShell and Rust as source languages and M2 to M4 built. A row with a Go
+counterpart (a Go-side check, a codegen rule, a language-plugin rule, a CLI behaviour, or Rust in
+place of Go as a source) was ported, the behaviour implemented where it was missing, and its
+reason replaced by the Go test; the rows that stay not applicable say what the reference test
+checks and why go-anything has no such thing. Android and wasm rows are another session's and
+were not reviewed. The decisions are DECISIONS.md 25 to 27; the fixes are named in the rows.
+
+In this file: 46 rows ported (34 new tests, 12 found already ported), 8 stay not applicable.

@@ -11,47 +11,79 @@ source or fixture is copied here; the corpus is real files of three repositories
 
 ## The results
 
-`check.sh --bench` and `bench/cli.mjs` on 2026-12-04 (Apple M2 Pro, 12 cores, 32 GB, macOS, Go 1.27.4, Node 26.8.1):
+`check.sh --bench` and `bench/cli.mjs` on 2026-12-04, rerun after the Babel errors were ported
+(Apple M2 Pro, 12 cores, 32 GB, macOS, Go 1.27.4, Node 26.8.1):
 
 | What | Result |
 | --- | --- |
-| `app replay` of the recorded CLI cases | **413/413** byte-identical (stdout, stderr, exit code); fallback **16.5%** (68/413), from 100% before the port |
-| The benchmark: the 59 JS/TS files, `prettier <file>` against the Go binary, one process per file | **59/59 identical**; Prettier **5,534 ms**, Go **628 ms**, **8.8x** (best of 5; see below) |
-| The 56 of them Prettier formats (no fallback at all) | 56/56 identical; Prettier 5,258 ms, Go 360 ms, 14.6x (best of 5) |
-| All 113 real files (JS/TS, JSON, Markdown, YAML, CSS, SCSS) | **113/113 identical**; Prettier 9,964 ms, Go 1,315 ms, 7.6x (best of 3) |
+| `app replay` of the recorded CLI cases | **413/413** byte-identical (stdout, stderr, exit code); fallback **4.6%** (19/413), from 16.5% (68/413) before the Babel errors and 100% before the port |
+| The benchmark: the 59 JS/TS files, `prettier <file>` against the Go binary, one process per file | **59/59 identical**, no fallback; Prettier **5,007 ms**, Go **363 ms**, **13.8x** (best of 3) |
+| All 113 real files (JS/TS, JSON, Markdown, YAML, CSS, SCSS) | **113/113 identical** (3 Markdown files fall back); Prettier 10,447 ms, Go 1,163 ms, 9.0x (best of 3) |
 | `format-go` unit (Prettier's `format()`) | `record` 107 calls (every real file the port formats), `diff` 107/107, `gate` passes |
 | `print-doc-go` unit (`printDocToString`) | 2,300/2,300, `gate` passes (the first unit, unchanged) |
 
 The machine was shared with other sessions running test suites while the benchmark ran (load
-average 8 to 9 on 12 cores for the figures above; earlier runs at 15 to 22 gave 8.7x and 9.5x on
-the 59 files), so both columns are slower and noisier than on an idle machine; the ratio is what
-each run measured. rust-anything measured 59/59, Prettier 3.63 s against Rust 0.20 s (18x) on its machine.
-Of the 59 files, 3 are Fuse.js tests that Prettier 3.10.1 itself rejects (Babel refuses their
-`import ... assert { type: "json" }`); the front door hands those to Prettier, so the Go column
-includes three full Prettier runs (about 80 ms each at this load); the second row leaves them out.
+average 11 to 14 on 12 cores), so both columns are slower and noisier than on an idle machine;
+the ratio is what each run measured. rust-anything measured 59/59, Prettier 3.63 s against Rust
+0.20 s (18x) on its machine. Of the 59 files, 3 are Fuse.js tests that Prettier 3.10.1 itself
+rejects (Babel refuses their `import ... assert { type: "json" }`, "Missing semicolon."); the
+front door now prints that error itself, so the Go column no longer holds three Prettier runs
+(before: 628 ms, 8.8x, at load 8 to 9).
 
-What still goes to Prettier in the replay (68 cases): the 3 files above; 3 Markdown files (one
-holds an HTML code block, which is not ported, two hold JS code blocks Prettier cannot parse and
-prints as they are, which the port cannot yet tell from a construct it does not cover); and 62 of
-the 300 traps, all syntax errors (non-ASCII text fed as JavaScript, TypeScript, CSS or JSON:
-Prettier's error messages with their code frames are not ported, ADR-005). The 187 traps that ask
-for a file with no known type ("No parser could be inferred") and the 51 that format non-ASCII
-Markdown and YAML are answered in Go.
+What still goes to Prettier in the replay (19 cases): 3 Markdown files (one holds an HTML code
+block, which is not ported; two hold JS code blocks Babel cannot parse, `{ <expression_1> }`, which
+Prettier prints as they are, and whose errors are not among the two the port answers), and 16 of
+the 300 traps: syntax errors of TypeScript (13, "Unexpected keyword or identifier."), postcss (2,
+"Unknown word") and the json5 parser (1). Answered in Go: the 187 traps that ask for a file with
+no known type ("No parser could be inferred"), the 51 that format non-ASCII Markdown and YAML,
+the 46 that feed non-ASCII text to Babel ("Unexpected character '👍'.", with the code frame),
+and the 3 real files Prettier 3.10.1 rejects ("Missing semicolon." before `assert`).
+
+### Syntax errors (ADR-005)
+
+The front door prints two of Babel's errors itself, as Prettier's CLI does (`[error] <file>:
+SyntaxError: <message> (<line>:<column>)`, @babel/code-frame's frame, exit code 2):
+"Unexpected character 'c'." (the tokenizer meets a character no token starts with, U+0085 and
+U+200B included, which TypeScript's scanner skips as spaces) and "Missing semicolon." (recorded
+by `semicolon()`, thrown once the parse ends). The parser has a Babel mode for them
+(`parse.BabelErrors`); `port/js.go` answers only when the text before the character, or the
+whole text, with a semicolon put where each is missing, is a text the port formats, which is
+what the port already rests on (it formats a text only when Babel reads it and Prettier prints
+it the same). Words Babel or Prettier's Babel plugins read with what follows (`async x`,
+`module {`, `export { a } as`), `await`, a flow pragma, `|>` and `%A` leave the case to
+Prettier. With colors possible (a terminal, `FORCE_COLOR`, `CI`) the case goes to Prettier.
+Markdown code blocks whose JavaScript holds one of these errors are printed as they are, as
+Prettier does.
+
+`scripts/error-cases.mjs` makes cases from Prettier 3.10.1's own fixtures (every file under
+`tests/format/**/_errors_`, and every js, jsx and typescript fixture with a character put in,
+two lines joined, `with {` written `assert {`) and records what Prettier answers;
+`port/errors_test.go` compares (`PRETTIER_GO_ERROR_CASES=<file>`; without it, the committed
+`port/testdata/error-cases.jsonl.gz`: 880 cases made the same way from the recorded real
+JavaScript and TypeScript files under 8 KB, eight seeds, 85 Babel errors answered, all
+identical; `node scripts/error-cases.mjs --app-cases go/app-cases <file>` writes it). Four seeds, 14,316 cases:
+955 Babel errors answered, all identical (message, position and frame); 0 cases where the port
+answers an error Prettier does not have, or prints where Prettier fails. Making them found nine
+places where the port printed what Babel rejects (a trailing comma in a declaration list, a line
+break in a comment before `=>`, a label inside the same label, an empty JSX attribute
+expression, decorators on a rest parameter, a getter with parameters, a setter without one, a
+regular expression with the u and v flags, `using let`); those now go to Prettier.
 
 ### The fallbacks next to rust-anything's
 
 rust-anything replayed 17,224 cases at 7.9% fallback (mostly Prettier's own fixtures with option
-variants); this corpus is 413 cases at 16.5%, where the 300 traps weigh far more. By category:
+variants); this corpus is 413 cases at 4.6%, where the 300 traps weigh far more. By category:
 
 | What goes to Prettier | rust-anything (Prettier 3.6.2) | prettier-go (Prettier 3.10.1) |
 | --- | --- | --- |
-| Syntax errors, the original's error messages | left to Prettier ("errors stay on Prettier"): 379 parse errors and the traps | left to Prettier: 62 traps |
+| Syntax errors, the original's error messages | left to Prettier ("errors stay on Prettier"): 379 parse errors and the traps | Babel's "Unexpected character" and "Missing semicolon" answered in Go (46 traps, 3 real files); TypeScript's, postcss's and json5's left to Prettier: 16 traps |
 | "No parser could be inferred" traps | left to Prettier (200 traps) | answered in Go (187 traps) |
-| Real files Prettier rejects | none: all 59 real files formatted (3.6.2 accepted `import ... assert`) | 3 (Prettier 3.10.1's Babel rejects `assert`); left to Prettier as an error |
+| Real files Prettier rejects | none: all 59 real files formatted (3.6.2 accepted `import ... assert`) | 3 (Prettier 3.10.1's Babel rejects `assert`); the error answered in Go |
 | Markdown code blocks in HTML, or in code the parser cannot read | left to Prettier ("the rest have HTML code blocks, or embedded code oxc does not parse") | left to Prettier: 3 files |
 | Embedded CSS/GraphQL/HTML/Markdown in templates, config files, other flags | left to Prettier | left to Prettier (none in this corpus) |
+| **Fallback rate** | **7.9%** of 17,224 | **4.6%** (19/413), was 16.5% (68/413) |
 
-So what still falls back is what rust-anything also left to Prettier; neither port ran
+So what still falls back is a subset of what rust-anything also left to Prettier; neither port ran
 `app lift`, which needs a fallback rate of zero and would leave every unported input (HTML, Vue,
 config files, any syntax error) without an answer.
 
@@ -177,7 +209,8 @@ come from the real files above instead.
 
 ## What is left
 
-- Prettier's error messages: the 62 syntax-error traps, and the 3 real files Prettier rejects.
+- Prettier's error messages beyond Babel's two: TypeScript's (13 traps), postcss's (2) and the
+  JSON parsers' (1), and every other Babel error.
 - HTML, Vue, Angular, Handlebars, MDX and embedded languages inside JavaScript template literals
   (CSS, GraphQL, HTML, Markdown): unsupported, they go to Prettier.
 - Config files: any `.prettierrc`, `prettier.config.*`, `package.json` mentioning prettier or

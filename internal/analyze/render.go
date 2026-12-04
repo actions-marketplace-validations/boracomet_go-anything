@@ -263,6 +263,19 @@ func (r *Report) wholeAppMarkdown(out *strings.Builder) {
 			w("| `%s`%s | %s | %d | %s | %s | %s |\n", d.Name, also, declared, d.UsedBy, g, d.Fit, d.Note)
 		}
 	}
+	if f := a.Framework; f != nil {
+		w("\n### Framework: %s %s → %s\n\n", f.Name, f.Version, f.Target)
+		w("Found from: %s.\n\n", strings.Join(f.Evidence, "; "))
+		w("| Part | Found | Laravel Go | Fit | Note |\n")
+		w("| --- | --- | --- | --- | --- |\n")
+		for _, p := range f.Parts {
+			g := p.Go
+			if g == "" {
+				g = "none yet"
+			}
+			w("| %s | %s | %s | %s | %s |\n", p.Part, p.Found, g, p.Fit, p.Note)
+		}
+	}
 	w("\n### Pieces, in port order\n\n")
 	for _, p := range a.Pieces {
 		tangled := ""

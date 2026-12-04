@@ -72,6 +72,29 @@ go-anything doctor            # checks the runtimes your original needs, with th
 
 **Agents.** `go-anything setup` adds it to Claude Code, Codex, Cursor, Gemini CLI and OpenCode. Any other MCP client can run `go-anything mcp`. The workflow skill lives in [skills/go-anything](skills/go-anything/SKILL.md).
 
+## Laravel → Laravel Go
+
+A Laravel (PHP) app moves to the official [Laravel Go](https://github.com/laravel/go) framework
+(`go.laravel.com` v0.2.0, beta) route by route, each route checked against the running PHP app:
+
+```sh
+go-anything analyze --whole-app .                 # every part of the Laravel app and its Laravel Go package, and what Laravel Go lacks
+go-anything app record . --http -- php artisan serve --port {port}
+go-anything obligations . --write                 # every route of routes/*.php, artisan command and env() read
+go-anything app front-door . --laravel-go         # go/app: a Laravel Go app; every unported request goes to PHP
+# port a route: a handler in go/app/handlers, a line in go/app/routes/api.go, then
+(cd go/app && go build -o bin/artisan .)
+go-anything app replay . --build go/app/bin/artisan   # 100% must pass; the fallback is listed per route
+go-anything app lift .                            # refused while any case falls back; then pure Laravel Go
+```
+
+The [demo](demo/real-world/laravel-go/README.md) does it to a real open-source Laravel 11 app (a
+RealWorld/Conduit API, MIT): 58 recorded requests, each with the SQLite database dumped after it,
+replayed identically by the ported Laravel Go app at 0% fallback and then lifted, with `artisan`
+hidden for the final replay. On an Apple M2 Pro, Laravel Go answered 2.4x to 12.9x the requests
+per second of PHP's built-in server with 8 workers, and its handlers ran 2.8x to 6.4x faster in
+process. How it works and what Laravel Go does not have yet: [docs/laravel.md](docs/laravel.md).
+
 ## Languages
 
 | Language | Status | Checked on |

@@ -40,15 +40,15 @@ func TestTheTableParsesAndEveryEntryNamesSomething(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The reference has ten languages; go-anything's table has the six whose source plugins
-	// exist or read it (Go is the target, Java, Kotlin and C# have no plugin yet).
-	for _, l := range []string{"ts", "python", "ruby", "c", "php", "swift"} {
+	// The reference has ten languages; go-anything's table has the nine whose source plugins
+	// read it (Go is the target, and Rust, its counterpart here, has no table yet).
+	for _, l := range []string{"ts", "python", "ruby", "c", "php", "swift", "java", "csharp", "kotlin"} {
 		if parsed[l] == nil {
 			t.Errorf("no %s entries", l)
 		}
 	}
-	if len(parsed) != 6 {
-		t.Errorf("languages: %d, want 6", len(parsed))
+	if len(parsed) != 9 {
+		t.Errorf("languages: %d, want 9", len(parsed))
 	}
 	for lang, entries := range parsed {
 		for _, e := range entries {

@@ -18,6 +18,9 @@ source language has its file under `languages/`), the commands that surround it,
 `go-anything new` starts the app with a spec, the user approves its cases, and `spec check`
 decides when it is done.
 
+**A Laravel app to Laravel Go** (the official `go.laravel.com` framework, route by route): read
+[laravel.md](laravel.md) and follow it.
+
 **Check the status first.** Read `docs/STATUS.md` in the go-anything repository before you rely on a
 command or a check. Something it does not list as working is not built yet: say so to the user,
 and never write that a command works or that a check passed unless you ran it in this session.
@@ -285,7 +288,8 @@ saying so. A batch is the remedy for a function called once per item:
   on all cores and `rank` orders them; `gate`'s `batch` check requires it to answer what one call per
   item answers.
 - Items and other arguments: `param` names the argument that takes the items; the others are passed
-  once per `run`. `--batch` is not available for C units yet.
+  once per `run`. `--batch` is not available for C, PHP, Swift, Java, Kotlin, C#, PowerShell and
+  Rust units yet.
 
 `fuzz` runs fresh inputs from a new seed through both sides and reports where they differ: what the
 recorded cases did not cover. It prints the seed, so a failure can be replayed with `--seed`;

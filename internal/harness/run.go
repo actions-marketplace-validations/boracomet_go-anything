@@ -157,12 +157,12 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 			if !ok {
 				return nil, CheckAndroid(m)
 			}
-			env := deviceEnv(append(pin.Environ(nil, pinned), sideEnv(m, s, root)...))
+			env := deviceEnv(append(pin.Environ(nil, pinned), sideEnv(ctx, m, s, root)...))
 			if name, args, err = ad.AndroidCommand(r, dev, env); err != nil {
 				return nil, err
 			}
 		}
-		run := driverRun{name: name, args: args, dir: root, env: sideEnv(m, s, root), pinned: pinned, sandbox: box}
+		run := driverRun{name: name, args: args, dir: root, env: sideEnv(ctx, m, s, root), pinned: pinned, sandbox: box}
 		next, err := runDriver(ctx, run, len(cases), func(i int, o outcome) {
 			if i >= skip {
 				out[start+i-skip] = o
@@ -273,6 +273,23 @@ func driverCase(in recording.Input, modules, classModules map[string]string) map
 	return c
 }
 
+type resolveKey struct{}
+
+// ResolveFrom is ctx with the npm packages a TS/JS original imports resolved from dir's
+// node_modules when the original's tree has none installed (`--resolve-from`, rust-anything's
+// RUST_ANYTHING_RESOLVE_FROM): driver.mjs's resolve hook retries a bare import that is not found
+// from dir. The folder must exist; its error names it.
+func ResolveFrom(ctx context.Context, dir string) (context.Context, error) {
+	abs, err := filepath.Abs(dir)
+	if err == nil {
+		abs, err = filepath.EvalSymlinks(abs)
+	}
+	if err != nil {
+		return ctx, fmt.Errorf("resolving %s: %w", dir, err)
+	}
+	return context.WithValue(ctx, resolveKey{}, abs), nil
+}
+
 type sandboxKey struct{}
 
 // Sandboxed is ctx with the original's side of every run under it in the sandbox (`record
@@ -296,13 +313,16 @@ func sandboxed(ctx context.Context) bool {
 // its files rebind the ported functions to the Go port, and a measurement of the original must
 // reach the original, so the unit's switch is set to `original`. Only here: `record`, `diff`,
 // `gate`'s held-out inputs and everything else that runs the original go through runSide.
-func sideEnv(m *core.Manifest, s side, root string) []string {
+func sideEnv(ctx context.Context, m *core.Manifest, s side, root string) []string {
 	if s != original {
 		return nil
 	}
 	env := []string{block.KillSwitch(m.ModuleName) + "=original"}
 	if m.Language == core.LangTS {
 		env = append(env, tsResolveEnv(m, root)...)
+		if dir, ok := ctx.Value(resolveKey{}).(string); ok {
+			env = append(env, "GO_ANYTHING_RESOLVE_FROM="+dir)
+		}
 	}
 	return env
 }

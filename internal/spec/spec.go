@@ -146,6 +146,11 @@ func nodeArgs() Param {
 		Description: `Extra arguments for node, e.g. ["--import=tsx"].`}
 }
 
+func resolveFrom() Param {
+	return Param{Name: "resolve_from", Kind: String, Flag: "resolve-from",
+		Description: "TS/JS: resolve npm packages the original imports from this folder's node_modules when its own tree has none installed."}
+}
+
 func toleranceParams() []Param {
 	return []Param{
 		{Name: "float_tolerance", Kind: Number, Flag: "float-tolerance"},
@@ -233,6 +238,7 @@ func Tools() []Tool {
 				Param{Name: "messages", Kind: Boolean, Flag: "messages", Negatable: true,
 					Description: "Compare error messages as well as error classes, now and in every later diff and gate. Off by default: a thrown error matches on its class only. false saves the opposite."},
 				nodeArgs(),
+				resolveFrom(),
 				Param{Name: "allow_dropped", Kind: Integer, Flag: "allow-dropped",
 					Description: "Let record leave out up to this many generated inputs it could not record (the original ended the run). Default 0: record fails and keeps the old recording. gate refuses a recording that dropped any."},
 				Param{Name: "test_command", Kind: Strings, Flag: "from-tests", Rest: true,
@@ -378,6 +384,7 @@ func Tools() []Tool {
 				{Name: "min_ms", Kind: Integer, Flag: "min-ms",
 					Description: "Minimum measured time per function and side, in milliseconds (default 200)."},
 				nodeArgs(),
+				resolveFrom(),
 			},
 		},
 		{
@@ -399,6 +406,7 @@ func Tools() []Tool {
 					Description: "Append the mismatching fresh cases, or all of them, to cases.jsonl."},
 				{Name: "generator", Kind: String, Flag: "generator",
 					Description: `Command that prints each round's inputs in record's --inputs format ({"fn": .., "args": [..]}), in place of the built-in generator; it runs with GO_ANYTHING_SEED and GO_ANYTHING_CASES set, so a seed replays it. A non-zero exit or a bad line fails the run.`},
+				resolveFrom(),
 			},
 		},
 		{
@@ -724,6 +732,9 @@ func Tools() []Tool {
 						"public API. Found by default when nothing is recorded and there is no main and no server."},
 				{Name: "commands", Kind: Strings, Flag: "command",
 					Description: "Explicit CLI subcommands (skips command inference from recorded cases)."},
+				{Name: "laravel_go", Kind: Boolean, Flag: "laravel-go",
+					Description: "For a recorded server: make go/app a Laravel Go application (go.laravel.com) whose router " +
+						"answers the ported routes and proxies the rest to the original."},
 			},
 		},
 		{
