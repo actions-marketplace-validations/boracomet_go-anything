@@ -60,10 +60,12 @@ func Execute() int {
 	if err == nil {
 		return 0
 	}
-	fmt.Fprintf(os.Stderr, "%s: %v\n", core.Name, err)
 	var v verdict
 	if errors.As(err, &v) {
+		fmt.Fprintf(os.Stderr, "%s: %v\n", core.Name, err)
 		return 1
 	}
+	// An error (exit 2) reads as rust-anything's: `error: <message>`.
+	fmt.Fprintf(os.Stderr, "error: %v\n", err)
 	return 2
 }

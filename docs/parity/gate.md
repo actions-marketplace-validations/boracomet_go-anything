@@ -575,7 +575,7 @@ passes `diff` and the verdict says messages were not compared; with it that port
 | --- | --- | --- |
 | `version_json_lists_the_schema_of_every_output` | ported | `TestParityCLIVersionJSONListsTheSchemaOfEveryOutput`, for the commands that exist (`gate`, `diff`, `selftest`, `error`; `map`, `report`, `enable`, `disable` are not built). PENDING: `--version --json` is "unknown flag: --json", and `--version` prints "go-anything version 0.0.0-dev" (cobra's default), the reference "go-anything <version>". Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `map_says_which_units_are_on_and_which_port_version_it_saw` | not applicable | `map`, `enable`, `disable`: M2 round 1. |
-| `a_failure_under_json_is_json_on_stdout` | ported, PENDING | `TestParityCLIAFailureUnderJSONIsJSONOnStdout`, through `Execute` for `gate --json` and `diff --json` on a missing module. Since 2026-12-04 the exit status (2), the `go-anything/error@1` object on stdout and its code (`not_bridged`) pass; it still skips because the stderr line starts `go-anything:`, not `error:` (`root.go`, section 6). |
+| `a_failure_under_json_is_json_on_stdout` | ported | `TestParityCLIAFailureUnderJSONIsJSONOnStdout`, through `Execute` for `gate --json` and `diff --json` on a missing module: exit status 2, the `go-anything/error@1` object on stdout with its code (`not_bridged`), and a stderr line starting `error:` as rust-anything prints it. Was PENDING; passes since 2026-12-04. |
 
 ### tests/cli_help.rs
 
@@ -599,7 +599,7 @@ passes `diff` and the verdict says messages were not compared; with it that port
 | --- | --- |
 | Total | 37 |
 | Ported already (before this pass) | 0 |
-| Ported in this pass | 14 (13 pass, 1 ends in PENDING: section 6) |
+| Ported in this pass | 14 (all pass; the last PENDING closed on 2026-12-04) |
 | Not applicable | 23 (M5 source languages and Windows C: 9; the wasm bridge: 1; `bench`, `fuzz`, `report`, `shadow`, `enable`, `disable`, `map`, `--resolve-from`: 8; MCP, M3: 2; `app`, M4: 2; the website: 1) |
 | Missing still | 0 |
 

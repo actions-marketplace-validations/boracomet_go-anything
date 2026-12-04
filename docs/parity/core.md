@@ -1406,7 +1406,7 @@ that expected the old `--version` text; they were updated and `internal/pack` pa
 afterwards. Of the skips, 5 were PENDING in that run; 4 of them (the recording coverage line, the
 recorded-error count, `bridge --help`) were fixed after it and pass in their packages' runs
 (`internal/cli`, `internal/recording`, `internal/gate`), leaving one PENDING test in the whole
-parity set (gate.md section 6). The other skips are the missing JDK (Java, Kotlin), the node 26
+parity set (gate.md section 6), closed the same day by the `error:` prefix in `root.go`. The other skips are the missing JDK (Java, Kotlin), the node 26
 not-applicable test, and the ones that skip by design. Both gofmts printed nothing; `go vet ./...`
 passed. Afterwards, with the JDK and .NET on PATH, the Java, Kotlin and C# tests
 (16) passed, and all 18 demos' check scripts passed, `real-world/ffmpeg-go` three times in a row
