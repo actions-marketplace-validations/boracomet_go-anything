@@ -1,0 +1,37 @@
+{
+  "schema": "go-anything/bridge@1",
+  "root": "../../../../../../../../.ref/eslint-work/eslint",
+  "unit": "wrappers/eslint-stdin.js",
+  "language": "ts",
+  "kind": "cshared",
+  "module_name": "eslint-stdin-go",
+  "exports": [
+    {
+      "name": "lintStdin",
+      "file": "wrappers/eslint-stdin.js",
+      "line": 22,
+      "params": [
+        {
+          "name": "args",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "kept": [],
+  "batches": null
+}

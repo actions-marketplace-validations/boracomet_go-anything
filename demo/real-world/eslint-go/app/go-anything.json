@@ -1,0 +1,18 @@
+{
+  "schema": "go-anything/front-door@1",
+  "name": "eslint",
+  "commands": [],
+  "units": [
+    {
+      "name": "eslint_stdin",
+      "module": "eslint_stdin_go",
+      "path": "../../../../../.claude/worktrees/quirky-bouman-cf6877/demo/real-world/eslint-go/go/eslint-stdin-go",
+      "commands": [
+        "eslint"
+      ],
+      "switch": "GO_ANYTHING_UNIT_ESLINT_STDIN"
+    }
+  ],
+  "module": "eslint",
+  "binary": "eslint"
+}
