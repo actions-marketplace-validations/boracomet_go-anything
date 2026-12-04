@@ -23,6 +23,7 @@ function lintStdin(args, text) {
 	const run = childProcess.spawnSync(process.execPath, [bin, ...args], {
 		input: text,
 		encoding: "utf8",
+		maxBuffer: Infinity,
 		env: { ...process.env, FORCE_COLOR: undefined, NO_COLOR: undefined },
 	});
 	const cwd = process.cwd();
