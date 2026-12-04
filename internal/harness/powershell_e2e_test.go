@@ -29,6 +29,35 @@ func powerShellPort(equal string) string {
 	return strings.NewReplacer("{{IDOT}}", idot, "{{EQUAL}}", equal).Replace(readFixture("powershell.port.go.tmpl"))
 }
 
+// psDiff is diff, run again (up to three times) when a pwsh driver died of a signal. On
+// GitHub's Ubuntu runners pwsh with the Go library loaded now and then ends with a segmentation
+// fault on a case it answers on the next run (a different case each time, more often under load;
+// not seen on macOS nor in Linux containers here): a known gap (docs/STATUS.md), not an answer
+// of the port, which is what these tests check.
+func psDiff(t *testing.T, dir string) *harness.Outcome {
+	t.Helper()
+	for try := 1; ; try++ {
+		d := diff(t, dir)
+		crashed := ""
+		for _, m := range d.Mismatches {
+			if why, ok := m.Actual.Get("why"); ok && strings.Contains(why.Str(), "signal: ") {
+				crashed = m.Fn + m.Args.String() + ": " + why.Str()
+			}
+		}
+		if crashed == "" || try == 3 {
+			return d
+		}
+		t.Logf("pwsh died of a signal, diff runs again: %s", crashed)
+	}
+}
+
+func psPlant(t *testing.T, dir, src, fn, channel, kind string) {
+	t.Helper()
+	writePort(t, dir, src)
+	mustBuild(t, dir)
+	expectRefused(t, psDiff(t, dir), fn, channel, kind)
+}
+
 var pwshMatchesDottedI = sync.OnceValue(func() bool {
 	out, err := exec.Command("pwsh", "-NoProfile", "-NonInteractive", "-Command", "[string]([char]0x130 -match '^[a-z]$')").Output()
 	return err == nil && strings.TrimSpace(string(out)) == "True"
@@ -72,19 +101,19 @@ func TestPowerShellModuleRecordsDiffsAndSwitchesOn(t *testing.T) {
 	right := powerShellPort("mapRunes(a, upper) == mapRunes(b, upper)")
 	writePort(t, dir, right)
 	mustBuild(t, dir)
-	d := diff(t, dir)
+	d := psDiff(t, dir)
 	expectAllMatch(t, d)
 	if d.Total != rec.Cases {
 		t.Fatalf("%d cases diffed, %d recorded", d.Total, rec.Cases)
 	}
 	t.Run("a case-sensitive comparison is refused", func(t *testing.T) {
-		plant(t, dir, powerShellPort("a == b"), "Test-Equal", "return", "value")
+		psPlant(t, dir, powerShellPort("a == b"), "Test-Equal", "return", "value")
 	})
 	t.Run("a wrong exception type is refused", func(t *testing.T) {
-		plant(t, dir, strings.Replace(right, "System.ArgumentException: mean", "System.InvalidOperationException: mean", 1), "Measure-Mean", "throw", "error class")
+		psPlant(t, dir, strings.Replace(right, "System.ArgumentException: mean", "System.InvalidOperationException: mean", 1), "Measure-Mean", "throw", "error class")
 	})
 	t.Run("a panic is refused", func(t *testing.T) {
-		plant(t, dir, strings.Replace(right, "return sum / float64(len(xs)), nil", `panic("not ported")`, 1), "Measure-Mean", "return vs throw", "type")
+		psPlant(t, dir, strings.Replace(right, "return sum / float64(len(xs)), nil", `panic("not ported")`, 1), "Measure-Mean", "return vs throw", "type")
 	})
 	writePort(t, dir, right)
 	mustBuild(t, dir)

@@ -182,6 +182,27 @@ machine (macOS arm64): `demo/ruby-shellwords` 671/671 cases, `demo/c-musl` 1,310
 each with `gate` passed. `rust-strsim`'s `gate` first failed on one fresh input of `jaro_winkler`, a
 fused multiply-add on arm64 (see [pitfalls](pitfalls.md)); the port now rounds the product first.
 
+On 2026-12-04, on branch `claude/infallible-lamarr-d02967`, three CI failures on `main` (run
+47208917652) were fixed:
+
+- TS coverage was nil on Node 24 (the runners' Node): go-anything passed
+  `--experimental-transform-types` to every run, and a file Node transforms comes with a source map,
+  which coverage leaves out. Coverage runs now only strip types and transform only when Node cannot
+  load the file otherwise, as the reference does. The coverage tests and `internal/harness`,
+  `internal/recording` passed here with Node 24.23 and Node 26.8.
+- The runners' JDKs are older than the 22 the FFM wrapper needs: CI now installs Temurin 25, and
+  the Java and Kotlin FFM tests and selftest's plants skip with the reason on an older JDK (checked
+  here with JDK 21 and 27). The Java shadow test loaded the cgo header `libjdk_go.h` on Linux.
+- The PowerShell fixture port kept `İ` in `[a-z]` as pwsh does on macOS; it now asks pwsh, as the
+  reference's test does (passed here with and without `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`,
+  and in Linux containers with pwsh 7.4 and 7.6).
+
+Known and not fixed: on GitHub's Ubuntu runners, pwsh with a Go library loaded sometimes dies of a
+segmentation fault in the middle of a `diff`, on a different case each time and more often under
+load. It was not reproduced on macOS or in Linux containers (arm64, and amd64 under emulation), and
+`GODEBUG=asyncpreemptoff=1` does not stop it. The PowerShell end-to-end test runs `diff` again
+when its driver dies of a signal; a user's `diff` reports the crash as the case's outcome.
+
 Not checked yet: `go` with a real coding agent; `setup` against a real home folder; a port of a
 library someone uses in production. The Linux sandbox has run in CI only (one test: a write
 into the repository and a connection to this machine are both refused).
