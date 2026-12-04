@@ -1408,9 +1408,9 @@ recorded-error count, `bridge --help`) were fixed after it and pass in their pac
 (`internal/cli`, `internal/recording`, `internal/gate`), leaving one PENDING test in the whole
 parity set (gate.md section 6). The other skips are the missing JDK (Java, Kotlin), the node 26
 not-applicable test, and the ones that skip by design. Both gofmts printed nothing; `go vet ./...`
-passed. The demos' check scripts all passed but three: Java and Kotlin (no JDK here) and
-`real-world/ffmpeg-go`, whose `held-out` check now finds inputs that make the C original read past
-a string's end (docs/STATUS.md).
+passed. Afterwards, with the JDK and .NET on PATH, the Java, Kotlin and C# tests
+(16) passed, and all 18 demos' check scripts passed, `real-world/ffmpeg-go` three times in a row
+once held-out kept C integers inside their C types (DECISIONS 19).
 
 Run on 2026-12-03, on macOS (arm64) with Go 1.27.4, node 26.8.1, python3, ruby, php and cc, on
 branch `claude/parity-core-275e92` with the machine loaded by other sessions:
