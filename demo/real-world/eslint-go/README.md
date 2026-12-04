@@ -116,7 +116,25 @@ node bench/inprocess-node.mjs <work>/eslint <work>/inputs.jsonl names.txt 20
 
 ## Benchmark
 
-BENCH
+Apple M2 Pro (12 cores), macOS 27.0.1, Node 26.8.1, Go 1.27.4, run once each on 2026-12-04
+with other sessions on the machine (1-minute load average 6.7 to 8.1 during the runs; `gate`
+was running at the same time). All 441 real files the port answers (ESLint's `lib/` and `bin/`,
+ms, Fuse.js with its `dist` bundles, json-server; 1 to 3,000 lines), all 90 rules on, `-f json
+--fix-dry-run`.
+
+| | ESLint | Go | Ratio |
+| --- | ---: | ---: | ---: |
+| CLI, one process per file (median of 3 per file), total | 68.30 s | 3.50 s | 19.5x |
+| CLI, per file | | | median 22.9x, lowest 4.2x, highest 28.1x, none slower |
+| in process (ESLint's `cli.execute` warm in V8 against `cli.Run`, median of 20 per file), total | 2,207 ms | 1,135 ms | 1.9x |
+| in process, per file | | | median 1.38x, lowest 0.82x, highest 2.68x; 48 of 441 files slower in Go |
+| the file ESLint took longest on (Fuse.js's `dist/fuse.js`, in process) | 284.9 ms | 112.1 ms | 2.5x |
+
+Every CLI run printed the same bytes from both. Most of the CLI gap is Node starting and
+loading ESLint. In process the port is 1.9x, against rust-anything's 3x on its machine: nothing
+was tuned for speed yet, and each AST node is one struct of about 1 KB (ADR-004), so allocation
+and garbage collection are most of the parser's time (the parser alone measured 3 to 7 ms per
+70 to 90 KB file in CPU time, about espree's).
 
 ## What the port had to get right
 
