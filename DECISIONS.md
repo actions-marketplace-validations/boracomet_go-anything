@@ -223,3 +223,17 @@ codegen_swift.rs and go_unsigned.rs give `u64`; harness_py.rs records a non-UTF-
 bytes; refresh keeps the port's own `HashMap`). Without them a JS port slices strings by bytes,
 an unsigned value above `math.MaxInt64` cannot reach the port, and a non-UTF-8 path cannot cross.
 `typed` is a new optional field of a shared contract in `internal/core`.
+
+## 19. Held-out inputs of a C unit stay inside the parameters' C types
+
+**Decision.** For a C unit, `gate`'s held-out inputs leave out a call with an integer argument
+outside its parameter's C type (`char` holds -128..127, `unsigned short` 0..65535): a fresh one
+is counted with the inputs outside the declared types, and a perturbation that leaves the type
+(-128 flipped to 128) is drawn again. The ranges come from the C plugin's prototypes.
+
+**Why.** The manifest's dialect says only `int`, but the C driver casts each argument to its C
+type, so 2147483648 for a `char` reaches the original as 0: not a call the signature allows,
+and for ffmpeg's `av_match_list` separator one that makes `strchr` read past the string, an
+undefined answer no port owes. The reference's held-out draws only calls the signature allows
+(`conforms`); its Rust port takes the C type itself (`i8`), so such a value never fits there.
+This keeps that promise without a demo-specific rule or a tolerance.

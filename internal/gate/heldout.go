@@ -15,6 +15,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/lang/c"
 	"github.com/boracomet/go-anything/internal/lang/ts"
 	"github.com/boracomet/go-anything/internal/recording"
 )
@@ -357,6 +358,58 @@ type signatures map[string]signature
 type signature struct {
 	params []core.Param
 	types  []recording.LocalType
+	// ranges are, for a C function, the integers each parameter's C type holds (nil where the
+	// type is not a narrow integer): a value outside it is not a value of that type.
+	ranges []*intRange
+}
+
+// intRange is the values a C integer type holds.
+type intRange struct{ min, max int64 }
+
+// cRanges are the integer ranges of the parameters of each function of a C unit, in the
+// manifest's order (a length that goes with a buffer is not a parameter there): `char` holds
+// -128..127. The C driver casts an argument to its parameter's type, so a held-out value outside
+// it would reach the original as another value (2147483648 as a `char` is 0) and the call would
+// not be one the signature allows.
+func cRanges(root, unit string) map[string][]*intRange {
+	protos, _, err := c.UnitPrototypes(root, unit)
+	if err != nil {
+		return nil
+	}
+	out := map[string][]*intRange{}
+	for _, p := range protos {
+		var ranges []*intRange
+		for _, q := range p.Params {
+			if q.Kind == c.Len {
+				continue
+			}
+			var r *intRange
+			if s, ok := c.ScalarOf(q.Scalar); ok && (q.Kind == c.Scalar || q.Kind == c.Out) && s.Bits > 0 && s.Bits < 64 {
+				if s.Signed {
+					r = &intRange{-(int64(1) << (s.Bits - 1)), int64(1)<<(s.Bits-1) - 1}
+				} else {
+					r = &intRange{0, int64(1)<<s.Bits - 1}
+				}
+			}
+			ranges = append(ranges, r)
+		}
+		out[p.Name] = ranges
+	}
+	return out
+}
+
+// fitsRanges: every argument with a C integer range is an integer inside it.
+func fitsRanges(ranges []*intRange, args []jsonv.Value) bool {
+	for i, r := range ranges {
+		if r == nil || i >= len(args) {
+			continue
+		}
+		n, ok := args[i].Int()
+		if !ok || n < r.min || n > r.max {
+			return false
+		}
+	}
+	return true
 }
 
 // signaturesOf reads the types each export's file can name from `root`, the original's
@@ -364,6 +417,10 @@ type signature struct {
 func signaturesOf(m *core.Manifest, root string) signatures {
 	byFile := map[string][]recording.LocalType{}
 	out := signatures{}
+	var ranges map[string][]*intRange
+	if m.Language == core.LangC && root != "" {
+		ranges = cRanges(root, m.Unit)
+	}
 	for _, e := range m.Exports {
 		types, ok := byFile[e.File]
 		if !ok && root != "" && m.Language == core.LangTS {
@@ -374,7 +431,7 @@ func signaturesOf(m *core.Manifest, root string) signatures {
 			}
 			byFile[e.File] = types
 		}
-		out[e.Name] = signature{e.Params, types}
+		out[e.Name] = signature{e.Params, types, ranges[e.Name]}
 	}
 	return out
 }
@@ -383,7 +440,7 @@ func signaturesOf(m *core.Manifest, root string) signatures {
 // not judged.
 func (s signatures) allows(name string, args []jsonv.Value) bool {
 	sig, ok := s[name]
-	return !ok || fitsSignature(sig.params, args, sig.types)
+	return !ok || fitsSignature(sig.params, args, sig.types) && fitsRanges(sig.ranges, args)
 }
 
 // allowsKwargs: each keyword argument of a call to `name` is within the parameter of the same
@@ -520,6 +577,11 @@ func perturbedInputs(m *core.Manifest, sigs signatures, cases []core.Case, n int
 				for k, i := range at {
 					kwargs[i].Value = changed[k]
 				}
+			}
+			// A perturbation keeps the dialect type, but a C integer can leave its C type
+			// (-128 for a `char` becomes 128): that is not a call the signature allows.
+			if !fitsRanges(sigs[e.Name].ranges, args) {
+				continue
 			}
 			c := core.Case{Fn: e.Name, Args: args}
 			if kwargs != nil {

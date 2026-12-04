@@ -242,11 +242,11 @@ Added by the PENDING pass of 2026-12-04, each run by its tests in that session: 
 --end-state`, `--version --json` and the `go-anything/error@1` object on stdout for a failure
 under `--json` (the stderr line still starts `go-anything:`, DECISIONS 12), `record`'s "Decoded
 inside:" line, the goany runtime's UTF-16 indexing, `uint64` for Rust `u64`/`usize` and Swift
-`UInt64`/`UInt`, non-UTF-8 paths and typed map parameters (DECISIONS 18). On this machine (no
-JDK) the Java and Kotlin demos and tests were not run; they skip, and `selftest` lists the JDK as
-missing. `demo/real-world/ffmpeg-go/check.sh` fails `held-out` since the generator follows the
-reference: inputs whose separator truncates to C `char` 0 make the original's `strchr` read past
-the end of the string, so its answer is undefined.
+`UInt64`/`UInt`, non-UTF-8 paths and typed map parameters (DECISIONS 18). With the JDK (keg-only
+Homebrew openjdk on PATH) and .NET, the Java, Kotlin and C# tests and the `java-jdk`,
+`kotlin-string-similarity` and `csharp-protobuf` demos pass; without a JDK they skip, and
+`selftest` lists the JDK as missing. `held-out` keeps a C unit's integer arguments inside their
+parameters' C types (DECISIONS 19); `demo/real-world/ffmpeg-go/check.sh` passes again.
 
 What the two demo ports showed about the tool itself, still open:
 
