@@ -171,80 +171,91 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 		out.Notes = append(out.Notes, fmt.Sprintf("escape hatches in the code: %d of `// %s`, %d of `// %s`", n.literals, RecordedLiteralMarker, n.infallible, InfallibleMarker))
 	}
 
-	// The harness: build, then the recorded cases, then inputs the recording does not hold.
-	h, harnessErr := deps.Harness()
-	built := false
-	switch {
-	case harnessErr != nil && errors.Is(harnessErr, core.ErrNotImplemented):
-		add(Check{Name: "build", Status: Fail, Detail: harnessMissing("the port was not built", harnessErr), Fix: harnessFix})
-	case harnessErr != nil:
-		add(Check{Name: "build", Status: Fail, Detail: harnessErr.Error()})
-	default:
-		if err := h.Build(ctx, moduleDir); err != nil {
-			if errors.Is(err, core.ErrNotImplemented) {
-				harnessErr = err
-				add(Check{Name: "build", Status: Fail, Detail: harnessMissing("the port was not built", err), Fix: harnessFix})
-			} else {
-				add(Check{Name: "build", Status: Fail, Detail: lastLines(err.Error(), 15),
-					Fix: fmt.Sprintf("fix the compile error above, then `%s build %s`", core.Name, moduleDir)})
-			}
-		} else {
-			built = true
-			add(pass("build", "built "+core.Name+" port module "+m.ModuleName))
-		}
-	}
-
-	if casesErr != nil {
-		add(Check{Name: "recording", Status: Fail, Detail: casesErr.Error(), Fix: fmt.Sprintf("%s record %s", core.Name, moduleDir)})
-	} else {
-		addIf(recordingCheck(moduleDir, m, deps.Original, base, opts, &out.Notes))
-	}
-	cov, covered := coverageCheck(ctx, h, harnessErr, moduleDir, m, sources, cases, casesErr, opts, &out.Notes)
-	out.Coverage = covered
-	add(cov)
-	add(apiCheck(m, files))
-
-	var rep *core.DiffReport
 	acceptedKnown := 0
-	switch {
-	case !haveCases:
-		add(Check{Name: "behavior", Status: Fail, Detail: fmt.Sprintf("no recorded cases: run `%s record` first", core.Name),
-			Fix: fmt.Sprintf("%s record %s", core.Name, moduleDir)})
-	case casesErr != nil:
-		add(fail("behavior", "the recording could not be read, so no case was replayed"))
-	case !built && harnessErr != nil && errors.Is(harnessErr, core.ErrNotImplemented):
-		add(Check{Name: "behavior", Status: Fail, Detail: harnessMissing("the recorded cases were not replayed against the port", harnessErr), Fix: harnessFix})
-		if opts.HeldOutCases != 0 {
-			c, _ := heldOutCheck(ctx, h, harnessErr, moduleDir, m, cases, opts, &out.Notes)
-			add(c)
+	if app := liftedInto(moduleDir); app != "" {
+		// `app lift` folded the unit into the app and removed its bindings: what it does is the
+		// app's replay to check. The checks that read the source and the recording still run.
+		if casesErr != nil {
+			add(Check{Name: "recording", Status: Fail, Detail: casesErr.Error(), Fix: fmt.Sprintf("%s record %s", core.Name, moduleDir)})
+		} else {
+			addIf(recordingCheck(moduleDir, m, deps.Original, base, opts, &out.Notes))
 		}
-	case !built:
-		add(fail("behavior", "not run: the port did not build"))
-	default:
-		var derr error
-		rep, derr = h.Diff(ctx, moduleDir, core.DiffOptions{NodeArgs: opts.NodeArgs})
-		b := behaviorCheck(moduleDir, rep, derr)
-		add(b)
-		addIf(batchCheck(ctx, moduleDir, m, cases, opts))
-		if derr == nil {
-			out.cases(rep)
-			if rep.Legacy > 0 {
-				out.Notes = append(out.Notes, fmt.Sprintf("legacy recording: %d of %d cases hold no post-call state and are compared by return value only; record again to compare both", rep.Legacy, rep.Total))
-			}
-			if c := acceptedDiffsCheck(moduleDir, rep.Known, rep.Total, base, opts); c != nil {
-				acceptedKnown = max(derefInt(opts.AcceptKnownDiffs), derefInt(baseAccepted(base)))
-				if opts.AcceptKnownDiffs != nil && c.Passed() {
-					out.Notes = append(out.Notes, fmt.Sprintf("%d known differences accepted with --accept-known-diffs", *opts.AcceptKnownDiffs))
+		add(liftedCheck(moduleDir, app, out.Checks))
+	} else {
+		// The harness: build, then the recorded cases, then inputs the recording does not hold.
+		h, harnessErr := deps.Harness()
+		built := false
+		switch {
+		case harnessErr != nil && errors.Is(harnessErr, core.ErrNotImplemented):
+			add(Check{Name: "build", Status: Fail, Detail: harnessMissing("the port was not built", harnessErr), Fix: harnessFix})
+		case harnessErr != nil:
+			add(Check{Name: "build", Status: Fail, Detail: harnessErr.Error()})
+		default:
+			if err := h.Build(ctx, moduleDir); err != nil {
+				if errors.Is(err, core.ErrNotImplemented) {
+					harnessErr = err
+					add(Check{Name: "build", Status: Fail, Detail: harnessMissing("the port was not built", err), Fix: harnessFix})
+				} else {
+					add(Check{Name: "build", Status: Fail, Detail: lastLines(err.Error(), 15),
+						Fix: fmt.Sprintf("fix the compile error above, then `%s build %s`", core.Name, moduleDir)})
 				}
-				add(*c)
+			} else {
+				built = true
+				add(pass("build", "built "+core.Name+" port module "+m.ModuleName))
 			}
-			stale := rep.StaleKnown
-			if b.Passed() {
-				c, used := heldOutCheck(ctx, h, nil, moduleDir, m, cases, opts, &out.Notes)
+		}
+
+		if casesErr != nil {
+			add(Check{Name: "recording", Status: Fail, Detail: casesErr.Error(), Fix: fmt.Sprintf("%s record %s", core.Name, moduleDir)})
+		} else {
+			addIf(recordingCheck(moduleDir, m, deps.Original, base, opts, &out.Notes))
+		}
+		cov, covered := coverageCheck(ctx, h, harnessErr, moduleDir, m, sources, cases, casesErr, opts, &out.Notes)
+		out.Coverage = covered
+		add(cov)
+		add(apiCheck(m, files))
+
+		var rep *core.DiffReport
+		switch {
+		case !haveCases:
+			add(Check{Name: "behavior", Status: Fail, Detail: fmt.Sprintf("no recorded cases: run `%s record` first", core.Name),
+				Fix: fmt.Sprintf("%s record %s", core.Name, moduleDir)})
+		case casesErr != nil:
+			add(fail("behavior", "the recording could not be read, so no case was replayed"))
+		case !built && harnessErr != nil && errors.Is(harnessErr, core.ErrNotImplemented):
+			add(Check{Name: "behavior", Status: Fail, Detail: harnessMissing("the recorded cases were not replayed against the port", harnessErr), Fix: harnessFix})
+			if opts.HeldOutCases != 0 {
+				c, _ := heldOutCheck(ctx, h, harnessErr, moduleDir, m, cases, opts, &out.Notes)
 				add(c)
-				stale = withoutLabels(stale, used)
 			}
-			addIf(staleKnownCheck(stale))
+		case !built:
+			add(fail("behavior", "not run: the port did not build"))
+		default:
+			var derr error
+			rep, derr = h.Diff(ctx, moduleDir, core.DiffOptions{NodeArgs: opts.NodeArgs})
+			b := behaviorCheck(moduleDir, rep, derr)
+			add(b)
+			addIf(batchCheck(ctx, moduleDir, m, cases, opts))
+			if derr == nil {
+				out.cases(rep)
+				if rep.Legacy > 0 {
+					out.Notes = append(out.Notes, fmt.Sprintf("legacy recording: %d of %d cases hold no post-call state and are compared by return value only; record again to compare both", rep.Legacy, rep.Total))
+				}
+				if c := acceptedDiffsCheck(moduleDir, rep.Known, rep.Total, base, opts); c != nil {
+					acceptedKnown = max(derefInt(opts.AcceptKnownDiffs), derefInt(baseAccepted(base)))
+					if opts.AcceptKnownDiffs != nil && c.Passed() {
+						out.Notes = append(out.Notes, fmt.Sprintf("%d known differences accepted with --accept-known-diffs", *opts.AcceptKnownDiffs))
+					}
+					add(*c)
+				}
+				stale := rep.StaleKnown
+				if b.Passed() {
+					c, used := heldOutCheck(ctx, h, nil, moduleDir, m, cases, opts, &out.Notes)
+					add(c)
+					stale = withoutLabels(stale, used)
+				}
+				addIf(staleKnownCheck(stale))
+			}
 		}
 	}
 	for i := range out.Checks {
