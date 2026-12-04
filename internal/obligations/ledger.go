@@ -604,7 +604,7 @@ func (r *reader) read(inv *inventory, p, unit string, d depth) []importAt {
 	case core.LangPython:
 		facts = readPython(p, data, r.own)
 	default:
-		facts = &fileFacts{}
+		facts = otherFacts(r.an, r.root, p, data)
 	}
 	if facts.ParseErrors > 0 {
 		inv.siteAt(d, p, 1, fmt.Sprintf("%d syntax error(s): what this file offers may be missing", facts.ParseErrors))
