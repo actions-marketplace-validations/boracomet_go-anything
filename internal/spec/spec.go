@@ -711,6 +711,9 @@ func Tools() []Tool {
 						"public API. Found by default when nothing is recorded and there is no main and no server."},
 				{Name: "commands", Kind: Strings, Flag: "command",
 					Description: "Explicit CLI subcommands (skips command inference from recorded cases)."},
+				{Name: "laravel_go", Kind: Boolean, Flag: "laravel-go",
+					Description: "For a recorded server: make go/app a Laravel Go application (go.laravel.com) whose router " +
+						"answers the ported routes and proxies the rest to the original."},
 			},
 		},
 		{
