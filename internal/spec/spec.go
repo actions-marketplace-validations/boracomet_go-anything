@@ -706,8 +706,6 @@ func Tools() []Tool {
 			Params: []Param{
 				{Name: "repo", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
 				{Name: "check", Kind: Boolean, Flag: "check", Negatable: true, Description: "Build and replay (default true)."},
-				{Name: "laravel_go", Kind: Boolean, Flag: "laravel-go",
-					Description: "For a recorded server: make go/app a Laravel Go application (go.laravel.com) whose router answers the ported routes and hands the rest to the original."},
 				{Name: "library", Kind: Boolean, Flag: "library",
 					Description: "Treat the repository as a library even if it has a main: the front door is a Go module with the " +
 						"public API. Found by default when nothing is recorded and there is no main and no server."},

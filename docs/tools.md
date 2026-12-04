@@ -434,7 +434,6 @@ Runs the original's code or commands.
 | --- | --- | --- | --- |
 | `repo` | string | yes | Repository root. |
 | `check` | boolean |  | Build and replay (default true). |
-| `laravel_go` | boolean |  | For a recorded server: make go/app a Laravel Go application (go.laravel.com) whose router answers the ported routes and hands the rest to the original. |
 | `library` | boolean |  | Treat the repository as a library even if it has a main: the front door is a Go module with the public API. Found by default when nothing is recorded and there is no main and no server. |
 | `commands` | string[] |  | Explicit CLI subcommands (skips command inference from recorded cases). |
 | `laravel_go` | boolean |  | For a recorded server: make go/app a Laravel Go application (go.laravel.com) whose router answers the ported routes and proxies the rest to the original. |
