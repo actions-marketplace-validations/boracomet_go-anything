@@ -2,9 +2,12 @@ package port
 
 import (
 	"bufio"
+	"compress/gzip"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -12,22 +15,31 @@ import (
 	"format_go/port/options"
 )
 
-// TestErrorCases runs the cases scripts/error-cases.mjs writes from Prettier's fixtures
-// (error fixtures, and js/jsx/typescript fixtures with a character, a joined line or `assert`
-// put in): where the port answers a syntax error it must be Prettier's message and code
-// frame, where it formats it must print Prettier's output. The file is
-// $PRETTIER_GO_ERROR_CASES; without it the test is skipped. $PRETTIER_GO_ERROR_CASE runs one
-// case by name and shows what the port gives.
+// TestErrorCases runs the cases scripts/error-cases.mjs writes: where the port answers a
+// syntax error it must be Prettier's message and code frame, where it formats it must print
+// Prettier's output. By default it reads testdata/error-cases.jsonl.gz (the recorded real
+// JavaScript and TypeScript files of ms, Fuse.js and json-server, changed to hold errors:
+// `node scripts/error-cases.mjs --app-cases go/app-cases <it>`); $PRETTIER_GO_ERROR_CASES
+// names another file instead, such as the corpus made from Prettier's own fixtures.
+// $PRETTIER_GO_ERROR_CASE runs one case by name and shows what the port gives.
 func TestErrorCases(t *testing.T) {
 	file := os.Getenv("PRETTIER_GO_ERROR_CASES")
 	if file == "" {
-		t.Skip("PRETTIER_GO_ERROR_CASES not set (node scripts/error-cases.mjs <prettier clone> out.jsonl)")
+		file = filepath.Join("testdata", "error-cases.jsonl.gz")
 	}
-	f, err := os.Open(file)
+	raw, err := os.Open(file)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer raw.Close()
+	var f io.Reader = raw
+	if strings.HasSuffix(file, ".gz") {
+		zr, err := gzip.NewReader(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f = zr
+	}
 	type tally struct{ errSame, errUnsupported, errAsOutput, errWrong, outSame, outUnsupported, outAsError, outWrong int }
 	byParser := map[string]*tally{}
 	answered := map[string]int{}
