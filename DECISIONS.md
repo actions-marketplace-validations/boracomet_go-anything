@@ -179,3 +179,17 @@ output reaches the app as it is printed, and the port's is held back for the com
 
 **Why.** Swapping the process-wide `$stdout` per call captured what other threads printed and
 could leave `$stdout` on a buffer when calls overlapped (codegen_ruby.rs `STDOUT_RB`).
+
+## 16. Generated files are known by where they are
+
+**Decision.** `gate` knows the files the tool writes into a port module (`main.go`, `wire.go`,
+`goany/`, and the pinned helper `record --pin-clock` writes) by their paths, and leaves them out
+of the checks about the port's own code whatever they hold. One whose contents are not what this
+go-anything writes (an older `bridge`, or an edit) fails the `generated` check by name, and is
+fixed by `refresh`. `enable` runs gate's pre-build checks (`gate.EnablePreflight`: the recording,
+`literals`, `runtime`, `panics`) before it edits a file.
+
+**Why.** rust-anything's `is_generated` (src/gate.rs:296-302) judges by location. Judging by
+contents read an older bridge's generated code, or the pinned helper's cgo, as the port's and
+failed `unsafe` and `size` on it, a verdict about code the person never wrote. The reference's
+`enable_preflight` (gate.rs:1813) runs the same checks before switching on.

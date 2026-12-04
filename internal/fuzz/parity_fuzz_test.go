@@ -475,32 +475,13 @@ func TestParityPinnedClockAndRandomNumbersAreRecordedAndMatchedByAPythonPort(t *
 	}
 }
 
-// pfzPinnedGate: the gate on a pinned port passes, but for the checks that read the tool's own
-// pinned helper (pinned/pinned.go, written by `record --pin-clock`) as code of the port: it reads
-// the clock variables with cgo and unsafe, and its lines count toward the port's size.
+// pfzPinnedGate: the gate on a pinned port passes; the pinned helper `record --pin-clock` wrote
+// (pinned/pinned.go) is the tool's, not the port's code (tests/fuzz.rs:683,779).
 func pfzPinnedGate(t *testing.T, g *gate.Outcome) {
 	t.Helper()
-	if g.Passed {
-		return
-	}
-	var failed []string
-	helperOnly := true
-	for _, c := range g.Checks {
-		if c.Status != gate.Fail {
-			continue
-		}
-		failed = append(failed, c.Name)
-		if c.Name != "unsafe" && c.Name != "size" {
-			helperOnly = false
-		}
-		if c.Name == "unsafe" && !strings.Contains(c.Detail, "pinned/pinned.go") {
-			helperOnly = false
-		}
-	}
-	if !helperOnly {
+	if !g.Passed {
 		t.Fatalf("gate on the pinned port:\n%s", gate.Text(g))
 	}
-	t.Skipf("PENDING (internal/gate): the gate reads the pinned helper record --pin-clock wrote (pinned/pinned.go) as the port's code: it fails %s on it (cgo and unsafe for getenv, its lines counted in the size); the reference's gate passes on a pinned port; tests/fuzz.rs:683,779", strings.Join(failed, " and "))
 }
 
 const pfzStampTS = "export function stamp(utc: boolean): string {\n" +

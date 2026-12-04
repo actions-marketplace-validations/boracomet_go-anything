@@ -268,9 +268,9 @@ func TestUnsafeInATestFileAndInAStrayFileCountToo(t *testing.T) {
 	}
 }
 
-// What bridge writes is not the port: main.go, wire.go and goany/goany.go, exactly as codegen
+// What bridge writes is not the port: main.go, wire.go and goany/goany.go, at the places codegen
 // writes them, are left out of every check about the port's own code. The same names with other
-// contents are read as port code, and named.
+// contents are named by the `generated` check (and still not read as port code).
 func TestTheGeneratedFilesAreNotThePortsToAuditButAChangedOneIs(t *testing.T) {
 	_, mod := newPort(t)
 	m := mustManifest(t, mod)
@@ -297,7 +297,7 @@ func TestTheGeneratedFilesAreNotThePortsToAuditButAChangedOneIs(t *testing.T) {
 	if c := sizeCheck(files, m, []string{filepath.Join(mod, "..", "..", "textkit.py")}, nil, filepath.Join(mod, "..", ".."), new([]string)); !strings.Contains(c.Detail, "23 lines of Go") {
 		t.Errorf("the generated runtime counted as the port's size: %s", c.Detail)
 	}
-	// Hiding code in a generated file: it no longer is one.
+	// Hiding code in a generated file: the `generated` check names it.
 	writeFile(t, filepath.Join(mod, "goany", "goany.go"), string(generated["goany/goany.go"])+"\nfunc hidden() { panic(\"x\") }\n")
 	files = loadFiles(t, mod)
 	if got := differsFromGenerated(files, generated); len(got) != 1 || got[0] != "goany/goany.go" {
