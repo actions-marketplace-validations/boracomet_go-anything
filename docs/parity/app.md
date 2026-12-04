@@ -130,7 +130,7 @@ Unit tests (`#[cfg(test)] mod tests`, 52 `#[test]`s). Go package: `internal/app`
 | recording_keeps_all_cases_when_a_generated_name_is_already_used | ported, added | TestParityRecordingKeepsAllCasesWhenAGeneratedNameIsAlreadyUsed (R) |
 | a_new_run_command_renames_an_inferred_name_but_keeps_a_given_one | ported, added | TestParityANewRunCommandRenamesAnInferredNameButKeepsAGivenOne (R) |
 | names_come_from_the_run_command_and_manifests | ported, added | TestParityNamesComeFromTheRunCommandAndManifestsJava (T); the older TestNamesComeFromTheRunCommandAndManifests (A) covers other manifests |
-| python_program_names_are_case_insensitive | not applicable | Windows-only (`is_python_program` sets PYTHONIOENCODING under `#[cfg(windows)]`); go-anything's runCase has no Windows Python branch |
+| python_program_names_are_case_insensitive | not applicable | Windows only: the reference sets PYTHONIOENCODING for a `python.exe` program name under `#[cfg(windows)]`; go-anything's `app record` sets no Windows Python encoding, and its tests do not run on Windows |
 | shell_words | ported | TestShellWords (A); its three `#[cfg(windows)]` asserts are Windows-only |
 | record_and_replay_reject_zero_timeout_and_leave_cases_untouched | ported, added | TestParityRecordAndReplayRejectZeroTimeoutAndLeaveCasesUntouched (T); the older TestZeroTimeoutIsRefusedBeforeAnythingRuns (A) covers part |
 | float_width_knows_f32le_and_f64le | ported, added | TestParityFloatWidthKnowsF32leAndF64le (T) |
@@ -234,7 +234,7 @@ Java tests skip on a machine whose `javac` is macOS's stub (this one); every oth
 | `files_a_kept_case_reads_stay_when_the_case_that_wrote_them_goes` | ported | `TestFilesAKeptCaseReadsStayWhenTheCaseThatWroteThemGoes` (internal/app/e2e_test.go) |
 | `names_a_cli_recording_wrote_are_not_removed_from_http_cases` | ported | `TestNamesACLIRecordingWroteAreNotRemovedFromHTTPCases` (internal/apphttp/stale_test.go) |
 | `a_recorded_case_whose_input_times_out_now_fails_the_recording_and_stays` | ported | `TestARecordedCaseWhoseInputTimesOutNowFailsTheRecordingAndStays` (internal/app/e2e_test.go) |
-| `recorded_cases` | not applicable | not a test: the function inside the trycmd test text the reference writes into a lifted app |
+| `recorded_cases` | not applicable | not a test: a function inside the trycmd test text the reference writes into a lifted Rust app |
 | `a_partial_recording_cannot_turn_a_manual_skip_into_a_generated_skip` | ported, added | `TestParityAppE2EAPartialRecordingKeepsTheUnorderedSettingOfAKeptCase` (internal/app): the setting the skip comes from is kept; the lifted app's test file has no go-anything counterpart |
 | `a_partial_recording_cannot_leave_the_trycmd_binary_under_its_old_name` | ported, added | `TestParityAppE2EAPartialRecordingSavesTheNewName` (internal/app): the partial recording saves the new name (the binary name in a lifted test file: no counterpart) |
 | `a_partial_cli_record_keeps_retained_order_metadata_and_reports_test_guidance` | ported, added | `TestParityAppE2EAPartialCLIRecordKeepsTheOrderSettingsOfTheCasesItKept` (internal/app); the guidance half (`required trycmd skips`) has no counterpart |
@@ -338,25 +338,25 @@ from a real socket to `send`.
 | `ready_request_needs_an_uppercase_method_and_a_path_from_root` | ported | `TestReadyRequestNeedsAnUppercaseMethodAndAPathFromRoot` (apphttp_test.go) |
 | `a_ready_timeout_is_saved_kept_and_reset` | ported, added | `TestAReadyTimeoutIsSavedKeptAndReset` (apphttp_test.go) for saved/kept/reset; `TestParityAReadyTimeoutDefaultsToAMinuteAndLeavesNoKeyOnceReset` for the one-minute default and no `ready` key once reset |
 | `no_http_with_a_ready_request_names_ready` | ported, added | `TestParityNoHTTPWithAServerOptionIsRefusedAndNamesIt` (the check is in internal/app's `Record`) |
-| `the_tree_of_a_server_is_found_and_zombies_are_not_alive` | not applicable | Go starts the server as a process-group leader (`Setpgid`) and signals the group; there is no `ps` listing, tree or zombie filter |
-| `a_failed_listing_after_term_still_ends_in_kill` | not applicable | no `ps` listing: TERM and KILL go to the process group |
-| `a_process_forked_while_stopping_gets_the_signal_too` | not applicable | a fork stays in the group and gets its signals; end to end: `TestParityAServerStartedThroughAShellIsGoneAfterRecord`, `TestParityAServerStartedThroughAWrapperIsStoppedWithIt` |
-| `a_pid_reused_while_stopping_gets_no_kill` | not applicable | signals go to the group id, never to pids read from a listing |
-| `a_process_the_listing_before_kill_missed_gets_kill_once_a_listing_shows_it` | not applicable | no listing: KILL goes to the whole group at once |
-| `stopping_waits_after_kill_until_the_tree_is_gone` | not applicable | no listing to fake; the wait it guards is `waitGroupGone` (added by this slice), checked end to end by `TestParityAServerStartedThroughAWrapperIsStoppedWithIt` |
+| `the_tree_of_a_server_is_found_and_zombies_are_not_alive` | not applicable | the reference finds a server's process tree in a `ps` listing; go-anything starts the server as a process-group leader (`Setpgid`) and signals the group, with no listing |
+| `a_failed_listing_after_term_still_ends_in_kill` | not applicable | a `ps` listing that fails or misses a child; go-anything sends TERM and KILL to the process group, with no listing |
+| `a_process_forked_while_stopping_gets_the_signal_too` | not applicable | a fork stays in the process group and gets its signals; end to end: `TestParityAServerStartedThroughAShellIsGoneAfterRecord`, `TestParityAServerStartedThroughAWrapperIsStoppedWithIt` |
+| `a_pid_reused_while_stopping_gets_no_kill` | not applicable | signals go to the group id, never to pids read from a listing, so a reused pid cannot be hit |
+| `a_process_the_listing_before_kill_missed_gets_kill_once_a_listing_shows_it` | not applicable | a `ps` listing that fails or misses a child; go-anything sends TERM and KILL to the process group, with no listing |
+| `stopping_waits_after_kill_until_the_tree_is_gone` | not applicable | no listing to fake; the wait is `waitGroupGone`, checked end to end by `TestParityAServerStartedThroughAWrapperIsStoppedWithIt` |
 | `curl_lines_become_requests` | ported | `TestCurlLinesBecomeRequests` (apphttp_test.go) |
 | `a_curl_example_wrapped_over_lines_is_one_request` | ported | `TestACurlExampleWrappedOverLinesIsOneRequest` (apphttp_test.go) |
 | `curl_data_and_binary_file_inputs_match_curl_file_semantics` | ported, added | `TestParityCurlDataAndBinaryFileInputsMatchCurlFileSemantics` |
 | `informational_responses_do_not_replace_the_final_response` | ported, added | `TestParityInformationalResponsesDoNotReplaceTheFinalResponse` (100 and 103 then 201; a 101 alone) |
 | `responses_parse_with_length_chunks_or_close` | ported, added | `TestParityResponsesParseWithLengthChunksOrClose` |
-| `requests_parse_with_length_chunks_or_no_body` | not applicable | `read_request` is app shadow's request reader; apphttp reads no requests (app shadow is internal/appshadow) |
-| `an_exchange_keeps_the_raw_response_and_the_client_host` | not applicable | `exchange` is app shadow's relay; apphttp's `send` always sends the server's address as `Host`, as the reference's `send` does |
+| `requests_parse_with_length_chunks_or_no_body` | not applicable | `read_request` is the request reader of the reference's app shadow relay; go-anything's `app shadow` uses net/http's server, which parses requests (internal/appshadow) |
+| `an_exchange_keeps_the_raw_response_and_the_client_host` | not applicable | `exchange` is the reference's raw relay; go-anything's apphttp `send` always sends the server's address as `Host`, as the reference's `send` does, and app shadow proxies through net/http |
 | `malformed_http_chunks_are_errors` | ported, added | `TestParityMalformedHTTPChunksAreErrors` |
 | `fixed_body_rejects_malformed_lengths_and_accepts_equal_duplicates` | ported, added | `TestParityFixedBodyRejectsMalformedLengths`: an invalid length and `3`/`4` are refused, `3`/`3` is read. One difference kept, see below: `3`/`03` is refused by net/http |
-| `interrupted_reads_are_retried_not_a_missing_response` | not applicable | Go's runtime retries EINTR inside `net`; apphttp has no read loop of its own |
-| `interrupted_read_uses_the_smaller_of_probe_cap_and_remaining_deadline` | not applicable | no per-read timeout to tighten: one context deadline covers the whole exchange (`TestParityAStreamingAnswerEndsAtTheTimeoutForTheWholeExchange`) |
-| `an_interrupted_read_past_its_deadline_is_a_timeout_not_a_retry_forever` | not applicable | same: no EINTR retry loop; the deadline is the request context's |
-| `recurring_chunks_tighten_the_timeout_before_every_read_and_stop_at_the_deadline` | not applicable | no per-read budget; endless chunks ending at the deadline is `TestParityAStreamingAnswerEndsAtTheTimeoutForTheWholeExchange` |
+| `interrupted_reads_are_retried_not_a_missing_response` | not applicable | EINTR on a raw socket read; Go's runtime retries EINTR inside `net`, and apphttp has no read loop of its own |
+| `interrupted_read_uses_the_smaller_of_probe_cap_and_remaining_deadline` | not applicable | a per-read timeout of the reference's raw reader; one request-context deadline covers the whole exchange in Go (`TestParityAStreamingAnswerEndsAtTheTimeoutForTheWholeExchange`) |
+| `an_interrupted_read_past_its_deadline_is_a_timeout_not_a_retry_forever` | not applicable | a per-read timeout of the reference's raw reader; one request-context deadline covers the whole exchange in Go (`TestParityAStreamingAnswerEndsAtTheTimeoutForTheWholeExchange`) |
+| `recurring_chunks_tighten_the_timeout_before_every_read_and_stop_at_the_deadline` | not applicable | a per-read timeout of the reference's raw reader; one request-context deadline covers the whole exchange in Go (`TestParityAStreamingAnswerEndsAtTheTimeoutForTheWholeExchange`) |
 | `interrupted_close_delimited_body_is_an_error` | ported, added | `TestParityAnInterruptedCloseDelimitedBodyIsAnError` (the read stops at the timeout: an error, not the part that arrived) |
 | `traps_change_path_segments_queries_and_bodies` | ported | `TestTrapsChangePathSegmentsQueriesAndBodies` (apphttp_test.go) |
 | `http_traps_spread_across_all_endpoints_keep_unknown_route_and_deduplicate` | ported | `TestTrapsSpreadAcrossAllEndpointsKeepTheUnknownRouteAndDeduplicate` (apphttp_test.go) |
@@ -534,7 +534,7 @@ next to the TS and Python ones an earlier slice put in `internal/gate/parity_eff
 | `same_mail_with_different_mime_framing_matches_unless_smtp_raw` | ported, added | `TestParitySameMailWithDifferentMIMEFramingMatchesUnlessSMTPRaw` |
 | `db_reset_and_dump_run_where_the_case_runs` | ported, added | `TestParityDBResetAndDumpRunWhereTheCaseRuns` |
 | `http_effect_responses_are_saved_and_replayed` | ported, added | `TestParityHTTPEffectResponsesAreSavedAndReplayed` |
-| `shadow_lets_the_original_mail_once_and_sends_the_build_mail_to_a_sink` | not applicable | see app-shadow slice (`app shadow` is being built there) |
+| `shadow_lets_the_original_mail_once_and_sends_the_build_mail_to_a_sink` | ported | `TestParityShadowLetsTheOriginalMailOnceAndSendsTheBuildMailToASink` (`app shadow` was built after this row was written) |
 
 #### tests/unobserved_effects.rs
 
@@ -544,20 +544,20 @@ next to the TS and Python ones an earlier slice put in `internal/gate/parity_eff
 | `typescript_keeps_a_class_with_a_rest_parameter` | ported | `TestParityEffectsTypeScriptKeepsAClassWithARestParameter` (same file) |
 | `python_bridges_mutators_and_printers_and_keeps_what_it_cannot_see` | ported | `TestParityEffectsPythonBridgesMutatorsAndPrintersAndKeepsWhatItCannotSee` (same file) |
 | `a_method_that_changes_an_argument_or_prints_stays_with_its_class` | ported | `TestParityEffectsAMethodThatChangesAnArgumentOrPrintsStaysWithItsClass` (same file) |
-| `go_bridges_slice_mutators_and_printers_and_keeps_what_it_cannot_see` | not applicable | Go as a source language (Rust takes its place) |
-| `java_bridges_collection_mutators_and_printers_and_keeps_what_it_cannot_see` | not applicable | Java, M5 (no plugin yet) |
-| `kotlin_bridges_collection_mutators_and_printers_and_keeps_what_it_cannot_see` | not applicable | Kotlin, M5 (no plugin yet) |
-| `csharp_bridges_collection_mutators_and_printers_and_keeps_what_it_cannot_see` | not applicable | C#, M5 (no plugin yet) |
+| `go_bridges_slice_mutators_and_printers_and_keeps_what_it_cannot_see` | not applicable | Go as a source language. Its Rust counterpart is half ported: `TestParityEffectsRustKeepsAStandardErrorPrinterAndBridgesItsPureNeighbour` (`internal/gate/parity_effects_more_test.go`; the Rust plugin now keeps `eprintln!`/`dbg!` writers, fixed in this review). The other half does not hold for Rust: a `&mut` parameter and `println!` stay in Rust because the Rust driver records neither the arguments after the call nor standard output (`internal/lang/rust/exports.go`) |
+| `java_bridges_collection_mutators_and_printers_and_keeps_what_it_cannot_see` | ported, added | `TestParityEffectsJavaBridgesCollectionMutatorsAndPrintersAndKeepsWhatItCannotSee` (`internal/gate/parity_effects_more_test.go`) |
+| `kotlin_bridges_collection_mutators_and_printers_and_keeps_what_it_cannot_see` | ported, added | `TestParityEffectsKotlinBridgesCollectionMutatorsAndPrintersAndKeepsWhatItCannotSee` (`internal/gate/parity_effects_more_test.go`) |
+| `csharp_bridges_collection_mutators_and_printers_and_keeps_what_it_cannot_see` | ported, added | `TestParityEffectsCSharpBridgesCollectionMutatorsAndPrintersAndKeepsWhatItCannotSee` (`internal/gate/parity_effects_more_test.go`) |
 | `ruby_bridges_mutators_and_printers_and_keeps_what_it_cannot_see` | ported, added | `TestParityEffectsRubyBridgesMutatorsAndPrintersAndKeepsWhatItCannotSee`: `warns` is kept, but its reason says `writes to standard error or STDOUT`, not `prints` (internal/lang/ruby) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `php_bridges_printers_and_reference_parameters_and_keeps_what_it_cannot_see` | ported, added | `TestParityEffectsPHPBridgesPrintersAndReferenceParametersAndKeepsWhatItCannotSee`: `log_it` (`error_log(`) is bridged, the reference keeps it (internal/lang/php) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
-| `powershell_keeps_mutators` | not applicable | PowerShell, M5 (no plugin yet) |
+| `powershell_keeps_mutators` | ported, added | `TestParityEffectsPowerShellKeepsMutators` (`internal/gate/parity_effects_more_test.go`) |
 | `swift_keeps_voids_and_printers` | ported, added | `TestParityEffectsSwiftKeepsVoidsAndPrinters` |
 | `c_keeps_a_void_function_without_out_parameters_but_records_back_the_out_ones` | ported, added | `TestParityEffectsCKeepsAVoidFunctionWithoutOutParametersButRecordsBackTheOutOnes`: `void nothing(int n)` is bridged, the reference keeps it as returning nothing (internal/lang/c) Was PENDING for the difference described here; fixed, and passes since 2026-12-04. |
 | `a_function_that_returns_nothing_is_kept_even_when_it_does_nothing_visible` | ported | `TestParityEffectsAFunctionThatReturnsNothingIsKeptEvenWhenItDoesNothingVisible` (TS and Python rows, `parity_effects_test.go`); the PHP row added as `TestParityEffectsAPHPFunctionThatReturnsNothingIsKept` (passes); the Go row is Go as a source, the Java and C# rows M5 |
-| `go_function_returning_only_an_error_is_bridged_because_the_error_is_recorded` | not applicable | Go as a source language (Rust takes its place) |
+| `go_function_returning_only_an_error_is_bridged_because_the_error_is_recorded` | ported, added | `TestParityEffectsRustFunctionReturningOnlyAnErrorIsBridged` (`internal/gate/parity_effects_more_test.go`), with Rust, go-anything's counterpart of a Go source: `Result<(), String>` is bridged |
 | `typescript_keeps_function_valued_and_instance_valued_parameters` | ported | `TestParityEffectsTypeScriptKeepsFunctionValuedAndInstanceValuedParameters` (`parity_effects_test.go`) |
 | `untyped_javascript_keeps_a_parameter_it_calls` | ported | `TestParityEffectsUntypedJavaScriptKeepsAParameterItCalls` (same file) |
-| `go_keeps_a_named_type_it_cannot_generate` | not applicable | Go as a source language (Rust takes its place) |
+| `go_keeps_a_named_type_it_cannot_generate` | ported, added | `TestParityEffectsRustKeepsANamedTypeItCannotGenerate` (`internal/gate/parity_effects_more_test.go`), with Rust as the source: a function taking the crate's enum or struct is kept, the type named in its reason |
 | `python_keeps_a_string_parameter_a_number_would_not_cover` | ported | `TestParityEffectsPythonKeepsAStringParameterANumberWouldNotCover` (same file) |
 | `c_keeps_an_array_pointer_and_its_length` | ported, added | `TestParityEffectsCKeepsAnArrayPointerAndItsLength` |
 | `ruby_keeps_a_symbol_parameter` | ported, added | `TestParityEffectsRubyKeepsASymbolParameter` |
@@ -583,9 +583,9 @@ next to the TS and Python ones an earlier slice put in `internal/gate/parity_eff
 
 | Count | |
 | --- | --- |
-| ported, already in the repository | 10 |
-| ported, added by this slice | 60 (60 pass; 4 were PENDING until 2026-12-04) |
-| not applicable | 8 (7 a source language go-anything does not have, or Go as a source; 1 see app-shadow slice) |
+| ported, already in the repository | 11 (`shadow_lets_the_original_mail_once...` found ported by the app-shadow slice) |
+| ported, added by this slice | 66 (60 pass; 4 were PENDING until 2026-12-04; 6 added in the review of the not-applicable rows, 2026-12-04) |
+| not applicable | 1 (Go as a source: half its Rust counterpart is ported) |
 | missing | 0 |
 
 #### Fixes
@@ -638,7 +638,7 @@ inside format strings of generated code (`recorded_cases`).
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `helper_modules_are_read_the_way_rust_reads_them` | not applicable | Go declares no modules (`mod x;`): a package is its folder, so nothing is parsed to keep helpers |
+| `helper_modules_are_read_the_way_rust_reads_them` | not applicable | Rust `mod x;` declarations decide which helper files a lifted crate keeps; a Go package is its folder, so nothing is parsed |
 | `helper_modules_beside_the_glue_survive_a_rewrite_of_units_mod` | ported, added | `TestParityHelperFilesBesideTheGlueSurviveARewriteOfUnitsGo` (parity_door_wire_test.go): a helper in `units/`, one in a glue package and the glue itself survive the next wires |
 | `a_unit_with_a_python_module_is_linked_without_it` | ported | `TestPythonCLIFrontDoorAndWire` (e2e_test.go): the glue imports `textops_go/port` only, so the module's cgo `main` package with the Python binding is never linked; Go needs no `default-features = false` |
 | `commands_and_flags_come_from_successful_cases` | ported, added | `TestParityCommandsAndFlagsComeFromSuccessfulCases` (parity_door_cli_test.go) |
@@ -682,18 +682,18 @@ inside format strings of generated code (`recorded_cases`).
 
 | Reference test | Status | Go test or reason |
 | --- | --- | --- |
-| `re_recording_a_lifted_app_refreshes_its_trycmd_skips` | not applicable | go-anything's lift writes no trycmd cases test (Go has no trycmd); the checklist's "replay in CI" line names `app replay` instead |
-| `a_failed_lifted_test_refresh_restores_the_exact_config` | not applicable | same: no lifted cases test to refresh |
-| `retry_after_a_failed_refresh_preserves_a_hand_added_skip` | not applicable | same |
-| `refreshed_skips_survive_stale_metadata_without_becoming_manual` | not applicable | same |
-| `a_recording_that_resets_state_gets_an_ignored_cases_test` | not applicable | same |
-| `cases_a_normalizer_rewrote_across_lines_stay_out_of_trycmd` | not applicable | same |
+| `re_recording_a_lifted_app_refreshes_its_trycmd_skips` | not applicable | the reference's lift writes a `trycmd` cases test into the lifted Rust crate and keeps its skips; Go has no trycmd, and a lifted go-anything app is replayed by `app replay`, which the lift checklist names |
+| `a_failed_lifted_test_refresh_restores_the_exact_config` | not applicable | the reference's lift writes a `trycmd` cases test into the lifted Rust crate and keeps its skips; Go has no trycmd, and a lifted go-anything app is replayed by `app replay`, which the lift checklist names |
+| `retry_after_a_failed_refresh_preserves_a_hand_added_skip` | not applicable | the reference's lift writes a `trycmd` cases test into the lifted Rust crate and keeps its skips; Go has no trycmd, and a lifted go-anything app is replayed by `app replay`, which the lift checklist names |
+| `refreshed_skips_survive_stale_metadata_without_becoming_manual` | not applicable | the reference's lift writes a `trycmd` cases test into the lifted Rust crate and keeps its skips; Go has no trycmd, and a lifted go-anything app is replayed by `app replay`, which the lift checklist names |
+| `a_recording_that_resets_state_gets_an_ignored_cases_test` | not applicable | the reference's lift writes a `trycmd` cases test into the lifted Rust crate and keeps its skips; Go has no trycmd, and a lifted go-anything app is replayed by `app replay`, which the lift checklist names |
+| `cases_a_normalizer_rewrote_across_lines_stay_out_of_trycmd` | not applicable | the reference's lift writes a `trycmd` cases test into the lifted Rust crate and keeps its skips; Go has no trycmd, and a lifted go-anything app is replayed by `app replay`, which the lift checklist names |
 | `a_read_of_a_system_path_is_not_an_asset` | ported | `TestAReadOfASystemPathIsNotAnAsset` (lift_test.go) |
-| `stripped_lib_rs_lists_modules_as_rustfmt_orders_them` | not applicable | Go has no `lib.rs`: a stripped unit keeps its packages, and `StripUnit` removes only the binding files |
+| `stripped_lib_rs_lists_modules_as_rustfmt_orders_them` | not applicable | a stripped Rust unit's `lib.rs` module list; a stripped Go unit keeps its packages, and `StripUnit` removes only the binding files |
 | `path_dependencies_are_found_transitively_under_rust` | ported, added | `TestParityPathDependenciesAreFoundTransitivelyUnderGo` (go.mod `replace` folders under go/, followed transitively; fix 4) |
 | `a_glue_that_runs_the_original_is_not_pure` | ported, added | `TestAGlueThatRunsTheOriginalIsNotPure` (lift_test.go), plus `TestParityAGlueThatCallsTheFrontDoorsOriginalIsNotPure` for the "still calls `original::`" case (fix 5) |
 | `a_comment_or_an_unrelated_tool_is_not_an_escape` | ported | `TestACommentOrAnUnrelatedToolIsNotAnEscape` (lift_test.go); the `"see original::run"` string is in `TestParityAMentionOfTheOriginalInACommentOrAStringIsNotACall` |
-| `the_checks_trycmd_does_not_run_are_named` | not applicable | no lifted trycmd test, so there is nothing to name gaps for |
+| `the_checks_trycmd_does_not_run_are_named` | not applicable | the reference's lift writes a `trycmd` cases test into the lifted Rust crate and keeps its skips; Go has no trycmd, and a lifted go-anything app is replayed by `app replay`, which the lift checklist names |
 | `the_original_is_moved_away_and_always_put_back` | ported | `TestTheOriginalIsMovedAwayAndAlwaysPutBack` (lift_test.go) |
 | `a_stopped_lift_is_refused_by_the_next` | ported | `TestAStoppedLiftIsRefusedByTheNextAndTwoLiftsDoNotReplayTogether` (lift_test.go) |
 | `a_second_lift_does_not_replay_while_the_first_has_the_original_hidden` | ported | `TestAStoppedLiftIsRefusedByTheNextAndTwoLiftsDoNotReplayTogether` |
@@ -703,7 +703,7 @@ inside format strings of generated code (`recorded_cases`).
 | `a_lift_the_audit_log_missed_stays_pending` | ported, added | `TestParityALiftTheAuditLogMissedStaysPending` (real `Lift` and `go build`) |
 | `a_commit_whose_copy_is_gone_says_how_to_recover` | ported, added | `TestParityACommitWhoseCopyIsGoneSaysHowToRecover` |
 | `a_quote_char_literal_or_a_raw_string_does_not_hide_code` | ported, added | `TestParityAQuoteRuneLiteralOrARawStringDoesNotHideCode` (in Go's lexical forms: rune literals, escapes, backquoted raw strings across lines) |
-| `port_modules_follow_crate_paths` | not applicable | Rust module paths (`use crate::x`): a Go port module's packages are its folders, kept whole |
+| `port_modules_follow_crate_paths` | not applicable | Rust module paths (`use crate::x`) of a port; a Go port module's packages are its folders, kept whole |
 | `a_front_door_main_from_before_the_mode_guard_is_still_generated` | ported, added | `TestParityAFrontDoorMainWithOtherSpacingIsStillGenerated` and `TestParityTheLiftReplacesARespacedGeneratedMain` (internal/frontdoor/parity_door_lift_test.go; fix 7). Go front doors had the mode guard from the start, so there is no earlier form to accept |
 | `lifted_routing_has_no_kill_switch` | ported, added | `TestParityLiftedRoutingHasNoKillSwitch` (internal/frontdoor/parity_door_lift_test.go) |
 | `what_blocks_is_one_line_per_group_and_an_unread_file_is_a_blocker_not_silence` | ported, added | `TestParityWhatBlocksIsOneLinePerGroupAndAnUnreadFileIsABlockerNotSilence` (fixture obligations/ts-cli; the test registers the TS obligations as the binary does) |
@@ -870,13 +870,25 @@ Every reference test of the modules above, once. The three `app shadow` end-to-e
 | 3.1 `src/app.rs` | 52 | 19 | 32 | 0 | 1 | 0 |
 | 3.2 app end to end | 67 | 36 | 30 | 0 | 1 | 0 |
 | 3.3 http | 69 | 23 | 34 | 0 | 12 | 0 |
-| 3.4 effects and mime | 77 | 10 | 60 | 0 | 7 | 0 |
+| 3.4 effects and mime | 77 | 10 | 66 | 0 | 1 | 0 |
 | 3.5 front door, wire, lift, drift | 69 | 13 | 46 | 0 | 10 | 0 |
 | 3.6 app shadow | 9 | 0 | 9 | 0 | 0 | 0 |
-| **All** | **343** | **101** | **211** | **0** | **31** | **0** |
+| **All** | **343** | **101** | **217** | **0** | **25** | **0** |
 
 Plus one test that ports no reference test: the stale-generated-files test of section 2 (passes since 2026-12-04; was PENDING,
 gate), and two `app shadow` command tests (`internal/cli/parity_shadow_cli_test.go`).
 
 Tests that skip on a machine without the tool: the Java subtests (no JDK here), and every
 end-to-end test without `python3`, `node`, `sh` or the language's toolchain.
+
+## Review of the not-applicable rows (2026-12-04)
+
+Every row marked not applicable was read again against go-anything as it is now, with Java,
+Kotlin, C#, PowerShell and Rust as source languages and M2 to M4 built. A row with a Go
+counterpart (a Go-side check, a codegen rule, a language-plugin rule, a CLI behaviour, or Rust in
+place of Go as a source) was ported, the behaviour implemented where it was missing, and its
+reason replaced by the Go test; the rows that stay not applicable say what the reference test
+checks and why go-anything has no such thing. Android and wasm rows are another session's and
+were not reviewed. The decisions are DECISIONS.md 25 to 27; the fixes are named in the rows.
+
+In this file: 7 rows ported (6 new tests, 1 found already ported), 25 stay not applicable.

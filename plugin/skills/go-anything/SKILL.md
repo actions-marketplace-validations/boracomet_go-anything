@@ -288,7 +288,8 @@ saying so. A batch is the remedy for a function called once per item:
   on all cores and `rank` orders them; `gate`'s `batch` check requires it to answer what one call per
   item answers.
 - Items and other arguments: `param` names the argument that takes the items; the others are passed
-  once per `run`. `--batch` is not available for C units yet.
+  once per `run`. `--batch` is not available for C, PHP, Swift, Java, Kotlin, C#, PowerShell and
+  Rust units yet.
 
 `fuzz` runs fresh inputs from a new seed through both sides and reports where they differ: what the
 recorded cases did not cover. It prints the seed, so a failure can be replayed with `--seed`;

@@ -4068,3 +4068,328 @@ names = ["Alamofire"]
 go = "net/http"
 fit = "partial"
 note = "Requests port to net/http; interceptors and response validation are rewritten."
+
+# -------------------------------------------- Java (Maven, Gradle)
+
+[[java]]
+prefixes = ["com.google.guava", "com.google.common"]
+go = "slices, maps, github.com/samber/lo"
+fit = "partial"
+note = "Collections helpers are slices and maps; caches, multimaps and immutable collections need a package or a hand-written type."
+
+[[java]]
+prefixes = ["org.apache.commons"]
+go = "strings, slices, github.com/samber/lo"
+fit = "partial"
+note = "commons-lang and commons-collections helpers are standard library calls; commons-io and commons-csv map to os, io and encoding/csv."
+
+[[java]]
+prefixes = ["com.fasterxml.jackson", "com.google.gson", "com.google.code.gson"]
+go = "encoding/json"
+fit = "good"
+note = "Struct tags take the place of annotations."
+
+[[java]]
+prefixes = ["org.slf4j", "ch.qos.logback", "org.apache.logging"]
+go = "log/slog"
+fit = "good"
+
+[[java]]
+prefixes = ["org.junit", "junit", "org.assertj"]
+go = "testing"
+fit = "good"
+note = "go test; table-driven tests take the place of parameterized ones."
+
+[[java]]
+prefixes = ["org.springframework"]
+go = ""
+fit = "none"
+note = "no known fit: Spring is an application container (dependency injection, MVC, data); keep the app in Java and port the pure units it calls."
+
+[[java]]
+prefixes = ["org.projectlombok", "lombok"]
+go = "the standard library"
+fit = "good"
+note = "Plain structs with exported fields; the generated getters, builders and equals are written out where a caller needs them."
+
+[[java]]
+prefixes = ["com.squareup.okhttp3", "org.apache.httpcomponents"]
+go = "net/http"
+fit = "good"
+
+[[java]]
+prefixes = ["org.yaml"]
+go = "go.yaml.in/yaml/v4"
+fit = "good"
+
+[[java]]
+prefixes = ["info.picocli", "com.beust"]
+go = "github.com/spf13/cobra, flag"
+fit = "good"
+
+[[java]]
+prefixes = ["org.postgresql"]
+go = "github.com/jackc/pgx/v5"
+fit = "good"
+
+[[java]]
+prefixes = ["org.xerial"]
+go = "modernc.org/sqlite, database/sql"
+fit = "good"
+note = "A pure Go SQLite, no cgo."
+
+[[java]]
+prefixes = ["com.ibm.icu"]
+go = "golang.org/x/text"
+fit = "partial"
+note = "Normalization, collation and case folding are covered; ICU message formats and transliteration are not."
+
+[[java]]
+prefixes = ["org.bytedeco.ffmpeg", "org.bytedeco.javacv", "net.bramp.ffmpeg"]
+go = "github.com/asticode/go-astiav"
+fit = "partial"
+note = "Bindings to the same C libraries through cgo; a wrapper that runs the ffmpeg binary is os/exec."
+
+[[java]]
+prefixes = ["io.grpc"]
+go = "google.golang.org/grpc"
+fit = "good"
+
+[[java]]
+prefixes = ["com.google.protobuf"]
+go = "google.golang.org/protobuf"
+fit = "good"
+
+[[java]]
+prefixes = ["org.apache.kafka"]
+go = "github.com/twmb/franz-go"
+fit = "partial"
+note = "Producers and consumers are covered; Kafka Streams has no Go counterpart."
+
+[[java]]
+prefixes = ["redis.clients", "io.lettuce"]
+go = "github.com/redis/go-redis/v9"
+fit = "good"
+
+
+# ------------------------------------------------------ C# (NuGet)
+
+[[csharp]]
+prefixes = ["Newtonsoft.Json", "System.Text.Json"]
+go = "encoding/json"
+fit = "good"
+note = "Struct tags take the place of attributes."
+
+[[csharp]]
+prefixes = ["Serilog", "NLog", "log4net", "Microsoft.Extensions.Logging"]
+go = "log/slog"
+fit = "good"
+
+[[csharp]]
+prefixes = ["xunit", "NUnit", "MSTest", "FluentAssertions", "Microsoft.NET.Test.Sdk"]
+go = "testing"
+fit = "good"
+note = "go test; table-driven tests take the place of theories and test cases."
+
+[[csharp]]
+prefixes = ["Microsoft.AspNetCore"]
+go = ""
+fit = "none"
+note = "no known fit: ASP.NET Core is an application host (middleware, MVC, dependency injection); keep the app in C# and port the pure units it calls."
+
+[[csharp]]
+prefixes = ["Microsoft.EntityFrameworkCore"]
+go = "database/sql, github.com/jmoiron/sqlx, gorm.io/gorm"
+fit = "partial"
+note = "Queries port; LINQ to SQL, change tracking and migrations do not carry over as they are."
+
+[[csharp]]
+prefixes = ["Dapper"]
+go = "github.com/jmoiron/sqlx"
+fit = "good"
+
+[[csharp]]
+prefixes = ["Npgsql"]
+go = "github.com/jackc/pgx/v5"
+fit = "good"
+
+[[csharp]]
+prefixes = ["Microsoft.Data.Sqlite", "System.Data.SQLite"]
+go = "modernc.org/sqlite, database/sql"
+fit = "good"
+note = "A pure Go SQLite, no cgo."
+
+[[csharp]]
+prefixes = ["CsvHelper"]
+go = "encoding/csv"
+fit = "good"
+
+[[csharp]]
+prefixes = ["YamlDotNet"]
+go = "go.yaml.in/yaml/v4"
+fit = "good"
+
+[[csharp]]
+prefixes = ["System.CommandLine", "CommandLineParser", "Spectre.Console.Cli"]
+go = "github.com/spf13/cobra, flag"
+fit = "good"
+
+[[csharp]]
+prefixes = ["RestSharp", "Flurl"]
+go = "net/http"
+fit = "good"
+
+[[csharp]]
+prefixes = ["Polly"]
+go = "github.com/sony/gobreaker, github.com/cenkalti/backoff/v7, github.com/avast/retry-go/v5"
+fit = "partial"
+note = "Retry, backoff and circuit breaking are separate packages; policies that wrap each other are composed by hand."
+
+[[csharp]]
+prefixes = ["NodaTime"]
+go = "time"
+fit = "good"
+
+[[csharp]]
+prefixes = ["Humanizer"]
+go = "github.com/dustin/go-humanize"
+fit = "partial"
+note = "Bytes, numbers and relative times are covered; inflection (pluralize, ordinalize words) and its locales are not."
+
+[[csharp]]
+prefixes = ["AutoMapper"]
+go = "the standard library"
+fit = "good"
+note = "The field copies are written as functions: Go has no mapping convention to configure."
+
+[[csharp]]
+prefixes = ["MediatR", "Microsoft.Extensions.DependencyInjection"]
+go = ""
+fit = "none"
+note = "no known fit: an in-process mediator and a DI container wire the app at run time; Go passes dependencies as arguments."
+
+[[csharp]]
+prefixes = ["BouncyCastle", "Portable.BouncyCastle"]
+go = "crypto, golang.org/x/crypto"
+fit = "partial"
+note = "The standard algorithms are in crypto; PGP and the rarer ciphers need their own packages."
+
+[[csharp]]
+prefixes = ["Microsoft.Extensions.Configuration"]
+go = "github.com/spf13/viper"
+fit = "good"
+
+[[csharp]]
+prefixes = ["StackExchange.Redis"]
+go = "github.com/redis/go-redis/v9"
+fit = "good"
+
+[[csharp]]
+prefixes = ["MongoDB.Driver"]
+go = "go.mongodb.org/mongo-driver/v2/mongo"
+fit = "good"
+
+[[csharp]]
+prefixes = ["RabbitMQ.Client"]
+go = "github.com/rabbitmq/amqp091-go"
+fit = "good"
+
+[[csharp]]
+prefixes = ["Grpc.Net.Client", "Grpc.AspNetCore", "Grpc.Core"]
+go = "google.golang.org/grpc"
+fit = "partial"
+note = "Clients and servers are covered; the ASP.NET Core hosting and interceptor pipeline are not."
+
+[[csharp]]
+prefixes = ["Google.Protobuf"]
+go = "google.golang.org/protobuf"
+fit = "good"
+
+[[csharp]]
+prefixes = ["Microsoft.Data.SqlClient"]
+go = "github.com/microsoft/go-mssqldb"
+fit = "partial"
+note = "Queries are covered; Always Encrypted and some Azure authentication modes need checking."
+
+[[csharp]]
+prefixes = ["FluentValidation"]
+go = "github.com/go-playground/validator/v10"
+fit = "good"
+
+
+# ------------------------------------------------- Kotlin (Gradle)
+
+[[kotlin]]
+prefixes = ["kotlinx.serialization"]
+go = "encoding/json"
+fit = "good"
+note = "Struct tags take the place of @Serializable."
+
+[[kotlin]]
+prefixes = ["kotlinx.coroutines", "kotlinx.coroutines."]
+go = "context, sync, golang.org/x/sync/errgroup"
+fit = "partial"
+note = "Goroutines and channels take the place of coroutines and flows; structured cancellation is a context passed down."
+
+[[kotlin]]
+prefixes = ["com.fasterxml.jackson", "com.google.gson", "com.google.code.gson", "org.json"]
+go = "encoding/json"
+fit = "good"
+
+[[kotlin]]
+prefixes = ["org.slf4j", "ch.qos.logback"]
+go = "log/slog"
+fit = "good"
+
+[[kotlin]]
+prefixes = ["io.ktor", "com.squareup.okhttp3"]
+go = "net/http"
+fit = "partial"
+note = "Clients and servers are net/http; Ktor plugins and routing DSL are rewritten."
+
+[[kotlin]]
+prefixes = ["kotlinx.datetime"]
+go = "time"
+fit = "good"
+
+[[kotlin]]
+prefixes = ["com.squareup.moshi"]
+go = "encoding/json"
+fit = "partial"
+note = "Adapters become MarshalJSON and UnmarshalJSON methods."
+
+[[kotlin]]
+prefixes = ["retrofit2", "com.squareup.retrofit2"]
+go = "net/http"
+fit = "partial"
+note = "The interface of endpoints is written out as functions over net/http."
+
+[[kotlin]]
+prefixes = ["androidx.room", "android.arch.persistence"]
+go = "modernc.org/sqlite, database/sql"
+fit = "partial"
+note = "Queries port; DAOs generated from annotations and LiveData results do not."
+
+[[kotlin]]
+prefixes = ["org.jetbrains.exposed"]
+go = "database/sql, github.com/jmoiron/sqlx"
+fit = "partial"
+note = "Queries port; the DSL and DAO layers are rewritten as SQL."
+
+[[kotlin]]
+prefixes = ["com.google.dagger", "dagger.hilt"]
+go = ""
+fit = "none"
+note = "no known fit: compile-time dependency injection for Android; Go passes dependencies as arguments."
+
+[[kotlin]]
+prefixes = ["androidx.compose", "androidx.lifecycle", "androidx.activity"]
+go = ""
+fit = "none"
+note = "no known fit: Android UI and lifecycle; keep it in Kotlin."
+
+[[kotlin]]
+prefixes = ["androidx.", "android."]
+go = ""
+fit = "none"
+note = "no known fit: the Android platform; keep it in Kotlin."

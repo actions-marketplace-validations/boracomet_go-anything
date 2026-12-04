@@ -647,9 +647,13 @@ const csharpCodec = `    internal static class __CODEC__
                 if (type != null && typeof(global::System.Exception).IsAssignableFrom(type))
                 {
                     // ArgumentException and its kin read a lone string as the parameter's name:
-                    // the first constructor whose Message is the text wins.
+                    // for them the first constructor whose Message is the text wins. Any other
+                    // type is made from the text alone, as rust-anything's codec does.
                     global::System.Exception? first = null;
-                    foreach (var args in new[] { new object?[] { text }, new object?[] { null, text }, new object?[] { text, null } })
+                    var tries = typeof(global::System.ArgumentException).IsAssignableFrom(type)
+                        ? new[] { new object?[] { text }, new object?[] { null, text }, new object?[] { text, null } }
+                        : new[] { new object?[] { text } };
+                    foreach (var args in tries)
                     {
                         try
                         {

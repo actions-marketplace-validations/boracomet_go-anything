@@ -295,8 +295,9 @@ func (r *reader) collect(container *sitter.Node, owner, pathPrefix, object strin
 				Name: name, File: r.path, Line: decl.Line, Params: params, Returns: returns,
 				Mutates: mutates, Prints: prints,
 			},
-			Blocker: blocker,
-			Calls:   calls,
+			Blocker:   blocker,
+			Calls:     calls,
+			Qualified: decl.Path,
 		})
 		r.decls = append(r.decls, decl)
 	}

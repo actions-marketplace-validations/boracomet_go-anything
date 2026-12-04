@@ -65,6 +65,7 @@ Runs the original's code or commands.
 | `ignore_key_order` | boolean |  | Compare objects regardless of key order, now and in every later diff and gate; false saves the opposite. |
 | `messages` | boolean |  | Compare error messages as well as error classes, now and in every later diff and gate. Off by default: a thrown error matches on its class only. false saves the opposite. |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+| `resolve_from` | string |  | TS/JS: resolve npm packages the original imports from this folder's node_modules when its own tree has none installed. |
 | `allow_dropped` | integer |  | Let record leave out up to this many generated inputs it could not record (the original ended the run). Default 0: record fails and keeps the old recording. gate refuses a recording that dropped any. |
 | `test_command` | string[] |  | TS/JS or Python: also record every call the original's own test suite makes to the unit's functions. The test command as words, e.g. ["npx", "jest"] or ["pytest"]; it runs in the original's folder. Cannot be combined with sandbox. |
 | `pin_clock` | boolean |  | TS/JS and Python: true pins the clock and random numbers on both sides while recording and diffing (TZ=UTC, Date.now, new Date, Math.random; time.time, datetime.now, date.today, random), kept for later runs; false stops pinning. |
@@ -185,6 +186,7 @@ Runs the original's code or commands.
 | `module` | string | yes | Folder of the port module (holds go-anything.json). |
 | `min_ms` | integer |  | Minimum measured time per function and side, in milliseconds (default 200). |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+| `resolve_from` | string |  | TS/JS: resolve npm packages the original imports from this folder's node_modules when its own tree has none installed. |
 
 ## Fuzz port against original
 
@@ -202,6 +204,7 @@ Runs the original's code or commands.
 | `time` | number |  | Keep running new rounds until this many seconds have passed; one round when omitted. |
 | `keep` | string |  | Append the mismatching fresh cases, or all of them, to cases.jsonl. |
 | `generator` | string |  | Command that prints each round's inputs in record's --inputs format ({"fn": .., "args": [..]}), in place of the built-in generator; it runs with GO_ANYTHING_SEED and GO_ANYTHING_CASES set, so a seed replays it. A non-zero exit or a bad line fails the run. |
+| `resolve_from` | string |  | TS/JS: resolve npm packages the original imports from this folder's node_modules when its own tree has none installed. |
 
 ## Generate shadow module
 

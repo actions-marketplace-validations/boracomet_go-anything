@@ -471,3 +471,26 @@ func TestParityCompareFloatsReportsALengthMismatch(t *testing.T) {
 		t.Error("a partial value matched itself")
 	}
 }
+
+// src/tolerance.rs: output_lines_within_tolerance (gate.md 5.x): `app replay`'s line comparison
+// with --float-tolerance matches numbers within the tolerance and nothing else of the line.
+func TestParityOutputLinesWithinTolerance(t *testing.T) {
+	const tol = 1e-9
+	for _, c := range []struct {
+		expected, actual string
+		want             bool
+	}{
+		{"x=0.3 y=-1.5e-3", "x=0.30000000000000004 y=-1.5000000000001e-3", true},
+		{"energy 3", "energy 3.0000000000000004", true},
+		{"energy 3", "energy 3.0", false},
+		{"count 10", "count 11", false},
+		{"v1.2", "v1.3", false},
+		{"x=0.3", "y=0.3", false},
+		{"a 0.5", "a 0.5 0.5", false},
+		{"step-2 at 0.1", "step-2 at 0.10000000000000002", true},
+	} {
+		if got := lineClose(c.expected, c.actual, tol); got != c.want {
+			t.Errorf("lineClose(%q, %q) = %v, want %v", c.expected, c.actual, got, c.want)
+		}
+	}
+}

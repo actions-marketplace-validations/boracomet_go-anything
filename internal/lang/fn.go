@@ -66,6 +66,10 @@ type Fn struct {
 	// `Owner.name` through a class (`Config.instance`). The planner follows them to the unit's
 	// other functions.
 	Calls []string
+	// Qualified is the function's full name where its language has one (Java and Kotlin:
+	// `mini.Query.page`): a call through an owner matches the end of it, so `PureHelper.value`
+	// is not `StatefulHelper.value` and `a.PureHelper.value` is not `b.PureHelper.value`.
+	Qualified string
 }
 
 // Class is an exported class as a plugin reads it.
@@ -306,7 +310,42 @@ func isCallTo(call string, f *Fn) bool {
 	if !strings.Contains(call, ".") {
 		return call == f.Name
 	}
-	return f.Name == call || strings.HasSuffix(f.Name, "."+call)
+	name := f.Name
+	if f.Qualified != "" {
+		name = f.Qualified
+	}
+	return name == call || strings.HasSuffix(name, "."+call)
+}
+
+// OutsideState is, of every function of other files (read by fileFns, which returns nil for a
+// file not of the language), those that reach state the original owns, with the reason as
+// their Blocker, after following each file's own calls (rust-anything's `outside_state`). Only
+// functions whose name ends one of the owner-qualified calls of fns are returned (its
+// `outside_state_calls`): a bare call stays inside its own file.
+func OutsideState(fns []Fn, files []string, fileFns func(file string) []Fn) []Fn {
+	wanted := map[string]bool{}
+	for _, f := range fns {
+		for _, c := range f.Calls {
+			if i := strings.LastIndex(c, "."); i >= 0 {
+				wanted[c[i+1:]] = true
+			}
+		}
+	}
+	if len(wanted) == 0 {
+		return nil
+	}
+	var out []Fn
+	for _, file := range files {
+		got := fileFns(file)
+		states := StateThroughCalls(got, nil)
+		for i, f := range got {
+			if states[i] != "" && wanted[f.Name] {
+				f.Blocker = states[i]
+				out = append(out, f)
+			}
+		}
+	}
+	return out
 }
 
 // Planner sorts a unit's functions and classes into what crosses the bridge and what stays in
