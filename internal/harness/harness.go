@@ -485,11 +485,20 @@ func Diff(ctx context.Context, moduleDir string, o core.DiffOptions) (*Outcome, 
 	if len(cases) == 0 {
 		return nil, fmt.Errorf("no recorded cases to compare; run `%s record %s` first", core.Name, moduleDir)
 	}
-	if err := checkBuilt(moduleDir, m); err != nil {
-		return nil, err
-	}
-	if err := checkFresh(moduleDir, m); err != nil {
-		return nil, err
+	if dev := deviceOf(ctx); dev != nil {
+		if err := CheckAndroid(m); err != nil {
+			return nil, err
+		}
+		if err := checkDeviceLibrary(dev, moduleDir, m); err != nil {
+			return nil, err
+		}
+	} else {
+		if err := checkBuilt(moduleDir, m); err != nil {
+			return nil, err
+		}
+		if err := checkFresh(moduleDir, m); err != nil {
+			return nil, err
+		}
 	}
 	checked := state.PortVersion(moduleDir)
 	opts, err := options(m, o)

@@ -7,12 +7,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/boracomet/go-anything/internal/android"
 	"github.com/boracomet/go-anything/internal/bridge"
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/harness"
+	"github.com/boracomet/go-anything/internal/recording"
 )
 
 // needNDK skips when no Android NDK is installed: `build --profile android` needs its clang.
@@ -177,5 +179,206 @@ func TestAndroidBuildRefusals(t *testing.T) {
 	}
 	if _, err := android.Build(ctx, m, android.Options{}); err == nil || err.Error() != "an Android build needs a JNI port module (Java or Kotlin), not Python" {
 		t.Fatal(err)
+	}
+}
+
+// needDevice skips without a connected device (and the SDK's d8 and android.jar the drivers are
+// dexed with), and connects to it otherwise.
+func needDevice(t *testing.T, moduleDir string) *android.Device {
+	t.Helper()
+	if _, _, err := android.SDKTools(); err != nil {
+		t.Skipf("no Android SDK build-tools: %v", err)
+	}
+	if _, err := android.ADBPath(); err != nil {
+		t.Skip(err)
+	}
+	if _, err := android.Select(""); err != nil {
+		t.Skipf("no Android device: %v", err)
+	}
+	d, err := android.Connect("", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(d.Close)
+	return d
+}
+
+// rust-anything's on-device loop, run on a connected device or emulator: the original Java
+// recorded under ART, the port built for the device's ABI and diffed under ART, every case
+// matching; then a wrong port is refused there too, and a library older than the port's
+// sources is refused before anything runs.
+func TestAndroidDeviceRecordAndDiffJava(t *testing.T) {
+	needNDK(t)
+	need(t, "javac", "java")
+	dir := javaAndroidModule(t)
+	dev := needDevice(t, dir)
+	ctx := harness.OnDevice(context.Background(), dev)
+	rec, err := harness.Record(ctx, dir, harness.RecordOptions{Cases: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases, _ := core.ReadCases(dir)
+	var sawChecked bool
+	for _, c := range cases {
+		sawChecked = sawChecked || (c.Fn == "hexByte" && c.ErrorType != nil && *c.ErrorType == "BadInputException")
+	}
+	if rec.Cases < 100 || !sawChecked {
+		t.Fatalf("recorded %d on the device, checked exception %v", rec.Cases, sawChecked)
+	}
+	abi, err := dev.ABI()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := harness.Diff(ctx, dir, core.DiffOptions{}); err == nil || !strings.Contains(err.Error(), "for the device ABI "+string(abi)+"; run `go-anything build") {
+		t.Fatalf("diff before the Android build: %v", err)
+	}
+	if _, err := android.Build(context.Background(), dir, android.Options{ABIs: []string{string(abi)}}); err != nil {
+		t.Fatal(err)
+	}
+	// The port written against the desktop JVM differs under ART on whitespace only: ART's regex
+	// `\s` (ICU) is Unicode White_Space, HotSpot's is ASCII, so `split("\\s+")` splits on a
+	// no-break space, U+2028 and an ideographic space there. The port that agrees with ART
+	// splits as strings.Fields does.
+	expectOnlyWhitespaceDiffers(t, ctx, dir)
+	data, _ := os.ReadFile(filepath.Join(dir, core.PortFile))
+	desktop := "strings.FieldsFunc(javaTrim(text), javaSpace)"
+	if !strings.Contains(string(data), desktop) {
+		t.Fatalf("the port has no %s", desktop)
+	}
+	onART := strings.Replace(string(data), desktop, "strings.Fields(javaTrim(text))", 1)
+	writePort(t, dir, onART)
+	if _, err := android.Build(context.Background(), dir, android.Options{ABIs: []string{string(abi)}}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := harness.Diff(ctx, dir, core.DiffOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectAllMatch(t, d)
+	wrong := strings.Replace(onART, `"ParseException: not a digit"`, `"IllegalStateException: not a digit"`, 1)
+	writePort(t, dir, wrong)
+	if _, err := harness.Diff(ctx, dir, core.DiffOptions{}); err == nil || !strings.Contains(err.Error(), "is older than the port's sources") {
+		t.Fatalf("a stale device library: %v", err)
+	}
+	if _, err := android.Build(context.Background(), dir, android.Options{ABIs: []string{string(abi)}}); err != nil {
+		t.Fatal(err)
+	}
+	d, err = harness.Diff(ctx, dir, core.DiffOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Failed == 0 {
+		t.Fatal("the device diff passed a port that throws the wrong class")
+	}
+	for _, m := range d.Mismatches {
+		if m.Fn != "digit" {
+			t.Fatalf("refused %s", m.Fn)
+		}
+	}
+}
+
+// The Kotlin unit on the device: kotlinc's jar with its runtime, dexed, recorded and diffed
+// under ART.
+func TestAndroidDeviceRecordAndDiffKotlin(t *testing.T) {
+	needNDK(t)
+	needKotlin(t)
+	repo := copyKotlinFixture(t)
+	out, err := bridge.Bridge(bridge.Options{Root: repo, Unit: "src/main/kotlin/com/example/text/Strings.kt", Lang: core.LangKotlin, Name: "text-go"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := out.ModuleDir
+	writePort(t, dir, kotlinPortWith("text_go", nil))
+	dev := needDevice(t, dir)
+	ctx := harness.OnDevice(context.Background(), dev)
+	if _, err := harness.Record(ctx, dir, harness.RecordOptions{Cases: 15}); err != nil {
+		t.Fatal(err)
+	}
+	abi, err := dev.ABI()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := android.Build(context.Background(), dir, android.Options{ABIs: []string{string(abi)}}); err != nil {
+		t.Fatal(err)
+	}
+	expectOnlyWhitespaceDiffers(t, ctx, dir)
+	desktop := `strings.FieldsFunc(t, func(r rune) bool { return strings.ContainsRune(" \t\n\x0B\f\r", r) })`
+	src := kotlinPortWith("text_go", nil)
+	if !strings.Contains(src, desktop) {
+		t.Fatalf("the port has no %s", desktop)
+	}
+	writePort(t, dir, strings.Replace(src, desktop, "strings.Fields(t)", 1))
+	if _, err := android.Build(context.Background(), dir, android.Options{ABIs: []string{string(abi)}}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := harness.Diff(ctx, dir, core.DiffOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectAllMatch(t, d)
+}
+
+// expectOnlyWhitespaceDiffers: the device diff of a port written against the desktop JVM fails,
+// and only on `words` and `frequencies` given a non-ASCII space (ART's Unicode `\s`).
+func expectOnlyWhitespaceDiffers(t *testing.T, ctx context.Context, dir string) {
+	t.Helper()
+	d, err := harness.Diff(ctx, dir, core.DiffOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Failed == 0 || d.Passed == 0 {
+		t.Fatalf("the desktop port on ART: %d passed, %d failed", d.Passed, d.Failed)
+	}
+	for _, m := range d.Mismatches {
+		args := m.Args.String()
+		ascii := true
+		for _, r := range args {
+			ascii = ascii && r < 0x80
+		}
+		if (m.Fn != "words" && m.Fn != "frequencies") || (ascii && !strings.Contains(args, `\u`)) {
+			t.Fatalf("the desktop port differs on ART at %s%s", m.Fn, args)
+		}
+	}
+}
+
+// rust-anything's `android_profile_reports_non_jvm_language`.
+func TestAndroidProfileReportsANonJVMLanguage(t *testing.T) {
+	m := &core.Manifest{Schema: core.ManifestSchema, Root: ".", Unit: "src/add.ts", Language: core.LangTS, Kind: core.BridgeCShared, ModuleName: "add-go"}
+	if err := harness.CheckAndroid(m); err == nil || err.Error() != "--profile android needs a JVM unit (Java or Kotlin), not TypeScript/JavaScript" {
+		t.Fatal(err)
+	}
+	m.Language = core.LangKotlin
+	if err := harness.CheckAndroid(m); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// rust-anything's `an_android_diff_waits_for_the_recording`: a device diff reads cases.jsonl
+// only once the record that holds the recording is done.
+func TestAnAndroidDiffWaitsForTheRecording(t *testing.T) {
+	dir := t.TempDir()
+	m := &core.Manifest{Schema: core.ManifestSchema, Root: ".", Unit: "src/X.java", Language: core.LangJava, Kind: core.BridgeCShared, ModuleName: "x-go"}
+	if err := m.Write(dir); err != nil {
+		t.Fatal(err)
+	}
+	_, unlock, err := recording.LockRecording(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = harness.Diff(harness.OnDevice(context.Background(), &android.Device{Serial: "no-such-device"}), dir, core.DiffOptions{})
+	}()
+	waited := true
+	select {
+	case <-done:
+		waited = false
+	case <-time.After(150 * time.Millisecond):
+	}
+	unlock()
+	<-done
+	if !waited {
+		t.Fatal("the diff read the recording while a record held it")
 	}
 }

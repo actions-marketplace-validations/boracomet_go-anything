@@ -224,6 +224,7 @@ func recordCmd() *cobra.Command {
 	var opts harness.RecordOptions
 	var tolerance float64
 	var fromTests, pinClock, noPinClock bool
+	var profile, device string
 	cmd := &cobra.Command{
 		Use:   "record [module] [-- test command]",
 		Short: "Run the original on generated and given inputs and save what each call did",
@@ -258,6 +259,25 @@ every later run (pinned.json), and writes pinned/pinned.go for the port to read 
 				return errors.New("--from-tests needs the test command after `--`, e.g. `-- npx jest` or `-- pytest`")
 			case pinClock && noPinClock:
 				return errors.New("--pin-clock and --no-pin-clock cannot be used together")
+			}
+			if err := checkProfile(profile); err != nil {
+				return err
+			}
+			ctx := cmd.Context()
+			switch {
+			case profile == "host" && device != "":
+				return errors.New("`--device` needs `--profile android`")
+			case profile == "android" && opts.Sandbox:
+				return errors.New("`--sandbox` runs the original on this machine; it does not apply to `--profile android`")
+			case profile == "android" && fromTests:
+				return errors.New("`--from-tests` runs the original's tests on this machine; it does not apply to `--profile android`")
+			case profile == "android":
+				dev, err := androidDevice(dir, device, "")
+				if err != nil {
+					return err
+				}
+				defer dev.Close()
+				ctx = harness.OnDevice(ctx, dev)
 			}
 			if pinClock || noPinClock {
 				opts.PinClock = &pinClock
@@ -311,7 +331,7 @@ every later run (pinned.json), and writes pinned/pinned.go for the port to read 
 				}
 				opts.Inputs = combined
 			}
-			out, err := harness.Record(cmd.Context(), dir, opts)
+			out, err := harness.Record(ctx, dir, opts)
 			if err != nil {
 				return err
 			}
@@ -387,6 +407,8 @@ every later run (pinned.json), and writes pinned/pinned.go for the port to read 
 	f.BoolVar(&fromTests, "from-tests", false, "also record every call the original's own test suite makes to the unit's functions: --from-tests -- npx jest (TS/JS, any runner) or -- pytest (Python)")
 	f.BoolVar(&pinClock, "pin-clock", false, "pin the clock and random numbers (TZ=UTC, Date.now, new Date, Math.random; time.time, datetime.now, date.today, random) on both sides, now and in every later run, saved in pinned.json; writes pinned/pinned.go for the port")
 	f.BoolVar(&noPinClock, "no-pin-clock", false, "stop pinning the clock and random numbers")
+	f.StringVar(&profile, "profile", "host", "target: `host` (this machine) or `android` (the original runs under ART on a connected device; Java and Kotlin units)")
+	f.StringVar(&device, "device", "", "Android device serial; picked automatically when only one is connected")
 	f.BoolVar(&opts.Sandbox, "sandbox", false, "run the original with no network, its repository read-only and a CPU limit ("+process.EnvSandboxCPU+" seconds, 600 by default; "+process.EnvSandboxMemoryMB+", 4096, Linux only): bubblewrap on Linux, sandbox-exec on macOS; fails when the tool is missing")
 	return cmd
 }
@@ -421,6 +443,7 @@ func comparisonLine(o mismatch.Options, known int) string {
 }
 
 func diffCmd() *cobra.Command {
+	var profile, device, jniLibs string
 	var nodeArgs []string
 	var asJSON, redact bool
 	var tolerance float64
@@ -443,7 +466,22 @@ func diffCmd() *cobra.Command {
 			}
 			o.IgnoreKeyOrder = boolPair(cmd, "ignore-key-order")
 			o.NodeArgs = nodeArgs
-			d, err := harness.Diff(cmd.Context(), dir, o)
+			if err := checkProfile(profile); err != nil {
+				return err
+			}
+			ctx := cmd.Context()
+			if profile == "host" && (device != "" || jniLibs != "") {
+				return errors.New("`--device` and `--jni-libs` need `--profile android`")
+			}
+			if profile == "android" {
+				dev, err := androidDevice(dir, device, jniLibs)
+				if err != nil {
+					return err
+				}
+				defer dev.Close()
+				ctx = harness.OnDevice(ctx, dev)
+			}
+			d, err := harness.Diff(ctx, dir, o)
 			if err != nil {
 				return err
 			}
@@ -472,7 +510,23 @@ func diffCmd() *cobra.Command {
 	f.Float64Var(&tolerance, "float-tolerance", 0, "floats match within this share of the larger magnitude for this run")
 	f.BoolVar(&allowLarge, "allow-large-tolerance", false, "allow a --float-tolerance above 1e-6")
 	f.StringArrayVar(&nodeArgs, "node-arg", nil, "an extra argument for node, e.g. --node-arg=--experimental-transform-types (repeatable)")
+	f.StringVar(&profile, "profile", "host", "target: `host` (this machine) or `android` (the port's library for the device's ABI, under ART on a connected device; Java and Kotlin units)")
+	f.StringVar(&device, "device", "", "Android device serial; picked automatically when only one is connected")
+	f.StringVar(&jniLibs, "jni-libs", "", "Android libraries folder to diff; defaults to <module>/jniLibs")
 	return cmd
+}
+
+// androidDevice refuses a unit that does not run on ART before it connects to the device (with
+// its scratch folder made; Close removes it).
+func androidDevice(dir, serial, jniLibs string) (*android.Device, error) {
+	m, err := core.ReadManifest(dir)
+	if err != nil {
+		return nil, err
+	}
+	if err := harness.CheckAndroid(m); err != nil {
+		return nil, err
+	}
+	return android.Connect(serial, jniLibs)
 }
 
 func problemSuffix(d *harness.Outcome) string {

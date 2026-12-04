@@ -133,3 +133,56 @@ func TestTheSymbolCheckReportsMissingEntries(t *testing.T) {
 		t.Fatal(n, err)
 	}
 }
+
+func TestTwoRunsGetTwoDeviceFolders(t *testing.T) {
+	a, b := ScratchDir(), ScratchDir()
+	if a == b || !strings.HasPrefix(a, "/data/local/tmp/go-anything-") {
+		t.Fatal(a, b)
+	}
+}
+
+func TestChoosesAnExplicitSerialWithoutADB(t *testing.T) {
+	t.Setenv("PATH", "")
+	if s, err := Select("emulator-5554"); err != nil || s != "emulator-5554" {
+		t.Fatal(s, err)
+	}
+	t.Setenv("ANDROID_SERIAL", "from-env")
+	if s, err := Select(""); err != nil || s != "from-env" {
+		t.Fatal(s, err)
+	}
+}
+
+func TestTheDeviceListNamesNoneOneOrMany(t *testing.T) {
+	if s, err := selectFrom("List of devices attached\nemulator-5554\tdevice\n\n"); err != nil || s != "emulator-5554" {
+		t.Fatal(s, err)
+	}
+	if _, err := selectFrom("List of devices attached\nemulator-5554\toffline\n"); err == nil || err.Error() != "no connected Android device; connect one or pass --device <serial>" {
+		t.Fatal(err)
+	}
+	if _, err := selectFrom("List of devices attached\na\tdevice\r\nb\tdevice\n"); err == nil || err.Error() != "2 Android devices connected (a, b); pass --device <serial>" {
+		t.Fatal(err)
+	}
+}
+
+// The driver command pushes each file into the scratch folder, quotes what the device's shell
+// reads, and makes descriptor 3 a pipe on the device (the shell's own is a socket).
+func TestTheDriverCommandQuotesAndPipesDescriptor3(t *testing.T) {
+	dir := t.TempDir()
+	adb := filepath.Join(dir, "adb")
+	if err := os.WriteFile(adb, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	d := &Device{Serial: "s1", Dir: "/data/local/tmp/x"}
+	name, args, err := d.DriverCommand([][2]string{{"/h/driver.jar", "driver.jar"}}, []string{"K=it's"}, []string{"go-anything.lib.l=/data/local/tmp/x/libl.so"}, "Main", []string{"a b"})
+	if err != nil || name != "sh" {
+		t.Fatal(name, err)
+	}
+	if args[3] != adb || args[4] != "s1" || args[5] != "/h/driver.jar" || args[6] != "/data/local/tmp/x/driver.jar" {
+		t.Fatal(args)
+	}
+	want := `cd '/data/local/tmp/x' && { K='it'\''s' CLASSPATH='/data/local/tmp/x/driver.jar' app_process -Dfile.encoding=UTF-8 '-Dgo-anything.lib.l=/data/local/tmp/x/libl.so' /system/bin 'Main' 'a b' 3>&1 1>&2; } | cat`
+	if args[len(args)-1] != want {
+		t.Fatalf("%s\nwant %s", args[len(args)-1], want)
+	}
+}

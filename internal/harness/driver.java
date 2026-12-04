@@ -42,6 +42,11 @@ public final class GoAnythingDriver {
     }
 
     private static ClassLoader loader(String classpath) throws Exception {
+        // On an Android device the classes are dexed into the driver's own jar: ART cannot load
+        // class files from a URLClassLoader.
+        if (classpath.equals("@self")) {
+            return GoAnythingDriver.class.getClassLoader();
+        }
         List<URL> urls = new ArrayList<>();
         for (String entry : classpath.split(File.pathSeparator)) {
             if (entry.isEmpty()) {

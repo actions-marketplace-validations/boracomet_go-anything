@@ -47,6 +47,16 @@ func (m *fakeMachine) LookPath(program string) (string, error) {
 	return "", errors.New("not found")
 }
 
+// fakeAndroid stands in an installed NDK and SDK for the Android rows.
+func fakeAndroid(t *testing.T) {
+	ndk, tools := findNDK, findSDKTools
+	findNDK = func() (string, error) { return "/sdk/ndk/28.0.1", nil }
+	findSDKTools = func() (string, string, error) {
+		return "/sdk/build-tools/35.0.0/d8", "/sdk/platforms/android-35/android.jar", nil
+	}
+	t.Cleanup(func() { findNDK, findSDKTools = ndk, tools })
+}
+
 // healthy is a machine with everything in place, the optional tools included.
 func healthy() *fakeMachine {
 	m := &fakeMachine{
@@ -58,11 +68,13 @@ func healthy() *fakeMachine {
 			"cgo-check":                     {},
 			"python3 --version":             {out: "Python 3.14.7"},
 			"node --version":                {out: "v26.8.1"},
+			"adb version":                   {out: "Android Debug Bridge version 1.0.41"},
 		},
 		paths: map[string]string{
 			"gofmt":       "/usr/local/go/bin/gofmt",
 			"staticcheck": "/Users/me/go/bin/staticcheck",
 			"govulncheck": "/Users/me/go/bin/govulncheck",
+			"adb":         "/sdk/platform-tools/adb",
 		},
 	}
 	// Every other registered language's runtime answers with its minimum version, on every
@@ -140,6 +152,7 @@ func TestGrade(t *testing.T) {
 }
 
 func TestHealthyMachinePasses(t *testing.T) {
+	fakeAndroid(t)
 	r := Run(healthy(), "darwin")
 	if !r.OK() {
 		t.Fatalf("report not OK:\n%s", Text(r))
@@ -152,7 +165,7 @@ func TestHealthyMachinePasses(t *testing.T) {
 			t.Errorf("%s has a fix though it is ok: %q", c.Name, c.Fix)
 		}
 	}
-	if want := append(append([]string{"go", "gofmt", "cgo"}, runtimeNames()...), "staticcheck", "govulncheck"); !reflect.DeepEqual(names(r), want) {
+	if want := append(append([]string{"go", "gofmt", "cgo"}, runtimeNames()...), "Android NDK", "Android adb", "Android build-tools", "staticcheck", "govulncheck"); !reflect.DeepEqual(names(r), want) {
 		t.Errorf("checks = %v, want %v", names(r), want)
 	}
 }
@@ -333,5 +346,27 @@ func TestFixesFollowThePlatform(t *testing.T) {
 	}
 	if got := check(t, linux, "go").Fix; !strings.Contains(got, "https://go.dev/dl/") {
 		t.Errorf("go on Linux = %q", got)
+	}
+}
+
+// rust-anything's `adb_is_a_row_of_its_own_and_never_required`.
+func TestADBIsARowOfItsOwnAndNeverRequired(t *testing.T) {
+	c := androidADB(ExecRunner{})
+	if c.Name != "Android adb" || c.Required {
+		t.Fatalf("%+v", c)
+	}
+	if c.Status != OK && !strings.Contains(c.Fix, "platform-tools") {
+		t.Fatalf("a missing adb names the package that installs it: %q", c.Fix)
+	}
+}
+
+// rust-anything's `missing_build_tools_name_the_sdkmanager_fix`.
+func TestMissingBuildToolsNameTheSdkmanagerFix(t *testing.T) {
+	c := buildToolsCheck("", "", errors.New("no d8 in the SDK's build-tools"))
+	if c.Name != "Android build-tools" || c.Required || c.Status != Missing || !strings.Contains(c.Detail, "no d8") {
+		t.Fatalf("%+v", c)
+	}
+	if c.Fix != `sdkmanager "build-tools;35.0.0" "platforms;android-35"` {
+		t.Fatalf("fix command must be directly executable in Bash: %q", c.Fix)
 	}
 }
