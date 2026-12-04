@@ -126,12 +126,12 @@ func ToTS(t string) (ts, reason string) {
 	switch head {
 	case "String":
 		return "string", ""
-	case "Int", "Int64", "Int32", "Int16", "Int8", "UInt32", "UInt16", "UInt8",
-		// Unsigned integers cross as JSON numbers like every other integer; the wrapper's codec
-		// reads UInt and UInt64 above Int.max too (the reference gives its port `u64`; the Go
-		// port's `int64` carries the same bits).
-		"UInt", "UInt64":
+	case "Int", "Int64", "Int32", "Int16", "Int8", "UInt32", "UInt16", "UInt8":
 		return "int", ""
+	case "UInt", "UInt64":
+		// Above Int64.max: the port takes uint64, which keeps the whole range, and the wrapper's
+		// codec reads and writes it (rust-anything's `unsigned_port_type` gives its port u64).
+		return "uint", ""
 	case "Double", "Float", "Float64", "Float32":
 		return "number", ""
 	case "Bool":

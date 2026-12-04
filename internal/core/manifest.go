@@ -85,6 +85,11 @@ type Param struct {
 	Rest        bool   `json:"rest"`
 	Default     string `json:"default,omitempty"`      // the default as the source spells it
 	KeywordOnly bool   `json:"keyword_only,omitempty"` // Python and Ruby
+	// Typed is set by `refresh` when the port took a `Record<string, T>` parameter as a typed
+	// `*goany.Map[T]`: the wire then decodes the argument into the map and refuses a value of
+	// another shape by the parameter's name. Without it such a parameter is a goany.Value, as
+	// `bridge` writes it.
+	Typed bool `json:"typed,omitempty"`
 }
 
 // Export is a function of the unit that crosses the bridge.

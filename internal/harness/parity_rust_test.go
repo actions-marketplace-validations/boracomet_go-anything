@@ -266,7 +266,7 @@ pub fn widen(x: i64, by: u32) -> i64 {
 		t.Errorf("types that fit int64 keep it:\n%s", stubs)
 	}
 	if len(missing) > 0 {
-		t.Skipf("PENDING (internal/codegen types.go and goany): a Rust u64/usize crosses as the dialect's `int`, so the port takes int64 and %s does not fit; go_unsigned.rs expects %v", hashOfOne, missing)
+		t.Fatalf("a Rust u64/usize must keep its range in the port (%s does not fit int64); go_unsigned.rs expects %v in:\n%s", hashOfOne, missing, stubs)
 	}
 	writePort(t, dir, `// Package port is the Go port of `+"`src/lib.rs`"+` (Rust).
 package port

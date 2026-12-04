@@ -431,7 +431,18 @@ func TestParityOptionalObjectParamsTakeNil(t *testing.T) {
 func TestParityAPortOfJSCodeGetsJSStringIndexing(t *testing.T) {
 	for _, helper := range []string{"func Units(", "func IndexOf(", "func LastIndexOf(", "func SliceUnits("} {
 		if !strings.Contains(string(Runtime), helper) {
-			t.Skip("PENDING (codegen, goany runtime): no JS string-indexing helpers (units, indexOf, lastIndexOf, slice by UTF-16 code units) in the goany runtime a TS/JS port gets; bridge.rs:2778 (UTF16_RS). Adding them changes the goany/goany.go every committed port module embeds")
+			t.Fatalf("the goany runtime a TS/JS port gets has no %s...); bridge.rs:2778 (UTF16_RS)", helper)
 		}
+	}
+	s := goany.Units("a👍b")
+	if len(s) != 4 || goany.IndexOf(s, goany.Units("b"), 0) != 3 || goany.LastIndexOf(s, goany.Units("a")) != 0 || goany.SliceText(s, 3, 4) != "b" {
+		t.Fatal(s)
+	}
+	// A cut surrogate pair: JS keeps the half, SliceUnits too, SliceText cannot.
+	if half := goany.SliceUnits(goany.Units("😀"), 0, 1); len(half) != 1 || half[0] != 0xD83D {
+		t.Fatal(half)
+	}
+	if goany.SliceText(goany.Units("😀"), 0, 1) != "�" || goany.ByteOffset("a👍b", 3) != 5 || goany.UTF16Offset("a👍b", 5) != 3 {
+		t.Fatal("slice or offsets")
 	}
 }

@@ -366,7 +366,12 @@ def _enc(v, _stack=()):
             return {"$num": "-0"}
         return v
     if isinstance(v, _os.PathLike):
-        return {"$path": _os.fsdecode(v)}
+        # A name the file system could not decode holds surrogates, which JSON cannot carry:
+        # that path crosses by its bytes.
+        text = _os.fsdecode(v)
+        if not _utf8(text):
+            return {"$path": {"$bytes": list(_os.fsencode(v))}}
+        return {"$path": text}
     if any(v is x for x in _stack):
         return {"$cycle": True}
     stack = _stack + (v,)
@@ -411,6 +416,8 @@ def _dec(v):
             return bytes(inner)
         if key == "$path":
             import pathlib
+            if isinstance(inner, dict) and isinstance(inner.get("$bytes"), list):
+                return pathlib.Path(_os.fsdecode(bytes(inner["$bytes"])))
             return pathlib.Path(inner)
         if key == "$dict":
             return {_dec(k): _dec(x) for k, x in inner}

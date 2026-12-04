@@ -120,6 +120,10 @@ func Dialect(t *Type, result bool) (string, string) {
 	switch {
 	case t.IsString():
 		return "string", ""
+	case t.IsInt() && (t.Name == "u64" || t.Name == "usize"):
+		// Above i64::MAX: the port takes uint64, which keeps the whole range (rust-anything's
+		// go_unsigned.rs gives its port u64 and usize for Go's uint64, uint and uintptr).
+		return "uint", ""
 	case t.IsInt():
 		return "int", ""
 	case t.IsFloat():

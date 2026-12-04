@@ -36,6 +36,7 @@ const (
 	kindInt
 	kindBool
 	kindArray
+	kindUint // an unsigned 64-bit integer (`uint`): never negative
 )
 
 type paramType struct {
@@ -67,6 +68,8 @@ func parseType(s string) paramType {
 		return paramType{kind: kindNumber}
 	case s == "int":
 		return paramType{kind: kindInt}
+	case s == "uint":
+		return paramType{kind: kindUint}
 	case s == "boolean":
 		return paramType{kind: kindBool}
 	case strings.HasSuffix(s, "[]"):
@@ -104,6 +107,8 @@ func (g *gen) value(t paramType) jsonv.Value {
 		return jsonv.StringValue(string(b))
 	case kindInt:
 		return jsonv.IntValue([]int64{0, 1, -1, 100, 90, 60, 7, 1000}[g.r.IntN(8)] + int64(g.r.IntN(41)-20))
+	case kindUint:
+		return jsonv.IntValue([]int64{0, 1, 100, 90, 60, 7, 1000}[g.r.IntN(7)] + int64(g.r.IntN(21)))
 	case kindNumber:
 		if g.r.IntN(2) == 0 {
 			return jsonv.IntValue(int64(g.r.IntN(2001) - 1000))
@@ -196,6 +201,12 @@ func (g *gen) perturb(t paramType, v jsonv.Value) (jsonv.Value, bool) {
 			return floatLiteral(1)
 		}
 		return floatLiteral(-f)
+	case kindUint:
+		// One more: a sign change would leave the type.
+		if n, ok := v.Int(); ok && v.Kind() == jsonv.Number && n >= 0 && n < math.MaxInt64 {
+			return jsonv.IntValue(n + 1), true
+		}
+		return v, false
 	case kindBool:
 		if v.Kind() != jsonv.Bool {
 			return v, false

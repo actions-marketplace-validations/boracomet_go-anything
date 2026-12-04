@@ -293,10 +293,10 @@ console.log(JSON.stringify(['\uD83D\uDE00', 'a\uD83D\uDE00', ''].map(s => units(
 	}
 	noted := false
 	for _, n := range out.Notes {
-		noted = noted || strings.Contains(n, "UTF-16")
+		noted = noted || strings.Contains(n, "UTF-16") && strings.Contains(n, "SliceUnits")
 	}
 	if !noted {
-		t.Skipf("PENDING (bridge): bridging a unit that works with string offsets (`s.slice`) gives no note on UTF-16 indexing and on returning a cut surrogate pair as a goany.Value {\"$utf16\": ...} (notes: %q), and the port module has no UTF-16 helpers (the reference's src/utf16.rs units/slice_units); .ref src/bridge.rs:2302, tests/native.rs:2177-2181", out.Notes)
+		t.Fatalf("bridging a unit that works with string offsets (`s.slice`) gives no note on the UTF-16 helpers and on returning a cut surrogate pair as a goany.Value (notes: %q); .ref src/bridge.rs:2302, tests/native.rs:2177-2181", out.Notes)
 	}
 }
 

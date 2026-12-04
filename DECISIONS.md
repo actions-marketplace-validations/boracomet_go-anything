@@ -206,3 +206,20 @@ the original answers every export: the replay is 0/0 cases at a 100% fallback ra
 re-export of a package, so the reference's `pub use text_rs::port as text;` has no one-line
 counterpart; wiring a library's units through their bindings is left for when a library port
 needs it, and the file says which units are still only in the original.
+
+## 18. goany grows UTF-16 indexing, unsigned integers, byte paths and typed maps
+
+**Decision.** The runtime every port module embeds (`goany/goany.go`) gains: JS string indexing
+in UTF-16 code units (`Units`, `IndexOf`, `LastIndexOf`, `SliceUnits`, `SliceText`, `ByteOffset`,
+`UTF16Offset`, `UTF16String`, `StringUnits`), with a bridge note on a TS/JS unit that works with
+string offsets; a `uint` dialect type for Rust `u64`/`usize` and Swift `UInt64`/`UInt`, which the
+port takes as `uint64` (`Uint`, `Uint64`, `EncUint`); `{"$path": {"$bytes": [..]}}` for a path
+whose name is not UTF-8; and a `Record<string, T>` parameter the port types as `*goany.Map[T]`
+(kept by `refresh` as the manifest parameter's `typed`), decoded and refused by name. Every
+committed port module under `demo/` and `testdata/` was regenerated with the new runtime.
+
+**Why.** Each is what the reference gives its port (src/utf16.rs and bridge.rs's `utf16` note;
+codegen_swift.rs and go_unsigned.rs give `u64`; harness_py.rs records a non-UTF-8 path by its
+bytes; refresh keeps the port's own `HashMap`). Without them a JS port slices strings by bytes,
+an unsigned value above `math.MaxInt64` cannot reach the port, and a non-UTF-8 path cannot cross.
+`typed` is a new optional field of a shared contract in `internal/core`.

@@ -33,6 +33,6 @@ func TestParityAnArrayOfUnsignedSwiftIntegersKeepsItsRangeToo(t *testing.T) {
 		}
 	}
 	if len(differ) > 0 {
-		t.Skipf("PENDING (internal/codegen types.go, internal/lang/swift ToTS): an unsigned Swift integer crosses as the dialect's `int`, so the port takes int64 and a value above Int64.max does not fit (%v); codegen_swift.rs:695 gives the port u64", differ)
+		t.Errorf("an unsigned Swift integer must keep its range in the port (%v); codegen_swift.rs:695 gives the port u64", differ)
 	}
 }
