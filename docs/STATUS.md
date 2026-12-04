@@ -48,7 +48,7 @@ The full plan, with the reference modules each milestone ports, is in [PLAN.md](
 | `setup` | Registers the MCP server and the skill with Claude Code, Codex, Cursor, Gemini CLI and OpenCode, with `--dry-run`, `--agent`, `--remove`. Run against temporary home folders only, never against a real one. |
 | `go -- <workload>` | The loop in one command: profile, pick the hot function, bridge, record, hand the port to an agent command (or write `TASK.md` and stop without one), build, diff, gate, bench, and `enable` only when all pass and the port is not slower as its callers call it. Run end to end on a Python and a TS/JS fixture by its tests, with scripts standing in for the agent. It has never been run with a real coding agent. |
 | `mcp` | Works: an MCP server over stdio. It answers `initialize` and lists one tool per step that exists; [docs/tools.md](tools.md) is generated from the same table, and a test fails when a command gains an option its tool lacks. |
-| `app record` / `app replay` | Works for command-line apps in any language (run as a command): exit code, stdout, stderr, files written and removed, normalizers, `--fresh`. Run on Python, Node and shell fixture CLIs by its tests. With `--http`, HTTP servers too: status, headers and body, content types compared as media types. Run on Python and Node fixture servers by its tests. Side effects (`--effects`, `--effect-env`, `--db-dump`), `app front-door`, `app wire` and `app drift` are registered; `app lift` and `app shadow` are not built. See [whole apps](whole-apps.md). |
+| `app record` / `app replay` | Works for command-line apps in any language (run as a command): exit code, stdout, stderr, files written and removed, normalizers, `--fresh`. Run on Python, Node and shell fixture CLIs by its tests. With `--http`, HTTP servers too: status, headers and body, content types compared as media types. Run on Python and Node fixture servers by its tests. Side effects (`--effects`, `--effect-env`, `--db-dump`), `app front-door`, `app wire`, `app drift`, `app lift` and `app shadow` are registered. `app record --sandbox` runs the original with no network and the repository read-only (macOS: run by its tests, loopback kept for `--http` and the effect sinks; Linux: refuses `--http` and `--effects` with it). `app front-door --library` writes a Go module listing a library's public API; wiring a library's units through it is not built. See [whole apps](whole-apps.md). |
 | `gate <module>` | Works against the real bridge and harness for Python and TS/JS. Runs gofmt, go vet, staticcheck (when installed), go test, the unsafe audit, nothing unported, size, the cheat guard (`literals`), `runtime`, `spawns`, the tests baseline, a recorded failing case per error path, no panic or dropped error where the original returns an error, build, API, behavior, held-out inputs, the recording checks (stale, altered, missing `recorded-from.json`, shrunk, dropped) and accepted diffs. What `bridge` generates (`main.go`, `wire.go`, `goany/goany.go`) is left out of the checks about the port's own code, and a changed copy of it fails `generated`. `panics` type-checks the port (go/packages) and reports a dropped value only when it has type `error`: a comma-ok form or `b, _ := v.AsBool()` is not one; if the port does not type-check the check fails. `size` allows one unit a larger port by decision: an ADR in `go/DECISIONS.md` that names the unit, and a `[[size]]` entry in `go/obligations-decisions.toml` (same format as rust-anything's, read strictly); gate prints the ADR and its reason in the check and in a note. staticcheck runs with its default checks except ST1005, because a port's error text is "Class: message" and a plain JavaScript `Error` has the class `Error`. A missing go.sum and govulncheck findings only warn. |
 | `selftest` | Works. Bridges a built-in original (Python, TS/JS) with the language plugin and `bridge.Scaffold`, records it with the real `record`, plants the reference's 17 bugs and runs each through the real build, `diff` and `gate`. A language whose toolchain is missing is listed as not run. |
 | `log <repo>` | Works. Reads `go/audit.jsonl`, with `--json`; every `gate` appends a line. |
@@ -233,9 +233,20 @@ What the M1 areas leave out, with the reference module each comes from:
 - `doctor` and `rules`: ported, see above. The reference's agent setup and MCP checks in `doctor`
   wait for M3.
 
-Not built yet in the unit loop: the binary wire for class methods, `bench` timing batches,
-`diff` listing batch mismatches (only `gate` shows them), wasm, Android, and `doctor` checking for
-the sandbox tool.
+Not built yet in the unit loop: the binary wire for class methods, `bench` timing batches, wasm,
+Android, and `doctor` checking for the sandbox tool. `diff` checks custom batch indexes (`Batch
+<Index> (<fn>):` lines, `batches` in `--json`); `gate` checks them with fresh items too, and
+neither checks a default index (DECISIONS 13).
+
+Added by the PENDING pass of 2026-12-04, each run by its tests in that session: `bridge
+--end-state`, `--version --json` and the `go-anything/error@1` object on stdout for a failure
+under `--json` (the stderr line still starts `go-anything:`, DECISIONS 12), `record`'s "Decoded
+inside:" line, the goany runtime's UTF-16 indexing, `uint64` for Rust `u64`/`usize` and Swift
+`UInt64`/`UInt`, non-UTF-8 paths and typed map parameters (DECISIONS 18). On this machine (no
+JDK) the Java and Kotlin demos and tests were not run; they skip, and `selftest` lists the JDK as
+missing. `demo/real-world/ffmpeg-go/check.sh` fails `held-out` since the generator follows the
+reference: inputs whose separator truncates to C `char` 0 make the original's `strchr` read past
+the end of the string, so its answer is undefined.
 
 What the two demo ports showed about the tool itself, still open:
 
