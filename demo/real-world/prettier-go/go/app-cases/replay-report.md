@@ -1,6 +1,6 @@
 # App replay
 
-Build: `/Users/boradev/Desktop/golay/.claude/worktrees/nostalgic-kapitsa-e7cab6/demo/real-world/prettier-go/go/app/bin/prettier`
+Build: `demo/real-world/prettier-go/go/app/bin/prettier`
 
 Passed: 413/413
 
