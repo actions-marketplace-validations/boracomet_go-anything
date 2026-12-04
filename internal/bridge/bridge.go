@@ -493,7 +493,12 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 		m.Kept = append(m.Kept, k)
 	}
 	if len(m.Exports) == 0 && len(m.Classes) == 0 {
-		return nil, fmt.Errorf("unit %s has no function or class that can cross the bridge (%d kept in the original)", opts.Unit, len(m.Kept))
+		why := make([]string, 0, len(m.Kept))
+		for _, k := range m.Kept {
+			why = append(why, fmt.Sprintf("%s (%s)", k.Name, k.Reason))
+		}
+		return nil, fmt.Errorf("unit %s has no function or class that can cross the bridge (%d kept in the original): every export must stay in the original: %s",
+			opts.Unit, len(m.Kept), strings.Join(why, ", "))
 	}
 	if _, err := codegen.PlanClasses(m); err != nil {
 		return nil, err

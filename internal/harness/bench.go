@@ -159,7 +159,7 @@ func timeCases(ctx context.Context, moduleDir string, m *core.Manifest, cases []
 	// One process loads both sides. The original's files may hold an `enable` block that rebinds
 	// their functions to the port: the unit's switch keeps the original's side the original. The
 	// port's side is loaded through its wrapper, which the switch does not touch.
-	cmd.Env = append(cmd.Env, sideEnv(m, original, root)...)
+	cmd.Env = append(cmd.Env, sideEnv(ctx, m, original, root)...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	if err := cmd.Start(); err != nil {

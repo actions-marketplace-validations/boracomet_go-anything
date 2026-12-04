@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/boracomet/go-anything/internal/bridge"
 	"github.com/boracomet/go-anything/internal/build"
@@ -188,6 +190,7 @@ func boolPair(cmd *cobra.Command, name string) *bool {
 func recordCmd() *cobra.Command {
 	var opts harness.RecordOptions
 	var tolerance float64
+	var resolveFrom string
 	var fromTests, pinClock, noPinClock bool
 	cmd := &cobra.Command{
 		Use:   "record [module] [-- test command]",
@@ -276,7 +279,11 @@ every later run (pinned.json), and writes pinned/pinned.go for the port to read 
 				}
 				opts.Inputs = combined
 			}
-			out, err := harness.Record(cmd.Context(), dir, opts)
+			ctx, err := withResolveFrom(cmd.Context(), resolveFrom)
+			if err != nil {
+				return err
+			}
+			out, err := harness.Record(ctx, dir, opts)
 			if err != nil {
 				return err
 			}
@@ -352,6 +359,7 @@ every later run (pinned.json), and writes pinned/pinned.go for the port to read 
 	f.BoolVar(&fromTests, "from-tests", false, "also record every call the original's own test suite makes to the unit's functions: --from-tests -- npx jest (TS/JS, any runner) or -- pytest (Python)")
 	f.BoolVar(&pinClock, "pin-clock", false, "pin the clock and random numbers (TZ=UTC, Date.now, new Date, Math.random; time.time, datetime.now, date.today, random) on both sides, now and in every later run, saved in pinned.json; writes pinned/pinned.go for the port")
 	f.BoolVar(&noPinClock, "no-pin-clock", false, "stop pinning the clock and random numbers")
+	resolveFromFlag(f, &resolveFrom)
 	f.BoolVar(&opts.Sandbox, "sandbox", false, "run the original with no network, its repository read-only and a CPU limit ("+process.EnvSandboxCPU+" seconds, 600 by default; "+process.EnvSandboxMemoryMB+", 4096, Linux only): bubblewrap on Linux, sandbox-exec on macOS; fails when the tool is missing")
 	return cmd
 }
@@ -636,6 +644,7 @@ func printDiffJSON(w io.Writer, d *harness.Outcome, redact bool) error {
 func benchCmd() *cobra.Command {
 	var opts core.BenchOptions
 	var asJSON bool
+	var resolveFrom string
 	cmd := &cobra.Command{
 		Use:   "bench [module]",
 		Short: "Time the recorded cases on the original and on the Go port, bridge included",
@@ -646,7 +655,11 @@ function whose recorded cases do not all match is timed but left out of the verd
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := moduleArg(args)
-			rows, err := harness.Bench(cmd.Context(), dir, opts)
+			ctx, err := withResolveFrom(cmd.Context(), resolveFrom)
+			if err != nil {
+				return err
+			}
+			rows, err := harness.Bench(ctx, dir, opts)
 			if err != nil {
 				return err
 			}
@@ -684,5 +697,20 @@ function whose recorded cases do not all match is timed but left out of the verd
 	f.IntVar(&opts.MinMs, "min-ms", 200, "minimum measured time per function and side, in milliseconds")
 	f.BoolVar(&asJSON, "json", false, "print the rows as JSON")
 	f.StringArrayVar(&opts.NodeArgs, "node-arg", nil, "an extra argument for node, e.g. --node-arg=--import=tsx (repeatable)")
+	resolveFromFlag(f, &resolveFrom)
 	return cmd
+}
+
+// resolveFromFlag is `--resolve-from` of record, bench and fuzz (rust-anything's flag of the
+// same name).
+func resolveFromFlag(f *pflag.FlagSet, dir *string) {
+	f.StringVar(dir, "resolve-from", "", "TS/JS: resolve npm packages the original imports from this folder's node_modules when its own tree has none installed")
+}
+
+// withResolveFrom is ctx with --resolve-from applied, when it was given.
+func withResolveFrom(ctx context.Context, dir string) (context.Context, error) {
+	if dir == "" {
+		return ctx, nil
+	}
+	return harness.ResolveFrom(ctx, dir)
 }

@@ -435,13 +435,29 @@ func (Plugin) Exports(root, unit string) (*core.UnitExports, error) {
 		return nil, fmt.Errorf("no unit or source file `%s`", unit)
 	}
 	plan := lang.NewPlanner(files)
+	var unitFns []lang.Fn
 	for _, f := range files {
 		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
 		if err != nil {
 			return nil, fmt.Errorf("reading %s: %w", f, err)
 		}
 		fns, _ := Read(f, data)
+		unitFns = append(unitFns, fns...)
 		plan.AddFile(fns, nil, nil, false)
 	}
-	return plan.Finish(true, nil), nil
+	// The objects and helpers of other files the unit calls carry the state they reach.
+	var repo []string
+	for _, f := range ws.Files {
+		if strings.HasSuffix(f.Path, ".kt") {
+			repo = append(repo, f.Path)
+		}
+	}
+	return plan.Finish(true, lang.OutsideState(unitFns, repo, func(f string) []lang.Fn {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+		if err != nil {
+			return nil
+		}
+		fns, _ := Read(f, data)
+		return fns
+	})), nil
 }

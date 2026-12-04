@@ -302,5 +302,26 @@ func (Plugin) Exports(root, unit string) (*core.UnitExports, error) {
 		}
 		plan.AddFile(fns, nil, nil, false)
 	}
-	return plan.Finish(true, nil), nil
+	var unitFns []lang.Fn
+	for _, fns := range all {
+		unitFns = append(unitFns, fns...)
+	}
+	return plan.Finish(true, lang.OutsideState(unitFns, repoFiles(root, ws), func(f string) []lang.Fn {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+		if err != nil {
+			return nil
+		}
+		return FileExports(f, data)
+	})), nil
+}
+
+// repoFiles are the Java files of the workspace, for the state of the helpers a unit calls.
+func repoFiles(root string, ws *lang.Workspace) []string {
+	var out []string
+	for _, f := range ws.Files {
+		if strings.HasSuffix(f.Path, ".java") {
+			out = append(out, f.Path)
+		}
+	}
+	return out
 }

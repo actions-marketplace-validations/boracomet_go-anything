@@ -50,6 +50,7 @@ func newFuzzCmd() *cobra.Command {
 		keep      string
 		generator string
 		asJSON    bool
+		resolve   string
 	)
 	cmd := &cobra.Command{
 		Use:   "fuzz [module]",
@@ -91,7 +92,11 @@ reads what it prints as record --inputs reads a file.`,
 					return fmt.Errorf("`--keep` is `--keep` (the mismatches) or `--keep=all`, not `--keep=%s`", keep)
 				}
 			}
-			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
+			ctx, err := withResolveFrom(cmd.Context(), resolve)
+			if err != nil {
+				return err
+			}
+			ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 			defer stop()
 			out, err := fuzz.Run(ctx, opts)
 			if err != nil {
@@ -120,6 +125,7 @@ reads what it prints as record --inputs reads a file.`,
 	f.Lookup("keep").NoOptDefVal = "mismatches"
 	f.StringVar(&generator, "generator", "", "command that prints each round's inputs in `record --inputs` format, in place of the built-in generator")
 	f.BoolVar(&asJSON, "json", false, "print the outcome as JSON")
+	resolveFromFlag(f, &resolve)
 	return cmd
 }
 
