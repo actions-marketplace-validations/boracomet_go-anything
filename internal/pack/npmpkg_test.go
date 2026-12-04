@@ -161,7 +161,7 @@ func TestNPMLauncherInstallsFromARelease(t *testing.T) {
 	// Run for the first time: the binary of this version is downloaded, checked and run.
 	dir := installed(t, version)
 	out, err := launch(dir, env, "", "--version")
-	if err != nil || !strings.HasSuffix(out, "go-anything version "+version) || !strings.Contains(out, "downloading go-anything-v"+version+"-"+key) {
+	if err != nil || !strings.HasSuffix(out, "go-anything "+version) || !strings.Contains(out, "downloading go-anything-v"+version+"-"+key) {
 		t.Fatalf("first run: %v\n%s", err, out)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "binaries", key, "go-anything")); err != nil {
@@ -169,7 +169,7 @@ func TestNPMLauncherInstallsFromARelease(t *testing.T) {
 	}
 	// The second run uses it and downloads nothing: the server is gone.
 	server.Close()
-	if out, err := launch(dir, env, "", "--version"); err != nil || out != "go-anything version "+version {
+	if out, err := launch(dir, env, "", "--version"); err != nil || out != "go-anything "+version {
 		t.Errorf("second run: %v\n%s", err, out)
 	}
 	// The MCP server through the launcher: standard input and output reach the binary.
@@ -212,7 +212,7 @@ func TestNPMPostinstall(t *testing.T) {
 	}
 	// GO_ANYTHING_BINARY runs another binary, with nothing downloaded.
 	bare := installed(t, version)
-	if out, err := launch(bare, []string{"GO_ANYTHING_BINARY=" + binary(dir), "GO_ANYTHING_DOWNLOAD_BASE=http://127.0.0.1:1"}, "", "--version"); err != nil || out != "go-anything version "+version {
+	if out, err := launch(bare, []string{"GO_ANYTHING_BINARY=" + binary(dir), "GO_ANYTHING_DOWNLOAD_BASE=http://127.0.0.1:1"}, "", "--version"); err != nil || out != "go-anything "+version {
 		t.Errorf("GO_ANYTHING_BINARY: %v\n%s", err, out)
 	}
 }

@@ -86,7 +86,7 @@ jobs:
           ext=""
           if [ "$RUNNER_OS" = Windows ]; then ext=".exe"; fi
           got="$("dist/$name/go-anything$ext" --version)"
-          test "$got" = "go-anything version $version" || { echo "::error::the binary says '$got', the tag says $version"; exit 1; }
+          test "$got" = "go-anything $version" || { echo "::error::the binary says '$got', the tag says $version"; exit 1; }
       - name: Archive
         shell: bash
         run: |

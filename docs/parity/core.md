@@ -1399,6 +1399,19 @@ Rust-only build concerns (cargo, napi, PyO3, `--kind`, the shared target folder,
 most of `cache.rs` (DECISIONS.md section 8: no shared target folder, no `owners.json`, no publish
 step); the wasm bridge and later milestones.
 
+The PENDING pass, 2026-12-04, on branch `claude/upbeat-bhaskara-4a2c02` (macOS arm64, Go 1.27.4,
+node 26.8.1, no JDK): `go test -count=1 -timeout 90m -json ./...` ran 3,028 tests and subtests:
+3,002 passed, 23 skipped, 3 failed. The 3 failures were `internal/pack` release and npm tests
+that expected the old `--version` text; they were updated and `internal/pack` passed on its own
+afterwards. Of the skips, 5 were PENDING in that run; 4 of them (the recording coverage line, the
+recorded-error count, `bridge --help`) were fixed after it and pass in their packages' runs
+(`internal/cli`, `internal/recording`, `internal/gate`), leaving one PENDING test in the whole
+parity set (gate.md section 6). The other skips are the missing JDK (Java, Kotlin), the node 26
+not-applicable test, and the ones that skip by design. Both gofmts printed nothing; `go vet ./...`
+passed. The demos' check scripts all passed but three: Java and Kotlin (no JDK here) and
+`real-world/ffmpeg-go`, whose `held-out` check now finds inputs that make the C original read past
+a string's end (docs/STATUS.md).
+
 Run on 2026-12-03, on macOS (arm64) with Go 1.27.4, node 26.8.1, python3, ruby, php and cc, on
 branch `claude/parity-core-275e92` with the machine loaded by other sessions:
 
