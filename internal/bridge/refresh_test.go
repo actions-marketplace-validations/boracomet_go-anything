@@ -134,3 +134,42 @@ func TestRefreshLeavesAFunctionThePortDropsToTheOriginal(t *testing.T) {
 		t.Errorf("the manifest dropped f: %+v %v", m, err)
 	}
 }
+
+// A port split over files is read as `go build` reads the package: every non-test file of port/,
+// not port.go alone; test files, files of another package excluded by a build constraint, and
+// files for another platform are not read.
+func TestRefreshReadsAPortSplitOverFiles(t *testing.T) {
+	src := strings.ReplaceAll(refreshedPort, "{{lib}}", "m_go")
+	dir := scaffolded(t, "package port\n\n// The port is in the other files.\n")
+	portDir := filepath.Join(dir, filepath.Dir(core.PortFile))
+	stack, _, _ := strings.Cut(src, "func F(")
+	files := map[string]string{
+		"stack.go": stack,
+		"f.go":     "package port\n\ntype Ints = []int64\n\nfunc F(a *Ints) (*string, error) { return nil, nil }\n",
+		// Neither of these may be read: each would refuse the refresh if it were.
+		"f_test.go":    "package port\n\nfunc F(a, b int64) (int64, error) { return 0, nil }\n",
+		"other_off.go": "//go:build ignore\n\npackage port\n\nfunc F(a int) int64 { return 0 }\n",
+	}
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(portDir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := Refresh(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(r.Functions, ",") != "f,class Stack" {
+		t.Fatal(r.Functions)
+	}
+	m, err := core.ReadManifest(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := m.Exports[0]; e.Params[0].TSType != "int[]" || e.Returns != "string | undefined" {
+		t.Fatalf("%+v", e)
+	}
+	if p := m.Classes[0].Methods[0]; p.Returns != "unknown" {
+		t.Fatalf("%+v", p)
+	}
+}

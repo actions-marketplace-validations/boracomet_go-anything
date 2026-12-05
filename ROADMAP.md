@@ -25,11 +25,13 @@ Fixed on 2026-12-05, each with a test; see [docs/STATUS.md](docs/STATUS.md#fixed
 
 Done when each has a test, and a `selftest` plant for the ones a wrong port could pass.
 
-### 1b. `refresh` reads the whole port package (small)
+### 1b. `refresh` reads the whole port package (small) — done
 
 `refresh` finds the port's functions in `port/port.go` only, so a module whose port is split over
 several files (the ESLint demo's `report-go`) cannot be refreshed: "binds no function or class". It
 should read every non-test `.go` file of `port/`, as `go build` does.
+
+- [x] Done on 2026-12-05, with a test of a split port; report-go refreshed and its check passes.
 
 ### 2. Clock, randomness and environment detectors, every language (medium) — done
 

@@ -129,6 +129,12 @@ it (2026-12-05):
   points, so `"\ud800\udc00"` decodes as two code points and not as `"\U00010000"`; the record
   driver, the wrapper and `goany.String` read it, and `$utf16` recordings decode as before. Tested
   in the driver, wrapper and goany tests (2026-12-05).
+- ROADMAP 1b: `refresh` (and `bridge`'s batch index lookup) reads the port package as `go build`
+  does: every non-test `.go` file of `port/` whose build constraints hold, all of one package, not
+  `port/port.go` alone. A port split over files (the ESLint demo's report-go, whose functions are
+  in `port/report.go`) refreshes; it failed with "binds no function or class" before. Tested with
+  a split port that also has a `_test.go` and a `//go:build ignore` file; report-go refreshed and
+  its check.sh passed (2073/2073 cases, gate passed) on 2026-12-05.
 - `selftest` has three more rows that check what `bridge` keeps, with no harness: a Python function
   returning a `lambda`, one returning its inner `def`, and a C function printing with `putc`.
   The Python rows run after Python's table. C has no built-in original, so `selftest --lang c`
