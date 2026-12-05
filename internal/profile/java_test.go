@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/doctor"
 )
 
 func TestJavaDeclarations(t *testing.T) {
@@ -29,8 +30,8 @@ func TestJavaWorkloadIsSampled(t *testing.T) {
 		}
 	}
 	// macOS ships a `javac` that only asks for a JDK to be installed.
-	if err := exec.Command("javac", "-version").Run(); err != nil {
-		t.Skipf("javac does not run: %v", err)
+	if why := doctor.JDKTooOld("javac", "java"); why != "" {
+		t.Skip(why)
 	}
 	root := t.TempDir()
 	os.MkdirAll(filepath.Join(root, "src", "work"), 0o755)

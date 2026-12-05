@@ -163,6 +163,11 @@ it (2026-12-05):
   Go's own agent skills (the `.agents/skills` folder of github.com/laravel/go; JSON
   `laravel_go_skills`) and installs none of them; the Laravel skill page says the same. Tested in
   the setup tests (2026-12-05).
+- Tests: the Java and Kotlin tests of internal/cli, internal/app and internal/profile skip, with
+  the reason, when `javac` or `java` is macOS's stub without a JDK (or a JDK older than 22): their
+  helpers ask `doctor.JDKTooOld`, as internal/shadow and internal/harness did (kotlinc counts as
+  java). Checked with stub `javac`/`java` on PATH, and passing with the JDK, on 2026-12-05.
+  internal/codegen keeps its `javac -version` check (it cannot import doctor, a cycle).
 - `selftest` has three more rows that check what `bridge` keeps, with no harness: a Python function
   returning a `lambda`, one returning its inner `def`, and a C function printing with `putc`.
   The Python rows run after Python's table. C has no built-in original, so `selftest --lang c`
