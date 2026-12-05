@@ -495,9 +495,10 @@ func runRow(ctx context.Context, m *module, s spec, p plant, opts Options) (Row,
 		return Row{}, err
 	}
 	// On GitHub's Ubuntu runners pwsh with the Go library loaded now and then dies of a signal on a
-	// case it answers on the next run (docs/STATUS.md). For a documented gap that would read as the
-	// gap closing; judge again, up to twice, when the refusal is a driver that gave no answer.
-	for try := 0; try < 2 && s.lang == core.LangPowerShell && p.expect.kind == expectGap && driverDied(v); try++ {
+	// case it answers on the next run (docs/STATUS.md). That would read as a correct port failing,
+	// or a documented gap closing; judge again, up to twice, when the refusal is a driver that gave
+	// no answer. (A planted bug a check catches is refused for what the port answered, not this.)
+	for try := 0; try < 2 && s.lang == core.LangPowerShell && driverDied(v); try++ {
 		if v, err = judge(ctx, m, opts); err != nil {
 			return Row{}, err
 		}
