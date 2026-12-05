@@ -89,6 +89,30 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then ext=".exe"; fi
           got="$("dist/$name/go-anything$ext" --version)"
           test "$got" = "go-anything $version" || { echo "::error::the binary says '$got', the tag says $version"; exit 1; }
+      # A .deb and an .rpm of the binary just built, attached to the release beside the archives and
+      # listed in SHA256SUMS. nfpm is pinned; GOTOOLCHAIN=auto lets go install fetch the Go version
+      # nfpm's go.mod asks for when it is newer than this repository's.
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          NFPM_VERSION: v2.48.0
+          GOTOOLCHAIN: auto
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          name="go-anything-$GITHUB_REF_NAME-$KEY"
+          case "$KEY" in
+            linux-x64) arch=amd64 ;;
+            linux-arm64) arch=arm64 ;;
+            *) echo "::error::no Linux package architecture for $KEY"; exit 1 ;;
+          esac
+          GOBIN="$RUNNER_TEMP/nfpm-bin" CGO_ENABLED=0 go install "github.com/goreleaser/nfpm/v2/cmd/nfpm@$NFPM_VERSION"
+          mkdir -p nfpm
+          cp "dist/$name/go-anything" nfpm/go-anything
+          for packager in deb rpm; do
+            VERSION="$version" ARCH="$arch" "$RUNNER_TEMP/nfpm-bin/nfpm" pkg --config nfpm.yaml --packager "$packager" --target dist/
+          done
+          rm -rf nfpm
       - name: Archive
         shell: bash
         run: |

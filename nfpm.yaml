@@ -1,0 +1,36 @@
+# The .deb and .rpm packages of go-anything, built by .github/workflows/release.yml on each Linux
+# runner from the binary it just built, copied to nfpm/go-anything first:
+#
+#   cp dist/go-anything-v0.2.0-linux-x64/go-anything nfpm/go-anything
+#   VERSION=0.2.0 ARCH=amd64 nfpm pkg --config nfpm.yaml --packager deb --target dist/
+#
+# ARCH is Go's name (amd64, arm64); nfpm writes x86_64/aarch64 for rpm itself.
+name: go-anything
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+version_schema: semver
+release: "1"
+section: devel
+priority: optional
+maintainer: boracomet <boracomet@users.noreply.github.com>
+description: |-
+  Migrate apps to Go one piece at a time, checked against recorded behavior.
+  go-anything ports Python and TypeScript/JavaScript code to Go one unit at a time
+  and checks each port against the original's recorded behavior.
+vendor: boracomet
+homepage: https://github.com/boracomet/go-anything
+license: MIT
+contents:
+  - src: nfpm/go-anything
+    dst: /usr/bin/go-anything
+    file_info:
+      mode: 0755
+  - src: LICENSE-MIT
+    dst: /usr/share/doc/go-anything/LICENSE-MIT
+    file_info:
+      mode: 0644
+  - src: NOTICE
+    dst: /usr/share/doc/go-anything/NOTICE
+    file_info:
+      mode: 0644

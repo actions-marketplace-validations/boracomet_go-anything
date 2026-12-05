@@ -1,6 +1,7 @@
 package pack
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -188,6 +189,64 @@ puts doc['jobs']['check']['steps'].find { |s| s['name'] == 'The tag is a version
 		out, err := cmd.CombinedOutput()
 		if (err == nil) != ok {
 			t.Errorf("tag %s: accepted=%v, want %v\n%s", tag, err == nil, ok, out)
+		}
+	}
+}
+
+// The Linux packages step runs here as a Linux runner runs it, on a binary that is a stand-in: it
+// writes one .deb and one .rpm per architecture into dist/, which the github job uploads and
+// lists in SHA256SUMS. It installs the pinned nfpm, so it needs the network the first time.
+func TestReleaseLinuxPackagesStep(t *testing.T) {
+	if testing.Short() {
+		t.Skip("installs nfpm")
+	}
+	need(t, "bash", "go")
+	step := rubyYAML(t, `doc = YAML.safe_load(File.read(ARGV[0]), aliases: false)
+s = doc['jobs']['build']['steps'].find { |s| s['name'] == 'Linux packages' }
+puts s['if'], s['env'].to_json
+puts s['run']`, releaseYML)
+	lines := strings.SplitN(step, "\n", 3)
+	if lines[0] != "runner.os == 'Linux'" || !strings.Contains(lines[1], `"NFPM_VERSION":"v2.`) {
+		t.Fatalf("the step:\n%s", step)
+	}
+	var env struct{ NFPM_VERSION, GOTOOLCHAIN string }
+	if err := json.Unmarshal([]byte(lines[1]), &env); err != nil {
+		t.Fatal(err)
+	}
+	repo, _ := filepath.Abs(filepath.Join("..", ".."))
+	temp := t.TempDir()
+	for _, key := range []string{"linux-x64", "linux-arm64"} {
+		work := t.TempDir()
+		for _, name := range []string{"nfpm.yaml", "LICENSE-MIT", "NOTICE"} {
+			if err := os.Symlink(filepath.Join(repo, name), filepath.Join(work, name)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		dir := filepath.Join(work, "dist", "go-anything-v9.9.9-"+key)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "go-anything"), []byte("#!/bin/sh\necho stand-in\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		run(t, work, []string{"GITHUB_REF_NAME=v9.9.9", "KEY=" + key, "RUNNER_TEMP=" + temp, "NFPM_VERSION=" + env.NFPM_VERSION, "GOTOOLCHAIN=" + env.GOTOOLCHAIN},
+			"bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", lines[2])
+		entries, _ := os.ReadDir(filepath.Join(work, "dist"))
+		var got []string
+		for _, e := range entries {
+			if !e.IsDir() {
+				got = append(got, e.Name())
+			}
+		}
+		want := map[string]string{
+			"linux-x64":   "go-anything-9.9.9-1.x86_64.rpm go-anything_9.9.9-1_amd64.deb",
+			"linux-arm64": "go-anything-9.9.9-1.aarch64.rpm go-anything_9.9.9-1_arm64.deb",
+		}[key]
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s: dist holds %v, want %s", key, got, want)
+		}
+		if _, err := os.Stat(filepath.Join(work, "nfpm")); err == nil {
+			t.Errorf("%s: the step left nfpm/ behind", key)
 		}
 	}
 }
