@@ -2,6 +2,7 @@ package python
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -36,15 +37,24 @@ var stdoutPrinters = []string{"print(", "sys.stdout.write("}
 // would hold this machine's value.
 var environmentReads = []string{
 	"os.environ", "os.getenv(", "environ[", "environ.get(", "getenv(", "os.getcwd(",
-	"Path.home(", "Path.cwd(", "expanduser(", "socket.gethostname(",
+	"Path.home(", "Path.cwd(", "expanduser(", "socket.gethostname(", "os.getpid(", "os.getppid(",
+	"os.getlogin(", "getpass.getuser(", "platform.node(", "os.uname(", "tempfile.gettempdir(",
+	"os.cpu_count(",
 }
 
 // clockAndRandomCalls: a function that takes nothing and reads one gives a different answer
 // each call, and the single recorded case is one moment.
 var clockAndRandomCalls = []string{
 	"time.time(", "time.monotonic(", "datetime.now(", "datetime.utcnow(", "date.today(",
-	"random.", "uuid.uuid", "secrets.",
+	"datetime.datetime.now(", "datetime.datetime.utcnow(", "datetime.datetime.today(", "datetime.date.today(",
+	"datetime.today(", "time.time_ns(", "time.monotonic_ns(", "time.perf_counter(", "time.perf_counter_ns(",
+	"time.process_time(", "time.localtime(", "time.gmtime(", "time.strftime(", "time.ctime(", "time.asctime(",
+	"os.urandom(", "random.", "uuid.uuid", "secrets.",
 }
+
+// spaceBeforeParen is a name followed by blanks and an opening parenthesis: `time.time ()` is the
+// call `time.time()`.
+var spaceBeforeParen = regexp.MustCompile(`([\p{L}\p{N}_])[ \t]+\(`)
 
 // sharedStateWords is module-level state read or written from inside an export.
 var sharedStateWords = []string{"global "}
@@ -393,7 +403,7 @@ func trimCallEnd(s string) string { return strings.TrimRight(s, "( .") }
 // text scan of the body can tell. With observedCall, standard output and in-place changes are
 // seen by `record` and are not reasons.
 func reasonWith(params []string, code string, observedCall bool) string {
-	code = blank(code)
+	code = spaceBeforeParen.ReplaceAllString(blank(code), "$1(")
 	if !observedCall {
 		if why := mutatedParam(params, code); why != "" {
 			return why + ": the recording only compares return values, not the arguments after the call"

@@ -13,6 +13,7 @@ import (
 	"github.com/boracomet/go-anything/internal/obligations"
 	"github.com/boracomet/go-anything/internal/obligations/evidence"
 	"github.com/boracomet/go-anything/internal/obligations/standing"
+	"github.com/boracomet/go-anything/internal/walk"
 
 	// The detectors of the registry: each registers itself from init.
 	_ "github.com/boracomet/go-anything/internal/obligations/php"
@@ -62,8 +63,28 @@ person's to make.`,
 			if len(args) == 1 {
 				repo = args[0]
 			}
-			if check && (language != "" || write || withEvid) {
-				return fmt.Errorf("--check cannot be used with --lang, --write or --evidence")
+			if check && (write || withEvid) {
+				return fmt.Errorf("--check cannot be used with --write or --evidence")
+			}
+			if check && language != "" {
+				// `--check` and `app lift` read the language from the source file: `--lang` is
+				// accepted when it says the same.
+				if !validLang(language) {
+					return fmt.Errorf("invalid value %q for '--lang <LANG>' (possible values: %s)", language, langNames())
+				}
+				root, err := walk.ResolveRoot(repo)
+				if err != nil {
+					return err
+				}
+				declared, err := obligations.ReadSource(root)
+				if err != nil {
+					return err
+				}
+				if declared.Lang != core.Lang(language) {
+					return fmt.Errorf("`--check` reads the language from %s, as `app lift` does: write `lang = %q` there "+
+						"(and `entry = [\"path/to/script\"]` for an executable that is ignored or has no extension), "+
+						"then run `go-anything obligations --check` again", obligations.SourceFile, language)
+				}
 			}
 			if asJSON && write {
 				return fmt.Errorf("--json and --write cannot be used together")
@@ -151,7 +172,7 @@ person's to make.`,
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&language, "lang", "", "Source language (python, ts, php, ...); detected from the repository when omitted")
+	f.StringVar(&language, "lang", "", "Source language (python, ts, php, ...); "+obligations.SourceFile+" gives it when omitted, or it is detected from the repository. With --check it must match that file")
 	f.BoolVar(&write, "write", false, "Write the ledger to "+obligations.LedgerFile+" in the repository instead of printing it")
 	f.BoolVar(&asJSON, "json", false, "Print the machine-readable ledger (schema `"+obligations.Schema+"`)")
 	f.BoolVar(&withEvid, "evidence", false, "Link each obligation to the recorded cases that exercise it, and list the ones with no case")

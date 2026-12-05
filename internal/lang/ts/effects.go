@@ -2,6 +2,7 @@ package ts
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -33,12 +34,18 @@ var stdoutPrinters = []string{"console.log(", "console.info(", "console.debug(",
 
 // environmentReads are reads of the environment, working directory or home: the recording
 // would hold this machine's value.
-var environmentReads = []string{"process.env", "process.cwd(", "os.homedir(", "os.hostname("}
+var environmentReads = []string{"process.env", "process.cwd(", "os.homedir(", "os.hostname(", "os.tmpdir(",
+	"os.userInfo(", "os.cpus(", "os.networkInterfaces(", "process.pid", "process.ppid", "process.uptime("}
 
 // clockAndRandom are clock and random calls: a function that takes nothing and reads one gives
 // a different answer each call, and the single recorded case is one moment.
 var clockAndRandom = []string{"Date.now(", "new Date(", "Math.random(", "performance.now(",
-	"crypto.randomUUID(", "crypto.getRandomValues(", "crypto.randomBytes("}
+	"crypto.randomUUID(", "crypto.getRandomValues(", "crypto.randomBytes(", "process.hrtime(",
+	"process.hrtime.bigint(", "crypto.randomInt(", "crypto.randomFillSync(", "crypto.randomFill("}
+
+// spaceBeforeParen is a name followed by blanks and an opening parenthesis: `Date.now ()` is the
+// call `Date.now()`.
+var spaceBeforeParen = regexp.MustCompile(`([\p{L}\p{N}_$])[ \t]+\(`)
 
 func isIdentRune(c rune) bool {
 	return c == '_' || c == '$' || unicode.IsLetter(c) || unicode.IsDigit(c)
@@ -406,7 +413,7 @@ func reasonText(params []string, code string) string { return reasonWith(params,
 func functionReason(params []string, code string) string { return reasonWith(params, code, true) }
 
 func reasonWith(params []string, code string, observedLang bool) string {
-	code = blank(code)
+	code = spaceBeforeParen.ReplaceAllString(blank(code), "$1(")
 	if !observedLang {
 		if why := mutatedParam(params, code); why != "" {
 			return why + ": the recording only compares return values, not the arguments after the call"

@@ -71,7 +71,7 @@ func rubyFiles(root string) ([]string, error) {
 		if isDir {
 			return !p.SkipsDir(root, rel)
 		}
-		return strings.HasSuffix(rel, ".rb")
+		return strings.HasSuffix(rel, ".rb") || lang.Shebang(root, rel) == core.LangRuby
 	})
 }
 

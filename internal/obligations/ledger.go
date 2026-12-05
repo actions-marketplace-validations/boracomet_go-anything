@@ -103,6 +103,9 @@ const (
 	// is a tool's configuration, not a function of the application; what it reads from the
 	// environment counts.
 	surfaceOnly
+	// entry: an executable named in SourceFile: its surface and its error paths. Its functions
+	// are not exports: nobody calls them from outside the program.
+	entry
 )
 
 func (inv *inventory) site(f Family, file string, line int, reason string) {
@@ -118,6 +121,12 @@ func (inv *inventory) siteAll(file string, line int, reason string) {
 func (inv *inventory) siteAt(d depth, file string, line int, reason string) {
 	if d == whole {
 		inv.siteAll(file, line, reason)
+		return
+	}
+	if d == entry {
+		for _, f := range append(append([]Family(nil), surfaceFamilies...), ErrorPath) {
+			inv.site(f, file, line, reason)
+		}
 		return
 	}
 	for _, f := range surfaceFamilies {
@@ -244,7 +253,16 @@ func Build(root string, opts Options) (*Ledger, error) {
 	if err != nil {
 		return nil, fmt.Errorf("listing the obligations: %w", err)
 	}
-	report, err := analyze.Run(root, analyze.Options{Lang: opts.Lang, WholeApp: true})
+	declaredSource, err := ReadSource(root)
+	if err != nil {
+		return nil, err
+	}
+	if opts.Lang == "" {
+		opts.Lang = declaredSource.Lang
+	}
+	// An original whose only code is an entry the walk does not see (ignored, or with no
+	// extension a plugin recognizes) has no source file for `analyze` to find.
+	report, err := analyze.Run(root, analyze.Options{Lang: opts.Lang, WholeApp: true, AllowNoFiles: len(declaredSource.Entries) > 0})
 	if err != nil {
 		return nil, err
 	}
@@ -346,6 +364,19 @@ func Build(root string, opts Options) (*Ledger, error) {
 		read[s] = true
 		queue = append(queue, item{s, whole})
 	}
+	for _, e := range declaredSource.Entries {
+		if !read[e] {
+			read[e] = true
+			known[e] = true
+			queue = append(queue, item{e, entry})
+			continue
+		}
+		for i := range queue {
+			if queue[i].path == e {
+				queue[i].d = entry
+			}
+		}
+	}
 	type foreignPkg struct {
 		pkg, file string
 		line      int
@@ -439,6 +470,7 @@ func Build(root string, opts Options) (*Ledger, error) {
 		}
 	}
 	inv.resolveReexports(l, known, res.bases)
+	inv.declaredSource(declaredSource)
 	gf := &gapFinder{root: root, lang: l, skipsDir: skipsDir, workspace: ws, sources: inventoried, read: read}
 	for _, g := range gf.find(rf) {
 		file, line := g.Site, 1
@@ -476,6 +508,12 @@ func Build(root string, opts Options) (*Ledger, error) {
 		for _, e := range w.EntryPoints {
 			hasCLI = hasCLI || e.Kind == "cli"
 			hasServer = hasServer || e.Kind == "server"
+		}
+	}
+	if len(declaredSource.Entries) > 0 {
+		hasCLI = true
+		if shape == "library" {
+			shape = "cli"
 		}
 	}
 	if report.WholeApp == nil && hasCLI {
@@ -612,8 +650,8 @@ func (r *reader) read(inv *inventory, p, unit string, d depth) []importAt {
 	for _, u := range facts.Unreadable {
 		inv.siteAt(d, p, u.Line, u.Reason)
 	}
-	if d == whole {
-		r.record(inv, p, unit, facts)
+	if d != surfaceOnly {
+		r.record(inv, p, unit, facts, d == whole)
 	}
 	if len(r.detectors) > 0 {
 		f := &File{Path: p, Source: data, Lang: r.lang}
@@ -658,12 +696,16 @@ func firstLinesWith(text string, imports []lang.Import) []int {
 	return out
 }
 
-func (r *reader) record(inv *inventory, p, unit string, f *fileFacts) {
-	for _, n := range f.Named {
-		inv.exports = append(inv.exports, mkDraft(Export, exportID(p, n.Name), n.Name, p, n.Line, unit, n.Detail))
-	}
-	for _, u := range f.Unresolved {
-		inv.site(Export, p, u.Line, u.Reason)
+// record adds what the file offers; its exports only when exports is true (an executable's
+// functions are not called from outside, but their error paths count).
+func (r *reader) record(inv *inventory, p, unit string, f *fileFacts, exports bool) {
+	if exports {
+		for _, n := range f.Named {
+			inv.exports = append(inv.exports, mkDraft(Export, exportID(p, n.Name), n.Name, p, n.Line, unit, n.Detail))
+		}
+		for _, u := range f.Unresolved {
+			inv.site(Export, p, u.Line, u.Reason)
+		}
 	}
 	for _, re := range f.RelativeReexports {
 		inv.reexports = append(inv.reexports, reexportAt{p, re})

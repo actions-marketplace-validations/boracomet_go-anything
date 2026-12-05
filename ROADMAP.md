@@ -6,20 +6,21 @@ rough size. What runs today is in [docs/STATUS.md](docs/STATUS.md); decisions al
 
 ## Next: fixes, detectors, installation
 
-### 1. Five known bugs (small)
+### 1. Five known bugs (small) — done
 
-Found by trying rust-anything's open issues against go-anything v0.2.0:
+Fixed on 2026-12-05, each with a test; see [docs/STATUS.md](docs/STATUS.md#fixed-after-v020). Found by trying rust-anything's open issues against go-anything v0.2.0:
 
-- A Python `async def` is bridged; its call returns a coroutine, so no port can match. It should
+- [x] A Python `async def` is bridged; its call returns a coroutine, so no port can match. It should
   stay in Python with the reason.
-- A Python function that returns a `lambda` or an inner `def` is bridged; a port that returns a
+- [x] A Python function that returns a `lambda` or an inner `def` is bridged; a port that returns a
   constant can pass `gate`. It should stay in Python.
-- An executable Python CLI without a `.py` extension (a shebang script) is not seen: `analyze` finds
+- [x] An executable Python CLI without a `.py` extension (a shebang script) is not seen: `analyze` finds
   no source files and `obligations` takes the repository for a TypeScript library. Discovery should
-  read the shebang, and every command should accept `--lang`.
-- A C function that prints with `putc` (also `fputc`, `putchar`, `puts`, `fputs`, `dprintf`,
+  read the shebang, and every command should accept `--lang`. (Done: the shebang is read, and
+  `go/obligations-source.toml` gives `obligations`, `--check` and `app lift` the language.)
+- [x] A C function that prints with `putc` (also `fputc`, `putchar`, `puts`, `fputs`, `dprintf`,
   `fwrite` to stdout) is bridged, while `printf` is caught; a port that prints nothing passes `diff`.
-- C does not count `getenv` (nor `secure_getenv`, `gethostname`, `getpid`, `getlogin`) as reading the
+- [x] C does not count `getenv` (nor `secure_getenv`, `gethostname`, `getpid`, `getlogin`) as reading the
   environment.
 
 Done when each has a test, and a `selftest` plant for the ones a wrong port could pass.
@@ -31,6 +32,12 @@ rust-anything widened these lists in every language (for example Python `time.lo
 `DispatchTime.now`, Java `ThreadLocalRandom` and `Set.of` ordering, Ruby `Dir.tmpdir`, TS/JS
 `process.hrtime` and `os.tmpdir`, PowerShell time-only `[datetime]` parses), and accepted a space
 before the parenthesis. Bring go-anything's lists up to the same set, with the reference's tests.
+
+Started on 2026-12-05: Python (`time.localtime`, `strftime`, `ctime`, `perf_counter`,
+`datetime.datetime.now`, `os.urandom`, `os.getpid`, `getpass.getuser`, `tempfile.gettempdir`, ...)
+and TS/JS (`process.hrtime`, `crypto.randomInt`, `os.tmpdir`, `os.userInfo`, `process.pid`, ...),
+both with a space before the parenthesis; C reads of the environment came with item 1. The other
+languages, and the reference's tests for them, are left.
 
 ### 3. Installation beyond `go install` (medium)
 

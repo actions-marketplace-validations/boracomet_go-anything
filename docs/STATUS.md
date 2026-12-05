@@ -67,6 +67,38 @@ and [demo/ts-textkit](../demo/ts-textkit/README.md), the originals of rust-anyth
 evals (62 and 53 lines). They are small, so Python and TypeScript/JavaScript are "tested" in the
 README's sense, not "verified": no library someone uses in production has been ported yet.
 
+### Fixed after v0.2.0
+
+The five bugs of [ROADMAP](../ROADMAP.md) item 1, each with a test that ran in the session that fixed
+it (2026-12-05):
+
+- Python: an `async def` stays in Python ("async: calling it returns a coroutine"), and so does a
+  function that returns a `lambda` or one of its inner functions (a port returning a constant
+  would have passed `gate`). A function that only uses a lambda or an inner helper is still bridged.
+- Discovery reads the `#!` line of a file with no extension: `python`/`python3`, `node`/`bun`/`deno`,
+  `ruby`, `php` and `pwsh` scripts are source files of their language, for `analyze`, detection and
+  `obligations` (an executable Python CLI was a TS library before). PowerShell discovery still skips
+  `bin/`, as it does for every file.
+- `go/obligations-source.toml` (rust-anything's `rust/obligations-source.toml`, its PR #1504): `lang`
+  forces the language of `obligations`, `obligations --check` and `app lift`; `entry` names
+  executables read for their surface and error paths even when ignored or extensionless (the app
+  then counts as a CLI; their functions are not exports); `commands` and `flags` list what no
+  detector sees. Parsed strictly, every fault at once. `obligations --check --lang X` is accepted
+  when the file says `lang = "X"`, and points to the file otherwise.
+- C: printing through `putc`, `fputc`, `dprintf`, `vfprintf`, `vdprintf`, the `_unlocked` and wide
+  forms keeps the function in C as `printf` does (`ops->putc(c)` does not count); `getenv`,
+  `secure_getenv`, `gethostname`, `getpid`, `getppid`, `getlogin`, `getuid`, `geteuid` and `getcwd`
+  keep it as reading the environment, with or without a space before the parenthesis.
+- Not part of item 1, begun from item 2: the Python and TS/JS clock, randomness and environment lists
+  are wider (Python `time.localtime`, `strftime`, `ctime`, `perf_counter`, `datetime.datetime.now`,
+  `os.urandom`, `os.getpid`, `getpass.getuser`, `tempfile.gettempdir`; TS/JS `process.hrtime`,
+  `crypto.randomInt`, `os.tmpdir`, `os.userInfo`, `process.pid`), and a space before the
+  parenthesis (`time.time ()`) no longer hides a call.
+- `selftest` has three more rows that check what `bridge` keeps, with no harness: a Python function
+  returning a `lambda`, one returning its inner `def`, and a C function printing with `putc`.
+  They run for Python and C (C has no built-in original for the other rows). `selftest --only`
+  takes their ids (`bridges-a-closure`, `bridges-an-inner-def`, `bridges-a-putc-printer`).
+
 ## How it was checked
 
 Android and the wasm bridge, on 2026-12-04, on macOS (arm64) with Go 1.27.4, JDK 27, Node 26 and the

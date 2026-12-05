@@ -277,3 +277,26 @@ func TestClassesThatCannotCrossStayWithTheirReason(t *testing.T) {
 		}
 	}
 }
+
+func TestAsyncFunctionsAndFunctionsThatReturnClosuresStayInPython(t *testing.T) {
+	exports, kept := bridgeOne(t, "a.py", "import asyncio\n\n"+
+		"async def fetch(n: int) -> int:\n    await asyncio.sleep(0)\n    return n\n\n"+
+		"def adder(n: int):\n    return lambda x: x + n\n\n"+
+		"def make(n: int):\n    def inner(x):\n        return x * n\n    return inner\n\n"+
+		"def pair(n: int):\n    if n:\n        def f():\n            return n\n        return n, f\n    return n, None\n\n"+
+		"def uses_lambda(xs: list[int]) -> list[int]:\n    return sorted(xs, key=lambda x: -x)\n\n"+
+		"def helper_inside(n: int) -> int:\n    def sq(x):\n        return x * x\n    return sq(n)\n")
+	if !reflect.DeepEqual(exports, []string{"uses_lambda", "helper_inside"}) {
+		t.Errorf("bridged: %v / kept %v", exports, kept)
+	}
+	for name, want := range map[string]string{
+		"fetch": "async: calling it returns a coroutine",
+		"adder": "returns a `lambda`",
+		"make":  "returns its inner function `inner`",
+		"pair":  "returns its inner function `f`",
+	} {
+		if r := keptFor(kept, name); !strings.Contains(r, want) {
+			t.Errorf("%s: want %q, got %q", name, want, r)
+		}
+	}
+}

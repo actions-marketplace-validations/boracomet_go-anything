@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/lang"
 	"github.com/boracomet/go-anything/internal/walk"
 )
@@ -64,6 +65,9 @@ func Discover(root string) (*lang.Workspace, error) {
 			manifests = append(manifests, rel)
 		} else if kind, ok := classify(rel); ok {
 			candidates = append(candidates, candidate{rel, kind})
+		} else if lang.Shebang(root, rel) == core.LangTS {
+			// An executable script without an extension (`bin/cli` with `#!/usr/bin/env node`).
+			candidates = append(candidates, candidate{rel, scriptKind(rel)})
 		}
 	}
 	var packages []lang.Package
@@ -145,6 +149,16 @@ func classify(rel string) (lang.FileKind, bool) {
 		return lang.UI, true
 	}
 	return 0, false
+}
+
+// scriptKind is what an extensionless script is: a test under a test folder, else source.
+func scriptKind(rel string) lang.FileKind {
+	for _, part := range strings.Split(rel, "/") {
+		if testDirs[part] {
+			return lang.Test
+		}
+	}
+	return lang.Source
 }
 
 func readPackage(root, rel string) (lang.Package, error) {

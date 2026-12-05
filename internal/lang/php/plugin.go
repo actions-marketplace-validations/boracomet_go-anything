@@ -63,7 +63,7 @@ func (Plugin) Detect(root string) int {
 	}
 	n := 0
 	for _, f := range files {
-		if strings.HasSuffix(f, ".php") {
+		if strings.HasSuffix(f, ".php") || lang.Shebang(root, f) == core.LangPHP {
 			n++
 		}
 	}
@@ -178,7 +178,7 @@ func discover(root string) (*lang.Workspace, error) {
 			pkg := lang.Package{Name: pkgName, Dir: dir, SrcRoot: src, Deps: names(doc.Require), DevDeps: names(doc.RequireDev)}
 			ownNamespaces.Store(namespaceKey(pkg), psr4Namespaces(doc))
 			packages = append(packages, pkg)
-		case strings.HasSuffix(name, ".php"):
+		case strings.HasSuffix(name, ".php") || lang.Shebang(root, rel) == core.LangPHP:
 			kind := lang.Source
 			isTest := strings.HasSuffix(name, "Test.php") || strings.HasSuffix(name, "_test.php")
 			for _, p := range strings.Split(rel, "/") {

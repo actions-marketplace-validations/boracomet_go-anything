@@ -65,7 +65,7 @@ func (Plugin) Detect(root string) int {
 	n := 0
 	for _, f := range files {
 		l := strings.ToLower(f)
-		if strings.HasSuffix(l, ".ps1") || strings.HasSuffix(l, ".psm1") {
+		if strings.HasSuffix(l, ".ps1") || strings.HasSuffix(l, ".psm1") || lang.Shebang(root, f) == core.LangPowerShell {
 			n++
 		}
 	}
@@ -182,7 +182,7 @@ func discover(root string) (*lang.Workspace, error) {
 			if !found {
 				packages = append(packages, lang.Package{Name: module, Dir: dir, SrcRoot: dir, Deps: deps})
 			}
-		case strings.HasSuffix(lower, ".ps1") || strings.HasSuffix(lower, ".psm1"):
+		case strings.HasSuffix(lower, ".ps1") || strings.HasSuffix(lower, ".psm1") || lang.Shebang(root, rel) == core.LangPowerShell:
 			kind := lang.Source
 			if isTest(rel, name) {
 				kind = lang.Test

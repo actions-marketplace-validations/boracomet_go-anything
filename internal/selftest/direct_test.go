@@ -337,7 +337,7 @@ func assertTable(t *testing.T, r *Report, langs []string) {
 	for _, lang := range langs {
 		var ids []string
 		for _, row := range r.Rows {
-			if row.Language == lang {
+			if row.Language == lang && !slices.Contains(KeepIDs(), row.ID) {
 				ids = append(ids, row.ID)
 			}
 		}

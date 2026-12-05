@@ -154,3 +154,19 @@ func TestACalledOrHandedParameterIsAFunction(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+func TestTheWiderClockAndEnvironmentListsAndASpaceBeforeTheParenthesis(t *testing.T) {
+	for _, call := range []string{"process.hrtime()", "process.hrtime.bigint()", "crypto.randomInt(10)", "Date.now ()", "Math.random\t()"} {
+		if r := functionReason(nil, "function f() { return "+call+"; }"); !strings.Contains(r, "reads the clock or randomness") {
+			t.Errorf("%s: %q", call, r)
+		}
+	}
+	for _, call := range []string{"os.tmpdir()", "os.userInfo().username", "process.pid", "os.hostname ()"} {
+		if r := functionReason([]string{"x"}, "function f(x) { return x + String("+call+"); }"); !strings.Contains(r, "reads the environment") {
+			t.Errorf("%s: %q", call, r)
+		}
+	}
+	if r := functionReason([]string{"x"}, "function f(x) { return myos.tmpdirName(x); }"); r != "" {
+		t.Errorf("%q", r)
+	}
+}
