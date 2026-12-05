@@ -1,6 +1,7 @@
 package pack
 
 import (
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -68,4 +69,38 @@ func runErr(dir, name string, args ...string) (string, error) {
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	return strings.TrimSpace(string(out)), err
+}
+
+func TestScoopManifest(t *testing.T) {
+	need(t, "sh", "awk")
+	sums := fakeSums(t, "1.2.3")
+	out := run(t, "", nil, "sh", "../../scripts/scoop-manifest.sh", "1.2.3", sums)
+	var m struct {
+		Version, License, Bin, Checkver string
+		Architecture                    map[string]struct{ URL, Hash, ExtractDir string } `json:"architecture"`
+		Autoupdate                      struct {
+			Architecture map[string]struct {
+				URL  string
+				Hash struct{ URL string }
+			}
+		}
+	}
+	if err := json.Unmarshal([]byte(out), &m); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	x := m.Architecture["64bit"]
+	if m.Version != "1.2.3" || m.License != "MIT" || m.Bin != "go-anything.exe" || m.Checkver != "github" ||
+		x.URL != "https://github.com/boracomet/go-anything/releases/download/v1.2.3/go-anything-v1.2.3-win32-x64.zip" ||
+		x.Hash != strings.Repeat("e", 64) {
+		t.Errorf("manifest:\n%s", out)
+	}
+	if !strings.Contains(out, `"extract_dir": "go-anything-v1.2.3-win32-x64"`) {
+		t.Errorf("extract_dir:\n%s", out)
+	}
+	if a := m.Autoupdate.Architecture["64bit"]; !strings.Contains(a.URL, "v$version/go-anything-v$version-win32-x64.zip") || a.Hash.URL != "$baseurl/SHA256SUMS" {
+		t.Errorf("autoupdate:\n%s", out)
+	}
+	if out, err := runErr("", "sh", "../../scripts/scoop-manifest.sh", "2.0.0", sums); err == nil || !strings.Contains(out, "no sha256 for go-anything-v2.0.0-win32-x64.zip") {
+		t.Errorf("a missing checksum: %v\n%s", err, out)
+	}
 }

@@ -137,14 +137,17 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       homebrew: ${{ steps.check.outputs.homebrew }}
+      scoop: ${{ steps.check.outputs.scoop }}
     steps:
       - id: check
         env:
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          SCOOP_BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
         run: |
           set_output() { if [ -n "$2" ]; then echo "$1=true"; else echo "$1=false"; echo "::notice::$1 is skipped: the secret it needs is not set" >&2; fi; }
           {
             set_output homebrew "$HOMEBREW_TAP_TOKEN"
+            set_output scoop "$SCOOP_BUCKET_TOKEN"
           } >> "$GITHUB_OUTPUT"
 
   # Rewrites Formula/go-anything.rb in boracomet/homebrew-tap for this release:
@@ -172,6 +175,38 @@ jobs:
           git add Formula/go-anything.rb
           if git diff --cached --quiet; then
             echo "Formula/go-anything.rb is already at $version"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "go-anything $version"
+          git push
+
+  # Rewrites bucket/go-anything.json in boracomet/scoop-bucket for this release:
+  # scoop bucket add boracomet https://github.com/boracomet/scoop-bucket; scoop install go-anything
+  scoop:
+    needs: [github, channels]
+    if: needs.channels.outputs.scoop == 'true' && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: boracomet/scoop-bucket
+          token: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+          path: scoop-bucket
+      - name: Update the Scoop manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --clobber
+          mkdir -p scoop-bucket/bucket
+          sh scripts/scoop-manifest.sh "$version" SHA256SUMS > scoop-bucket/bucket/go-anything.json
+          cd scoop-bucket
+          git add bucket/go-anything.json
+          if git diff --cached --quiet; then
+            echo "bucket/go-anything.json is already at $version"
             exit 0
           fi
           git config user.name "github-actions[bot]"
