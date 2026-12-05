@@ -179,7 +179,7 @@ on the Python demo's module, and the install step was run as written in a scratc
 
 [`.github/workflows/release.yml`](../.github/workflows/release.yml) builds the `go-anything` binary
 and attaches it to a GitHub release. It runs **only when a tag `v*` is pushed**, so merging it runs
-nothing, and it writes nothing but the release: no registry, no secret.
+nothing. Besides the release it writes only to the package channels, each with a secret of its own.
 
 - `check`: the tag is `v<major>.<minor>.<patch>[-prerelease]`, `gofmt -l .` prints nothing, `go vet
   ./...` and the quick tests (`core`, `jsonv`, `spec`, `setup`) pass. The whole suite runs in `ci.yml`
@@ -194,64 +194,52 @@ nothing, and it writes nothing but the release: no registry, no secret.
   `darwin-x64` or `win32-x64`.
 - `github`: `SHA256SUMS` over every archive, and the release (a prerelease when the tag has a `-`),
   with generated notes.
+- On each Linux runner, `Linux packages`: a `.deb` and an `.rpm` of the binary, built with nfpm
+  ([`nfpm.yaml`](../nfpm.yaml)), uploaded with the archives and listed in `SHA256SUMS`.
+- `channels`, then `homebrew`, `scoop` and `npm`: the package channels, each skipped when its
+  secret is not set and for a prerelease. See [install](install.md#install).
 
-This is the contract [`npm/go-anything`](../npm/go-anything/package.json) downloads from: the asset
-names and `SHA256SUMS`.
+The asset names and `SHA256SUMS` are the contract the channel scripts in `scripts/` read.
 
-It has not run on GitHub, and no tag or release exists. Checked here: the file parses as YAML, runs on
-tags only, and its tag check, `Build`, `Check the binary` and `Archive` steps were run on this machine
-(macOS arm64) with a tag that is not released, through `bash -eo pipefail` as GitHub runs them
-(`internal/pack/release_test.go`). The other four platforms, the Windows `7z` step and the `github`
-job were not run.
+v0.2.0 was released with it (before the package channels were added). Checked here
+(`internal/pack/release_test.go`, `channels_test.go`): the file parses as YAML, runs on tags only,
+its tag check, `Build`, `Check the binary` and `Archive` steps run on this machine (macOS arm64)
+through `bash -eo pipefail` as GitHub runs them, the `Linux packages` step on a stand-in binary,
+the `channels` step with the secrets set and unset, and the formula and manifest scripts on the
+v0.2.0 `SHA256SUMS` (`brew style` passed on the formula). The channel jobs themselves have not run.
 
 ## The npm package of go-anything itself
 
-[`npm/go-anything/`](../npm/go-anything/package.json) is the package `npx go-anything` would run.
-It holds no binary: `npm install` runs `lib/postinstall.js`, which downloads the archive of the
-binary **of the package's own version** for this platform from that version's GitHub release,
-checks it against the release's `SHA256SUMS` and keeps it in `binaries/<key>/`. The `go-anything`
-command (`bin/go-anything.js`) runs that binary with the same arguments, standard input and output
-and exit status, so `npx go-anything mcp` serves MCP. With install scripts off (`--ignore-scripts`,
-pnpm's default) or an install that was offline, the command downloads on its first run.
+[`npm/go-anything/`](../npm/go-anything/package.json) is the template of the package `npx
+go-anything` runs. It holds only the launcher `bin/go-anything.js` and lists one optional package
+per platform: `go-anything-darwin-arm64`, `go-anything-darwin-x64`, `go-anything-linux-arm64`,
+`go-anything-linux-x64` and `go-anything-win32-x64`. Each holds that platform's binary and says so
+with `os`, `cpu` (and `libc: glibc` on Linux), so npm installs only the one that fits. Nothing is
+downloaded at install and no install script runs. The launcher finds the installed platform package
+and runs its binary with the same arguments, standard input and output and exit status, so `npx
+go-anything mcp` serves MCP. Without the platform package (`--omit=optional`, or musl Linux) it says
+what to do and names `go install`. `GO_ANYTHING_BINARY` runs another binary.
 
-| Variable | Effect |
-| --- | --- |
-| `GO_ANYTHING_SKIP_DOWNLOAD=1` | the install script downloads nothing |
-| `GO_ANYTHING_DOWNLOAD_BASE` | the folder that holds the archives and `SHA256SUMS`, instead of the release (a mirror) |
-| `GO_ANYTHING_BINARY` | run this binary instead |
+[`scripts/npm-packages.mjs`](../scripts/npm-packages.mjs) `<version> <archives-dir> <out-dir>`
+builds the six packages from a release's five archives: the platform packages, and the main package
+with that version, `"private"` removed and an optional dependency on each at the same version. The
+`npm` job of `release.yml` runs it on the release's archives and publishes the platform packages
+first, then `go-anything`, skipping any already on npm at that version; without the secret
+`NPM_TOKEN` the job is skipped.
 
-It refuses to install an archive that `SHA256SUMS` does not list or does not match, keeps nothing
-then, and refuses its own development version (`0.0.0-dev`: no release has that version).
-`SHA256SUMS` comes from the same release as the archive, so this catches a damaged or cut-short
-download, not a release someone replaced. The platforms are the release's (`linux-x64`,
-`linux-arm64`, `darwin-arm64`, `darwin-x64`, `win32-x64`); musl Linux and the rest get a message
-that names `go install`.
-
-**It is not published, and cannot be by accident:** `package.json` says `"private": true`, which
-makes `npm publish` refuse it. `npm pack --dry-run` lists its nine files and talks to no registry.
-What was checked here: the launcher and the install script against a real HTTP server on this
-machine that serves an archive and `SHA256SUMS` made from a binary built here (first run downloads,
-the second does not, a wrong or missing checksum and a cut-short archive install nothing, `mcp` and
-the exit status pass through; `internal/pack/npmpkg_test.go`). Not checked: the download from GitHub
-itself (it redirects to another host, which the script follows), the Windows `.zip` path (it relies
-on the `tar` that Windows ships), and any musl system.
+In the repository `package.json` stays `"private": true` with version `0.0.0-dev`, so `npm publish`
+refuses it by accident. Checked here: the script on the real v0.2.0 archives (six packages, `npm
+pack --dry-run` of each; the main package is 3.3 kB), and the main and darwin-arm64 tarballs
+installed together in an empty project with `npm install --offline`, where `go-anything --version`
+printed `go-anything 0.2.0`; with the platform package removed, the launcher printed its message.
+`internal/pack/npmpkg_test.go` does the same on archives made from a binary built here, including
+`mcp` and the exit status. Not checked: publishing, and installing from the registry.
 
 ### What the owner must do to publish it
 
-None of this has been done, and none of it is for a tool to do:
-
-1. **Own the name.** `go-anything` has to be free on npm and yours (an account you log into
-   yourself), or take a scope you own and change `name` to `@<scope>/go-anything`.
-2. **Tag a release.** `git tag v0.1.0 && git push origin v0.1.0` runs
-   [`release.yml`](../.github/workflows/release.yml), which builds the five archives and
-   `SHA256SUMS` and attaches them to a release. Wait until the release holds all of them.
-3. **Match the version.** In `npm/go-anything/package.json` set `version` to the tag without the
-   `v` (`0.1.0`): the package downloads the release of exactly that version.
-4. **Remove `"private": true`.**
-5. **Publish** from `npm/go-anything/`: `npm pack --dry-run` once more, then `npm publish --access
-   public` with your own credentials. Then, on a clean machine, `npx go-anything@0.1.0 --version`.
-
-The GitHub Action installs with `go install` and needs none of this.
+1. Create the secret `NPM_TOKEN` in this repository: an npm automation (or granular) token of the
+   account that will own `go-anything` and the five platform names (all free on 2026-12-05).
+2. Tag a release. The `npm` job publishes the six packages of that version.
 
 ## Not covered
 

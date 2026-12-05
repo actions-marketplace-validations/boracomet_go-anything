@@ -36,13 +36,29 @@ Paste this into your coding agent:
 Install Go Anything with go install github.com/boracomet/go-anything/cmd/go-anything@latest, then run go-anything setup. Run go-anything go -- <slow command of this app> and finish the port until go-anything gate passes.
 ```
 
-Or install it yourself:
+Or install it yourself, then run `go-anything setup` (adds it to Claude Code, Codex, Cursor, Gemini
+CLI and OpenCode) and `go-anything doctor` (checks the runtimes your original needs, with the fix for each).
+
+## Install
 
 ```sh
-go install github.com/boracomet/go-anything/cmd/go-anything@latest   # no version is published yet: see docs/install.md
-go-anything setup             # adds it to Claude Code, Codex, Cursor, Gemini CLI and OpenCode
-go-anything doctor            # checks the runtimes your original needs, with the fix for each
+go install github.com/boracomet/go-anything/cmd/go-anything@latest   # needs Go 1.25+ and a C compiler
 ```
+
+The [releases page](https://github.com/boracomet/go-anything/releases) has binaries for macOS (arm64,
+x64), Linux (arm64, x64, glibc 2.35+) and Windows (x64), `.deb` and `.rpm` packages from the next
+release on, and `SHA256SUMS`. With Nix: `nix run github:boracomet/go-anything` (the flake has not been built with Nix yet).
+
+The release workflow also feeds these channels; each goes live once its repository or token exists,
+and until then its release job is skipped:
+
+| Channel | Command |
+| --- | --- |
+| Homebrew (macOS, Linux) | `brew install boracomet/tap/go-anything` |
+| Scoop (Windows) | `scoop bucket add boracomet https://github.com/boracomet/scoop-bucket; scoop install go-anything` |
+| npm | `npm install -g go-anything` or `npx go-anything` |
+
+Every channel, what each needs and what has been checked: [docs/install.md](docs/install.md).
 
 > [!WARNING]
 > Recording runs the original's real code. Work on a copy, and point a server at a test database.

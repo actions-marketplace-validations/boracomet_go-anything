@@ -60,6 +60,21 @@ both with a space before the parenthesis; C reads of the environment came with i
 - The npm package published, with one optional package per platform instead of a download at install.
 - An "Install" section in the README and on the site with each of these.
 
+Done in the repository the way rust-anything did it (shell scripts and nfpm, not GoReleaser). The
+Homebrew, Scoop and npm jobs are skipped until the owner creates `boracomet/homebrew-tap`,
+`boracomet/scoop-bucket` and the secrets `HOMEBREW_TAP_TOKEN`, `SCOOP_BUCKET_TOKEN` and `NPM_TOKEN`.
+
+- [x] Homebrew: `scripts/homebrew-formula.sh` and the `homebrew` release job (2026-12-05).
+- [x] Scoop: `scripts/scoop-manifest.sh` and the `scoop` release job (2026-12-05).
+- [x] `.deb` and `.rpm` for linux amd64 and arm64, built with nfpm on the Linux runners, uploaded and
+  in `SHA256SUMS` (2026-12-05).
+- [x] Nix: `flake.nix` with `buildGoModule` and a committed `vendorHash`, which a test keeps current;
+  never built with Nix (2026-12-05).
+- [x] npm: one optional package per platform, `scripts/npm-packages.mjs`, and the `npm` release job;
+  not published yet (2026-12-05).
+- [x] README "Install" section and `docs/install.md` (2026-12-05). There is no website (PLAN.md), so `docs/install.md` is the page.
+- [ ] The owner's steps: create the tap and bucket repositories and the three secrets, then tag a release.
+
 ### 4. Issues for contributors (small)
 
 Open the confirmed bugs above, and the rust-anything issues that also apply here, as small
