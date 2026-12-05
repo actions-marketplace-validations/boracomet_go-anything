@@ -24,6 +24,9 @@ var flakeSources = []string{"go.mod", "go.sum", "cmd", "internal", "skills"}
 // the folder `go mod vendor` writes for the flake's sources. When go.mod or go.sum change, this
 // test fails and prints the new hash to put in flake.nix. Nix is not needed: the NAR is written
 // here. It needs every module in the module cache (it does not download).
+// flakeGo is the Go release line the committed vendorHash was computed with.
+const flakeGo = "go1.27"
+
 func TestFlakeVendorHash(t *testing.T) {
 	need(t, "go")
 	text, err := os.ReadFile(flakeNix)
@@ -38,6 +41,12 @@ func TestFlakeVendorHash(t *testing.T) {
 		if !strings.Contains(string(text), "./"+src+"\n") {
 			t.Errorf("flake.nix does not build from ./%s", src)
 		}
+	}
+	// What `go mod vendor` writes depends on the Go release that runs it (CI's Go 1.25 gives
+	// another hash than Go 1.27). The committed hash is the one for the Go line nixpkgs builds
+	// with; compare only under that release.
+	if out, err := exec.Command("go", "env", "GOVERSION").Output(); err != nil || !strings.HasPrefix(strings.TrimSpace(string(out)), flakeGo) {
+		t.Skipf("the vendor hash is checked with %s, the Go nixpkgs builds flake.nix with; this is %s", flakeGo, strings.TrimSpace(string(out)))
 	}
 	repo, _ := filepath.Abs(filepath.Join("..", ".."))
 	work := t.TempDir()
