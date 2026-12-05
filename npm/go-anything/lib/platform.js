@@ -1,7 +1,6 @@
 'use strict'
-// Which release asset fits this machine. The keys and the asset names are the ones
-// .github/workflows/release.yml writes: go-anything-v<version>-<key>.tar.gz (.zip on Windows) and
-// SHA256SUMS beside them.
+// Which platform package fits this machine. The keys are the ones .github/workflows/release.yml
+// builds, and each has an optional package go-anything-<key> holding its binary.
 
 const KEYS = ['linux-x64', 'linux-arm64', 'darwin-arm64', 'darwin-x64', 'win32-x64']
 
@@ -26,16 +25,8 @@ function exeName(key) {
   return key.startsWith('win32') ? 'go-anything.exe' : 'go-anything'
 }
 
-function archiveName(version, key) {
-  return `go-anything-v${version}-${key}.${key.startsWith('win32') ? 'zip' : 'tar.gz'}`
+function packageName(key) {
+  return `go-anything-${key}`
 }
 
-// Where the binaries of a release are. GO_ANYTHING_DOWNLOAD_BASE replaces the GitHub release of
-// this version (a mirror, or a test server): the folder that holds the archives and SHA256SUMS.
-function downloadBase(version, env = process.env) {
-  const base = env.GO_ANYTHING_DOWNLOAD_BASE
-  if (base) return base.replace(/\/+$/, '')
-  return `https://github.com/boracomet/go-anything/releases/download/v${version}`
-}
-
-module.exports = { KEYS, platform, exeName, archiveName, downloadBase }
+module.exports = { KEYS, platform, exeName, packageName }

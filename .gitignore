@@ -10,3 +10,4 @@ __pycache__/
 
 # Fonts for scripts/social-preview.sh (not committed; the script says where they come from)
 /docs/assets/fonts/
+/nfpm/

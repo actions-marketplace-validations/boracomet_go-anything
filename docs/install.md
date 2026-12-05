@@ -5,16 +5,103 @@ Install go-anything, check the machine, and connect it to your coding agents. Ba
 
 ## Install
 
+Pick one. Every channel installs the same binary, `go-anything`; then run `go-anything doctor`.
+
+| Channel | Command | Live? |
+| --- | --- | --- |
+| Go | `go install github.com/boracomet/go-anything/cmd/go-anything@latest` | yes |
+| Release binaries | download from the [releases page](https://github.com/boracomet/go-anything/releases) | yes, since v0.2.0 |
+| `.deb` / `.rpm` | `sudo apt install ./go-anything_<version>-1_amd64.deb`, `sudo dnf install ./go-anything-<version>-1.x86_64.rpm` | from the first release after v0.2.0 |
+| Nix | `nix run github:boracomet/go-anything`, `nix profile install github:boracomet/go-anything` | once this flake is on the default branch; never built (no Nix on the machine in STATUS) |
+| Homebrew | `brew install boracomet/tap/go-anything` | once `boracomet/homebrew-tap` and the `HOMEBREW_TAP_TOKEN` secret exist |
+| Scoop | `scoop bucket add boracomet https://github.com/boracomet/scoop-bucket` then `scoop install go-anything` | once `boracomet/scoop-bucket` and the `SCOOP_BUCKET_TOKEN` secret exist |
+| npm | `npm install -g go-anything`, or `npx go-anything` | once the `NPM_TOKEN` secret exists and a release runs |
+
+The last three are written to by [`release.yml`](../.github/workflows/release.yml) after each
+release that is not a prerelease. Its `channels` job checks which of the three secrets are set, and
+the job of a channel whose secret is missing is skipped, not failed, so a release works without
+them. None of the three repositories or secrets exists yet.
+
+### Go
+
 ```sh
 go install github.com/boracomet/go-anything/cmd/go-anything@latest
-go-anything doctor
 ```
 
-No version is tagged yet, so `@latest` is not a release. When we ran it on 2026-12-03, the Go module
-proxy resolved it to a pseudo-version of the newest commit on the default branch
-(`v0.0.0-20261202221537-a5bfc666b79f`), and the install completed. That is whatever is pushed, not a
-release, and it may not include work on a branch that is not merged yet. The binary reports its version
-as `go-anything 0.0.0-dev`, because no version is set at build time.
+It builds from source, so it needs Go 1.25 or newer and a C compiler (tree-sitter is linked with
+cgo; see below). A binary built this way reports `go-anything 0.0.0-dev`, because `go install` sets
+no version.
+
+### Release binaries
+
+Each release holds `go-anything-v<version>-<platform>.tar.gz` (`.zip` on Windows) for
+`darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64` and `win32-x64`, each with the binary,
+`LICENSE-MIT`, `NOTICE` and `README.md`, and `SHA256SUMS` over every file of the release. The Linux
+binaries need glibc 2.35 or newer (Ubuntu 22.04, Debian 12); musl (Alpine) has none.
+
+```sh
+shasum -a 256 -c SHA256SUMS --ignore-missing
+tar xzf go-anything-v0.2.0-darwin-arm64.tar.gz
+sudo mv go-anything-v0.2.0-darwin-arm64/go-anything /usr/local/bin/
+```
+
+### .deb and .rpm
+
+From the first release after v0.2.0 on, each Linux runner of the release workflow also builds a
+`.deb` and an `.rpm` of its binary with [nfpm](https://nfpm.goreleaser.com/) (pinned, config in
+[`nfpm.yaml`](../nfpm.yaml)): `go-anything_<version>-1_amd64.deb`, `..._arm64.deb`,
+`go-anything-<version>-1.x86_64.rpm` and `...aarch64.rpm`, listed in `SHA256SUMS`. They install
+`/usr/bin/go-anything` and the licence files under `/usr/share/doc/go-anything/`. There is no apt or
+yum repository: download the file and install it with `apt install ./<file>` or `dnf install ./<file>`.
+
+### Nix
+
+[`flake.nix`](../flake.nix) builds go-anything from source with `buildGoModule` for x86_64 and
+aarch64 Linux and macOS, and has `apps.default` and a dev shell. `vendorHash` is committed; when
+`go.mod` or `go.sum` change, `internal/pack`'s `TestFlakeVendorHash` fails and prints the new value
+(it computes the hash Nix would, without Nix). Nix is not installed on the machine in STATUS, so the
+flake itself has never been evaluated or built; there is no `flake.lock` yet.
+
+### Homebrew
+
+```sh
+brew install boracomet/tap/go-anything
+```
+
+The formula (macOS arm64 and x64, Linux arm64 and x64) downloads the release archive and checks it
+against the release's checksum. The release job `homebrew` writes it with
+[`scripts/homebrew-formula.sh`](../scripts/homebrew-formula.sh) into `Formula/go-anything.rb` of
+`boracomet/homebrew-tap`. To turn it on, the owner creates that public repository and the secret
+`HOMEBREW_TAP_TOKEN`: a fine-grained token with Contents read and write on the tap only.
+
+### Scoop
+
+```sh
+scoop bucket add boracomet https://github.com/boracomet/scoop-bucket
+scoop install go-anything
+```
+
+The release job `scoop` writes `bucket/go-anything.json` of `boracomet/scoop-bucket` with
+[`scripts/scoop-manifest.sh`](../scripts/scoop-manifest.sh); the manifest also carries `checkver`
+and `autoupdate`, so the bucket's Excavator can follow releases on its own. To turn it on: create
+that public repository and the secret `SCOOP_BUCKET_TOKEN` (Contents read and write on the bucket only).
+
+### npm
+
+```sh
+npm install -g go-anything
+npx go-anything mcp
+```
+
+`go-anything` is a small launcher. The binary of each platform is its own package,
+`go-anything-darwin-arm64`, `-darwin-x64`, `-linux-arm64`, `-linux-x64` and `-win32-x64`, listed as
+optional dependencies, so npm installs only the one for the machine; nothing is downloaded at
+install and no install script runs. The release job `npm` builds the six packages from the release
+archives with [`scripts/npm-packages.mjs`](../scripts/npm-packages.mjs) and publishes the platform
+packages first. To turn it on: create the secret `NPM_TOKEN`, an npm automation token of the account
+that will own the six names (all free on npm on 2026-12-05). More in [packaging](packaging.md#the-npm-package-of-go-anything-itself).
+
+### From a checkout
 
 To run the code of a checkout, build it from the checkout:
 
@@ -129,16 +216,6 @@ job when one fails:
     version: v0.1.0
 ```
 
-Release binaries for macOS, Linux and Windows are on the
-[releases page](https://github.com/boracomet/go-anything/releases), with their SHA-256 sums.
-
-## Planned
-
-- **An npm package** that installs the same command without a Go toolchain (milestone M6). The package
-  is written but not published.
-
-These follow the milestones in [PLAN.md](../PLAN.md#milestones).
-
 ## Development
 
 ```sh
@@ -160,11 +237,17 @@ log when they finish.
 
 ## Update or remove
 
-To update, run the `go install` line above again. To remove:
+To update, run the install command of your channel again (`brew upgrade go-anything`, `scoop update
+go-anything`, `npm update -g go-anything`, the `go install` line). To remove, first take it out of
+your agents, then remove it the way it came:
 
 ```sh
 go-anything setup --remove
-rm "$(go env GOPATH)/bin/go-anything"
+rm "$(go env GOPATH)/bin/go-anything"       # go install
+brew uninstall go-anything                   # Homebrew
+scoop uninstall go-anything                  # Scoop
+npm uninstall -g go-anything                 # npm
+sudo apt remove go-anything                  # .deb (sudo dnf remove go-anything for .rpm)
 ```
 
 `setup --remove` leaves each `<file>.go-anything.bak` in place; delete those yourself when you no longer

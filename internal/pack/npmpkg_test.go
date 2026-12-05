@@ -2,13 +2,10 @@ package pack
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"compress/gzip"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
-	"fmt"
-	"net/http"
-	"net/http/httptest"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,24 +31,34 @@ func TestNPMPackageFiles(t *testing.T) {
 	for _, f := range packs[0].Files {
 		got = append(got, f.Path)
 	}
-	want := "LICENSE-MIT NOTICE README.md bin/go-anything.js lib/install.js lib/platform.js lib/postinstall.js package.json"
+	want := "LICENSE-MIT NOTICE README.md bin/go-anything.js lib/platform.js package.json"
 	if strings.Join(got, " ") != want {
 		t.Errorf("the tarball holds\n%s\nwant\n%s", strings.Join(got, " "), want)
 	}
 
 	var pkg struct {
-		Name    string
-		Version string
-		Private bool
-		Bin     map[string]string
-		Scripts map[string]string
+		Name                 string
+		Version              string
+		Private              bool
+		Bin                  map[string]string
+		Scripts              map[string]string
+		OptionalDependencies map[string]string
 	}
 	data, err := os.ReadFile(filepath.Join(npmDir, "package.json"))
 	if err != nil || json.Unmarshal(data, &pkg) != nil {
 		t.Fatal(err)
 	}
-	if !pkg.Private || pkg.Name != "go-anything" || pkg.Version != "0.0.0-dev" || pkg.Bin["go-anything"] != "bin/go-anything.js" {
+	if !pkg.Private || pkg.Name != "go-anything" || pkg.Version != "0.0.0-dev" || pkg.Bin["go-anything"] != "bin/go-anything.js" || len(pkg.Scripts) != 0 {
 		t.Errorf("package.json: %+v", pkg)
+	}
+	// One optional package per platform of the release, and no install script.
+	if len(pkg.OptionalDependencies) != len(npmKeys) {
+		t.Errorf("optionalDependencies: %v", pkg.OptionalDependencies)
+	}
+	for _, key := range npmKeys {
+		if pkg.OptionalDependencies["go-anything-"+key] != "0.0.0-dev" {
+			t.Errorf("optionalDependencies lacks go-anything-%s: %v", key, pkg.OptionalDependencies)
+		}
 	}
 	// What the package carries names the owner's repository and nothing of the reference's.
 	for _, rel := range append(got, ".gitignore") {
@@ -77,9 +84,12 @@ func TestNPMPackageFiles(t *testing.T) {
 	}
 }
 
-// release makes what release.yml uploads for this platform from a binary built here: the archive
-// and SHA256SUMS, in a folder a server can serve.
-func release(t *testing.T, version string) (folder string, key string) {
+// The platform keys of the release, the same in release.yml, lib/platform.js and the script.
+var npmKeys = []string{"darwin-arm64", "darwin-x64", "linux-arm64", "linux-x64", "win32-x64"}
+
+// fakeRelease makes the five archives release.yml uploads: the one of this machine holds a binary
+// built here, the others a stand-in. It returns the folder and this machine's key.
+func fakeRelease(t *testing.T, version string) (folder, key string) {
 	t.Helper()
 	host, ok := Host()
 	if !ok {
@@ -89,55 +99,174 @@ func release(t *testing.T, version string) (folder string, key string) {
 	bin := filepath.Join(t.TempDir(), "go-anything")
 	run(t, "", nil, "go", "build", "-trimpath", "-ldflags", "-X github.com/boracomet/go-anything/internal/cli.Version="+version,
 		"-o", bin, filepath.Join("..", "..", "cmd", "go-anything"))
-	data, err := os.ReadFile(bin)
+	real, err := os.ReadFile(bin)
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := "go-anything-v" + version + "-" + key
 	folder = t.TempDir()
-	file, err := os.Create(filepath.Join(folder, name+".tar.gz"))
+	for _, k := range npmKeys {
+		data := []byte("stand-in for " + k)
+		if k == key {
+			data = real
+		}
+		name := "go-anything-v" + version + "-" + k
+		if strings.HasPrefix(k, "win32") {
+			writeZip(t, filepath.Join(folder, name+".zip"), name+"/go-anything.exe", data)
+		} else {
+			writeTarGz(t, filepath.Join(folder, name+".tar.gz"), name+"/go-anything", data)
+		}
+	}
+	return folder, key
+}
+
+func writeTarGz(t *testing.T, path, name string, data []byte) {
+	t.Helper()
+	file, err := os.Create(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	gz := gzip.NewWriter(file)
 	tw := tar.NewWriter(gz)
-	if err := tw.WriteHeader(&tar.Header{Name: name + "/go-anything", Mode: 0o755, Size: int64(len(data)), Typeflag: tar.TypeReg}); err != nil {
+	if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o755, Size: int64(len(data)), Typeflag: tar.TypeReg}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tw.Write(data); err != nil {
 		t.Fatal(err)
 	}
-	if err := tw.Close(); err != nil {
+	for _, c := range []io.Closer{tw, gz, file} {
+		if err := c.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func writeZip(t *testing.T, path, name string, data []byte) {
+	t.Helper()
+	file, err := os.Create(path)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := gz.Close(); err != nil {
+	zw := zip.NewWriter(file)
+	w, err := zw.Create(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
 		t.Fatal(err)
 	}
 	if err := file.Close(); err != nil {
 		t.Fatal(err)
 	}
-	archive, _ := os.ReadFile(file.Name())
-	sum := sha256.Sum256(archive)
-	if err := os.WriteFile(filepath.Join(folder, "SHA256SUMS"), []byte(fmt.Sprintf("%s  %s.tar.gz\n", hex.EncodeToString(sum[:]), name)), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	return folder, key
 }
 
-// installed is a copy of the npm package with the version of a release that exists on a local
-// server; the copy has no binary yet.
-func installed(t *testing.T, version string) string {
+// npmPackages runs scripts/npm-packages.mjs on a release folder and returns the folders it
+// printed, by package name.
+func npmPackages(t *testing.T, version, folder string) (map[string]string, []string) {
 	t.Helper()
-	dir := t.TempDir()
-	if err := copyTree(npmDir, dir); err != nil {
+	out := filepath.Join(t.TempDir(), "npm-out")
+	printed := run(t, "", nil, "node", "../../scripts/npm-packages.mjs", version, folder, out)
+	dirs := map[string]string{}
+	var order []string
+	for _, dir := range strings.Split(printed, "\n") {
+		order = append(order, filepath.Base(dir))
+		dirs[filepath.Base(dir)] = dir
+	}
+	return dirs, order
+}
+
+type npmPkg struct {
+	Name                 string
+	Version              string
+	Private              bool
+	OS, CPU, Libc, Files []string
+	OptionalDependencies map[string]string
+}
+
+func readPkg(t *testing.T, dir string) npmPkg {
+	t.Helper()
+	var p npmPkg
+	data, err := os.ReadFile(filepath.Join(dir, "package.json"))
+	if err != nil || json.Unmarshal(data, &p) != nil {
+		t.Fatalf("%s/package.json: %v", dir, err)
+	}
+	return p
+}
+
+func TestNPMPackagesFromARelease(t *testing.T) {
+	need(t, "node", "tar")
+	const version = "9.9.9-rehearsal.1"
+	folder, _ := fakeRelease(t, version)
+	if _, err := lookPath("unzip"); err != nil {
+		if _, err := lookPath("bsdtar"); err != nil {
+			t.Skip("neither unzip nor bsdtar to read the Windows zip")
+		}
+	}
+	dirs, order := npmPackages(t, version, folder)
+	want := []string{}
+	for _, k := range npmKeys {
+		want = append(want, "go-anything-"+k)
+	}
+	want = append(want, "go-anything")
+	if strings.Join(order, " ") != strings.Join(want, " ") {
+		t.Fatalf("the script printed %v, want %v (platform packages first)", order, want)
+	}
+	main := readPkg(t, dirs["go-anything"])
+	if main.Private || main.Version != version || len(main.OptionalDependencies) != len(npmKeys) {
+		t.Errorf("go-anything: %+v", main)
+	}
+	for _, k := range npmKeys {
+		name := "go-anything-" + k
+		if main.OptionalDependencies[name] != version {
+			t.Errorf("go-anything does not depend on %s@%s: %v", name, version, main.OptionalDependencies)
+		}
+		p := readPkg(t, dirs[name])
+		osName, cpu, _ := strings.Cut(k, "-")
+		exe := "go-anything"
+		if osName == "win32" {
+			exe += ".exe"
+		}
+		libc := ""
+		if osName == "linux" {
+			libc = "glibc"
+		}
+		if p.Name != name || p.Version != version || strings.Join(p.OS, ",") != osName || strings.Join(p.CPU, ",") != cpu ||
+			strings.Join(p.Libc, ",") != libc || strings.Join(p.Files, " ") != exe+" LICENSE-MIT NOTICE" {
+			t.Errorf("%s: %+v", name, p)
+		}
+		info, err := os.Stat(filepath.Join(dirs[name], exe))
+		if err != nil || info.Mode()&0o111 == 0 {
+			t.Errorf("%s: %s is missing or not executable: %v", name, exe, err)
+		}
+	}
+
+	// A missing archive gives no packages.
+	if err := os.Remove(filepath.Join(folder, "go-anything-v"+version+"-win32-x64.zip")); err != nil {
 		t.Fatal(err)
 	}
-	data, _ := os.ReadFile(filepath.Join(dir, "package.json"))
-	data = []byte(strings.Replace(string(data), `"0.0.0-dev"`, `"`+version+`"`, 1))
-	if err := os.WriteFile(filepath.Join(dir, "package.json"), data, 0o644); err != nil {
+	if out, err := runErr("", "node", "../../scripts/npm-packages.mjs", version, folder, t.TempDir()); err == nil || !strings.Contains(out, "missing archive for win32-x64") {
+		t.Errorf("a missing archive: %v\n%s", err, out)
+	}
+}
+
+// installedNPM lays out node_modules as npm installs the packages on this machine: go-anything
+// and the platform package of this machine beside it.
+func installedNPM(t *testing.T, version string) (main, platformPkg string) {
+	t.Helper()
+	folder, key := fakeRelease(t, version)
+	dirs, _ := npmPackages(t, version, folder)
+	modules := filepath.Join(t.TempDir(), "node_modules")
+	main = filepath.Join(modules, "go-anything")
+	platformPkg = filepath.Join(modules, "go-anything-"+key)
+	if err := copyTree(dirs["go-anything"], main); err != nil {
 		t.Fatal(err)
 	}
-	return dir
+	if err := copyTree(dirs["go-anything-"+key], platformPkg); err != nil {
+		t.Fatal(err)
+	}
+	return main, platformPkg
 }
 
 func launch(dir string, env []string, stdin string, args ...string) (string, error) {
@@ -150,119 +279,43 @@ func launch(dir string, env []string, stdin string, args ...string) (string, err
 	return strings.TrimSpace(string(out)), err
 }
 
-func TestNPMLauncherInstallsFromARelease(t *testing.T) {
+func TestNPMLauncherRunsThePlatformPackage(t *testing.T) {
 	need(t, "node", "tar")
-	const version = "9.9.9-rehearsal.1"
-	folder, key := release(t, version)
-	server := httptest.NewServer(http.FileServer(http.Dir(folder)))
-	defer server.Close()
-	env := []string{"GO_ANYTHING_DOWNLOAD_BASE=" + server.URL}
-
-	// Run for the first time: the binary of this version is downloaded, checked and run.
-	dir := installed(t, version)
-	out, err := launch(dir, env, "", "--version")
-	if err != nil || !strings.HasSuffix(out, "go-anything "+version) || !strings.Contains(out, "downloading go-anything-v"+version+"-"+key) {
-		t.Fatalf("first run: %v\n%s", err, out)
-	}
-	if _, err := os.Stat(filepath.Join(dir, "binaries", key, "go-anything")); err != nil {
-		t.Errorf("the binary was not kept: %v", err)
-	}
-	// The second run uses it and downloads nothing: the server is gone.
-	server.Close()
-	if out, err := launch(dir, env, "", "--version"); err != nil || out != "go-anything "+version {
-		t.Errorf("second run: %v\n%s", err, out)
+	const version = "9.9.9-rehearsal.2"
+	main, platformPkg := installedNPM(t, version)
+	if out, err := launch(main, nil, "", "--version"); err != nil || out != "go-anything "+version {
+		t.Fatalf("--version: %v\n%s", err, out)
 	}
 	// The MCP server through the launcher: standard input and output reach the binary.
 	init := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}` + "\n"
-	if out, err := launch(dir, nil, init, "mcp"); err != nil || !strings.Contains(out, `"serverInfo"`) || !strings.Contains(out, version) {
+	if out, err := launch(main, nil, init, "mcp"); err != nil || !strings.Contains(out, `"serverInfo"`) || !strings.Contains(out, version) {
 		t.Errorf("mcp: %v\n%s", err, out)
 	}
 	// The exit status of the binary is the command's.
-	if _, err := launch(dir, nil, "", "no-such-command"); err == nil {
+	if _, err := launch(main, nil, "", "no-such-command"); err == nil {
 		t.Error("a command the binary refuses exited 0")
 	}
-}
-
-func TestNPMPostinstall(t *testing.T) {
-	need(t, "node", "tar")
-	const version = "9.9.9-rehearsal.2"
-	folder, key := release(t, version)
-	server := httptest.NewServer(http.FileServer(http.Dir(folder)))
-	defer server.Close()
-	post := func(dir string, env ...string) (string, error) {
-		cmd := exec.Command("node", filepath.Join(dir, "lib", "postinstall.js"))
-		cmd.Env = append(os.Environ(), append([]string{"GO_ANYTHING_DOWNLOAD_BASE=" + server.URL}, env...)...)
-		out, err := cmd.CombinedOutput()
-		return string(out), err
+	// GO_ANYTHING_BINARY runs another binary.
+	bin := filepath.Join(platformPkg, "go-anything")
+	moved := filepath.Join(t.TempDir(), "go-anything")
+	if err := os.Rename(bin, moved); err != nil {
+		t.Fatal(err)
 	}
-	binary := func(dir string) string { return filepath.Join(dir, "binaries", key, "go-anything") }
-
-	dir := installed(t, version)
-	if out, err := post(dir, "GO_ANYTHING_SKIP_DOWNLOAD=1"); err != nil || strings.Contains(out, "downloading") {
-		t.Errorf("GO_ANYTHING_SKIP_DOWNLOAD=1: %v\n%s", err, out)
+	if out, err := launch(main, nil, "", "--version"); err == nil || !strings.Contains(out, "holds no go-anything") {
+		t.Errorf("an empty platform package: %v\n%s", err, out)
 	}
-	if _, err := os.Stat(binary(dir)); err == nil {
-		t.Error("the install script downloaded with GO_ANYTHING_SKIP_DOWNLOAD=1")
-	}
-	if out, err := post(dir); err != nil {
-		t.Fatalf("%v\n%s", err, out)
-	}
-	if _, err := os.Stat(binary(dir)); err != nil {
-		t.Errorf("the install script left no binary: %v", err)
-	}
-	// GO_ANYTHING_BINARY runs another binary, with nothing downloaded.
-	bare := installed(t, version)
-	if out, err := launch(bare, []string{"GO_ANYTHING_BINARY=" + binary(dir), "GO_ANYTHING_DOWNLOAD_BASE=http://127.0.0.1:1"}, "", "--version"); err != nil || out != "go-anything "+version {
+	if out, err := launch(main, []string{"GO_ANYTHING_BINARY=" + moved}, "", "--version"); err != nil || out != "go-anything "+version {
 		t.Errorf("GO_ANYTHING_BINARY: %v\n%s", err, out)
 	}
-}
-
-func TestNPMInstallRefusesWhatNothingVouchesFor(t *testing.T) {
-	need(t, "node", "tar")
-	const version = "9.9.9-rehearsal.3"
-	folder, key := release(t, version)
-	archive := filepath.Join(folder, "go-anything-v"+version+"-"+key+".tar.gz")
-	sums, _ := os.ReadFile(filepath.Join(folder, "SHA256SUMS"))
-	server := httptest.NewServer(http.FileServer(http.Dir(folder)))
-	defer server.Close()
-	env := []string{"GO_ANYTHING_DOWNLOAD_BASE=" + server.URL}
-	refused := func(what, want string) {
-		t.Helper()
-		dir := installed(t, version)
-		out, err := launch(dir, env, "", "--version")
-		if err == nil || !strings.Contains(out, want) {
-			t.Errorf("%s: %v\n%s", what, err, out)
-		}
-		if _, err := os.Stat(filepath.Join(dir, "binaries")); err == nil {
-			t.Errorf("%s: something was installed", what)
-		}
-	}
-
-	if err := os.WriteFile(filepath.Join(folder, "SHA256SUMS"), []byte(strings.Repeat("0", 64)+"  go-anything-v"+version+"-"+key+".tar.gz\n"), 0o644); err != nil {
+	// Without the platform package (--omit=optional) the command says what to do.
+	if err := os.RemoveAll(platformPkg); err != nil {
 		t.Fatal(err)
 	}
-	refused("a wrong checksum", "does not match SHA256SUMS")
-	if err := os.WriteFile(filepath.Join(folder, "SHA256SUMS"), []byte(strings.Repeat("0", 64)+"  something-else.tar.gz\n"), 0o644); err != nil {
-		t.Fatal(err)
+	if out, err := launch(main, nil, "", "--version"); err == nil || !strings.Contains(out, "is not installed") || !strings.Contains(out, "--omit=optional") {
+		t.Errorf("no platform package: %v\n%s", err, out)
 	}
-	refused("no checksum for the archive", "does not list")
-	if err := os.Remove(filepath.Join(folder, "SHA256SUMS")); err != nil {
-		t.Fatal(err)
-	}
-	refused("no SHA256SUMS", "HTTP 404")
-	if err := os.WriteFile(filepath.Join(folder, "SHA256SUMS"), sums, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	// A truncated archive no longer matches.
-	data, _ := os.ReadFile(archive)
-	if err := os.WriteFile(archive, data[:len(data)/2], 0o644); err != nil {
-		t.Fatal(err)
-	}
-	refused("a cut-short download", "does not match SHA256SUMS")
-
-	// The package of this repository is a development version: nothing to download for it.
-	out, err := launch(npmDir, env, "", "--version")
-	if err == nil || !strings.Contains(out, "development checkout") {
-		t.Errorf("the development version: %v\n%s", err, out)
+	// The package of this repository has no platform package beside it either.
+	if out, err := launch(npmDir, nil, "", "--version"); err == nil || !strings.Contains(out, "is not installed") {
+		t.Errorf("the repository's package: %v\n%s", err, out)
 	}
 }

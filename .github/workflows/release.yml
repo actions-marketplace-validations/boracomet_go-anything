@@ -1,14 +1,16 @@
-# Builds go-anything for every platform and attaches the binaries to a GitHub release.
+# Builds go-anything for every platform and attaches the binaries to a GitHub release, then hands
+# that release to the package channels (docs/install.md).
 #
-# It runs only when a tag `v*` is pushed, so merging this file runs nothing, and it never publishes
-# to a package registry: the npm package (npm/go-anything) is not published, and is to be published
-# by its owner by hand, see docs/packaging.md. cgo (tree-sitter) needs a C compiler for the target,
-# so each platform is built natively on a runner of its own, never cross-compiled. The Linux
-# binaries are built on Ubuntu 22.04 and need glibc 2.35 or newer.
+# It runs only when a tag `v*` is pushed, so merging this file runs nothing. The channels that write
+# outside this repository (the Homebrew tap, the Scoop bucket, npm) each need a secret of their own;
+# the `channels` job says which secrets are set, and a channel whose secret is not set is skipped,
+# not failed. Prereleases (a tag with `-`) go to none of them. cgo (tree-sitter) needs a C compiler
+# for the target, so each platform is built natively on a runner of its own, never cross-compiled.
+# The Linux binaries are built on Ubuntu 22.04 and need glibc 2.35 or newer.
 #
 # The release holds one archive per platform, named go-anything-<tag>-<key>.tar.gz (.zip on
 # Windows) with <key> one of linux-x64, linux-arm64, darwin-arm64, darwin-x64, win32-x64, and
-# SHA256SUMS over all of them: the names npm/go-anything downloads and checks.
+# SHA256SUMS over all of them: the names the package scripts in scripts/ read.
 name: release
 
 on:
@@ -87,6 +89,30 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then ext=".exe"; fi
           got="$("dist/$name/go-anything$ext" --version)"
           test "$got" = "go-anything $version" || { echo "::error::the binary says '$got', the tag says $version"; exit 1; }
+      # A .deb and an .rpm of the binary just built, attached to the release beside the archives and
+      # listed in SHA256SUMS. nfpm is pinned; GOTOOLCHAIN=auto lets go install fetch the Go version
+      # nfpm's go.mod asks for when it is newer than this repository's.
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          NFPM_VERSION: v2.48.0
+          GOTOOLCHAIN: auto
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          name="go-anything-$GITHUB_REF_NAME-$KEY"
+          case "$KEY" in
+            linux-x64) arch=amd64 ;;
+            linux-arm64) arch=arm64 ;;
+            *) echo "::error::no Linux package architecture for $KEY"; exit 1 ;;
+          esac
+          GOBIN="$RUNNER_TEMP/nfpm-bin" CGO_ENABLED=0 go install "github.com/goreleaser/nfpm/v2/cmd/nfpm@$NFPM_VERSION"
+          mkdir -p nfpm
+          cp "dist/$name/go-anything" nfpm/go-anything
+          for packager in deb rpm; do
+            VERSION="$version" ARCH="$arch" "$RUNNER_TEMP/nfpm-bin/nfpm" pkg --config nfpm.yaml --packager "$packager" --target dist/
+          done
+          rm -rf nfpm
       - name: Archive
         shell: bash
         run: |
@@ -128,3 +154,122 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes --verify-tag $flags
           fi
+
+  # Which of the package channels that need a secret are set up. A job whose secret is missing is
+  # skipped, not failed, so a release works before the tap, the bucket or the npm token exist.
+  channels:
+    runs-on: ubuntu-latest
+    outputs:
+      homebrew: ${{ steps.check.outputs.homebrew }}
+      scoop: ${{ steps.check.outputs.scoop }}
+      npm: ${{ steps.check.outputs.npm }}
+    steps:
+      - id: check
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          SCOOP_BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set_output() { if [ -n "$2" ]; then echo "$1=true"; else echo "$1=false"; echo "::notice::$1 is skipped: the secret it needs is not set" >&2; fi; }
+          {
+            set_output homebrew "$HOMEBREW_TAP_TOKEN"
+            set_output scoop "$SCOOP_BUCKET_TOKEN"
+            set_output npm "$NPM_TOKEN"
+          } >> "$GITHUB_OUTPUT"
+
+  # Rewrites Formula/go-anything.rb in boracomet/homebrew-tap for this release:
+  # brew install boracomet/tap/go-anything
+  homebrew:
+    needs: [github, channels]
+    if: needs.channels.outputs.homebrew == 'true' && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: boracomet/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: homebrew-tap
+      - name: Update the Homebrew formula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --clobber
+          mkdir -p homebrew-tap/Formula
+          sh scripts/homebrew-formula.sh "$version" SHA256SUMS > homebrew-tap/Formula/go-anything.rb
+          cd homebrew-tap
+          git add Formula/go-anything.rb
+          if git diff --cached --quiet; then
+            echo "Formula/go-anything.rb is already at $version"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "go-anything $version"
+          git push
+
+  # Rewrites bucket/go-anything.json in boracomet/scoop-bucket for this release:
+  # scoop bucket add boracomet https://github.com/boracomet/scoop-bucket; scoop install go-anything
+  scoop:
+    needs: [github, channels]
+    if: needs.channels.outputs.scoop == 'true' && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: boracomet/scoop-bucket
+          token: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+          path: scoop-bucket
+      - name: Update the Scoop manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --clobber
+          mkdir -p scoop-bucket/bucket
+          sh scripts/scoop-manifest.sh "$version" SHA256SUMS > scoop-bucket/bucket/go-anything.json
+          cd scoop-bucket
+          git add bucket/go-anything.json
+          if git diff --cached --quiet; then
+            echo "bucket/go-anything.json is already at $version"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "go-anything $version"
+          git push
+
+  # Publishes go-anything-<key> for the five platforms, then go-anything, which lists them as
+  # optional dependencies (scripts/npm-packages.mjs builds them from this release's archives).
+  # A package already on npm at this version is left alone, so a rerun publishes what is missing.
+  npm:
+    needs: [github, channels]
+    if: needs.channels.outputs.npm == 'true' && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          dirs=$(node scripts/npm-packages.mjs "$version" dist npm-out) || exit 1
+          for dir in $dirs; do
+            name=$(jq -r .name "$dir/package.json")
+            if npm view "$name@$version" version > /dev/null 2>&1; then
+              echo "$name@$version is already on npm"
+            else
+              npm publish "$dir" --access public
+            fi
+          done

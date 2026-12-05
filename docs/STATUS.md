@@ -14,7 +14,7 @@ been run on the code it is in.
 | M3 | One-command loop and coding agents: `profile`, `go`, `setup`, `mcp` | done: `profile`, `go`, `setup`, `mcp`; `go` has not been run with a real coding agent |
 | M4 | Whole apps: `app record`, `front-door`, `wire`, `replay`, `lift`, `drift`, `obligations` | in progress: `app record`/`replay` (CLIs and `--http` servers), `app front-door` (with `--laravel-go`), `app wire`, `app drift`, `app lift`, `obligations`, `new`, `spec check`, `package` and `app shadow` are merged; a Laravel app was moved to Laravel Go and lifted (demo/real-world/laravel-go) |
 | M5 | More source languages, one at a time: Ruby, Java, C, PHP, C#, Kotlin, PowerShell, Swift, Rust | all eleven have plugins and a demo that passes `gate` (Java, Kotlin, C# and PowerShell since 2026-12-04). See [languages](languages.md) |
-| M6 | Distribution: npm package, GitHub Action, release builds, `package`, evals | GitHub Action, release builds and `package` done (v0.1.0); the npm package is written and not published |
+| M6 | Distribution: npm package, GitHub Action, release builds, `package`, evals | GitHub Action, release builds and `package` done (v0.1.0; v0.2.0 released with binaries). Install channels (2026-12-05): `.deb`/`.rpm` from the release workflow, a Nix flake, and release jobs for a Homebrew tap, a Scoop bucket and npm (one optional package per platform), each skipped until its repository and secret exist; none is live or published yet, and the flake has not been built with Nix. See [install](install.md#install) |
 
 The full plan, with the reference modules each milestone ports, is in [PLAN.md](../PLAN.md).
 

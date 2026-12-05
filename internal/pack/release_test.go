@@ -1,10 +1,13 @@
 package pack
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -17,8 +20,9 @@ func rubyYAML(t *testing.T, script string, args ...string) string {
 	return run(t, "", nil, "ruby", append([]string{"-ryaml", "-rjson", "-e", script}, args...)...)
 }
 
-// The release workflow runs on tags only, builds each platform on a runner of its own, publishes to
-// no registry and writes nothing but the release.
+// The release workflow runs on tags only and builds each platform on a runner of its own. Only the
+// jobs of the package channels use a secret, each its own, and each is skipped when the `channels`
+// job says the secret is not set.
 func TestReleaseWorkflowShape(t *testing.T) {
 	got := rubyYAML(t, `doc = YAML.safe_load(File.read(ARGV[0]), aliases: false)
 on = doc['on'] || doc[true]
@@ -29,7 +33,7 @@ puts doc['jobs']['build']['strategy']['matrix']['include'].map { |m| m['key'] + 
 puts doc['jobs'].select { |_, j| j['permissions'] }.map { |k, j| k + ':' + j['permissions'].to_json }.join(' ')`, releaseYML)
 	want := []string{
 		// JSON, not Ruby's inspect, which writes a hash differently from one Ruby version to the next.
-		`["push"]`, `["tags"]`, `["v*"]`, `{"contents":"read"}`, `["check","build","github"]`,
+		`["push"]`, `["tags"]`, `["v*"]`, `{"contents":"read"}`, `[` + strings.Join(quoted(releaseJobs), ",") + `]`,
 		"linux-x64=ubuntu-22.04 linux-arm64=ubuntu-22.04-arm darwin-arm64=macos-latest darwin-x64=macos-15-intel win32-x64=windows-latest",
 		`github:{"contents":"write"}`,
 	}
@@ -40,13 +44,99 @@ puts doc['jobs'].select { |_, j| j['permissions'] }.map { |k, j| k + ':' + j['pe
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, word := range []string{"npm publish", "npm login", "NPM_TOKEN", "id-token", "secrets.", "cargo", "crates", "erkamyaman", "rust-anything", "GOOS", "GOARCH"} {
+	for _, word := range []string{"npm login", "id-token", "cargo", "crates", "erkamyaman", "rust-anything", "GOOS", "GOARCH"} {
 		if strings.Contains(string(text), word) {
 			t.Errorf("release.yml has %q", word)
 		}
 	}
 	if !strings.Contains(string(text), "internal/cli.Version=") {
 		t.Error("the version is not set with -ldflags -X")
+	}
+
+	// job=secret for every secret a job reads, and the condition of each job.
+	got = rubyYAML(t, `doc = YAML.safe_load(File.read(ARGV[0]), aliases: false)
+doc['jobs'].each do |name, job|
+  job.to_json.scan(/secrets\.([A-Z_]+)/).flatten.uniq.sort.each { |s| puts "#{name}=#{s}" }
+end
+doc['jobs'].each { |name, job| puts "#{name} if #{job['if']}" if job['if'] }`, releaseYML)
+	var uses, conds []string
+	for _, line := range strings.Split(got, "\n") {
+		if strings.Contains(line, " if ") {
+			conds = append(conds, line)
+		} else if line != "" {
+			uses = append(uses, line)
+		}
+	}
+	var wantUses, wantConds []string
+	for _, ch := range releaseChannels {
+		wantUses = append(wantUses, "channels="+ch.secret)
+	}
+	for _, ch := range releaseChannels {
+		wantUses = append(wantUses, ch.job+"="+ch.secret)
+		wantConds = append(wantConds, ch.job+" if needs.channels.outputs."+ch.job+" == 'true' && !contains(github.ref_name, '-')")
+	}
+	sortStrings(wantUses)
+	sortStrings(uses)
+	if strings.Join(uses, " ") != strings.Join(wantUses, " ") {
+		t.Errorf("secrets used:\n%s\nwant\n%s", strings.Join(uses, "\n"), strings.Join(wantUses, "\n"))
+	}
+	if strings.Join(conds, "\n") != strings.Join(wantConds, "\n") {
+		t.Errorf("job conditions:\n%s\nwant\n%s", strings.Join(conds, "\n"), strings.Join(wantConds, "\n"))
+	}
+}
+
+// The channel jobs of release.yml, in order, and the secret each needs.
+var releaseChannels = []struct{ job, secret string }{
+	{"homebrew", "HOMEBREW_TAP_TOKEN"},
+	{"scoop", "SCOOP_BUCKET_TOKEN"},
+	{"npm", "NPM_TOKEN"},
+}
+
+var releaseJobs = []string{"check", "build", "github", "channels", "homebrew", "scoop", "npm"}
+
+func quoted(words []string) []string {
+	var out []string
+	for _, w := range words {
+		out = append(out, `"`+w+`"`)
+	}
+	return out
+}
+
+func sortStrings(s []string) { sort.Strings(s) }
+
+// The channels job writes true for a secret that is set and false for one that is not, and the
+// line it writes is the one the channel's job reads.
+func TestReleaseChannelsSkipWithoutSecrets(t *testing.T) {
+	step := rubyYAML(t, `doc = YAML.safe_load(File.read(ARGV[0]), aliases: false)
+puts doc['jobs']['channels']['steps'][0]['run']`, releaseYML)
+	outputs := rubyYAML(t, `doc = YAML.safe_load(File.read(ARGV[0]), aliases: false)
+doc['jobs']['channels']['outputs'].each { |k, v| puts "#{k}=#{v}" }`, releaseYML)
+	for _, ch := range releaseChannels {
+		if !strings.Contains(outputs, ch.job+"=${{ steps.check.outputs."+ch.job+" }}") {
+			t.Errorf("channels does not output %s:\n%s", ch.job, outputs)
+		}
+	}
+	for _, set := range []bool{false, true} {
+		out := filepath.Join(t.TempDir(), "out")
+		cmd := exec.Command("bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step)
+		cmd.Env = append(os.Environ(), "GITHUB_OUTPUT="+out)
+		for _, ch := range releaseChannels {
+			value := ""
+			if set {
+				value = "x"
+			}
+			cmd.Env = append(cmd.Env, ch.secret+"="+value)
+		}
+		if b, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v\n%s", err, b)
+		}
+		data, _ := os.ReadFile(out)
+		for _, ch := range releaseChannels {
+			want := fmt.Sprintf("%s=%v\n", ch.job, set)
+			if !strings.Contains(string(data), want) {
+				t.Errorf("secrets set=%v: %q lacks %q", set, data, want)
+			}
+		}
 	}
 }
 
@@ -100,6 +190,64 @@ puts doc['jobs']['check']['steps'].find { |s| s['name'] == 'The tag is a version
 		out, err := cmd.CombinedOutput()
 		if (err == nil) != ok {
 			t.Errorf("tag %s: accepted=%v, want %v\n%s", tag, err == nil, ok, out)
+		}
+	}
+}
+
+// The Linux packages step runs here as a Linux runner runs it, on a binary that is a stand-in: it
+// writes one .deb and one .rpm per architecture into dist/, which the github job uploads and
+// lists in SHA256SUMS. It installs the pinned nfpm, so it needs the network the first time.
+func TestReleaseLinuxPackagesStep(t *testing.T) {
+	if testing.Short() {
+		t.Skip("installs nfpm")
+	}
+	need(t, "bash", "go")
+	step := rubyYAML(t, `doc = YAML.safe_load(File.read(ARGV[0]), aliases: false)
+s = doc['jobs']['build']['steps'].find { |s| s['name'] == 'Linux packages' }
+puts s['if'], s['env'].to_json
+puts s['run']`, releaseYML)
+	lines := strings.SplitN(step, "\n", 3)
+	if lines[0] != "runner.os == 'Linux'" || !strings.Contains(lines[1], `"NFPM_VERSION":"v2.`) {
+		t.Fatalf("the step:\n%s", step)
+	}
+	var env struct{ NFPM_VERSION, GOTOOLCHAIN string }
+	if err := json.Unmarshal([]byte(lines[1]), &env); err != nil {
+		t.Fatal(err)
+	}
+	repo, _ := filepath.Abs(filepath.Join("..", ".."))
+	temp := t.TempDir()
+	for _, key := range []string{"linux-x64", "linux-arm64"} {
+		work := t.TempDir()
+		for _, name := range []string{"nfpm.yaml", "LICENSE-MIT", "NOTICE"} {
+			if err := os.Symlink(filepath.Join(repo, name), filepath.Join(work, name)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		dir := filepath.Join(work, "dist", "go-anything-v9.9.9-"+key)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "go-anything"), []byte("#!/bin/sh\necho stand-in\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		run(t, work, []string{"GITHUB_REF_NAME=v9.9.9", "KEY=" + key, "RUNNER_TEMP=" + temp, "NFPM_VERSION=" + env.NFPM_VERSION, "GOTOOLCHAIN=" + env.GOTOOLCHAIN},
+			"bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", lines[2])
+		entries, _ := os.ReadDir(filepath.Join(work, "dist"))
+		var got []string
+		for _, e := range entries {
+			if !e.IsDir() {
+				got = append(got, e.Name())
+			}
+		}
+		want := map[string]string{
+			"linux-x64":   "go-anything-9.9.9-1.x86_64.rpm go-anything_9.9.9-1_amd64.deb",
+			"linux-arm64": "go-anything-9.9.9-1.aarch64.rpm go-anything_9.9.9-1_arm64.deb",
+		}[key]
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s: dist holds %v, want %s", key, got, want)
+		}
+		if _, err := os.Stat(filepath.Join(work, "nfpm")); err == nil {
+			t.Errorf("%s: the step left nfpm/ behind", key)
 		}
 	}
 }
