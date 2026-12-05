@@ -1,14 +1,16 @@
-# Builds go-anything for every platform and attaches the binaries to a GitHub release.
+# Builds go-anything for every platform and attaches the binaries to a GitHub release, then hands
+# that release to the package channels (docs/install.md).
 #
-# It runs only when a tag `v*` is pushed, so merging this file runs nothing, and it never publishes
-# to a package registry: the npm package (npm/go-anything) is not published, and is to be published
-# by its owner by hand, see docs/packaging.md. cgo (tree-sitter) needs a C compiler for the target,
-# so each platform is built natively on a runner of its own, never cross-compiled. The Linux
-# binaries are built on Ubuntu 22.04 and need glibc 2.35 or newer.
+# It runs only when a tag `v*` is pushed, so merging this file runs nothing. The channels that write
+# outside this repository (the Homebrew tap, the Scoop bucket, npm) each need a secret of their own;
+# the `channels` job says which secrets are set, and a channel whose secret is not set is skipped,
+# not failed. Prereleases (a tag with `-`) go to none of them. cgo (tree-sitter) needs a C compiler
+# for the target, so each platform is built natively on a runner of its own, never cross-compiled.
+# The Linux binaries are built on Ubuntu 22.04 and need glibc 2.35 or newer.
 #
 # The release holds one archive per platform, named go-anything-<tag>-<key>.tar.gz (.zip on
 # Windows) with <key> one of linux-x64, linux-arm64, darwin-arm64, darwin-x64, win32-x64, and
-# SHA256SUMS over all of them: the names npm/go-anything downloads and checks.
+# SHA256SUMS over all of them: the names the package scripts in scripts/ read.
 name: release
 
 on:
@@ -128,3 +130,51 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes --verify-tag $flags
           fi
+
+  # Which of the package channels that need a secret are set up. A job whose secret is missing is
+  # skipped, not failed, so a release works before the tap, the bucket or the npm token exist.
+  channels:
+    runs-on: ubuntu-latest
+    outputs:
+      homebrew: ${{ steps.check.outputs.homebrew }}
+    steps:
+      - id: check
+        env:
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set_output() { if [ -n "$2" ]; then echo "$1=true"; else echo "$1=false"; echo "::notice::$1 is skipped: the secret it needs is not set" >&2; fi; }
+          {
+            set_output homebrew "$HOMEBREW_TAP_TOKEN"
+          } >> "$GITHUB_OUTPUT"
+
+  # Rewrites Formula/go-anything.rb in boracomet/homebrew-tap for this release:
+  # brew install boracomet/tap/go-anything
+  homebrew:
+    needs: [github, channels]
+    if: needs.channels.outputs.homebrew == 'true' && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: boracomet/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: homebrew-tap
+      - name: Update the Homebrew formula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --clobber
+          mkdir -p homebrew-tap/Formula
+          sh scripts/homebrew-formula.sh "$version" SHA256SUMS > homebrew-tap/Formula/go-anything.rb
+          cd homebrew-tap
+          git add Formula/go-anything.rb
+          if git diff --cached --quiet; then
+            echo "Formula/go-anything.rb is already at $version"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "go-anything $version"
+          git push
