@@ -206,3 +206,72 @@ func TestDiscoveryReadsPackagesTestsAndUIFiles(t *testing.T) {
 		t.Errorf("Algorithms: %+v", r)
 	}
 }
+
+// rust-anything src/lang/effects.rs and swift.rs: Swift's wider environment (#1365, #1457) and
+// clock and randomness (#1421) lists, a call counted once per line (#1401), and a generic Set or
+// Dictionary, or one built by a call, as hash ordered.
+func TestTheWiderSwiftListsAndHashOrderedCollections(t *testing.T) {
+	for _, call := range []string{"FileManager.default.temporaryDirectory.path", "NSUserName()", "NSFullUserName()",
+		"NSTemporaryDirectory()", "NSHomeDirectory ()", "String(cString: getenv(\"HOME\")!)"} {
+		code := "public func f(_ x: String) -> String {\n    return " + call + " + x\n}"
+		if r := reason([]string{"x"}, code); !strings.Contains(r, "reads the environment") {
+			t.Errorf("%s: %q", call, r)
+		}
+	}
+	for _, call := range []string{"DispatchTime.now().uptimeNanoseconds", "UInt64(arc4random())", "CFAbsoluteTimeGetCurrent()",
+		"Int(arc4random_uniform (6)) + 1", "drand48()"} {
+		code := "public func f() -> Double {\n    return " + call + "\n}"
+		if r := reason(nil, code); !strings.Contains(r, "reads the clock or randomness") {
+			t.Errorf("%s: %q", call, r)
+		}
+	}
+	if r := reason(nil, "public func f() -> Int {\n    return myarc4random()\n}"); r != "" {
+		t.Errorf("a longer name: %q", r)
+	}
+	cases := []struct {
+		code string
+		risk risks.Risk
+	}{
+		{"let suits = [\"hearts\", \"spades\"]\npublic func shuffledSuits() -> [String] {\n    return suits.shuffled()\n}\n", risks.ClockAndRandom},
+		{"public func roll() -> Int {\n    return Int(arc4random_uniform(6)) + 1\n}\n", risks.ClockAndRandom},
+		{"public func stamp() -> Double {\n    return CFAbsoluteTimeGetCurrent()\n}\n", risks.ClockAndRandom},
+		{"public func configPath(_ name: String) -> String {\n    return NSHomeDirectory() + \"/\" + name\n}\n", risks.SharedState},
+		{"public func home() -> String {\n    guard let value = getenv(\"HOME\") else { return \"\" }\n    return String(cString: value)\n}\n", risks.SharedState},
+	}
+	for _, c := range cases {
+		if facts := scan(c.code); len(facts.Risks[c.risk]) == 0 {
+			t.Errorf("%s: %v", c.code, facts.Risks)
+		}
+	}
+	if facts := scan("func f() -> String? { return [\"a\", \"b\"].randomElement() }\n"); len(facts.Risks[risks.ClockAndRandom]) == 0 {
+		t.Errorf("randomElement: %v", facts.Risks)
+	}
+	if facts := scan("func f() -> Date { return Date() }\n"); !reflect.DeepEqual(facts.Risks[risks.ClockAndRandom], []int{1}) {
+		t.Errorf("Date() counted %v", facts.Risks[risks.ClockAndRandom])
+	}
+	for _, body := range []string{
+		"let s: Set<String> = []\n    return s.count",
+		"let d: Dictionary<String, Int> = [:]\n    return d.count",
+		"let s: Swift.Set<Int> = []\n    return s.count",
+		"return Array(Set(words)).count",
+		"return Set<String>(words).count",
+		"return Dictionary(grouping: words, by: { $0 }).count",
+		"return Dictionary<String, Int>().count",
+	} {
+		facts := scan("func f(_ words: [String]) -> Int {\n    " + body + "\n}\n")
+		if facts.ParseErrors != 0 || len(facts.Risks[risks.UnorderedIteration]) == 0 {
+			t.Errorf("%s: %d errors, %v", body, facts.ParseErrors, facts.Risks)
+		}
+	}
+	for _, body := range []string{
+		"let xs: [String] = []\n    return xs.count",
+		"let n: Settings = Settings()\n    return n.count",
+		"return Array(words).count",
+		"let e: Set<Int>.Element = 1\n    return e",
+		"let i: Dictionary<String, Int>.Index? = nil\n    return i == nil ? 0 : 1",
+	} {
+		if facts := scan("func f(_ words: [String]) -> Int {\n    " + body + "\n}\n"); len(facts.Risks[risks.UnorderedIteration]) != 0 {
+			t.Errorf("%s: %v", body, facts.Risks)
+		}
+	}
+}

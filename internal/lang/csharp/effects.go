@@ -20,9 +20,16 @@ var (
 	stdoutPrinters = []string{"Console.Write"}
 	environment    = []string{
 		"Environment.GetEnvironmentVariable", "Environment.CurrentDirectory", "Environment.MachineName",
-		"Environment.UserName", "Environment.GetFolderPath",
+		"Environment.UserName", "Environment.GetFolderPath", "Directory.GetCurrentDirectory(",
+		"Path.GetTempPath(", "Environment.ProcessId", "Environment.ProcessorCount", "Environment.OSVersion",
+		"Environment.UserDomainName", "Environment.GetCommandLineArgs", "AppContext.BaseDirectory",
 	}
-	clockRandom = []string{"DateTime.Now", "DateTime.UtcNow", "DateTime.Today", "Random", "Guid.NewGuid"}
+	// Also `Environment.TickCount64`.
+	clockRandom = []string{"DateTime.Now", "DateTime.UtcNow", "DateTime.Today", "DateTimeOffset.Now",
+		"DateTimeOffset.UtcNow", "Random", "Guid.NewGuid", "Environment.TickCount", "Stopwatch.GetTimestamp(",
+		"Stopwatch.StartNew(", "Stopwatch.GetElapsedTime("}
+	// systemNamespaces are the .NET namespaces a name may be written under in full.
+	systemNamespaces = []string{"System.IO.", "System.Diagnostics.", "System."}
 	// mutators are container methods, lower case, that change the object they are called on.
 	mutators = map[string]bool{
 		"push": true, "pop": true, "shift": true, "unshift": true, "splice": true, "sort": true,
@@ -142,8 +149,28 @@ func interpolationEnd(b []byte, from int) (int, bool) {
 
 func isIdent(c rune) bool { return unicode.IsLetter(c) || unicode.IsDigit(c) || c == '_' || c == '$' }
 
+// afterSystemNamespace reports whether before ends with a .NET `System` namespace written in full
+// (`System.`, `System.IO.`, `System.Diagnostics.`, `global::System.`): `System.DateTime.Now` is
+// `DateTime.Now`, while `clock.DateTime.Now` and `MySystem.DateTime.Now` are something else.
+func afterSystemNamespace(before string) bool {
+	for _, ns := range systemNamespaces {
+		head, ok := strings.CutSuffix(before, ns)
+		if !ok {
+			continue
+		}
+		if strings.HasSuffix(head, "global::") {
+			return true
+		}
+		if c, _ := utf8.DecodeLastRuneInString(head); head == "" || !(isIdent(c) || c == '.' || c == ':') {
+			return true
+		}
+	}
+	return false
+}
+
 // findAll are the positions of needle in hay that do not continue a longer name before them:
-// `x.Console.Write` is not a print, `MyRandom` is not `Random`.
+// `x.Console.Write` is not a print, `MyRandom` is not `Random`, but `System.DateTime.Now` is
+// `DateTime.Now`.
 func findAll(hay, needle string) []int {
 	var out []int
 	first, _ := utf8.DecodeRuneInString(needle)
@@ -154,7 +181,7 @@ func findAll(hay, needle string) []int {
 		}
 		at := from + i
 		before, _ := utf8.DecodeLastRuneInString(hay[:at])
-		continues := at > 0 && ((isIdent(first) && isIdent(before)) || before == '.')
+		continues := at > 0 && ((isIdent(first) && isIdent(before)) || before == '.') && !afterSystemNamespace(hay[:at])
 		if !continues {
 			out = append(out, at)
 		}
@@ -311,7 +338,7 @@ func firstFound(hay string, needles []string) string {
 // or "": C# observes what a call changes and prints to standard output, so only reading the
 // environment, the clock with nothing to vary, and printing elsewhere keep it in C#.
 func Reason(params []string, code string) string {
-	code = blank(code)
+	code = lang.JoinCallParens(blank(code))
 	if what := firstFound(code, environment); what != "" {
 		return fmt.Sprintf("reads the environment (`%s`): the recording would hold this machine's value", what)
 	}
@@ -333,7 +360,7 @@ func Reason(params []string, code string) string {
 
 // scanEffects adds the environment and clock risks to a file's facts, line by line.
 func scanEffects(source string, facts *lang.FileFacts) {
-	code := blank(source)
+	code := lang.JoinCallParens(blank(source))
 	for n, line := range strings.Split(code, "\n") {
 		for _, l := range []struct {
 			needles []string

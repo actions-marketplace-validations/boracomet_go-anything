@@ -5,6 +5,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/boracomet/go-anything/internal/lang"
 )
 
 // Effects of an export that `record` cannot see: it compares return values only, so a function
@@ -31,11 +33,16 @@ var (
 )
 
 // environmentReads would hold this machine's value in a recording.
-var environmentReads = []string{"System.getenv(", "System.getProperty(", "System.getProperties(", "InetAddress.getLocalHost("}
+// The default locale, time zone and charset change case folding, formatting and dates.
+var environmentReads = []string{"System.getenv(", "System.getProperty(", "System.getProperties(", "InetAddress.getLocalHost(",
+	"Locale.getDefault(", "TimeZone.getDefault(", "ZoneId.systemDefault(", "Charset.defaultCharset("}
 
 // clockAndRandom give a different answer each call: one recorded case is one moment.
+// A name after `.` is skipped unless the entry starts with one, so the full names
+// (`java.util.Random(`, `java.util.concurrent.ThreadLocalRandom.`) have their own entries.
 var clockAndRandom = []string{"System.currentTimeMillis(", "System.nanoTime(", ".now(", "new Random(",
-	"Math.random(", "UUID.randomUUID(", "Random."}
+	"Math.random(", "UUID.randomUUID(", "Random.", ".shuffled(", ".random(", "Collections.shuffle(",
+	".Collections.shuffle(", "ThreadLocalRandom.", "SecureRandom(", ".Random(", ".ThreadLocalRandom.", ".SecureRandom("}
 
 // mutatingFunctions change their first argument: `Collections.sort(xs)`.
 var mutatingFunctions = []string{"Collections.sort(", "Collections.reverse(", "Collections.shuffle("}
@@ -307,7 +314,7 @@ func observed(params []string, code string) (mutates []string, prints bool) {
 // observed effects: it reads the environment, takes nothing and reads the clock or randomness,
 // or prints to standard error. "" when none of these shows in its text.
 func functionReason(params []string, code string) string {
-	code = blank(code)
+	code = lang.JoinCallParens(blank(code))
 	find := func(needles []string) string {
 		for _, n := range needles {
 			if hasAny(code, n) {

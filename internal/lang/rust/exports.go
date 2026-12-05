@@ -94,6 +94,8 @@ func Functions(source []byte) ([]Func, error) {
 			f.Kept = "prints to standard output, which the Rust driver does not capture yet"
 		case errMacro.MatchString(body):
 			f.Kept = "prints to standard error (`" + strings.TrimRight(errMacro.FindString(body), "([{ ") + "`): the recording only compares return values, not output"
+		default:
+			f.Kept = effectReason(len(f.Params), body)
 		}
 		if f.Kept == "" {
 			for _, p := range f.Params {

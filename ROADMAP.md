@@ -25,7 +25,7 @@ Fixed on 2026-12-05, each with a test; see [docs/STATUS.md](docs/STATUS.md#fixed
 
 Done when each has a test, and a `selftest` plant for the ones a wrong port could pass.
 
-### 2. Clock, randomness and environment detectors, every language (medium)
+### 2. Clock, randomness and environment detectors, every language (medium) — done
 
 rust-anything widened these lists in every language (for example Python `time.localtime` and
 `strftime`, PHP `gmdate` and `getmypid`, C `clock_gettime`, C# `Environment.TickCount`, Swift
@@ -36,8 +36,14 @@ before the parenthesis. Bring go-anything's lists up to the same set, with the r
 Started on 2026-12-05: Python (`time.localtime`, `strftime`, `ctime`, `perf_counter`,
 `datetime.datetime.now`, `os.urandom`, `os.getpid`, `getpass.getuser`, `tempfile.gettempdir`, ...)
 and TS/JS (`process.hrtime`, `crypto.randomInt`, `os.tmpdir`, `os.userInfo`, `process.pid`, ...),
-both with a space before the parenthesis; C reads of the environment came with item 1. The other
-languages, and the reference's tests for them, are left.
+both with a space before the parenthesis; C reads of the environment came with item 1.
+
+- [x] Python and TS/JS (2026-12-05).
+- [x] C, C#, Swift, Java, Kotlin, Ruby, PHP and PowerShell, with the reference's tests (2026-12-05;
+  see [docs/STATUS.md](docs/STATUS.md#fixed-after-v020)).
+- [x] Rust, which the reference has no source language for: lists after its Go ones (2026-12-05).
+- [ ] The Python `$codepoints` wire marker (rust-anything #1504 part 2): a high surrogate followed
+  by a low one in a Python string survives input decoding as two code points.
 
 ### 3. Installation beyond `go install` (medium)
 

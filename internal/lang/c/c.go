@@ -231,8 +231,14 @@ func (Plugin) Scan(path, text string) *lang.FileFacts {
 				facts.AddRisk(risks.Concurrency, syntax.Line(n))
 			case "setjmp", "longjmp", "signal", "exit", "abort":
 				facts.AddRisk(risks.Exceptions, syntax.Line(n))
-			case "rand", "srand", "time", "clock":
+			case "srand":
 				facts.AddRisk(risks.ClockAndRandom, syntax.Line(n))
+			default:
+				if clockReads[callee] {
+					facts.AddRisk(risks.ClockAndRandom, syntax.Line(n))
+				} else if envReads[callee] {
+					facts.AddRisk(risks.SharedState, syntax.Line(n))
+				}
 			}
 		}
 		return true
@@ -781,6 +787,11 @@ func Prototypes(root, path string, src []byte) []Proto {
 				p.Blocker = fmt.Sprintf("reads the environment (`%s`): the recording would hold this machine's value", what)
 			}
 		}
+		if p.Blocker == "" && len(p.Params) == 0 {
+			if what := firstCall(n, tree, clockReads); what != "" {
+				p.Blocker = fmt.Sprintf("takes nothing and reads the clock or randomness (`%s`): one recorded case is one moment", what)
+			}
+		}
 		// A void function is seen through the `out` and `buffer` arguments it writes; without
 		// one, nothing it does is recorded (rust-anything's bridge.rs `unobserved_reason`).
 		if p.Blocker == "" && p.Ret == "void" && !writesBack(p.Params) {
@@ -814,7 +825,17 @@ var prints = map[string]bool{
 // envReads are the calls that read this machine's environment: variables, host, process and user.
 var envReads = map[string]bool{
 	"getenv": true, "secure_getenv": true, "gethostname": true, "getpid": true, "getppid": true,
-	"getlogin": true, "getlogin_r": true, "getuid": true, "geteuid": true, "getcwd": true,
+	"getlogin": true, "getlogin_r": true, "getuid": true, "geteuid": true, "getcwd": true, "uname": true,
+}
+
+// clockReads are the calls that read the clock or a random source (rust-anything's effects.rs
+// clock list for C): a function that takes nothing and calls one gives a different answer each
+// call.
+var clockReads = map[string]bool{
+	"time": true, "rand": true, "clock": true, "clock_gettime": true, "gettimeofday": true,
+	"timespec_get": true, "random": true, "arc4random": true, "arc4random_uniform": true,
+	"arc4random_buf": true, "drand48": true, "erand48": true, "lrand48": true, "nrand48": true,
+	"mrand48": true, "jrand48": true, "rand_r": true,
 }
 
 // printsOutput reports a body that writes to standard output.

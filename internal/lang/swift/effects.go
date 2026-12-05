@@ -3,6 +3,11 @@ package swift
 import (
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/boracomet/go-anything/internal/lang"
+	"github.com/boracomet/go-anything/internal/risks"
 )
 
 // The reference's lang/effects.rs for Swift: why an export cannot be checked by its return value
@@ -10,9 +15,71 @@ import (
 // randomness with nothing to vary).
 var (
 	prints      = []string{"print(", "debugPrint(", "dump(", "NSLog(", "fputs("}
-	environment = []string{"ProcessInfo", "FileManager.default.currentDirectoryPath"}
-	clockRandom = []string{"Date()", "Date.now", ".random", "UUID()", "randomElement(", "shuffled("}
+	environment = []string{"ProcessInfo", "FileManager.default.currentDirectoryPath",
+		// In full: a name after `.` is not matched, so `homeDirectoryForCurrentUser` alone never is.
+		"FileManager.default.homeDirectoryForCurrentUser", "FileManager.default.temporaryDirectory",
+		"NSHomeDirectory(", "NSTemporaryDirectory(", "NSUserName(", "NSFullUserName(", "getenv("}
+	clockRandom = []string{"Date()", "Date.now", ".random", "UUID()", ".randomElement(", ".shuffled(",
+		"arc4random(", "arc4random_uniform(", "arc4random_buf(", "drand48(", "CFAbsoluteTimeGetCurrent(",
+		"DispatchTime.now(", "mach_absolute_time("}
 )
+
+func isIdent(c rune) bool { return unicode.IsLetter(c) || unicode.IsDigit(c) || c == '_' }
+
+// findName reports whether needle is in hay where it does not continue a longer name: not after
+// a letter or a `.` (`MyDate()`, `x.getenv(`), and, for a member such as `.random`, not followed
+// by more of a name (`.randomized`).
+func findName(hay, needle string) bool {
+	first, _ := utf8.DecodeRuneInString(needle)
+	last, _ := utf8.DecodeLastRuneInString(needle)
+	member := first == '.' && isIdent(last)
+	for from := 0; ; {
+		i := strings.Index(hay[from:], needle)
+		if i < 0 {
+			return false
+		}
+		at := from + i
+		before, _ := utf8.DecodeLastRuneInString(hay[:at])
+		continues := at > 0 && ((isIdent(first) && isIdent(before)) || (first != '.' && before == '.'))
+		after, _ := utf8.DecodeRuneInString(hay[at+len(needle):])
+		longer := member && at+len(needle) < len(hay) && isIdent(after)
+		if !continues && !longer {
+			return true
+		}
+		from = at + len(needle)
+	}
+}
+
+func findNamed(hay string, needles []string) string {
+	for _, n := range needles {
+		if findName(hay, n) {
+			return strings.TrimRight(n, "( .")
+		}
+	}
+	return ""
+}
+
+// scanEffects adds the environment and clock risks the text lists find to a file's facts, once
+// per line: the syntax scan already adds some of these calls (`Date()`).
+func scanEffects(source string, facts *lang.FileFacts) {
+	for n, line := range strings.Split(lang.JoinCallParens(blank(source)), "\n") {
+		for _, l := range []struct {
+			needles []string
+			risk    risks.Risk
+		}{{environment, risks.SharedState}, {clockRandom, risks.ClockAndRandom}} {
+			if findNamed(line, l.needles) == "" {
+				continue
+			}
+			seen := false
+			for _, at := range facts.Risks[l.risk] {
+				seen = seen || at == n+1
+			}
+			if !seen {
+				facts.AddRisk(l.risk, n+1)
+			}
+		}
+	}
+}
 
 // blank is code with comments and the insides of string literals blanked, so a doc comment that
 // says `print(x)` is not a print. Offsets and line breaks stay. Swift nests block comments
@@ -173,12 +240,12 @@ func find(hay string, needles []string) string {
 // reason is why an export with these parameters and this body cannot be checked by its return
 // value; "" when it has none as far as a text scan of the body can tell.
 func reason(params []string, code string) string {
-	code = blank(code)
-	if what := find(code, environment); what != "" {
+	code = lang.JoinCallParens(blank(code))
+	if what := findNamed(code, environment); what != "" {
 		return fmt.Sprintf("reads the environment (`%s`): the recording would hold this machine's value", what)
 	}
 	if len(params) == 0 {
-		if what := find(code, clockRandom); what != "" {
+		if what := findNamed(code, clockRandom); what != "" {
 			return fmt.Sprintf("takes nothing and reads the clock or randomness (`%s`): one recorded case is one moment", what)
 		}
 	}

@@ -397,3 +397,64 @@ func TestStandardErrorAndTheEnvironmentKeepAMethod(t *testing.T) {
 		t.Errorf("%+v", f)
 	}
 }
+
+// rust-anything src/lang/java.rs `a_set_or_map_factory_and_an_unordered_collector_are_found`.
+func TestASetOrMapFactoryAndAnUnorderedCollectorAreFound(t *testing.T) {
+	for _, call := range []string{
+		`Set.of("a")`, "Set.copyOf(xs)", `Map.of("a", 1)`, `Map.ofEntries(Map.entry("a", 1))`, "Map.copyOf(m)",
+		`java.util.Set.of("a")`, `java.util.Map.of("a", 1)`, "xs.stream().collect(Collectors.toSet())",
+		"xs.stream().collect(Collectors.toMap(x -> x, x -> 1))", "xs.stream().collect(Collectors.groupingBy(String::length))",
+		"xs.stream().collect(java.util.stream.Collectors.toSet())", "xs.stream().collect(Collectors.toMap(x -> x, x -> 1, (a, b) -> a))",
+		"xs.stream().collect(Collectors.groupingBy(String::length, java.util.HashMap::new, Collectors.toList()))",
+	} {
+		src := "package a;\npublic class A {\n  Object f(java.util.List<String> xs, java.util.Map<String, Integer> m) { return " + call + "; }\n}\n"
+		if facts := scan(src); len(facts.Risks[risks.UnorderedIteration]) == 0 {
+			t.Errorf("%s: %v", call, facts.Risks)
+		}
+	}
+	for _, call := range []string{
+		`List.of("a")`, "xs.stream().collect(Collectors.toList())", `Optional.of("a")`, `xs.of("a")`,
+		"xs.stream().collect(Collectors.groupingBy(String::length, java.util.TreeMap::new, Collectors.toList()))",
+		"xs.stream().collect(Collectors.toMap(x -> x, x -> 1, (a, b) -> a, java.util.LinkedHashMap::new))",
+	} {
+		src := "package a;\npublic class A {\n  Object f(java.util.List<String> xs) { return " + call + "; }\n}\n"
+		if facts := scan(src); len(facts.Risks[risks.UnorderedIteration]) != 0 {
+			t.Errorf("%s: %v", call, facts.Risks)
+		}
+	}
+}
+
+// rust-anything src/lang/effects.rs: ThreadLocalRandom, SecureRandom and java.util.Random (#1363),
+// shuffles, the default locale and the clock, in a method and in the file scan.
+func TestJavaRandomnessLocaleAndClockAreListed(t *testing.T) {
+	cases := []struct {
+		code string
+		risk risks.Risk
+	}{
+		{"class When { static String language() { return Locale.getDefault().getLanguage(); } }", risks.SharedState},
+		{"class Deck { static void f(java.util.List<String> xs) { Collections.shuffle(xs); } }", risks.ClockAndRandom},
+		{`class Deck { static java.util.List<String> f() { java.util.List<String> xs = new java.util.ArrayList<>(java.util.List.of("a", "b")); java.util.Collections.shuffle(xs); return xs; } }`, risks.ClockAndRandom},
+		{"class Dice { static int f() { return ThreadLocalRandom.current().nextInt(1, 7); } }", risks.ClockAndRandom},
+		{"class Dice { static int f() { return new SecureRandom().nextInt(6) + 1; } }", risks.ClockAndRandom},
+		{"class Dice { static int f() { return new java.util.Random().nextInt(6) + 1; } }", risks.ClockAndRandom},
+		{"class Dice { static int f() { return java.util.concurrent.ThreadLocalRandom.current().nextInt(1, 7); } }", risks.ClockAndRandom},
+		{"class Dice { static int f() { return new java.security.SecureRandom().nextInt(6) + 1; } }", risks.ClockAndRandom},
+		{`class X { static String f() { return System.getenv("A"); } }`, risks.SharedState},
+		{"class X { static long f() { return System.currentTimeMillis (); } }", risks.ClockAndRandom},
+	}
+	for _, c := range cases {
+		if facts := scan(c.code); len(facts.Risks[c.risk]) == 0 {
+			t.Errorf("%s: %v", c.code, facts.Risks)
+		}
+	}
+	for _, body := range []string{"return ThreadLocalRandom.current().nextInt(1, 7);", "return new SecureRandom().nextInt(6);",
+		"return new java.util.Random().nextInt(6);", "LongSupplier s = () -> System.currentTimeMillis();\n    return s.getAsLong();",
+		"return System.nanoTime ();"} {
+		if r := reason(nil, body); !strings.Contains(r, "reads the clock or randomness") {
+			t.Errorf("%s: %q", body, r)
+		}
+	}
+	if r := reason(nil, "return new MyRandom(3).next();"); r != "" {
+		t.Errorf("a longer name: %q", r)
+	}
+}

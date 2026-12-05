@@ -94,6 +94,36 @@ it (2026-12-05):
   `os.urandom`, `os.getpid`, `getpass.getuser`, `tempfile.gettempdir`; TS/JS `process.hrtime`,
   `crypto.randomInt`, `os.tmpdir`, `os.userInfo`, `process.pid`), and a space before the
   parenthesis (`time.time ()`) no longer hides a call.
+- ROADMAP item 2, the rest (2026-12-05, each language with rust-anything's test cases, run in
+  that session's package tests): C reads the clock through `clock_gettime`, `gettimeofday`,
+  `timespec_get`, `random`, `arc4random*`, the rand48 family and `rand_r` (a C function that takes
+  nothing and calls one now stays in C, which it did not before); C# `Environment.TickCount`,
+  `Stopwatch` timestamps, `DateTimeOffset.Now`, `Environment.ProcessId`/`ProcessorCount`/`OSVersion`,
+  `Path.GetTempPath`, `Directory.GetCurrentDirectory`, `AppContext.BaseDirectory`, and names written
+  under `System.`, `System.IO.`, `System.Diagnostics.` or `global::System.` in full; Swift
+  `arc4random*`, `drand48`, `CFAbsoluteTimeGetCurrent`, `DispatchTime.now`, `mach_absolute_time`,
+  `NSHomeDirectory`, `NSTemporaryDirectory`, `NSUserName`, `NSFullUserName`, `getenv` and
+  `FileManager.default.temporaryDirectory`, a generic `Set<T>`/`Dictionary<K, V>` or one built by a
+  call as hash ordered, and the file scan lists these risks once per line; Java and Kotlin
+  `ThreadLocalRandom`, `SecureRandom`, `java.util.Random`, shuffles and random picks, the default
+  locale, time zone and charset (Kotlin keeps a function that reads them; Java lists them in its
+  file scan, which now has the environment and clock lists); Java `Set.of`, `Map.of`, `copyOf`,
+  `ofEntries` and the unordered collectors (`toSet`, and `toMap`/`groupingBy` without an ordered
+  map) as hash ordered; Ruby `Dir.tmpdir`, `Dir.mktmpdir`, `Socket.gethostname`, `Process.pid`/`uid`,
+  `Gem.user_home`, `.shuffle`, `.sample`, and `Time.new` only with no arguments (`Time.new(2000, 1, 1)`
+  is a fixed date); a Ruby clock read keeps a function only when it takes nothing, as in the
+  reference; PHP `gmdate`, `idate`, `getdate`, `localtime`, `mktime`, `gmmktime`, `strtotime`,
+  `gettimeofday`, `shuffle`, `str_shuffle`, `array_rand`, `random_bytes`, `lcg_value`,
+  `sys_get_temp_dir`, `getmypid`, `getmyuid`, `get_current_user`, `php_uname` (a PHP function that
+  takes nothing and reads the clock now stays in PHP; a method reached through `->` or `::`, also
+  with blanks after it, is not the global function); PowerShell only `[datetime]::Now`, `UtcNow`
+  and `Today` (and the `System.` and `DateTimeOffset` forms) among the static members, a time-only
+  `[datetime]::Parse`, `ParseExact` or `[datetime]'17:30'` cast, and `[datetime]:: Now` with a
+  space. Rust, which the reference has no source language for, gets lists after its Go ones:
+  `std::env::var`, `env::temp_dir`, `process::id` and the like keep a function, and so do
+  `SystemTime::now`, `Instant::now`, `rand::random`, `thread_rng`, chrono's `Utc::now` and
+  `Uuid::new_v4` in one that takes nothing. In every language a space before the parenthesis
+  (`time ()`) no longer hides a call.
 - `selftest` has three more rows that check what `bridge` keeps, with no harness: a Python function
   returning a `lambda`, one returning its inner `def`, and a C function printing with `putc`.
   The Python rows run after Python's table. C has no built-in original, so `selftest --lang c`

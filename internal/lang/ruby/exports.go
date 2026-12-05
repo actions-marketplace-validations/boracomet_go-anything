@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	sitter "github.com/tree-sitter/go-tree-sitter"
 
@@ -31,13 +33,13 @@ func scanFile(source string) *lang.FileFacts {
 	// The environment and the clock, by the names Ruby reads them with (rust-anything's
 	// `effects::scan_risks`), outside comments.
 	for i, l := range strings.Split(source, "\n") {
-		code := codeBeforeComment(l)
+		code := lang.JoinCallParens(codeBeforeComment(l))
 		for _, list := range []struct {
 			needles []string
 			risk    risks.Risk
 		}{{envReads, risks.SharedState}, {clock, risks.ClockAndRandom}} {
 			for _, n := range list.needles {
-				if strings.Contains(code, n) {
+				if found(code, n) {
 					facts.AddRisk(list.risk, i+1)
 					break
 				}
@@ -203,23 +205,29 @@ func literalType(v string) string {
 
 // printers and the reasons that keep a function in Ruby (rust-anything's `lang/effects.rs`).
 var (
-	printers  = []string{"puts ", "puts(", "print ", "print(", "pp ", "pp(", "$stdout"}
-	unseen    = []string{"$stderr", "STDOUT", "STDERR", "warn ", "warn("}
-	clock     = []string{"Time.now", "Time.new", "Date.today", "rand(", "Random.", "SecureRandom"}
-	envReads  = []string{"ENV[", "ENV.", "Dir.pwd", "Dir.home", "Etc."}
+	printers = []string{"puts ", "puts(", "print ", "print(", "pp ", "pp(", "$stdout"}
+	unseen   = []string{"$stderr", "STDOUT", "STDERR", "warn ", "warn("}
+	clock    = []string{"Time.now", "Time.new", "Date.today", "rand(", "Random.", "SecureRandom", ".shuffle", ".sample"}
+	envReads = []string{"ENV[", "ENV.", "Dir.pwd", "Dir.home", "Etc.", "Dir.tmpdir", "Dir.mktmpdir", "Socket.gethostname",
+		"Process.pid", "Process.uid", "Gem.user_home"}
 	mutations = []string{" << ", ".push(", ".push ", ".concat(", ".replace(", ".clear", ".insert(", ".unshift(", ".pop", ".shift", ".delete(", ".store(", "[", ".prepend("}
 )
 
 // reason is why a function body cannot be checked by its recording, or "".
 func reason(params []string, body string) string {
+	body = lang.JoinCallParens(body)
 	for _, p := range envReads {
-		if strings.Contains(body, p) {
+		if found(body, p) {
 			return "reads the environment (`" + strings.TrimRight(p, "[.") + "`): the recording would hold this machine's value"
 		}
 	}
-	for _, p := range clock {
-		if strings.Contains(body, p) {
-			return fmt.Sprintf("reads the clock (`%s`): the recording would hold one moment", strings.TrimSuffix(p, "("))
+	// With an argument, the answer varies with the input; with none, one recorded case is one
+	// moment.
+	if len(params) == 0 {
+		for _, p := range clock {
+			if found(body, p) {
+				return fmt.Sprintf("takes nothing and reads the clock or randomness (`%s`): one recorded case is one moment", strings.TrimRight(p, "( ."))
+			}
 		}
 	}
 	// Standard error and the `STDOUT` constant, which swapping `$stdout` does not reach: output
@@ -230,6 +238,68 @@ func reason(params []string, body string) string {
 		}
 	}
 	return ""
+}
+
+func isRubyIdent(c rune) bool { return unicode.IsLetter(c) || unicode.IsDigit(c) || c == '_' }
+
+// found reports needle in code where it does not continue a longer name: not after a letter or a
+// `.` (`MyTime.now`, `x.rand(`), and, for a method such as `.sample`, not followed by more of a
+// name (`.sample_rate`, `.samples`). `Kernel::rand` and `Random::rand` are the global ones.
+// `Time.new` reads the clock only when it is given no arguments: `Time.new(2000, 1, 1)` is a
+// fixed date (rust-anything #1366).
+func found(code, needle string) bool {
+	first, _ := utf8.DecodeRuneInString(needle)
+	last, _ := utf8.DecodeLastRuneInString(needle)
+	method := first == '.' && isRubyIdent(last)
+	now := needle == "Time.new"
+	for from := 0; ; {
+		i := strings.Index(code[from:], needle)
+		if i < 0 {
+			return false
+		}
+		at := from + i
+		from = at + len(needle)
+		before, _ := utf8.DecodeLastRuneInString(code[:at])
+		continues := at > 0 && ((isRubyIdent(first) && isRubyIdent(before)) || (first != '.' && before == '.'))
+		if head, ok := strings.CutSuffix(code[:at], "::"); ok {
+			owner := head[strings.LastIndexFunc(head, func(c rune) bool { return !isRubyIdent(c) })+1:]
+			continues = owner != "" && owner != "Kernel" && owner != "Random"
+		}
+		rest := code[at+len(needle):]
+		next, _ := utf8.DecodeRuneInString(rest)
+		longer := (method || now) && rest != "" && isRubyIdent(next)
+		if !continues && !longer && !(now && passesArguments(rest)) {
+			return true
+		}
+	}
+}
+
+// passesArguments reports whether rest, the text right after a call, passes it an argument:
+// `(2000, 1, 1)`, or `2000, 1, 1` with no parentheses. `()`, `.year`, the end of the line, an
+// operator with a space after it (`- 60`), `in:` and a keyword such as `if` pass none.
+func passesArguments(rest string) bool {
+	spaced := strings.TrimLeft(rest, " \t")
+	if inside, ok := strings.CutPrefix(spaced, "("); ok {
+		inside = strings.TrimLeft(inside, " \t\n")
+		return !strings.HasPrefix(inside, ")") && !strings.HasPrefix(inside, "in:")
+	}
+	if len(spaced) == len(rest) || strings.HasPrefix(spaced, "in:") {
+		return false
+	}
+	if after, ok := strings.CutPrefix(spaced, "-"); ok {
+		c, _ := utf8.DecodeRuneInString(after)
+		return after != "" && !unicode.IsSpace(c)
+	}
+	end := strings.IndexFunc(spaced, func(c rune) bool { return !isRubyIdent(c) })
+	if end < 0 {
+		end = len(spaced)
+	}
+	switch spaced[:end] {
+	case "if", "unless", "and", "or", "do", "then", "while", "until", "rescue", "end":
+		return false
+	}
+	c, _ := utf8.DecodeRuneInString(spaced)
+	return spaced != "" && (isRubyIdent(c) || strings.ContainsRune("\"':-[", c))
 }
 
 // mutated are the parameters the body changes in place: a Ruby String, Array or Hash changes

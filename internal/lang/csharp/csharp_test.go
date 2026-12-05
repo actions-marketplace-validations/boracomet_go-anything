@@ -300,3 +300,54 @@ func TestDetectAndResolve(t *testing.T) {
 		t.Errorf("Newtonsoft.Json: %+v", r)
 	}
 }
+
+// rust-anything src/lang/effects.rs: C#'s wider environment (#1364, #1449) and clock (#1270,
+// #1415) lists, names written under `System` in full (#1391), and a space before the parenthesis.
+func TestTheWiderEnvironmentAndClockListsAndSystemInFull(t *testing.T) {
+	for _, code := range []string{
+		"public static int F(int x) => Environment.ProcessorCount * x;",
+		"public static string F(string x) => Path.Combine(AppContext.BaseDirectory, x);",
+		"public static int F(int x) => Environment.ProcessId + x;",
+		"public static string F(string x) => Path.GetTempPath () + x;",
+		"public static string F(string n) => System.Environment.GetEnvironmentVariable(\"HOME\") + n;",
+		"public static string F(string n) => global::System.IO.Path.GetTempPath() + n;",
+	} {
+		if r := Reason([]string{"x"}, code); !strings.Contains(r, "reads the environment") {
+			t.Errorf("%s: %q", code, r)
+		}
+	}
+	for _, code := range []string{
+		"public static long Ticks() => global::System.DateTime.UtcNow.Ticks;",
+		"public static long Uptime() => Environment.TickCount64;",
+		"public static long Stamp() => System.Diagnostics.Stopwatch.GetTimestamp();",
+		"public static long Stamp() => Stopwatch.GetTimestamp ();",
+		"public static long F() => DateTimeOffset.UtcNow.ToUnixTimeSeconds();",
+	} {
+		if r := Reason(nil, code); !strings.Contains(r, "reads the clock or randomness") {
+			t.Errorf("%s: %q", code, r)
+		}
+	}
+	// A member of something else that is not the `System` namespace is not the clock.
+	for _, code := range []string{
+		"public static long Ticks() => clock.DateTime.Now.Ticks;",
+		"public static long Ticks() => MySystem.DateTime.Now.Ticks;",
+	} {
+		if r := Reason(nil, code); r != "" {
+			t.Errorf("%s: %q", code, r)
+		}
+	}
+	cases := []struct {
+		code string
+		risk risks.Risk
+	}{
+		{"namespace A;\npublic static class S {\n    public static long Full() => System.DateTime.Now.Ticks;\n}\n", risks.ClockAndRandom},
+		{"namespace A;\npublic static class S {\n    public static string Here(string n) => System.IO.Directory.GetCurrentDirectory() + n;\n}\n", risks.SharedState},
+		{"class X { static string F(string n) { return Path.Combine(Path.GetTempPath(), n); } }", risks.SharedState},
+		{"class X { static long F() { return DateTimeOffset.UtcNow.ToUnixTimeSeconds(); } }", risks.ClockAndRandom},
+	}
+	for _, c := range cases {
+		if facts := Scan(c.code); len(facts.Risks[c.risk]) == 0 {
+			t.Errorf("%s: %v", c.code, facts.Risks)
+		}
+	}
+}

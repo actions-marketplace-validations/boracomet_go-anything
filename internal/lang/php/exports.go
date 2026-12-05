@@ -362,14 +362,24 @@ func functionFn(path, ns, class string, node *sitter.Node, s []byte) (lang.Fn, D
 	}
 	// The environment (rust-anything's `effects::environment`): `$_SERVER` and `$_ENV` are seen
 	// inside a string's interpolation too.
-	for _, n := range []string{"getenv(", "$_ENV", "$_SERVER", "getcwd(", "gethostname("} {
-		hay := stripStrings(bodyText)
+	code := lang.JoinCallParens(stripStrings(bodyText))
+	for _, n := range environmentReads {
+		hay := code
 		if strings.HasPrefix(n, "$") {
 			hay = bodyText
 		}
-		if strings.Contains(hay, n) {
+		if callsName(hay, n) {
 			set("reads the environment (`" + strings.TrimSuffix(n, "(") + "`): the recording would hold this machine's value")
 			break
+		}
+	}
+	// With nothing passed, a clock or random read gives a different answer each call.
+	if len(params) == 0 {
+		for _, n := range clockAndRandom {
+			if callsName(code, n) {
+				set("takes nothing and reads the clock or randomness (`" + strings.TrimSuffix(n, "(") + "`): one recorded case is one moment")
+				break
+			}
 		}
 	}
 	// `error_log` goes to the log, which the recording does not see (rust-anything's `prints`
