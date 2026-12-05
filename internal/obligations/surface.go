@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/lang"
 	"github.com/boracomet/go-anything/internal/syntax"
 )
 
@@ -29,9 +30,21 @@ func (f *File) Tree() (*syntax.Tree, error) {
 	if !f.parsed {
 		f.parsed = true
 		g, ok := GrammarOf(f.Path)
-		if !ok && f.Lang == core.LangPython {
-			// A script with no extension and a Python shebang, named by a manifest.
-			g, ok = syntax.Python, true
+		if !ok {
+			// A script with no extension: its `#!` line names the language (Laravel's `artisan`
+			// is `#!/usr/bin/env php`), else the language it was read as.
+			l := lang.ShebangLine(f.Source)
+			if l == "" && path.Ext(f.Path) == "" {
+				l = f.Lang
+			}
+			switch l {
+			case core.LangPython:
+				g, ok = syntax.Python, true
+			case core.LangPHP:
+				g, ok = syntax.PHP, true
+			case core.LangTS:
+				g, ok = syntax.JavaScript, true
+			}
 		}
 		if !ok {
 			f.treeErr = fmt.Errorf("no grammar for %s", f.Path)

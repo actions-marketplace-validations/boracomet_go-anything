@@ -85,3 +85,45 @@ func TestGeneratedCachesAreNotSites(t *testing.T) {
 		}
 	}
 }
+
+// Laravel's `artisan` (`#!/usr/bin/env php`, no extension) is the framework's console entry: read
+// with the PHP grammar and recognised, it is no site. Planted: another PHP script with a shebang
+// that reads $argv by hand is still read as PHP, and still no Laravel entry.
+func TestArtisanIsLaravelsEntryNotAnUnreadSite(t *testing.T) {
+	tmp := t.TempDir()
+	for name, text := range map[string]string{
+		"composer.json": `{"require": {"laravel/framework": "^11.0"}}`,
+		"artisan": "#!/usr/bin/env php\n<?php\n\nuse Symfony\\Component\\Console\\Input\\ArgvInput;\n\n" +
+			"require __DIR__.'/vendor/autoload.php';\n$app = require_once __DIR__.'/bootstrap/app.php';\n" +
+			"$status = $app->handleCommand(new ArgvInput);\nexit($status);\n",
+		"routes/web.php": "<?php\nRoute::get('/a', fn () => 1);\n",
+		"bin/tool":       "#!/usr/bin/env php\n<?php\necho getenv('TOOL_HOME');\n",
+	} {
+		p := filepath.Join(tmp, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l, err := obligations.Build(tmp, obligations.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, u := range l.Unresolved {
+		if u.Site == "artisan:1" {
+			t.Errorf("artisan is a site: %+v", u)
+		}
+	}
+	for _, f := range []obligations.Family{obligations.Command, obligations.Flag} {
+		if r := l.Family(f); r.Completeness != obligations.NoneFound {
+			t.Errorf("%s: %s (%v)", f, r.Completeness, r.Reason)
+		}
+	}
+	var env []string
+	for _, o := range l.Of(obligations.Env) {
+		env = append(env, o.Name)
+	}
+	same(t, "env read by bin/tool", env, []string{"TOOL_HOME"})
+}

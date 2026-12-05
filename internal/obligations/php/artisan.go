@@ -6,6 +6,7 @@ package php
 // signature cannot be read is an unenumerated command site.
 
 import (
+	"path"
 	"regexp"
 	"strings"
 
@@ -28,9 +29,17 @@ func init() { obligations.RegisterDetector(artisan{}) }
 
 var commandBase = regexp.MustCompile(`^\\?(?:Illuminate\\Console\\)?Command$`)
 
+// laravelEntry is Laravel's own `artisan` script: its commands come from the console kernel and
+// the Command classes this detector reads, so it is the framework's entry, not a CLI to read.
+var laravelEntry = regexp.MustCompile(`handleCommand\s*\(|Console\\Kernel|Artisan::|bootstrap/app\.php`)
+
 func (artisan) Detect(f *obligations.File) obligations.Surface {
 	var s obligations.Surface
 	text := string(f.Source)
+	if path.Base(f.Path) == "artisan" && laravelEntry.MatchString(text) {
+		s.Recognised = append(s.Recognised, obligations.Recognised{Family: obligations.Command, Name: "laravel-artisan"}, obligations.Recognised{Family: obligations.Flag, Name: "laravel-artisan"})
+		return s
+	}
 	if !strings.Contains(text, "Command") && !strings.Contains(text, "Artisan::") {
 		return s
 	}
