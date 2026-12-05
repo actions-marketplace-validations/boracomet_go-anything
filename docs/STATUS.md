@@ -158,6 +158,11 @@ it (2026-12-05):
   sqlite3, after moving the ported `go/app` to the latest `go.laravel.com` from the module proxy
   (`LARAVEL_GO_VERSION` in check.sh). `LARAVEL_GO_VERSION=latest sh check.sh` passed locally
   (58/58 at every step, on v0.2.0, the latest) on 2026-12-05; the workflow itself has not run yet.
+- ROADMAP 6: `setup` run in a Laravel app (`laravel.Detect`: composer.json requires
+  `laravel/framework`, with `artisan` or `routes/*.php`) ends its output with a pointer to Laravel
+  Go's own agent skills (the `.agents/skills` folder of github.com/laravel/go; JSON
+  `laravel_go_skills`) and installs none of them; the Laravel skill page says the same. Tested in
+  the setup tests (2026-12-05).
 - `selftest` has three more rows that check what `bridge` keeps, with no harness: a Python function
   returning a `lambda`, one returning its inner `def`, and a C function printing with `putc`.
   The Python rows run after Python's table. C has no built-in original, so `selftest --lang c`

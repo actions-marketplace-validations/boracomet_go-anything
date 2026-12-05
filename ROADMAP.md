@@ -73,7 +73,7 @@ Open the confirmed bugs above, and the rust-anything issues that also apply here
 `bench` runs and build the module with `-pgo`, so every port gets the compiler's profile-guided
 optimizations. Done when `bench` reports the speed-up with and without the profile.
 
-### 6. Following Laravel Go (medium)
+### 6. Following Laravel Go (medium) — done
 
 Laravel Go is in beta and released three versions in its first three days. Pin the `go.laravel.com`
 version in the generated app, have `doctor` and `app drift` say when a newer one exists, run the
@@ -85,7 +85,8 @@ agent skills in a Laravel project.
 - [x] `app drift` says when a newer release exists, as news, never drift (2026-12-05).
 - [x] The Laravel Go demo runs against the latest release on a schedule (`laravel-go-latest`
   workflow, weekly and on demand; 2026-12-05).
-- [ ] `setup` offers Laravel Go's agent skills in a Laravel project.
+- [x] `setup` points to Laravel Go's own agent skills in a Laravel project, installing none
+  (2026-12-05).
 
 ## Later: new capabilities
 

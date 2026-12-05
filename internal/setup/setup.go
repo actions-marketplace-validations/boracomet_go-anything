@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/laravel"
 	"github.com/boracomet/go-anything/skills"
 )
 
@@ -131,7 +132,14 @@ type Options struct {
 	Backup bool
 	// Version is this binary's version: a copy run by npx is set up to start `go-anything@<Version>`.
 	Version string
+	// Dir is the folder setup runs in. When it is a Laravel application, the report points to
+	// Laravel Go's own agent skills (setup installs none of them).
+	Dir string
 }
+
+// LaravelGoSkills is where Laravel Go keeps its own agent skills: the `.agents/skills` folder of
+// its application skeleton (writing, testing and upgrading Laravel Go apps, among others).
+const LaravelGoSkills = "https://github.com/laravel/go/tree/0.x/.agents/skills"
 
 // Change is one change: which agent, which file, and what happened.
 type Change struct {
@@ -151,6 +159,9 @@ type Report struct {
 	Changes []Change `json:"changes"`
 	Remove  bool     `json:"remove"`
 	DryRun  bool     `json:"dry_run"`
+	// LaravelGoSkills is set when setup ran in a Laravel application: where Laravel Go's own
+	// agent skills are, which the user may add beside go-anything's.
+	LaravelGoSkills string `json:"laravel_go_skills,omitempty"`
 }
 
 // Launcher is the command and arguments an agent runs to start the server.
@@ -238,8 +249,12 @@ func Setup(opts Options) (*Report, error) {
 			changes = append(changes, c)
 		}
 	}
-	return &Report{Command: run.Command, Args: run.Args, Agents: agents, Changes: changes,
-		Remove: opts.Remove, DryRun: opts.DryRun}, nil
+	report := &Report{Command: run.Command, Args: run.Args, Agents: agents, Changes: changes,
+		Remove: opts.Remove, DryRun: opts.DryRun}
+	if !opts.Remove && opts.Dir != "" && laravel.Detect(opts.Dir) != nil {
+		report.LaravelGoSkills = LaravelGoSkills
+	}
+	return report, nil
 }
 
 // Text is the report for people.
@@ -287,6 +302,11 @@ func Text(r *Report) string {
 				break
 			}
 		}
+	}
+	if r.LaravelGoSkills != "" {
+		fmt.Fprintf(&out, "\nThis is a Laravel app. Laravel Go has its own agent skills for writing, testing and upgrading\n"+
+			"Laravel Go apps, in %s.\n%s does not install them: copy the ones you want into your agent's skills folder.\n",
+			r.LaravelGoSkills, Name)
 	}
 	return out.String()
 }
