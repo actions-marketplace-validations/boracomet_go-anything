@@ -80,6 +80,12 @@ version in the generated app, have `doctor` and `app drift` say when a newer one
 Laravel Go demo against the latest release on a schedule, and have `setup` offer Laravel Go's own
 agent skills in a Laravel project.
 
+- [x] The generated app pins `go.laravel.com`, and `doctor` reports the pinned version and the latest
+  release as an information row, skipped offline (2026-12-05).
+- [ ] `app drift` says when a newer release exists.
+- [ ] The Laravel Go demo runs against the latest release on a schedule.
+- [ ] `setup` offers Laravel Go's agent skills in a Laravel project.
+
 ## Later: new capabilities
 
 ### 7. Replaying outside services (large)

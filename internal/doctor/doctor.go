@@ -192,8 +192,17 @@ func registerTool(l core.Lang, spec *runtimeSpec) {
 	runtimes = append(runtimes, spec)
 }
 
-// Host runs Run on this machine.
-func Host() Report { return Run(ExecRunner{}, runtime.GOOS) }
+// Host runs Run on this machine. In a repository with a Laravel Go front door (go/app requires
+// go.laravel.com) it adds an information row with the pinned and latest release, never a failure.
+func Host() Report {
+	report := Run(ExecRunner{}, runtime.GOOS)
+	if wd, err := os.Getwd(); err == nil {
+		if check, ok := LaravelGoCheck(wd, nil); ok {
+			report.Checks = append(report.Checks, check)
+		}
+	}
+	return report
+}
 
 // platformIndex picks the fix for a platform: macOS, Windows, anything else.
 func platformIndex(goos string) int {

@@ -143,6 +143,12 @@ it (2026-12-05):
   naming `--keep`. The JS, Rust, Java, Kotlin and C# wrappers have no clash: JS and Rust name a
   panic by a string, and Java, Kotlin and C# keep the class in their own package or native class.
   Tested with python3 and in the Ruby wrapper tests (2026-12-05).
+- ROADMAP 6, the small part: `doctor` in a repository with a Laravel Go front door (`go/app/go.mod`
+  requiring `go.laravel.com`, found from the folder or a parent) adds a `laravel-go` row with the
+  pinned version and the latest release from the module proxy (`/go.laravel.com/@latest`, 3 s
+  limit). It is optional and always ok; offline or with `GOPROXY=off` the latest is skipped.
+  Tested with a fake proxy; run in demo/real-world/laravel-go on 2026-12-05, where the proxy gave
+  v0.2.0, the pinned version.
 - `selftest` has three more rows that check what `bridge` keeps, with no harness: a Python function
   returning a `lambda`, one returning its inner `def`, and a C function printing with `putc`.
   The Python rows run after Python's table. C has no built-in original, so `selftest --lang c`
