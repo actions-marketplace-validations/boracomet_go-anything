@@ -129,6 +129,26 @@ it (2026-12-05):
   points, so `"\ud800\udc00"` decodes as two code points and not as `"\U00010000"`; the record
   driver, the wrapper and `goany.String` read it, and `$utf16` recordings decode as before. Tested
   in the driver, wrapper and goany tests (2026-12-05).
+- ROADMAP 1b: `refresh` (and `bridge`'s batch index lookup) reads the port package as `go build`
+  does: every non-test `.go` file of `port/` whose build constraints hold, all of one package, not
+  `port/port.go` alone. A port split over files (the ESLint demo's report-go, whose functions are
+  in `port/report.go`) refreshes; it failed with "binds no function or class" before. Tested with
+  a split port that also has a `_test.go` and a `//go:build ignore` file; report-go refreshed and
+  its check.sh passed (2073/2073 cases, gate passed) on 2026-12-05.
+- The Python wrapper's panic class is private (`_GoPanic`, still named `GoPanic` in tracebacks
+  and recordings), so an export of the original named `GoPanic` no longer replaces it: a Go panic
+  raised the export's function before. The module offers `GoPanic` only when no export, batch
+  class, class or kept function has that name. The Ruby wrapper refuses a module function of a
+  top-level module named `GoPanic` (the class every Ruby wrapper raises and the drivers rescue),
+  naming `--keep`. The JS, Rust, Java, Kotlin and C# wrappers have no clash: JS and Rust name a
+  panic by a string, and Java, Kotlin and C# keep the class in their own package or native class.
+  Tested with python3 and in the Ruby wrapper tests (2026-12-05).
+- ROADMAP 6, the small part: `doctor` in a repository with a Laravel Go front door (`go/app/go.mod`
+  requiring `go.laravel.com`, found from the folder or a parent) adds a `laravel-go` row with the
+  pinned version and the latest release from the module proxy (`/go.laravel.com/@latest`, 3 s
+  limit). It is optional and always ok; offline or with `GOPROXY=off` the latest is skipped.
+  Tested with a fake proxy; run in demo/real-world/laravel-go on 2026-12-05, where the proxy gave
+  v0.2.0, the pinned version.
 - `selftest` has three more rows that check what `bridge` keeps, with no harness: a Python function
   returning a `lambda`, one returning its inner `def`, and a C function printing with `putc`.
   The Python rows run after Python's table. C has no built-in original, so `selftest --lang c`

@@ -665,16 +665,16 @@ func readIndexes(m *core.Manifest, portPath string) error {
 	if len(plans) == 0 {
 		return nil
 	}
-	src, err := os.ReadFile(portPath)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	files, err := parsePort(filepath.Dir(portPath))
+	if err != nil {
 		return err
 	}
 	for i, p := range plans {
 		m.Batches[i].Index, m.Batches[i].IndexRanks = "", false
-		if src == nil {
+		if len(files) == 0 {
 			continue
 		}
-		index, ranks, err := codegen.FindIndex(src, p)
+		index, ranks, err := codegen.FindIndexIn(files, p)
 		if err != nil {
 			return err
 		}

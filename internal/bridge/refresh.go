@@ -1,11 +1,14 @@
 package bridge
 
 import (
+	"errors"
 	"fmt"
 	"go/ast"
+	"go/build"
 	"go/parser"
 	"go/token"
 	"go/types"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -65,36 +68,37 @@ func AddBatches(moduleDir string, specs []string) (*Refreshed, error) {
 	}
 	before := append([]core.Batch(nil), m.Batches...)
 	portPath := filepath.Join(moduleDir, core.PortFile)
-	src, err := os.ReadFile(portPath)
+	portFiles, err := parsePort(filepath.Dir(portPath))
 	if err != nil {
-		return nil, fmt.Errorf("reading %s: %w", core.PortFile, err)
+		return nil, err
 	}
-	file, err := parser.ParseFile(token.NewFileSet(), portPath, src, parser.SkipObjectResolution)
-	if err != nil {
-		return nil, fmt.Errorf("%s does not parse: %w", core.PortFile, err)
+	if len(portFiles) == 0 {
+		return nil, fmt.Errorf("reading %s: %w", core.PortFile, fs.ErrNotExist)
 	}
 	funcs := map[string]*ast.FuncType{}
 	methods := map[string]map[string]*ast.FuncType{}
-	aliases := portAliases(file)
-	for _, d := range file.Decls {
-		fd, ok := d.(*ast.FuncDecl)
-		if !ok {
-			continue
+	aliases := portAliases(portFiles)
+	for _, file := range portFiles {
+		for _, d := range file.Decls {
+			fd, ok := d.(*ast.FuncDecl)
+			if !ok {
+				continue
+			}
+			resolveAliases(fd.Type, aliases)
+			if fd.Recv == nil {
+				funcs[fd.Name.Name] = fd.Type
+				continue
+			}
+			if len(fd.Recv.List) != 1 {
+				continue
+			}
+			recv := types.ExprString(fd.Recv.List[0].Type)
+			recv = strings.TrimPrefix(recv, "*")
+			if methods[recv] == nil {
+				methods[recv] = map[string]*ast.FuncType{}
+			}
+			methods[recv][fd.Name.Name] = fd.Type
 		}
-		resolveAliases(fd.Type, aliases)
-		if fd.Recv == nil {
-			funcs[fd.Name.Name] = fd.Type
-			continue
-		}
-		if len(fd.Recv.List) != 1 {
-			continue
-		}
-		recv := types.ExprString(fd.Recv.List[0].Type)
-		recv = strings.TrimPrefix(recv, "*")
-		if methods[recv] == nil {
-			methods[recv] = map[string]*ast.FuncType{}
-		}
-		methods[recv][fd.Name.Name] = fd.Type
 	}
 	r := &Refreshed{}
 	// A function the port does not define is left to the original: the generated side binds the
@@ -218,20 +222,65 @@ func AddBatches(moduleDir string, specs []string) (*Refreshed, error) {
 
 // portAliases are the port's own names for types (`type Settings = goany.Value`), which mean
 // the type they stand for (rust-anything's refresh binds `pub type Settings = serde_json::Value`).
-func portAliases(file *ast.File) map[string]ast.Expr {
+func portAliases(files []*ast.File) map[string]ast.Expr {
 	out := map[string]ast.Expr{}
-	for _, d := range file.Decls {
-		gd, ok := d.(*ast.GenDecl)
-		if !ok || gd.Tok != token.TYPE {
-			continue
-		}
-		for _, spec := range gd.Specs {
-			if ts, ok := spec.(*ast.TypeSpec); ok && ts.Assign.IsValid() && ts.TypeParams == nil {
-				out[ts.Name.Name] = ts.Type
+	for _, file := range files {
+		for _, d := range file.Decls {
+			gd, ok := d.(*ast.GenDecl)
+			if !ok || gd.Tok != token.TYPE {
+				continue
+			}
+			for _, spec := range gd.Specs {
+				if ts, ok := spec.(*ast.TypeSpec); ok && ts.Assign.IsValid() && ts.TypeParams == nil {
+					out[ts.Name.Name] = ts.Type
+				}
 			}
 		}
 	}
 	return out
+}
+
+// parsePort parses the files of the port package in dir as `go build` would: every non-test
+// .go file whose build constraints hold, all of one package. port.go itself may be split over
+// files (the ESLint demo's report-go keeps its functions in port/report.go). A missing folder is
+// no files.
+func parsePort(dir string) ([]*ast.File, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	fset := token.NewFileSet()
+	var files []*ast.File
+	pkg := ""
+	for _, ent := range entries {
+		name := ent.Name()
+		if ent.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		if ok, err := build.Default.MatchFile(dir, name); err != nil || !ok {
+			continue
+		}
+		rel := filepath.ToSlash(filepath.Join(filepath.Dir(core.PortFile), name))
+		src, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			return nil, err
+		}
+		file, err := parser.ParseFile(fset, rel, src, parser.SkipObjectResolution)
+		if err != nil {
+			return nil, fmt.Errorf("%s does not parse: %w", rel, err)
+		}
+		switch {
+		case pkg == "":
+			pkg = file.Name.Name
+		case file.Name.Name != pkg:
+			return nil, fmt.Errorf("%s is package %s, but the other files of %s are package %s", rel, file.Name.Name, filepath.Dir(core.PortFile), pkg)
+		}
+		files = append(files, file)
+	}
+	return files, nil
 }
 
 // resolveAliases replaces the port's aliases in a signature by what they stand for, through

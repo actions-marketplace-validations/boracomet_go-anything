@@ -102,6 +102,11 @@ port from `{port}` or `PORT`. It writes `go/app` as a Laravel Go app:
 | `original/` | the HTTP front door's package: starts the original, proxies, counts every fallback |
 | `handlers/`, `AGENTS.md` | where the handlers go, and the porting loop for an agent |
 
+`go-anything doctor`, run in the repository (or any folder of it), adds an information row for this
+front door: the `go.laravel.com` version `go/app/go.mod` pins and, when the module proxy
+(`proxy.golang.org`) answers, the latest release with the `go get` that moves to it. It is never a
+failure, and offline or with `GOPROXY=off` the latest release is skipped.
+
 How a request reaches the original: Laravel Go's router answers every route of `web.go`, `api.go`
 and `bare.go`; a request none of them matches reaches `ToOriginal`, registered as a Laravel Go
 fallback at the root and under `/api` (Laravel Go otherwise answers an unknown `/api` path with a

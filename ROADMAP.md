@@ -25,11 +25,13 @@ Fixed on 2026-12-05, each with a test; see [docs/STATUS.md](docs/STATUS.md#fixed
 
 Done when each has a test, and a `selftest` plant for the ones a wrong port could pass.
 
-### 1b. `refresh` reads the whole port package (small)
+### 1b. `refresh` reads the whole port package (small) — done
 
 `refresh` finds the port's functions in `port/port.go` only, so a module whose port is split over
 several files (the ESLint demo's `report-go`) cannot be refreshed: "binds no function or class". It
 should read every non-test `.go` file of `port/`, as `go build` does.
+
+- [x] Done on 2026-12-05, with a test of a split port; report-go refreshed and its check passes.
 
 ### 2. Clock, randomness and environment detectors, every language (medium) — done
 
@@ -77,6 +79,12 @@ Laravel Go is in beta and released three versions in its first three days. Pin t
 version in the generated app, have `doctor` and `app drift` say when a newer one exists, run the
 Laravel Go demo against the latest release on a schedule, and have `setup` offer Laravel Go's own
 agent skills in a Laravel project.
+
+- [x] The generated app pins `go.laravel.com`, and `doctor` reports the pinned version and the latest
+  release as an information row, skipped offline (2026-12-05).
+- [ ] `app drift` says when a newer release exists.
+- [ ] The Laravel Go demo runs against the latest release on a schedule.
+- [ ] `setup` offers Laravel Go's agent skills in a Laravel project.
 
 ## Later: new capabilities
 

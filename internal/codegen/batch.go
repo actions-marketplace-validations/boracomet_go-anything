@@ -330,11 +330,21 @@ func FindIndex(portSrc []byte, p BatchPlan) (index string, ranks bool, err error
 	if err != nil {
 		return "", false, fmt.Errorf("%s does not parse: %w", core.PortFile, err)
 	}
+	return FindIndexIn([]*ast.File{file}, p)
+}
+
+// FindIndexIn is FindIndex over the parsed files of the port package, which may split the index
+// type, its constructor and its methods over several files.
+func FindIndexIn(files []*ast.File, p BatchPlan) (index string, ranks bool, err error) {
 	name := p.IndexName()
 	declared := false
 	funcs := map[string]*ast.FuncType{}
 	methods := map[string]*ast.FuncType{}
-	for _, d := range file.Decls {
+	var decls []ast.Decl
+	for _, f := range files {
+		decls = append(decls, f.Decls...)
+	}
+	for _, d := range decls {
 		switch d := d.(type) {
 		case *ast.GenDecl:
 			for _, s := range d.Specs {
