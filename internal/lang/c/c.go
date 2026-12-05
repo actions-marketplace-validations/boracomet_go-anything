@@ -776,6 +776,11 @@ func Prototypes(root, path string, src []byte) []Proto {
 		if p.Blocker == "" && printsOutput(n, tree) {
 			p.Blocker = "prints to standard output, which the C bridge does not record (C records its `out` and `buffer` arguments, not printed text)"
 		}
+		if p.Blocker == "" {
+			if what := firstCall(n, tree, envReads); what != "" {
+				p.Blocker = fmt.Sprintf("reads the environment (`%s`): the recording would hold this machine's value", what)
+			}
+		}
 		// A void function is seen through the `out` and `buffer` arguments it writes; without
 		// one, nothing it does is recorded (rust-anything's bridge.rs `unobserved_reason`).
 		if p.Blocker == "" && p.Ret == "void" && !writesBack(p.Params) {
@@ -796,19 +801,36 @@ func writesBack(params []CParam) bool {
 	return false
 }
 
+// prints are the calls that write to standard output (or to a stream or descriptor that may be
+// it). A member call through a pointer (`ops->putc(c)`) is not one of them.
+var prints = map[string]bool{
+	"printf": true, "vprintf": true, "puts": true, "putchar": true, "putc": true, "fputc": true,
+	"fputs": true, "fprintf": true, "vfprintf": true, "dprintf": true, "vdprintf": true, "fwrite": true,
+	"write": true, "putchar_unlocked": true, "putc_unlocked": true, "fputc_unlocked": true,
+	"fputs_unlocked": true, "fwrite_unlocked": true, "putwchar": true, "putwc": true, "fputwc": true,
+	"fputws": true, "wprintf": true, "fwprintf": true, "vwprintf": true, "vfwprintf": true,
+}
+
+// envReads are the calls that read this machine's environment: variables, host, process and user.
+var envReads = map[string]bool{
+	"getenv": true, "secure_getenv": true, "gethostname": true, "getpid": true, "getppid": true,
+	"getlogin": true, "getlogin_r": true, "getuid": true, "geteuid": true, "getcwd": true,
+}
+
 // printsOutput reports a body that writes to standard output.
-func printsOutput(n *sitter.Node, tree *syntax.Tree) bool {
-	found := false
+func printsOutput(n *sitter.Node, tree *syntax.Tree) bool { return firstCall(n, tree, prints) != "" }
+
+// firstCall is the name of the first plain call in n to one of names, or "". The tree has the
+// callee apart from its arguments, so `getenv ("HOME")` is the call it reads.
+func firstCall(n *sitter.Node, tree *syntax.Tree, names map[string]bool) string {
+	found := ""
 	syntax.Walk(n, func(c *sitter.Node) bool {
 		if c.Kind() == "call_expression" {
-			if f := c.ChildByFieldName("function"); f != nil {
-				switch tree.Text(f) {
-				case "printf", "puts", "putchar", "fputs", "fprintf", "fwrite", "write", "vprintf":
-					found = true
-				}
+			if f := c.ChildByFieldName("function"); f != nil && f.Kind() == "identifier" && names[tree.Text(f)] {
+				found = tree.Text(f)
 			}
 		}
-		return !found
+		return found == ""
 	})
 	return found
 }

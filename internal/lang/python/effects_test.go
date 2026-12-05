@@ -125,3 +125,23 @@ func TestValueReturns(t *testing.T) {
 		t.Error("comments, strings and longer names are not returns")
 	}
 }
+
+func TestTheWiderClockAndEnvironmentListsAndASpaceBeforeTheParenthesis(t *testing.T) {
+	for _, call := range []string{"time.localtime()", "time.strftime('%Y')", "time.ctime()", "time.perf_counter()",
+		"datetime.datetime.now()", "time.time ()", "os.urandom(4)"} {
+		if r := functionReason(nil, "def f():\n    return "+call+"\n"); !strings.Contains(r, "reads the clock or randomness") {
+			t.Errorf("%s: %q", call, r)
+		}
+	}
+	for _, call := range []string{"os.getpid()", "getpass.getuser()", "platform.node()", "tempfile.gettempdir()", "os.getenv ('HOME')"} {
+		if r := functionReason([]string{"x"}, "def f(x):\n    return str(x) + str("+call+")\n"); !strings.Contains(r, "reads the environment") {
+			t.Errorf("%s: %q", call, r)
+		}
+	}
+	// With an argument, a clock read is varied by its input; a name that only ends like one is not.
+	for _, code := range []string{"def f(t):\n    return time.strftime('%Y', t)\n", "def f(x):\n    return my_os.getpid_count(x)\n"} {
+		if r := functionReason([]string{"x"}, code); r != "" {
+			t.Errorf("%q: %q", code, r)
+		}
+	}
+}

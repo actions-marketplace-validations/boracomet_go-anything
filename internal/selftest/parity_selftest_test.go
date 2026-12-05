@@ -123,7 +123,8 @@ func TestParitySelftestCatchesWhatItClaimsAndNamesWhatItDoesNot(t *testing.T) {
 
 	rowsOf := func(language string) (rows []selftest.Row) {
 		for _, r := range report.Rows {
-			if r.Language == language {
+			// go-anything's rows that check what bridge keeps are not the reference's plants.
+			if r.Language == language && !slices.Contains(selftest.KeepIDs(), r.ID) {
 				rows = append(rows, r)
 			}
 		}

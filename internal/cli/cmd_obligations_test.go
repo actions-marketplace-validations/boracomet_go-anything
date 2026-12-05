@@ -170,10 +170,27 @@ func TestObligationsCheckBlocksUntilAPersonDecidesAndThenAttestationsGoStale(t *
 		!strings.Contains(out, "Families nobody has attested") {
 		t.Fatalf("check on an undecided repository: %v\n%s", err, out)
 	}
-	for _, args := range [][]string{{"--lang", "ts"}, {"--write"}, {"--evidence"}} {
+	for _, args := range [][]string{{"--write"}, {"--evidence"}} {
 		if _, err := switchRun(append([]string{"obligations", repo, "--check"}, args...)...); err == nil || !strings.Contains(err.Error(), "--check cannot be used with") {
 			t.Errorf("--check with %v: %v", args, err)
 		}
+	}
+	// `--lang` that go/obligations-source.toml does not give points there: `app lift` reads it.
+	if _, err := switchRun("obligations", repo, "--check", "--lang", "ts"); err == nil ||
+		!strings.Contains(err.Error(), "go/obligations-source.toml") || !strings.Contains(err.Error(), `lang = "ts"`) {
+		t.Errorf("--check --lang without the source file: %v", err)
+	}
+	if err := os.MkdirAll(filepath.Join(repo, "go"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "go", "obligations-source.toml"), []byte("lang = \"ts\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := switchRun("obligations", repo, "--check", "--lang", "ts"); err != nil && !strings.Contains(out, "block `app lift`") {
+		t.Errorf("--check --lang that matches the source file: %v\n%s", err, out)
+	}
+	if err := os.Remove(filepath.Join(repo, "go", "obligations-source.toml")); err != nil {
+		t.Fatal(err)
 	}
 
 	var standing struct {

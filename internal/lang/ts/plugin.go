@@ -70,7 +70,7 @@ func (p *Plugin) Detect(root string) int {
 	}
 	n := 0
 	for _, f := range files {
-		if exts[strings.TrimPrefix(filepath.Ext(f), ".")] {
+		if exts[strings.TrimPrefix(filepath.Ext(f), ".")] || lang.Shebang(root, f) == core.LangTS {
 			n++
 		}
 	}

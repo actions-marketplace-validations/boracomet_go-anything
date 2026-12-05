@@ -153,8 +153,8 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 		opts.HeldOutCases = 100
 	}
 	for _, id := range opts.Only {
-		if !slices.Contains(IDs(), id) {
-			return nil, fmt.Errorf("no planted bug named `%s`; they are %s", id, strings.Join(IDs(), ", "))
+		if !slices.Contains(IDs(), id) && !slices.Contains(KeepIDs(), id) {
+			return nil, fmt.Errorf("no planted bug named `%s`; they are %s", id, strings.Join(append(IDs(), KeepIDs()...), ", "))
 		}
 	}
 	report := &Report{Schema: Schema, Strict: opts.Strict, Rows: []Row{}, NotRun: []NotRun{}}
@@ -163,8 +163,19 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 		candidates = allLangs
 	}
 	haveGo := onPath("go")
+	// With --only naming keep plants alone, no original is bridged and recorded.
+	mainPlants := len(opts.Only) == 0 || slices.ContainsFunc(opts.Only, func(id string) bool { return slices.Contains(IDs(), id) })
 	var toRun []spec
+	// The rows that check what bridge keeps run after a language's table, or alone when --only
+	// names nothing else: then also for a language with no built-in original (C).
+	var keepLangs []core.Lang
 	for _, l := range candidates {
+		if !mainPlants {
+			if slices.ContainsFunc(keepPlants, func(p keepPlant) bool { return p.lang == l && slices.Contains(opts.Only, p.id) }) {
+				keepLangs = append(keepLangs, l)
+			}
+			continue
+		}
 		s, supported := specFor(l)
 		switch {
 		case !supported:
@@ -175,7 +186,7 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 			toRun = append(toRun, s)
 		}
 	}
-	if len(toRun) == 0 {
+	if len(toRun) == 0 && len(keepLangs) == 0 {
 		var reasons []string
 		for _, n := range report.NotRun {
 			reasons = append(reasons, n.Reason)
@@ -209,6 +220,15 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 			rows = append(rows, Row{Language: s.lang.DisplayName(), ID: "setup", Bug: "bridge and record the built-in original", Status: Unexpected, By: "the selftest itself", Detail: err.Error()})
 		}
 		report.Rows = append(report.Rows, rows...)
+		if err == nil && ctx.Err() == nil {
+			report.Rows = append(report.Rows, runKeepPlants(scratch, s.lang, opts.Only, opts.Progress)...)
+		}
+	}
+	for _, l := range keepLangs {
+		if ctx.Err() != nil {
+			break
+		}
+		report.Rows = append(report.Rows, runKeepPlants(scratch, l, opts.Only, opts.Progress)...)
 	}
 	if len(report.Rows) == 0 {
 		var reasons []string

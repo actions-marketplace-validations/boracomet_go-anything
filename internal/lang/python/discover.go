@@ -9,6 +9,7 @@ import (
 
 	sitter "github.com/tree-sitter/go-tree-sitter"
 
+	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/lang"
 	"github.com/boracomet/go-anything/internal/syntax"
 	"github.com/boracomet/go-anything/internal/walk"
@@ -57,7 +58,7 @@ func discover(root string) (*lang.Workspace, error) {
 				continue
 			}
 		}
-		if strings.HasSuffix(name, ".py") && name != "setup.py" && name != "conftest.py" {
+		if (strings.HasSuffix(name, ".py") && name != "setup.py" && name != "conftest.py") || lang.Shebang(root, rel) == core.LangPython {
 			isTest := strings.HasPrefix(name, "test_") || strings.HasSuffix(name, "_test.py")
 			for _, p := range strings.Split(rel, "/") {
 				if p == "tests" || p == "test" || p == "testing" {

@@ -337,7 +337,7 @@ func assertTable(t *testing.T, r *Report, langs []string) {
 	for _, lang := range langs {
 		var ids []string
 		for _, row := range r.Rows {
-			if row.Language == lang {
+			if row.Language == lang && !slices.Contains(KeepIDs(), row.ID) {
 				ids = append(ids, row.ID)
 			}
 		}
@@ -414,6 +414,9 @@ func TestEveryPlantedBugMeetsTheRealHarness(t *testing.T) {
 	}
 	var ran []string
 	for _, row := range r.Rows {
+		if slices.Contains(KeepIDs(), row.ID) {
+			continue
+		}
 		if len(ran) == 0 || ran[len(ran)-1] != row.Language {
 			ran = append(ran, row.Language)
 		}

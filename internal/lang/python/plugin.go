@@ -60,7 +60,7 @@ func (Plugin) Detect(root string) int {
 	}
 	n := 0
 	for _, f := range files {
-		if strings.HasSuffix(f, ".py") {
+		if strings.HasSuffix(f, ".py") || lang.Shebang(root, f) == core.LangPython {
 			n++
 		}
 	}

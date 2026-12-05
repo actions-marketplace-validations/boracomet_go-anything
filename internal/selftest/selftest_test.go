@@ -3,6 +3,7 @@ package selftest
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -33,6 +34,10 @@ func ranLanguages(t *testing.T, r *Report) []string {
 	var langs []string
 	seen := map[string]bool{}
 	for _, row := range r.Rows {
+		// The rows that check what bridge keep run without a built-in original (C has none).
+		if slices.Contains(KeepIDs(), row.ID) {
+			continue
+		}
 		if !seen[row.Language] {
 			seen[row.Language] = true
 			langs = append(langs, row.Language)
@@ -232,3 +237,27 @@ func TestTheBuiltInRecordingIsWhatThePlantsRelyOn(t *testing.T) {
 }
 
 var _ = gate.StateDir
+
+func TestBridgeKeepsWhatAWrongPortCouldPassWith(t *testing.T) {
+	r, err := Run(context.Background(), Options{Only: KeepIDs(), Harness: missingHarness, Langs: []core.Lang{core.LangPython, core.LangC}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]Row{}
+	for _, row := range r.Rows {
+		got[row.ID] = row
+	}
+	for _, id := range KeepIDs() {
+		row, ok := got[id]
+		if !ok {
+			t.Errorf("%s: no row in %+v", id, r.Rows)
+			continue
+		}
+		if row.Status != Caught || row.By != "bridge" {
+			t.Errorf("%s: %+v", id, row)
+		}
+	}
+	if len(r.Rows) != len(KeepIDs()) {
+		t.Errorf("only the keep rows should run: %+v", r.Rows)
+	}
+}

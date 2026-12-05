@@ -180,3 +180,32 @@ func TestScansCRisks(t *testing.T) {
 		t.Error(CodeLines("int a; // x\n/* c\n   d */\n\n  /* e */ int b;\nint c; /* f */\n"))
 	}
 }
+
+func TestEveryWayOfPrintingKeepsTheFunctionInC(t *testing.T) {
+	calls := []string{"putc('a', stdout)", "fputc('a', stdout)", "putchar('a')", "puts(\"a\")", "fputs(\"a\", stdout)",
+		"dprintf(1, \"a\")", "vprintf(\"a\", ap)", "vfprintf(stdout, \"a\", ap)", "fwrite(\"a\", 1, 1, stdout)", "printf(\"a\")", "putc ('a', stdout)"}
+	for _, call := range calls {
+		found := Prototypes("", "p.c", []byte("int f(int n) { va_list ap; "+call+"; return n; }\n"))
+		if !strings.Contains(found[0].Blocker, "prints to standard output") {
+			t.Errorf("%s: %q", call, found[0].Blocker)
+		}
+	}
+	// A member call through a pointer is the struct's function, not the C library's.
+	found := Prototypes("", "p.c", []byte("int f(int n) { ops->putc(n); obj.puts(n); return n; }\n"))
+	if found[0].Blocker != "" {
+		t.Errorf("member calls: %q", found[0].Blocker)
+	}
+}
+
+func TestReadingTheEnvironmentKeepsTheFunctionInC(t *testing.T) {
+	for _, call := range []string{"getenv(\"HOME\")", "secure_getenv(\"HOME\")", "gethostname(buf, 8)", "getpid()", "getlogin()", "getenv (\"HOME\")", "getpid ()"} {
+		found := Prototypes("", "e.c", []byte("int f(int n) { char buf[8]; (void)"+call+"; return n; }\n"))
+		if !strings.Contains(found[0].Blocker, "reads the environment") {
+			t.Errorf("%s: %q", call, found[0].Blocker)
+		}
+	}
+	found := Prototypes("", "e.c", []byte("int f(int n) { int getenv_count = n; return getenv_count; }\n"))
+	if found[0].Blocker != "" {
+		t.Errorf("a variable named like it: %q", found[0].Blocker)
+	}
+}

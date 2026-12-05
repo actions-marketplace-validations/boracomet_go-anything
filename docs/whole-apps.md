@@ -179,7 +179,25 @@ environment variables list what the detectors recognise, for a person to attest;
 detector reads is unknown, never none-found. Inventory only: the exit status is 0, except with
 `--check`. `--write` writes the ledger to `go/OBLIGATIONS.json`; `--json` prints it (schema
 `go-anything/obligations@1`); `--lang` picks the source language (`python`, `ts`), detected when
-omitted.
+omitted. An executable script with no extension is read by its `#!` line.
+
+When the repository does not say what the original is (an ignored `reference/` folder, a script
+with no extension), `go/obligations-source.toml` says it, for `obligations`, `--check` and
+`app lift` alike:
+
+```toml
+lang = "python"
+entry = ["reference/src/src"]
+commands = ["status", "commit"]          # optional
+flags = ["--verbose", "commit --message"] # optional
+```
+
+`lang` forces the language. Each `entry` is read for its commands, flags, environment and error
+paths even when ignored or extensionless, and the app counts as a CLI; its functions are not
+exports. An entry where no command or flag is detected gets an unresolved site saying so, unless
+`commands` or `flags` list what no detector can see; those become obligations with the file as
+their detector. The file is read strictly and every fault is reported at once. `--check --lang X`
+is accepted when the file says `lang = "X"`, and points to the file otherwise.
 
 - `--evidence` links each obligation to the recorded cases that exercise it and lists the ones with
   no case, each with a candidate input (`--json`: schema `go-anything/evidence@1`; `--write` also

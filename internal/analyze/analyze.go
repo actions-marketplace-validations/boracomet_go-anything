@@ -46,6 +46,9 @@ type Options struct {
 	// WholeApp adds the whole-app plan: entry points and shape, every dependency, pieces in port
 	// order and decisions for the user.
 	WholeApp bool
+	// AllowNoFiles plans a folder that holds no file of Lang without calling it the wrong
+	// language: `obligations` reads an entry named in its source file that discovery cannot see.
+	AllowNoFiles bool
 }
 
 // analyzers lists the registered languages that can be analyzed.
@@ -150,7 +153,7 @@ func Run(root string, opts Options) (*Report, error) {
 	// A language the folder does not hold (a typo, or code in a subfolder) would read like a
 	// finished plan with nothing to do. Any file of the language counts, UI and tests included,
 	// and the warnings (files hidden by ignore rules) say why the plan would have been empty.
-	if len(ws.Files) == 0 {
+	if len(ws.Files) == 0 && !opts.AllowNoFiles {
 		if detected, ok := Detect(root); ok && detected.Lang() != an.Lang() {
 			var reasons strings.Builder
 			for _, w := range report.Warnings {

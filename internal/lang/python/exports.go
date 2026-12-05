@@ -406,6 +406,14 @@ func function(path string, node *sitter.Node, s src, decorators []string, method
 			break
 		}
 	}
+	if blocker == "" && !method && strings.HasPrefix(s.text(node), "async") {
+		blocker = asyncReason
+	}
+	if blocker == "" && body != nil {
+		if r := returnsClosure(body, s); r != "" {
+			blocker = r
+		}
+	}
 	returns := "unknown"
 	if rt := syntax.Field(node, "return_type"); rt != nil {
 		returns = ToTSType(s.text(rt))
@@ -438,6 +446,55 @@ func function(path string, node *sitter.Node, s src, decorators []string, method
 		},
 		Blocker: blocker,
 	}, true
+}
+
+// asyncReason is why an `async def` stays in Python: calling it returns a coroutine, an object
+// of Python's event loop that no port can return.
+const asyncReason = "async: calling it returns a coroutine, which no port can return"
+
+// returnsClosure is why a function that returns a `lambda` or one of its own inner functions
+// stays in Python: the value is a closure over Python state, and a port that returns anything
+// else (a constant, nothing) would still pass a comparison of plain values. "" when it returns
+// none. Returns inside the inner functions themselves are theirs, not this function's.
+func returnsClosure(body *sitter.Node, s src) string {
+	inner := map[string]bool{}
+	syntax.Walk(body, func(n *sitter.Node) bool {
+		if n.Kind() == "function_definition" {
+			if nm := syntax.Field(n, "name"); nm != nil {
+				inner[s.text(nm)] = true
+			}
+			return false
+		}
+		return true
+	})
+	why := ""
+	syntax.Walk(body, func(n *sitter.Node) bool {
+		if why != "" {
+			return false
+		}
+		switch n.Kind() {
+		case "function_definition", "lambda", "class_definition":
+			return false
+		case "return_statement":
+			for _, v := range syntax.NamedChildren(n) {
+				vals := []*sitter.Node{v}
+				if v.Kind() == "expression_list" || v.Kind() == "tuple" || v.Kind() == "parenthesized_expression" {
+					vals = syntax.NamedChildren(v)
+				}
+				for _, x := range vals {
+					switch {
+					case x.Kind() == "lambda":
+						why = "returns a `lambda`: a function, which cannot cross the bridge"
+					case x.Kind() == "identifier" && inner[s.text(x)]:
+						why = fmt.Sprintf("returns its inner function `%s`: a function, which cannot cross the bridge", s.text(x))
+					}
+				}
+			}
+			return false
+		}
+		return true
+	})
+	return why
 }
 
 func paramNames(params []core.Param) []string {
