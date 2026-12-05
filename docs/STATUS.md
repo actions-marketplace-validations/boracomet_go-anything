@@ -124,6 +124,11 @@ it (2026-12-05):
   `SystemTime::now`, `Instant::now`, `rand::random`, `thread_rng`, chrono's `Utc::now` and
   `Uuid::new_v4` in one that takes nothing. In every language a space before the parenthesis
   (`time ()`) no longer hides a call.
+- The Python `$codepoints` wire marker (rust-anything #1504 part 2, [wire](wire.md)): a Python
+  string with a high surrogate directly followed by a low one records and crosses as its code
+  points, so `"\ud800\udc00"` decodes as two code points and not as `"\U00010000"`; the record
+  driver, the wrapper and `goany.String` read it, and `$utf16` recordings decode as before. Tested
+  in the driver, wrapper and goany tests (2026-12-05).
 - `selftest` has three more rows that check what `bridge` keeps, with no harness: a Python function
   returning a `lambda`, one returning its inner `def`, and a C function printing with `putc`.
   The Python rows run after Python's table. C has no built-in original, so `selftest --lang c`

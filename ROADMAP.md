@@ -42,7 +42,7 @@ both with a space before the parenthesis; C reads of the environment came with i
 - [x] C, C#, Swift, Java, Kotlin, Ruby, PHP and PowerShell, with the reference's tests (2026-12-05;
   see [docs/STATUS.md](docs/STATUS.md#fixed-after-v020)).
 - [x] Rust, which the reference has no source language for: lists after its Go ones (2026-12-05).
-- [ ] The Python `$codepoints` wire marker (rust-anything #1504 part 2): a high surrogate followed
+- [x] The Python `$codepoints` wire marker (rust-anything #1504 part 2): a high surrogate followed
   by a low one in a Python string survives input decoding as two code points.
 
 ### 3. Installation beyond `go install` (medium)

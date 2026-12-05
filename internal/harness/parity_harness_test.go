@@ -391,6 +391,15 @@ out["surrogate_json_is_utf8"] = bool(json.dumps(encoded, ensure_ascii=False).enc
 out["surrogate_decodes"] = m.dec(encoded) == surr
 out["surrogate_empty_utf16"] = m.dec({"$utf16": []}) == ""
 out["surrogate_non_list_stays_dict"] = m.dec({"$utf16": "literal"}) == {"$utf16": "literal"}
+pair = chr(0xDC00) + chr(0xD800) + chr(0xDC00)
+astral = chr(0xDC00) + chr(0x10000)
+two = chr(0xD800) + chr(0xDC00)
+out["surrogate_pair_of_code_points_differs"] = m.enc(pair) != m.enc(astral)
+out["surrogate_pair_of_code_points_marker"] = m.enc(pair) == {"$codepoints": [0xDC00, 0xD800, 0xDC00]}
+out["surrogate_pair_of_code_points_decodes"] = m.dec(m.enc(pair)) == pair and m.dec(m.enc(astral)) == astral
+out["surrogate_pair_alone_stays_two_code_points"] = len(m.dec(m.enc(two))) == 2 and m.dec(m.enc(two)) == two
+out["surrogate_utf16_recording_still_one_character"] = m.dec({"$utf16": [55296, 56320]}) == chr(0x10000)
+out["surrogate_codepoints_out_of_range_stays_dict"] = m.dec({"$codepoints": [0x110000]}) == {"$codepoints": [0x110000]}
 surr_dict = m.enc({surr: surr})
 out["surrogate_dict_key"] = surr_dict == {"$dict": [[encoded, encoded]]} and m.dec(surr_dict) == {surr: surr}
 print(json.dumps(out))
