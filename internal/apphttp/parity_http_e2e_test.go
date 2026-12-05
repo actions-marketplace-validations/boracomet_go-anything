@@ -105,20 +105,36 @@ func TestParityAFixedPortRejectsAnExistingListenerAndAnEarlyExit(t *testing.T) {
 	t.Parallel()
 	need(t, "node", "false")
 	repo := fixture(t, "http/ts")
-	port := phttpPort(t)
-	listener, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
-	if err != nil {
-		t.Fatal(err)
-	}
-	o := options(repo, "node", "server.js")
-	o.Port = &port
-	inUse := "port " + strconv.Itoa(port) + " is already in use"
-	if _, err := app.Record(o); err == nil || !strings.Contains(err.Error(), inUse) {
-		t.Fatalf("record on a taken port: %v", err)
-	}
-	listener.Close()
-	if out := record(t, o); out.Cases == 0 {
-		t.Fatal("nothing recorded")
+	// Between freeing the port and recording on it, a test running in parallel can be handed the
+	// same port by the system; that is not what this test is about, so it starts over on another.
+	var port int
+	var inUse string
+	var o app.RecordOptions
+	for attempt := 1; ; attempt++ {
+		port = phttpPort(t)
+		listener, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
+		if err != nil {
+			t.Fatal(err)
+		}
+		o = options(repo, "node", "server.js")
+		o.Port = &port
+		inUse = "port " + strconv.Itoa(port) + " is already in use"
+		if _, err := app.Record(o); err == nil || !strings.Contains(err.Error(), inUse) {
+			t.Fatalf("record on a taken port: %v", err)
+		}
+		listener.Close()
+		out, err := app.Record(o)
+		if err != nil && strings.Contains(err.Error(), inUse) && attempt < 3 {
+			t.Logf("port %d was taken by another test after it was freed; trying another", port)
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.Cases == 0 {
+			t.Fatal("nothing recorded")
+		}
+		break
 	}
 	occupied, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
 	if err != nil {
