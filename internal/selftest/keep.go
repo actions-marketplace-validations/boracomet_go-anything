@@ -54,8 +54,11 @@ func KeepIDs() []string {
 
 // runKeepPlants checks the keep plants of one language; they need no harness and no toolchain,
 // only the language plugin and bridge.
-func runKeepPlants(scratch string, l core.Lang, only []string) []Row {
+func runKeepPlants(scratch string, l core.Lang, only []string, progress func(string)) []Row {
 	var rows []Row
+	if slices.ContainsFunc(keepPlants, func(p keepPlant) bool { return p.lang == l }) && progress != nil {
+		progress(fmt.Sprintf("%s: checking what bridge keeps", l.DisplayName()))
+	}
 	for _, p := range keepPlants {
 		if p.lang != l || (len(only) > 0 && !slices.Contains(only, p.id)) {
 			continue

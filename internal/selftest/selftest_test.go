@@ -3,6 +3,7 @@ package selftest
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -33,6 +34,10 @@ func ranLanguages(t *testing.T, r *Report) []string {
 	var langs []string
 	seen := map[string]bool{}
 	for _, row := range r.Rows {
+		// The rows that check what bridge keep run without a built-in original (C has none).
+		if slices.Contains(KeepIDs(), row.ID) {
+			continue
+		}
 		if !seen[row.Language] {
 			seen[row.Language] = true
 			langs = append(langs, row.Language)

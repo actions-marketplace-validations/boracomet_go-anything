@@ -96,8 +96,9 @@ it (2026-12-05):
   parenthesis (`time.time ()`) no longer hides a call.
 - `selftest` has three more rows that check what `bridge` keeps, with no harness: a Python function
   returning a `lambda`, one returning its inner `def`, and a C function printing with `putc`.
-  They run for Python and C (C has no built-in original for the other rows). `selftest --only`
-  takes their ids (`bridges-a-closure`, `bridges-an-inner-def`, `bridges-a-putc-printer`).
+  The Python rows run after Python's table. C has no built-in original, so `selftest --lang c`
+  is still an error and its row runs only when named: `selftest --only bridges-a-putc-printer`
+  (the ids are `bridges-a-closure`, `bridges-an-inner-def`, `bridges-a-putc-printer`).
 
 ## How it was checked
 

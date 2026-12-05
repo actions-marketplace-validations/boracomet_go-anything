@@ -414,6 +414,9 @@ func TestEveryPlantedBugMeetsTheRealHarness(t *testing.T) {
 	}
 	var ran []string
 	for _, row := range r.Rows {
+		if slices.Contains(KeepIDs(), row.ID) {
+			continue
+		}
 		if len(ran) == 0 || ran[len(ran)-1] != row.Language {
 			ran = append(ran, row.Language)
 		}
