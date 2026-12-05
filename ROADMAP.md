@@ -4,6 +4,42 @@ What comes after v0.2.0, in the order it is planned. Each item says why, what do
 rough size. What runs today is in [docs/STATUS.md](docs/STATUS.md); decisions already made are in
 [DECISIONS.md](DECISIONS.md). Contributions are welcome on any item: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Where things stand (2026-12-05)
+
+For whoever picks this up next, human or agent. Read this, then [docs/STATUS.md](docs/STATUS.md),
+[CLAUDE.md](CLAUDE.md) and [PLAN.md](PLAN.md).
+
+- **Released:** v0.2.0 (2026-12-04): eleven source languages, every command and MCP tool, test parity
+  with rust-anything, the whole Prettier and ESLint ports, Android, wasm, Laravel → Laravel Go.
+- **On `main` since v0.2.0, not released yet:** items 1, 1b, 2, 3 (code) and 6 below; the license
+  changed to MIT only, as rust-anything did (versions up to v0.2.0 were MIT OR Apache-2.0, see NOTICE);
+  fixes for three tests that failed now and then on CI (PowerShell crashing on Ubuntu, the flake
+  vendor hash under Go 1.25, a port race).
+- **Next release, v0.2.1:** tag it once CI on `main` is green:
+  `git tag -a v0.2.1 <sha> -m "go-anything v0.2.1" && git push origin v0.2.1`, then
+  `gh release create v0.2.1 --verify-tag --title v0.2.1 --notes-file <notes>`. The release workflow
+  builds the binaries and the `.deb`/`.rpm`; Homebrew, Scoop and npm publish only once their
+  secrets exist (item 3). Release notes: what changed since v0.2.0, as listed in the items marked
+  done below.
+- **Waiting on the owner:** the three secrets (item 3); approval before opening public issues (item 4);
+  the `go-anything` GitHub organization's avatar (upload `docs/assets/gondalf-square.png` in its
+  settings). The organization's profile page is the `go-anything/.github` repository
+  (`profile/README.md`); the code stays in `boracomet/go-anything`, as rust-anything keeps its code
+  in its author's account.
+- **Not done, in order:** item 4 (issues), item 5 (profile-guided builds), then items 7 to 10.
+  Speed figures in the READMEs were all measured on a loaded machine; a quiet-machine rerun of the
+  Laravel Go, Prettier and ESLint benchmarks has not been done (the machine never got quiet).
+- **How work was run:** coding agents worked on separate branches in worktrees and one coordinator
+  merged them into `main` after both gofmts (Go 1.25 and current), `go vet ./...`, the full
+  `go test -count=1 -timeout 90m ./...` and every `demo/**/check.sh` passed. JVM and .NET tests
+  need `PATH=/opt/homebrew/opt/openjdk/bin:$PATH DOTNET_ROOT=/opt/homebrew/opt/dotnet/libexec` on
+  this machine. When `goany` or a wrapper template changes, run `go-anything refresh` on every
+  committed port module (every `goany/goany.go` under `demo/` and `testdata/`) and every demo, or
+  every demo's gate fails on its generated files.
+- **Upstream to watch:** `gh api repos/erkamyaman/rust-anything/commits` for changes go-anything
+  has no counterpart for yet; `doctor` and `app drift` say when Laravel Go has a newer release,
+  and a weekly workflow runs the Laravel demo against it.
+
 ## Next: fixes, detectors, installation
 
 ### 1. Five known bugs (small) — done
@@ -53,7 +89,7 @@ both with a space before the parenthesis; C reads of the environment came with i
 - [x] The Python `$codepoints` wire marker (rust-anything #1504 part 2): a high surrogate followed
   by a low one in a Python string survives input decoding as two code points.
 
-### 3. Installation beyond `go install` (medium)
+### 3. Installation beyond `go install` (medium) — done in the code, waiting for secrets
 
 - A Homebrew tap (`brew install boracomet/tap/go-anything`), a Scoop bucket, `.deb` and `.rpm`
   packages and a Nix flake, made by the release workflow (GoReleaser is the likely tool).
@@ -73,7 +109,8 @@ Homebrew, Scoop and npm jobs are skipped until the owner creates `boracomet/home
 - [x] npm: one optional package per platform, `scripts/npm-packages.mjs`, and the `npm` release job;
   not published yet (2026-12-05).
 - [x] README "Install" section and `docs/install.md` (2026-12-05). There is no website (PLAN.md), so `docs/install.md` is the page.
-- [ ] The owner's steps: create the tap and bucket repositories and the three secrets, then tag a release.
+- [x] The tap and bucket repositories exist (`boracomet/homebrew-tap`, `boracomet/scoop-bucket`, public, created 2026-12-05). Keep them public and do not rename them: `brew` and `scoop` read them.
+- [ ] The owner's step: add the secrets `HOMEBREW_TAP_TOKEN` and `SCOOP_BUCKET_TOKEN` (a fine-grained GitHub token with Contents read/write on the two repositories) and `NPM_TOKEN` (an npm automation token), then tag a release. Without them those three jobs are skipped, not failed.
 
 ### 4. Issues for contributors (small)
 

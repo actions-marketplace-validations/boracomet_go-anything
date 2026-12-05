@@ -1,6 +1,6 @@
 # go-anything
 
-A Go port of rust-anything with Go as the target language. Read `PLAN.md` first: what "1:1"
+A Go port of rust-anything with Go as the target language. Read `ROADMAP.md` ("Where things stand") and `PLAN.md` first: what "1:1"
 means, the Rust-to-Go term table, the layout, the milestones and who owns which folders.
 
 - The reference source is in `.ref/rust-anything` (not committed; if it is missing, clone
