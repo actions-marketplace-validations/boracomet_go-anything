@@ -5,6 +5,9 @@
 #   3. the ported Laravel Go app in go/app answers 58/58 at 0% fallback;
 #   4. `obligations --check` has nothing left blocking the lift;
 #   5. `app lift` lifts it, and the lifted binary replays 58/58 with the PHP app hidden.
+# LARAVEL_GO_VERSION=<version> (or latest) moves the ported app in go/app to that go.laravel.com
+# release first, as the scheduled workflow does; the fresh front door of step 2 keeps the pin
+# `app front-door` writes.
 # BENCH=1 also runs bench/bench.sh. REALWORLD_LARAVEL_WORK=<folder> reuses a work folder (and
 # its vendor/) between runs. Needs git, php 8.2+, composer, sqlite3 and go.
 set -eu
@@ -35,6 +38,10 @@ cp database/database.sqlite database/seeded.sqlite
 mkdir -p go
 cp -R "$here/go/." go/
 printf 'APP_KEY=%s\nAPP_ENV=local\nDATABASE_URL=sqlite:%s/database/database.sqlite\n' "$key" "$app" > go/app/.env
+if [ -n "${LARAVEL_GO_VERSION:-}" ]; then
+  (cd go/app && go get "go.laravel.com@$LARAVEL_GO_VERSION" && go mod tidy)
+  printf 'go/app on %s\n' "$(cd go/app && go list -m go.laravel.com)"
+fi
 
 say() { printf '%s\n' "$*"; }
 say "laravel-go demo at $commit ($app):"

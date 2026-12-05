@@ -153,6 +153,11 @@ it (2026-12-05):
   adds a `Laravel Go:` line to its output, its JSON (`laravel_go`) and `drift-report.md` when
   the module proxy has a newer `go.laravel.com` than the one pinned. It never counts as drift,
   and offline it is left out. Tested in the drift and doctor tests (2026-12-05).
+- ROADMAP 6: `.github/workflows/laravel-go-latest.yml` runs the Laravel Go demo on ubuntu every
+  Monday and on `workflow_dispatch` (optionally with a version), with PHP 8.3, composer and
+  sqlite3, after moving the ported `go/app` to the latest `go.laravel.com` from the module proxy
+  (`LARAVEL_GO_VERSION` in check.sh). `LARAVEL_GO_VERSION=latest sh check.sh` passed locally
+  (58/58 at every step, on v0.2.0, the latest) on 2026-12-05; the workflow itself has not run yet.
 - `selftest` has three more rows that check what `bridge` keeps, with no harness: a Python function
   returning a `lambda`, one returning its inner `def`, and a C function printing with `putc`.
   The Python rows run after Python's table. C has no built-in original, so `selftest --lang c`

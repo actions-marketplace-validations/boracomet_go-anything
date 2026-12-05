@@ -1,0 +1,61 @@
+# The Laravel → Laravel Go demo against the latest Laravel Go release, once a week and on demand.
+# Laravel Go is in beta and moves fast: a red run here means a new go.laravel.com release broke
+# the ported demo app (demo/real-world/laravel-go), not this repository's own code.
+name: laravel-go-latest
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "go.laravel.com version (default: the latest release)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: laravel-go-latest
+  cancel-in-progress: true
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      # go/app needs a newer Go than go-anything's own minimum.
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: pdo_sqlite, sqlite3, mbstring
+          tools: composer
+          coverage: none
+      - name: sqlite3
+        run: command -v sqlite3 || (sudo apt-get update -q && sudo apt-get install -yq sqlite3)
+      - name: Laravel Go version
+        id: version
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          v="$REQUESTED"
+          if [ -z "$v" ]; then
+            v=$(curl -fsS https://proxy.golang.org/go.laravel.com/@latest | jq -r .Version)
+          fi
+          pinned=$(awk '$1 == "go.laravel.com" { print $2 }' demo/real-world/laravel-go/go/app/go.mod)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Laravel Go $v (the demo pins $pinned)" >> "$GITHUB_STEP_SUMMARY"
+      - name: demo/real-world/laravel-go/check.sh
+        env:
+          LARAVEL_GO_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          sh demo/real-world/laravel-go/check.sh 2>&1 | tee check.out
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat check.out >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+        shell: bash -o pipefail {0}
