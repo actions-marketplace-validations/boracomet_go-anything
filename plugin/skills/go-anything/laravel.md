@@ -9,6 +9,12 @@ Laravel Go is beta (built against v0.2.0). Never guess its API from Laravel PHP:
 the module (`$(go env GOMODCACHE)/go.laravel.com@v0.2.0/docs/*.md`), and the `AGENTS.md` that the
 front door writes in `go/app`.
 
+Laravel Go has its own agent skills (writing, testing and upgrading Laravel Go apps, among others)
+in the `.agents/skills` folder of [github.com/laravel/go](https://github.com/laravel/go/tree/0.x/.agents/skills).
+`go-anything setup` run in a Laravel app points to them and installs none: suggest them to the
+user once the Go app grows past the front door, and read them as Laravel Go's guidance on its own
+API, not as go-anything's steps.
+
 ## 1. Plan and record
 
 ```sh

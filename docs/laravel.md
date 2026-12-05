@@ -105,7 +105,11 @@ port from `{port}` or `PORT`. It writes `go/app` as a Laravel Go app:
 `go-anything doctor`, run in the repository (or any folder of it), adds an information row for this
 front door: the `go.laravel.com` version `go/app/go.mod` pins and, when the module proxy
 (`proxy.golang.org`) answers, the latest release with the `go get` that moves to it. It is never a
-failure, and offline or with `GOPROXY=off` the latest release is skipped.
+failure, and offline or with `GOPROXY=off` the latest release is skipped. `app drift` says the same in its output
+and in `drift-report.md` (a `Laravel Go:` line) when a newer release exists; it is news, never
+drift, and changes no exit status. The `laravel-go-latest` workflow runs
+`demo/real-world/laravel-go/check.sh` every Monday (and on demand) with the ported app moved to the
+latest release (`LARAVEL_GO_VERSION`), so a release that breaks the demo shows as a red run.
 
 How a request reaches the original: Laravel Go's router answers every route of `web.go`, `api.go`
 and `bare.go`; a request none of them matches reaches `ToOriginal`, registered as a Laravel Go

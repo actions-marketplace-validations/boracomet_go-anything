@@ -4,6 +4,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+
+	"github.com/boracomet/go-anything/internal/doctor"
 )
 
 // rust-anything's tests/app.rs `<lang>_cli_records_and_replays` for the languages whose `tcli`
@@ -82,7 +84,7 @@ func paeDotnetBuild(t *testing.T, repo, out string) {
 // paeJavaWorks skips where `java` is macOS's stub that only asks for a JDK to be installed.
 func paeJavaWorks(t *testing.T) {
 	t.Helper()
-	if err := exec.Command("javac", "-version").Run(); err != nil {
-		t.Skipf("javac does not run: %v", err)
+	if why := doctor.JDKTooOld("javac", "java"); why != "" {
+		t.Skip(why)
 	}
 }

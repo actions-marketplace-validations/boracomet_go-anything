@@ -13,10 +13,14 @@ import (
 	"github.com/boracomet/go-anything/internal/app"
 	"github.com/boracomet/go-anything/internal/apphttp"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/doctor"
 )
 
 // ReportFile is written next to the cases; replay-report.md is left as it was.
 const ReportFile = "drift-report.md"
+
+// laravelGoNews is doctor.LaravelGoNews; tests replace it so that no drift test asks the network.
+var laravelGoNews = doctor.LaravelGoNews
 
 // AppDir is where the front door keeps the Go app (rust-anything's `rust/app`): when it has a
 // go.mod and no build is given, drift builds it with `go build` and checks that.
@@ -50,9 +54,12 @@ type Outcome struct {
 	// Failing are the cases the build no longer matches.
 	Failing []Drifted `json:"failing"`
 	// New are the examples in the original's docs that no case records.
-	New     []string `json:"new"`
-	Drifted bool     `json:"drifted"`
-	Report  string   `json:"report"`
+	New []string `json:"new"`
+	// LaravelGo says a newer go.laravel.com is released than go/app pins: news, never drift
+	// (empty without a Laravel Go front door, with the latest pinned, or offline).
+	LaravelGo string `json:"laravel_go,omitempty"`
+	Drifted   bool   `json:"drifted"`
+	Report    string `json:"report"`
 }
 
 // The verdicts, as rust-anything words them.
@@ -158,6 +165,7 @@ func Drift(opts Options) (*Outcome, error) {
 			out.Failing = append(out.Failing, Drifted{Case: f.Case, Args: f.Args, Fields: fields(f), Verdict: verdict})
 		}
 	}
+	out.LaravelGo = laravelGoNews(repo, nil)
 	out.Drifted = len(out.Changed) > 0 || len(out.Failing) > 0 || len(out.New) > 0
 	if err := os.WriteFile(out.Report, []byte(app.StablePaths(Report(out, original, port))), 0o644); err != nil {
 		return nil, fmt.Errorf("writing %s: %w", out.Report, err)
@@ -217,6 +225,9 @@ func Report(out *Outcome, original, port *app.ReplayOutcome) string {
 		fmt.Fprintf(&b, "Build: `%s`: %d/%d cases match\n\n", app.ShellLine(port.Build), port.Passed, port.Total)
 	} else {
 		fmt.Fprintf(&b, "Build: none (pass --build, or create %s with `app front-door`)\n\n", AppDir)
+	}
+	if out.LaravelGo != "" {
+		fmt.Fprintf(&b, "Laravel Go: %s\n\n", out.LaravelGo)
 	}
 	if !out.Drifted {
 		b.WriteString("No drift: the recording still describes the original, and every documented example is recorded.\n")

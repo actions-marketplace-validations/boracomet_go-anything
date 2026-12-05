@@ -149,6 +149,25 @@ it (2026-12-05):
   limit). It is optional and always ok; offline or with `GOPROXY=off` the latest is skipped.
   Tested with a fake proxy; run in demo/real-world/laravel-go on 2026-12-05, where the proxy gave
   v0.2.0, the pinned version.
+- ROADMAP 6: `app drift` in a repository with a Laravel Go front door (`<repo>/go/app/go.mod`)
+  adds a `Laravel Go:` line to its output, its JSON (`laravel_go`) and `drift-report.md` when
+  the module proxy has a newer `go.laravel.com` than the one pinned. It never counts as drift,
+  and offline it is left out. Tested in the drift and doctor tests (2026-12-05).
+- ROADMAP 6: `.github/workflows/laravel-go-latest.yml` runs the Laravel Go demo on ubuntu every
+  Monday and on `workflow_dispatch` (optionally with a version), with PHP 8.3, composer and
+  sqlite3, after moving the ported `go/app` to the latest `go.laravel.com` from the module proxy
+  (`LARAVEL_GO_VERSION` in check.sh). `LARAVEL_GO_VERSION=latest sh check.sh` passed locally
+  (58/58 at every step, on v0.2.0, the latest) on 2026-12-05; the workflow itself has not run yet.
+- ROADMAP 6: `setup` run in a Laravel app (`laravel.Detect`: composer.json requires
+  `laravel/framework`, with `artisan` or `routes/*.php`) ends its output with a pointer to Laravel
+  Go's own agent skills (the `.agents/skills` folder of github.com/laravel/go; JSON
+  `laravel_go_skills`) and installs none of them; the Laravel skill page says the same. Tested in
+  the setup tests (2026-12-05).
+- Tests: the Java and Kotlin tests of internal/cli, internal/app and internal/profile skip, with
+  the reason, when `javac` or `java` is macOS's stub without a JDK (or a JDK older than 22): their
+  helpers ask `doctor.JDKTooOld`, as internal/shadow and internal/harness did (kotlinc counts as
+  java). Checked with stub `javac`/`java` on PATH, and passing with the JDK, on 2026-12-05.
+  internal/codegen keeps its `javac -version` check (it cannot import doctor, a cycle).
 - `selftest` has three more rows that check what `bridge` keeps, with no harness: a Python function
   returning a `lambda`, one returning its inner `def`, and a C function printing with `putc`.
   The Python rows run after Python's table. C has no built-in original, so `selftest --lang c`

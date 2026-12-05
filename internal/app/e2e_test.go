@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/boracomet/go-anything/internal/app"
+	"github.com/boracomet/go-anything/internal/doctor"
 )
 
 // End-to-end tests with real programs: rust-anything's tests/app.rs, app_fresh.rs,
@@ -24,6 +25,21 @@ func need(t *testing.T, tools ...string) {
 	for _, tool := range tools {
 		if _, err := exec.LookPath(tool); err != nil {
 			t.Skipf("%s is not installed", tool)
+		}
+	}
+	// macOS ships `javac` and `java` that only ask for a JDK to be installed; kotlinc runs on java.
+	var jdk []string
+	for _, tool := range tools {
+		switch tool {
+		case "javac", "java":
+			jdk = append(jdk, tool)
+		case "kotlinc":
+			jdk = append(jdk, "java")
+		}
+	}
+	if len(jdk) > 0 {
+		if why := doctor.JDKTooOld(jdk...); why != "" {
+			t.Skip(why)
 		}
 	}
 }

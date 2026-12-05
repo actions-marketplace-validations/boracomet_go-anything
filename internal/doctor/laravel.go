@@ -32,14 +32,8 @@ func FindLaravelGoApp(dir string) (gomod, version string) {
 	}
 	for {
 		path := filepath.Join(dir, "go", "app", "go.mod")
-		if data, err := os.ReadFile(path); err == nil {
-			if f, err := modfile.ParseLax(path, data, nil); err == nil {
-				for _, r := range f.Require {
-					if r.Mod.Path == LaravelGoModule {
-						return path, r.Mod.Version
-					}
-				}
-			}
+		if v := laravelGoPin(path); v != "" {
+			return path, v
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
@@ -47,6 +41,41 @@ func FindLaravelGoApp(dir string) (gomod, version string) {
 		}
 		dir = parent
 	}
+}
+
+// laravelGoPin is the go.laravel.com version the go.mod at path requires; "" for none.
+func laravelGoPin(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	f, err := modfile.ParseLax(path, data, nil)
+	if err != nil {
+		return ""
+	}
+	for _, r := range f.Require {
+		if r.Mod.Path == LaravelGoModule {
+			return r.Mod.Version
+		}
+	}
+	return ""
+}
+
+// LaravelGoNews is the information line `app drift` adds when the Laravel Go front door of repo
+// (repo/go/app/go.mod) pins an older go.laravel.com than its latest release, and "" otherwise:
+// no front door, the latest pinned, or no answer from the module proxy (offline, GOPROXY=off).
+// It is news, never drift.
+func LaravelGoNews(repo string, client *http.Client) string {
+	pinned := laravelGoPin(filepath.Join(repo, "go", "app", "go.mod"))
+	if pinned == "" {
+		return ""
+	}
+	latest, _ := laravelGoLatest(client)
+	if latest == "" || semver.Compare(latest, pinned) <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("go/app pins %s %s; %s is released (go get %s@%s in go/app, then run app drift again)",
+		LaravelGoModule, pinned, latest, LaravelGoModule, latest)
 }
 
 // LaravelGoCheck is an information row for a repository with a Laravel Go front door: the

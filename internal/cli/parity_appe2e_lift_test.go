@@ -12,6 +12,7 @@ import (
 	"github.com/boracomet/go-anything/internal/app"
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/doctor"
 	"github.com/boracomet/go-anything/internal/frontdoor"
 	"github.com/boracomet/go-anything/internal/lift"
 	"github.com/boracomet/go-anything/internal/obligations"
@@ -60,8 +61,8 @@ func paeNeed(t *testing.T, tools ...string) {
 	t.Helper()
 	appNeed(t, append([]string{"go"}, tools...)...)
 	if slices.Contains(tools, "javac") {
-		if err := exec.Command("javac", "-version").Run(); err != nil {
-			t.Skipf("javac does not run: %v", err)
+		if why := doctor.JDKTooOld("javac", "java"); why != "" {
+			t.Skip(why)
 		}
 	}
 }

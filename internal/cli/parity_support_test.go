@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/doctor"
 )
 
 // pcliRequired is whether GO_ANYTHING_REQUIRE (comma-separated: `node,python3,go`) names the
@@ -48,6 +49,21 @@ func pcliNeed(t *testing.T, tools ...string) {
 	}
 	if testing.Short() {
 		t.Skip("runs the original and builds the port: not in -short")
+	}
+	// macOS ships `javac` and `java` that only ask for a JDK to be installed; kotlinc runs on java.
+	var jdk []string
+	for _, tool := range tools {
+		switch tool {
+		case "javac", "java":
+			jdk = append(jdk, tool)
+		case "kotlinc":
+			jdk = append(jdk, "java")
+		}
+	}
+	if len(jdk) > 0 {
+		if why := doctor.JDKTooOld(jdk...); why != "" {
+			t.Skip(why)
+		}
 	}
 }
 

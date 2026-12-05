@@ -99,8 +99,9 @@ the entries out.`,
 			if !remove && !dryRun && strings.Contains(filepath.ToSlash(exe), "/go-build") {
 				return fmt.Errorf("%s is a temporary build made by `go run`: build it first (go build -o %s ./cmd/go-anything) or install it (go install github.com/boracomet/go-anything/cmd/go-anything@latest) and run setup from there", exe, core.Name)
 			}
+			wd, _ := os.Getwd()
 			report, err := setup.Setup(setup.Options{
-				Home: home, Agents: agents, Command: exe, Remove: remove, DryRun: dryRun, Backup: !noBackup, Version: Version,
+				Home: home, Agents: agents, Command: exe, Remove: remove, DryRun: dryRun, Backup: !noBackup, Version: Version, Dir: wd,
 			})
 			if err != nil {
 				return err

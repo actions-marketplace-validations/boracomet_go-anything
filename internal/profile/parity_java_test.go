@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/doctor"
 )
 
 // Ports of the Java tests of rust-anything's tests/profile.rs: a workload that starts another
@@ -53,8 +54,8 @@ func pjWorkload(t *testing.T, main string) string {
 			t.Skip("needs a JDK")
 		}
 	}
-	if err := exec.Command("javac", "-version").Run(); err != nil {
-		t.Skipf("javac does not run: %v", err)
+	if why := doctor.JDKTooOld("javac", "java"); why != "" {
+		t.Skip(why)
 	}
 	root := t.TempDir()
 	os.MkdirAll(filepath.Join(root, "demo"), 0o755)

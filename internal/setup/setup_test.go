@@ -431,3 +431,40 @@ func TestTextAlignsTheFileColumnAndNamesRemovals(t *testing.T) {
 		t.Fatal(Text(r))
 	}
 }
+
+// Run in a Laravel application, setup points to Laravel Go's own agent skills and installs none
+// of them; elsewhere, and with --remove, it says nothing of them.
+func TestSetupInALaravelAppPointsToLaravelGosSkills(t *testing.T) {
+	app := t.TempDir()
+	write(t, filepath.Join(app, "composer.json"), `{"require": {"php": "^8.2", "laravel/framework": "^11.9"}}`)
+	write(t, filepath.Join(app, "artisan"), "#!/usr/bin/env php\n")
+	home := t.TempDir()
+	o := opts(home, Claude)
+	o.Dir = app
+	r, err := Setup(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := Text(r)
+	if r.LaravelGoSkills != LaravelGoSkills || !strings.Contains(text, "Laravel Go has its own agent skills") ||
+		!strings.Contains(text, LaravelGoSkills) || !strings.Contains(text, "does not install them") {
+		t.Fatalf("%+v\n%s", r, text)
+	}
+	for _, c := range r.Changes {
+		if strings.Contains(c.File, "laravel") {
+			t.Fatalf("setup wrote %s", c.File)
+		}
+	}
+	entries, _ := os.ReadDir(filepath.Join(home, ".claude", "skills"))
+	if len(entries) != 1 || entries[0].Name() != skills.Name {
+		t.Fatalf("skills installed: %v", entries)
+	}
+	o.Dir = t.TempDir()
+	if r, _ := Setup(o); r.LaravelGoSkills != "" || strings.Contains(Text(r), "Laravel Go") {
+		t.Fatalf("outside a Laravel app: %+v", r)
+	}
+	o.Dir, o.Remove = app, true
+	if r, _ := Setup(o); r.LaravelGoSkills != "" {
+		t.Fatalf("with --remove: %+v", r)
+	}
+}
