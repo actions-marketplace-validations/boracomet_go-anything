@@ -86,6 +86,9 @@ change.`,
 						fmt.Fprintf(w, "- %s\n", n)
 					}
 				}
+				if out.LaravelGo != "" {
+					fmt.Fprintf(w, "Laravel Go: %s\n", out.LaravelGo)
+				}
 				if !out.Drifted {
 					fmt.Fprintln(w, "No drift.")
 				}

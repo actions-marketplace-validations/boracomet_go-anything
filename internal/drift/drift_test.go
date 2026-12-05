@@ -2,6 +2,7 @@ package drift_test
 
 import (
 	"io/fs"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -279,3 +280,27 @@ func TestNoRecordingIsAnError(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// A newer Laravel Go release is news in the output and the report, never drift: a clean replay
+// stays clean, and the exit status does not change (doctor.LaravelGoNews is tested in doctor).
+func TestANewerLaravelGoIsNewsNotDrift(t *testing.T) {
+	need(t, "python3")
+	repo := fixture(t, "cli")
+	copyFile(t, filepath.Join(repo, "greet.py"), filepath.Join(repo, "greet_copy.py"))
+	if _, err := app.Record(app.RecordOptions{Repo: repo, Run: []string{"python3", "greet.py"}}); err != nil {
+		t.Fatal(err)
+	}
+	asked := ""
+	drift.SetLaravelGoNews(t, func(r string, _ *http.Client) string {
+		asked = r
+		return "go/app pins go.laravel.com v0.2.0; v0.3.1 is released"
+	})
+	out := run(t, drift.Options{Repo: repo, Build: "python3 greet_copy.py"})
+	if out.Drifted || out.LaravelGo != "go/app pins go.laravel.com v0.2.0; v0.3.1 is released" || asked == "" {
+		t.Fatalf("%+v (asked %q)", out, asked)
+	}
+	report := read(t, out.Report)
+	if !strings.Contains(report, "Laravel Go: go/app pins go.laravel.com v0.2.0; v0.3.1 is released\n") || !strings.Contains(report, "No drift") {
+		t.Fatalf("%s", report)
+	}
+}

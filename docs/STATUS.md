@@ -149,6 +149,10 @@ it (2026-12-05):
   limit). It is optional and always ok; offline or with `GOPROXY=off` the latest is skipped.
   Tested with a fake proxy; run in demo/real-world/laravel-go on 2026-12-05, where the proxy gave
   v0.2.0, the pinned version.
+- ROADMAP 6: `app drift` in a repository with a Laravel Go front door (`<repo>/go/app/go.mod`)
+  adds a `Laravel Go:` line to its output, its JSON (`laravel_go`) and `drift-report.md` when
+  the module proxy has a newer `go.laravel.com` than the one pinned. It never counts as drift,
+  and offline it is left out. Tested in the drift and doctor tests (2026-12-05).
 - `selftest` has three more rows that check what `bridge` keeps, with no harness: a Python function
   returning a `lambda`, one returning its inner `def`, and a C function printing with `putc`.
   The Python rows run after Python's table. C has no built-in original, so `selftest --lang c`

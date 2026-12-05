@@ -82,7 +82,7 @@ agent skills in a Laravel project.
 
 - [x] The generated app pins `go.laravel.com`, and `doctor` reports the pinned version and the latest
   release as an information row, skipped offline (2026-12-05).
-- [ ] `app drift` says when a newer release exists.
+- [x] `app drift` says when a newer release exists, as news, never drift (2026-12-05).
 - [ ] The Laravel Go demo runs against the latest release on a schedule.
 - [ ] `setup` offers Laravel Go's agent skills in a Laravel project.
 

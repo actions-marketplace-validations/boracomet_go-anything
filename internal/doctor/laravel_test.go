@@ -60,6 +60,16 @@ func TestDoctorReportsThePinnedAndLatestLaravelGo(t *testing.T) {
 			t.Errorf("%s with latest %s: %v %+v, want %q", c.dir, c.latest, ok, check, c.want)
 		}
 	}
+	latest = "v0.3.1"
+	if got := LaravelGoNews(root, proxy.Client()); got != "go/app pins go.laravel.com v0.2.0; v0.3.1 is released (go get go.laravel.com@v0.3.1 in go/app, then run app drift again)" {
+		t.Errorf("news: %q", got)
+	}
+	if got := LaravelGoNews(laravelRepo(t, "v0.3.1"), proxy.Client()); got != "" {
+		t.Errorf("news with the latest pinned: %q", got)
+	}
+	if got := LaravelGoNews(sub, proxy.Client()); got != "" {
+		t.Errorf("news below the repository: %q", got)
+	}
 	if _, ok := LaravelGoCheck(t.TempDir(), proxy.Client()); ok {
 		t.Error("a repository without go/app has a Laravel Go row")
 	}
@@ -67,6 +77,9 @@ func TestDoctorReportsThePinnedAndLatestLaravelGo(t *testing.T) {
 	proxy.Close()
 	if check, ok := LaravelGoCheck(root, nil); !ok || check.Status != OK || !strings.Contains(check.Detail, "pins go.laravel.com v0.2.0 (latest release not checked: offline") {
 		t.Errorf("offline: %+v", check)
+	}
+	if got := LaravelGoNews(root, nil); got != "" {
+		t.Errorf("news offline: %q", got)
 	}
 	t.Setenv("GOPROXY", "off")
 	if check, _ := LaravelGoCheck(root, nil); !strings.Contains(check.Detail, "not checked: GOPROXY=off") {
