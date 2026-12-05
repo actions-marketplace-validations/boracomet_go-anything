@@ -29,7 +29,9 @@ const looksLikeMarker = v => {
   const keys = Object.keys(v)
   return keys.length === 1 && MARKERS.includes(keys[0])
 }
-const enc = (v, stack = []) => {
+// key is the value's key in its parent, which toJSON receives as JSON.stringify gives it; a
+// value toJSON returned is not handed to toJSON again (projected).
+const enc = (v, stack = [], key = '', projected = false) => {
   if (v === undefined) return { $undefined: true }
   if (typeof v === 'number') {
     if (Number.isNaN(v)) return { $num: 'NaN' }
@@ -42,20 +44,28 @@ const enc = (v, stack = []) => {
   if (v === null || typeof v !== 'object') return v
   if (stack.includes(v)) return { $cycle: true }
   const next = [...stack, v]
-  if (Array.isArray(v)) return v.map(x => enc(x, next))
   if (typeof Buffer !== 'undefined' && Buffer.isBuffer(v)) return { $buffer: [...v] }
   if (v instanceof Uint8Array) return { $bytes: [...v] }
   if (v instanceof Map) return { $map: [...v].map(([k, x]) => [enc(k, next), enc(x, next)]) }
   if (v instanceof Set) return { $set: [...v].map(x => enc(x, next)) }
   if (v instanceof Date) return { $date: Number.isNaN(v.getTime()) ? 'Invalid' : v.toISOString() }
-  const plain = Object.fromEntries(Object.keys(v).map(k => [k, enc(v[k], next)]))
+  // What JSON.stringify would send: a URL is its text, an object with toJSON what that returns.
+  if (!projected && typeof v.toJSON === 'function') return enc(v.toJSON(key), stack, key, true)
+  if (Array.isArray(v)) return v.map((x, i) => enc(x, next, String(i)))
+  // A function or a symbol is no data: JSON.stringify leaves such a property out, and so does this.
+  const keys = Object.keys(v).filter(k => typeof v[k] !== 'function' && typeof v[k] !== 'symbol')
+  const plain = Object.fromEntries(keys.map(k => [k, enc(v[k], next, k)]))
   return looksLikeMarker(plain) ? { $object: plain } : plain
 }
 const dec = v => {
   if (Array.isArray(v)) return v.map(dec)
   if (v === null || typeof v !== 'object') return v
   if (!looksLikeMarker(v)) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dec(x)]))
-  if ('$object' in v) return Object.fromEntries(Object.entries(v.$object).map(([k, x]) => [k, dec(x)]))
+  if ('$object' in v) {
+    // Only an object is wrapped: any other $object is data, left as it is.
+    if (v.$object === null || typeof v.$object !== 'object' || Array.isArray(v.$object)) return { $object: dec(v.$object) }
+    return Object.fromEntries(Object.entries(v.$object).map(([k, x]) => [k, dec(x)]))
+  }
   if ('$undefined' in v) return undefined
   if ('$num' in v) return Number(v.$num)
   if ('$bigint' in v) return BigInt(v.$bigint)

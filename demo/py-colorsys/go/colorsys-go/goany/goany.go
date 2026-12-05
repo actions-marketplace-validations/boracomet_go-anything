@@ -516,6 +516,22 @@ func String(v Value) (string, error) {
 		}
 		return string(utf16.Decode(units)), nil
 	}
+	// {"$codepoints": [..]}: a Python string with a high surrogate followed by a low one, which
+	// $utf16 would read back as one character. Without a surrogate it is an ordinary string.
+	if inner, ok := v.marker("$codepoints"); ok && inner.kind == KindArray {
+		runes := make([]rune, 0, len(inner.arr))
+		for _, c := range inner.arr {
+			n, err := strconv.ParseUint(c.text, 10, 32)
+			if c.kind != KindNumber || err != nil || n > 0x10FFFF {
+				return "", errors.New("expected code points in $codepoints")
+			}
+			if n >= 0xD800 && n < 0xE000 {
+				return "", errors.New("the string holds a surrogate code point, which a Go string cannot hold")
+			}
+			runes = append(runes, rune(n))
+		}
+		return string(runes), nil
+	}
 	return "", fmt.Errorf("expected a string, got %s", describe(v))
 }
 

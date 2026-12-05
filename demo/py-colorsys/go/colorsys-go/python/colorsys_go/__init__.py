@@ -38,7 +38,23 @@ def _library():
     return _lib
 
 
-def _enc(v):
+def _utf8(s):
+    try:
+        s.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def _need_path(v, name, optional):
+    """A pathlib path parameter takes a path, as the original's `Path` methods need one."""
+    if optional and (v is None or v is _MISSING):
+        return
+    if not isinstance(v, _os.PathLike):
+        raise TypeError("argument '%s': expected a path (os.PathLike), got %s" % (name, type(v).__name__))
+
+
+def _enc(v, _stack=()):
     if v is _MISSING:
         return {"$undefined": True}
     if v is None or isinstance(v, bool):
@@ -48,6 +64,9 @@ def _enc(v):
             v.encode("utf-8")
         except UnicodeEncodeError:
             raw = v.encode("utf-16-le", "surrogatepass")
+            if raw.decode("utf-16-le", "surrogatepass") != v:
+                # A high then a low surrogate code point would read back as one character.
+                return {"$codepoints": [ord(c) for c in v]}
             return {"$utf16": [int.from_bytes(raw[i:i + 2], "little") for i in range(0, len(raw), 2)]}
         return v
     if isinstance(v, int):
@@ -61,21 +80,30 @@ def _enc(v):
             return {"$num": "-0"}
         return v
     if isinstance(v, _os.PathLike):
-        return {"$path": _os.fsdecode(v)}
+        # A name the file system could not decode holds surrogates, which JSON cannot carry:
+        # that path crosses by its bytes.
+        text = _os.fsdecode(v)
+        if not _utf8(text):
+            return {"$path": {"$bytes": list(_os.fsencode(v))}}
+        return {"$path": text}
+    if any(v is x for x in _stack):
+        return {"$cycle": True}
+    stack = _stack + (v,)
     if isinstance(v, list):
-        return [_enc(x) for x in v]
+        return [_enc(x, stack) for x in v]
     if isinstance(v, tuple):
-        return {"$tuple": [_enc(x) for x in v]}
+        return {"$tuple": [_enc(x, stack) for x in v]}
     if isinstance(v, (set, frozenset)):
-        return {"$set": sorted((_enc(x) for x in v), key=_json.dumps)}
+        return {"$set": sorted((_enc(x, stack) for x in v), key=_json.dumps)}
     if isinstance(v, (bytes, bytearray, memoryview)):
         return {"$bytes": list(bytes(v))}
     if isinstance(v, dict):
-        if all(isinstance(k, str) for k in v):
-            return {k: _enc(x) for k, x in v.items()}
-        return {"$dict": [[_enc(k), _enc(x)] for k, x in v.items()]}
+        # A key with a lone surrogate is no JSON key: such a dict crosses as pairs.
+        if all(isinstance(k, str) and _utf8(k) for k in v):
+            return {k: _enc(x, stack) for k, x in v.items()}
+        return {"$dict": [[_enc(k, stack), _enc(x, stack)] for k, x in v.items()]}
     if hasattr(v, "__dict__"):
-        return {"$object": type(v).__name__, "attrs": _enc(vars(v))}
+        return {"$object": type(v).__name__, "attrs": _enc(vars(v), stack)}
     return {"$repr": repr(v)}
 
 
@@ -102,11 +130,15 @@ def _dec(v):
             return bytes(inner)
         if key == "$path":
             import pathlib
+            if isinstance(inner, dict) and isinstance(inner.get("$bytes"), list):
+                return pathlib.Path(_os.fsdecode(bytes(inner["$bytes"])))
             return pathlib.Path(inner)
         if key == "$dict":
             return {_dec(k): _dec(x) for k, x in inner}
-        if key == "$utf16":
+        if key == "$utf16" and isinstance(inner, list) and all(type(u) is int and 0 <= u <= 0xFFFF for u in inner):
             return b"".join(u.to_bytes(2, "little") for u in inner).decode("utf-16-le", "surrogatepass")
+        if key == "$codepoints" and isinstance(inner, list) and all(type(c) is int and 0 <= c <= 0x10FFFF for c in inner):
+            return "".join(chr(c) for c in inner)
     return {k: _dec(x) for k, x in v.items()}
 
 
@@ -178,9 +210,42 @@ def _error(text):
             return made
     except Exception:  # noqa: BLE001
         pass
-    made = cls.__new__(cls)
+    # A class whose own __str__ reads what its __init__ would have set is raised through a
+    # subclass of the same name and module that prints the message, so `except` on the class
+    # still catches it (rust-anything's `without_init`).
+    target = cls if cls.__str__ is BaseException.__str__ else _printing(cls)
+    try:
+        made = target.__new__(target, message)
+    except Exception:  # noqa: BLE001
+        return ValueError(text)
+    if not isinstance(made, cls):
+        return ValueError(text)
     BaseException.args.__set__(made, (message,))
     return made
+
+
+_PRINTING = {}
+
+
+def _printing(cls):
+    made = _PRINTING.get(cls)
+    if made is None:
+        made = type(cls.__name__, (cls,), {
+            "__str__": BaseException.__str__, "__module__": cls.__module__,
+            "__qualname__": cls.__qualname__, "__doc__": cls.__doc__, "__reduce__": _reduce_error,
+        })
+        made = _PRINTING.setdefault(cls, made)
+    return made
+
+
+def _reduce_error(self):
+    kind = "%s.%s" % (type(self).__module__, type(self).__qualname__)
+    state = getattr(self, "__dict__", None)
+    return (_unpickled_error, (kind, str(self)), state) if state else (_unpickled_error, (kind, str(self)))
+
+
+def _unpickled_error(kind, message):
+    return _error("%s: %s" % (kind, message))
 
 
 def _call(name, args, changed):

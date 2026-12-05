@@ -5,7 +5,8 @@
 //
 // The wire is described in go-anything's docs/wire.md. Values JSON cannot express travel as
 // marker objects: {"$undefined": true}, {"$num": "NaN" | "Infinity" | "-Infinity" | "-0"},
-// {"$int": "digits"}, {"$float": "1.0"}, {"$utf16": [units]}, {"$bytes": [..]}, {"$path": ".."}.
+// {"$int": "digits"}, {"$float": "1.0"}, {"$utf16": [units]}, {"$bytes": [..]}, {"$path": ".."}
+// or {"$path": {"$bytes": [..]}}, {"$dict": [[key, value], ..]}.
 package goany
 
 import (
@@ -78,6 +79,9 @@ func Undefined() Value { return Object(Member{"$undefined", Bool(true)}) }
 func Bool(b bool) Value  { return Value{kind: KindBool, b: b} }
 func Str(s string) Value { return Value{kind: KindString, text: s} }
 func Int(n int64) Value  { return Value{kind: KindNumber, text: strconv.FormatInt(n, 10)} }
+
+// Uint is an unsigned 64-bit integer as a JSON number, its whole range kept.
+func Uint(n uint64) Value { return Value{kind: KindNumber, text: strconv.FormatUint(n, 10)} }
 
 // Float is a float as the wire writes it: always with a decimal point or an exponent, so a
 // Python caller gets a float back and not an int; NaN, the infinities and -0 as {"$num": ..}.
@@ -512,6 +516,22 @@ func String(v Value) (string, error) {
 		}
 		return string(utf16.Decode(units)), nil
 	}
+	// {"$codepoints": [..]}: a Python string with a high surrogate followed by a low one, which
+	// $utf16 would read back as one character. Without a surrogate it is an ordinary string.
+	if inner, ok := v.marker("$codepoints"); ok && inner.kind == KindArray {
+		runes := make([]rune, 0, len(inner.arr))
+		for _, c := range inner.arr {
+			n, err := strconv.ParseUint(c.text, 10, 32)
+			if c.kind != KindNumber || err != nil || n > 0x10FFFF {
+				return "", errors.New("expected code points in $codepoints")
+			}
+			if n >= 0xD800 && n < 0xE000 {
+				return "", errors.New("the string holds a surrogate code point, which a Go string cannot hold")
+			}
+			runes = append(runes, rune(n))
+		}
+		return string(runes), nil
+	}
 	return "", fmt.Errorf("expected a string, got %s", describe(v))
 }
 
@@ -569,6 +589,35 @@ func Int64(v Value) (int64, error) {
 	return 0, fmt.Errorf("expected an integer, got %s", text)
 }
 
+// Uint64 reads an unsigned integer: a literal with no fraction, or {"$int": digits}, from 0 to
+// 2^64-1 (a Rust u64 or usize, a Swift UInt64 or UInt).
+func Uint64(v Value) (uint64, error) {
+	text := v.text
+	if inner, ok := v.marker("$int"); ok && inner.kind == KindString {
+		text = inner.text
+	} else if v.kind != KindNumber {
+		return 0, fmt.Errorf("expected an integer, got %s", describe(v))
+	}
+	n, err := strconv.ParseUint(text, 10, 64)
+	if err == nil {
+		return n, nil
+	}
+	if errors.Is(err, strconv.ErrRange) {
+		return 0, fmt.Errorf("integer %s does not fit uint64", text)
+	}
+	if _, ierr := strconv.ParseInt(text, 10, 64); ierr == nil || errors.Is(ierr, strconv.ErrRange) {
+		return 0, fmt.Errorf("integer %s does not fit uint64", text)
+	}
+	f, ferr := strconv.ParseFloat(text, 64)
+	if ferr == nil && f == math.Trunc(f) && f >= 0 && f < 1<<64 {
+		return uint64(f), nil
+	}
+	if ferr == nil && f == math.Trunc(f) {
+		return 0, fmt.Errorf("integer %s does not fit uint64", text)
+	}
+	return 0, fmt.Errorf("expected an integer, got %s", text)
+}
+
 // Boolean reads true or false.
 func Boolean(v Value) (bool, error) {
 	if v.kind == KindBool {
@@ -597,10 +646,22 @@ func Bytes(v Value) ([]byte, error) {
 	return out, nil
 }
 
-// Path reads {"$path": text} (a Python pathlib path) or a plain string.
+// Path reads {"$path": text} (a Python pathlib path), {"$path": {"$bytes": [..]}} (a path whose
+// name is not UTF-8, by its bytes: a Go string holds them as they are) or a plain string.
 func Path(v Value) (string, error) {
-	if inner, ok := v.marker("$path"); ok && inner.kind == KindString {
-		return inner.text, nil
+	if inner, ok := v.marker("$path"); ok {
+		switch {
+		case inner.kind == KindString:
+			return inner.text, nil
+		case inner.kind == KindObject:
+			if _, ok := inner.marker("$bytes"); ok {
+				b, err := Bytes(inner)
+				if err != nil {
+					return "", fmt.Errorf("a path by its bytes: %w", err)
+				}
+				return string(b), nil
+			}
+		}
 	}
 	if v.kind == KindString {
 		return v.text, nil
@@ -646,9 +707,29 @@ func Ptr[T any](inner Decoder[T]) Decoder[*T] {
 	}
 }
 
-// MapOf reads an object into an ordered map.
+// MapOf reads an object into an ordered map, or a Python dict that crossed as key-value pairs
+// ({"$dict": [[key, value], ..]}, a dict with a key JSON cannot hold): each key is then read as
+// a string, so a key with a lone surrogate is refused as a string parameter is.
 func MapOf[T any](item Decoder[T]) Decoder[*Map[T]] {
 	return func(v Value) (*Map[T], error) {
+		if pairs, ok := v.marker("$dict"); ok && pairs.kind == KindArray {
+			out := NewMap[T]()
+			for i, pair := range pairs.arr {
+				if pair.kind != KindArray || len(pair.arr) != 2 {
+					return nil, fmt.Errorf("item %d of $dict: expected a key and a value", i)
+				}
+				key, err := String(pair.arr[0])
+				if err != nil {
+					return nil, fmt.Errorf("a key: %w", err)
+				}
+				got, err := item(pair.arr[1])
+				if err != nil {
+					return nil, fmt.Errorf("key %q: %w", key, err)
+				}
+				out.Set(key, got)
+			}
+			return out, nil
+		}
 		if v.kind != KindObject {
 			return nil, fmt.Errorf("expected an object, got %s", describe(v))
 		}
@@ -687,6 +768,7 @@ func EncOptMap[T any](item Encoder[T], none Value) Encoder[*Map[T]] {
 func EncString(s string) Value { return Str(s) }
 func EncFloat(f float64) Value { return Float(f) }
 func EncInt(n int64) Value     { return Int(n) }
+func EncUint(n uint64) Value   { return Uint(n) }
 func EncBool(b bool) Value     { return Bool(b) }
 func EncJSON(v Value) Value    { return v }
 
@@ -699,8 +781,14 @@ func EncBytes(b []byte) Value {
 	return Object(Member{"$bytes", Array(items...)})
 }
 
-// EncPath writes {"$path": text}.
-func EncPath(p string) Value { return Object(Member{"$path", Str(p)}) }
+// EncPath writes {"$path": text}, or {"$path": {"$bytes": [..]}} for a name that is not UTF-8,
+// which a JSON string cannot hold: the caller gets the same bytes back.
+func EncPath(p string) Value {
+	if !utf8.ValidString(p) {
+		return Object(Member{"$path", EncBytes([]byte(p))})
+	}
+	return Object(Member{"$path", Str(p)})
+}
 
 // EncSlice writes an array; a nil slice is an empty array.
 func EncSlice[T any](item Encoder[T]) Encoder[[]T] {
@@ -850,4 +938,122 @@ func ValidUTF8(v Value) bool {
 		}
 	}
 	return true
+}
+
+// JS string indexing. A JS string is indexed in UTF-16 code units, a Go string in UTF-8 bytes:
+// a port of TS/JS code that returns or takes offsets uses these, or non-ASCII text gets wrong
+// results silently (rust-anything's utf16.rs).
+
+// Units are the UTF-16 code units of s, as JS sees the string.
+func Units(s string) []uint16 { return utf16.Encode([]rune(s)) }
+
+// SliceUnits is JS `slice` on code units, exactly: units[start:end], clamped to the string, a
+// lone surrogate kept. Return it to JS with UTF16String.
+func SliceUnits(units []uint16, start, end int) []uint16 {
+	end = max(0, min(end, len(units)))
+	start = max(0, min(start, end))
+	return units[start:end]
+}
+
+// SliceText is the string units[start:end] decodes to. Unlike JS `slice`, a cut surrogate pair
+// becomes U+FFFD: to hand a substring back to JS exactly, keep SliceUnits and return
+// UTF16String of it (a Value), which carries a lone surrogate as JS has it.
+func SliceText(units []uint16, start, end int) string {
+	return string(utf16.Decode(SliceUnits(units, start, end)))
+}
+
+// IndexOf is JS `haystack.indexOf(needle, from)` in UTF-16 code units: -1 when it is not there.
+func IndexOf(haystack, needle []uint16, from int) int {
+	from = max(0, min(from, len(haystack)))
+	if len(needle) == 0 {
+		return from
+	}
+	for i := from; i+len(needle) <= len(haystack); i++ {
+		if equalUnits(haystack[i:i+len(needle)], needle) {
+			return i
+		}
+	}
+	return -1
+}
+
+// LastIndexOf is JS `haystack.lastIndexOf(needle)` in UTF-16 code units: -1 when it is not there.
+func LastIndexOf(haystack, needle []uint16) int {
+	if len(needle) == 0 {
+		return len(haystack)
+	}
+	for i := len(haystack) - len(needle); i >= 0; i-- {
+		if equalUnits(haystack[i:i+len(needle)], needle) {
+			return i
+		}
+	}
+	return -1
+}
+
+func equalUnits(a, b []uint16) bool {
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// ByteOffset is the UTF-8 byte offset in s of a UTF-16 offset, for slicing a Go string.
+func ByteOffset(s string, utf16Offset int) int {
+	seen := 0
+	for i, r := range s {
+		if seen >= utf16Offset {
+			return i
+		}
+		seen += utf16.RuneLen(r)
+	}
+	return len(s)
+}
+
+// UTF16Offset is the UTF-16 offset of a UTF-8 byte offset in s, for returning ranges to JS.
+func UTF16Offset(s string, byteOffset int) int {
+	n := 0
+	for _, r := range s[:max(0, min(byteOffset, len(s)))] {
+		n += utf16.RuneLen(r)
+	}
+	return n
+}
+
+// UTF16String is a JS string from UTF-16 code units: a plain string when they are well-formed,
+// else {"$utf16": units}, which the JS wrapper turns into the exact string, lone surrogates
+// included.
+func UTF16String(units []uint16) Value {
+	for i := 0; i < len(units); i++ {
+		switch u := units[i]; {
+		case u >= 0xD800 && u < 0xDC00 && i+1 < len(units) && units[i+1] >= 0xDC00 && units[i+1] < 0xE000:
+			i++
+		case u >= 0xD800 && u < 0xE000:
+			items := make([]Value, len(units))
+			for j, x := range units {
+				items[j] = Int(int64(x))
+			}
+			return Object(Member{"$utf16", Array(items...)})
+		}
+	}
+	return Str(string(utf16.Decode(units)))
+}
+
+// StringUnits are the UTF-16 code units of a string received from JS, plain or {"$utf16": ..}.
+func StringUnits(v Value) ([]uint16, bool) {
+	if v.kind == KindString {
+		return Units(v.text), true
+	}
+	inner, ok := v.marker("$utf16")
+	if !ok || inner.kind != KindArray {
+		return nil, false
+	}
+	units := make([]uint16, 0, len(inner.arr))
+	for _, u := range inner.arr {
+		n, err := strconv.ParseUint(u.text, 10, 16)
+		if u.kind != KindNumber || err != nil {
+			return nil, false
+		}
+		units = append(units, uint16(n))
+	}
+	return units, true
 }
