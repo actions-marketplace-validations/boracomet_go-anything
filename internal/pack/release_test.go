@@ -89,9 +89,10 @@ doc['jobs'].each { |name, job| puts "#{name} if #{job['if']}" if job['if'] }`, r
 var releaseChannels = []struct{ job, secret string }{
 	{"homebrew", "HOMEBREW_TAP_TOKEN"},
 	{"scoop", "SCOOP_BUCKET_TOKEN"},
+	{"npm", "NPM_TOKEN"},
 }
 
-var releaseJobs = []string{"check", "build", "github", "channels", "homebrew", "scoop"}
+var releaseJobs = []string{"check", "build", "github", "channels", "homebrew", "scoop", "npm"}
 
 func quoted(words []string) []string {
 	var out []string

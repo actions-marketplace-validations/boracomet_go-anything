@@ -2,7 +2,7 @@
   "name": "go-anything",
   "version": "0.0.0-dev",
   "private": true,
-  "description": "Port Python and TypeScript/JavaScript to Go one unit at a time, checked against the original's recorded behavior. Installs the go-anything binary of this version for your platform.",
+  "description": "Port Python and TypeScript/JavaScript to Go one unit at a time, checked against the original's recorded behavior. npm installs the go-anything binary for your platform as an optional dependency.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -11,15 +11,19 @@
   "bin": {
     "go-anything": "bin/go-anything.js"
   },
-  "scripts": {
-    "postinstall": "node lib/postinstall.js"
-  },
   "files": [
     "bin",
     "lib",
     "LICENSE-MIT",
     "NOTICE"
   ],
+  "optionalDependencies": {
+    "go-anything-darwin-arm64": "0.0.0-dev",
+    "go-anything-darwin-x64": "0.0.0-dev",
+    "go-anything-linux-arm64": "0.0.0-dev",
+    "go-anything-linux-x64": "0.0.0-dev",
+    "go-anything-win32-x64": "0.0.0-dev"
+  },
   "engines": {
     "node": ">=18"
   }

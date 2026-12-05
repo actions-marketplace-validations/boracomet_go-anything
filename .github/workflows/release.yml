@@ -162,16 +162,19 @@ jobs:
     outputs:
       homebrew: ${{ steps.check.outputs.homebrew }}
       scoop: ${{ steps.check.outputs.scoop }}
+      npm: ${{ steps.check.outputs.npm }}
     steps:
       - id: check
         env:
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           SCOOP_BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set_output() { if [ -n "$2" ]; then echo "$1=true"; else echo "$1=false"; echo "::notice::$1 is skipped: the secret it needs is not set" >&2; fi; }
           {
             set_output homebrew "$HOMEBREW_TAP_TOKEN"
             set_output scoop "$SCOOP_BUCKET_TOKEN"
+            set_output npm "$NPM_TOKEN"
           } >> "$GITHUB_OUTPUT"
 
   # Rewrites Formula/go-anything.rb in boracomet/homebrew-tap for this release:
@@ -237,3 +240,36 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "go-anything $version"
           git push
+
+  # Publishes go-anything-<key> for the five platforms, then go-anything, which lists them as
+  # optional dependencies (scripts/npm-packages.mjs builds them from this release's archives).
+  # A package already on npm at this version is left alone, so a rerun publishes what is missing.
+  npm:
+    needs: [github, channels]
+    if: needs.channels.outputs.npm == 'true' && !contains(github.ref_name, '-')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          dirs=$(node scripts/npm-packages.mjs "$version" dist npm-out) || exit 1
+          for dir in $dirs; do
+            name=$(jq -r .name "$dir/package.json")
+            if npm view "$name@$version" version > /dev/null 2>&1; then
+              echo "$name@$version is already on npm"
+            else
+              npm publish "$dir" --access public
+            fi
+          done
