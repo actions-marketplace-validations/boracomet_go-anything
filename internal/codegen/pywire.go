@@ -309,7 +309,7 @@ def _wire(op, data, handle=0):
     text = answer[1:].decode("utf-8", "replace")
     if status == 1:
         raise _error(text)
-    raise GoPanic(text)
+    raise _GoPanic(text)
 
 
 def _wjson(o, v):
@@ -471,7 +471,7 @@ def _batch_call(obj, op, encode, args, least=_MISSING):
     message."""
     handle = obj.__dict__.get("_go_batch")
     if handle is None:
-        raise GoPanic("go-anything: this batch holds no items in Go (its constructor failed)")
+        raise _GoPanic("go-anything: this batch holds no items in Go (its constructor failed)")
     try:
         data = encode(*args)
     except Exception:  # noqa: BLE001

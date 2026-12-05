@@ -83,3 +83,17 @@ func TestParityTheRubyWrapperKeepsADefaultInParentheses(t *testing.T) {
 		}
 	}
 }
+
+// ::GoPanic is the class the Ruby wrapper raises on a Go panic and the drivers rescue, so a
+// module function of an original module named GoPanic is refused instead of taking its place.
+// A method named GoPanic, or a module GoPanic nested in another, does not clash.
+func TestTheRubyWrapperRefusesAModuleNamedGoPanic(t *testing.T) {
+	root, m := rubyUnit(t, "lib/go_panic.rb", "module GoPanic\n  def self.f(text)\n    text\n  end\nend\n")
+	if _, err := RubyWrapper(m, root); err == nil || !strings.Contains(err.Error(), "GoPanic is the class the Ruby wrapper raises") {
+		t.Fatal(err)
+	}
+	root, m = rubyUnit(t, "lib/nested.rb", "module Textkit\n  module GoPanic\n    def self.GoPanic(text)\n      text\n    end\n  end\nend\n")
+	if _, err := RubyWrapper(m, root); err != nil {
+		t.Fatal(err)
+	}
+}

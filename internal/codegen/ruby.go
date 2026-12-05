@@ -126,6 +126,12 @@ func RubyWrapper(m *core.Manifest, root string) ([]byte, error) {
 	var order []string
 	for _, f := range funcs {
 		r := recv[f.Export.Name]
+		// ::GoPanic is the class every wrapper raises on a Go panic, and the drivers rescue: an
+		// original module of that name would take its place, and a panic would raise a TypeError.
+		if top, _, _ := strings.Cut(r, "::"); top == "GoPanic" {
+			return nil, fmt.Errorf("%s: `%s` is a function of module %s, but GoPanic is the class the Ruby wrapper raises on a Go panic; rename the module or keep `%s` in Ruby (--keep %s)",
+				f.Export.File, f.Export.Name, r, f.Export.Name, f.Export.Name)
+		}
 		if _, ok := byRecv[r]; !ok {
 			order = append(order, r)
 		}

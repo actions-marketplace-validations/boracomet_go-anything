@@ -13,9 +13,13 @@ _BIG = 2 ** 53
 _MISSING = object()
 
 
-class GoPanic(BaseException):
+class _GoPanic(BaseException):
     """The Go port panicked: a bug in the port, or a function not ported yet. Like a crash, it is
-    no exception of the original's, so `except Exception` does not catch it."""
+    no exception of the original's, so `except Exception` does not catch it. The module
+    names it GoPanic unless an export of the original has that name."""
+
+
+_GoPanic.__name__ = _GoPanic.__qualname__ = "GoPanic"
 
 
 _lib = None
@@ -192,7 +196,7 @@ def _error_class(kind):
                 continue
             if found is not None:
                 break
-    if isinstance(found, type) and issubclass(found, BaseException) and found is not GoPanic:
+    if isinstance(found, type) and issubclass(found, BaseException) and found is not _GoPanic:
         return found
     return None
 
@@ -265,7 +269,7 @@ def _call(name, args, changed):
     if answer.get("stdout"):
         _sys.stdout.write(answer["stdout"])
     if "panic" in answer:
-        raise GoPanic(answer["panic"])
+        raise _GoPanic(answer["panic"])
     if "error" in answer:
         raise _error(answer["error"])
     return _dec(answer["ok"])
@@ -350,7 +354,7 @@ def _wire(op, data, handle=0):
     text = answer[1:].decode("utf-8", "replace")
     if status == 1:
         raise _error(text)
-    raise GoPanic(text)
+    raise _GoPanic(text)
 
 
 def _wjson(o, v):
@@ -512,7 +516,7 @@ def _batch_call(obj, op, encode, args, least=_MISSING):
     message."""
     handle = obj.__dict__.get("_go_batch")
     if handle is None:
-        raise GoPanic("go-anything: this batch holds no items in Go (its constructor failed)")
+        raise _GoPanic("go-anything: this batch holds no items in Go (its constructor failed)")
     try:
         data = encode(*args)
     except Exception:  # noqa: BLE001
@@ -712,6 +716,9 @@ def wrap(text, width):
         if _go_answer is not None:
             return _r_Wrap(_go_answer)
     return _call("wrap", (text, width), ())
+
+
+GoPanic = _GoPanic
 
 
 __all__ = ["title_case", "format_number", "parse_kv", "wrap", ]

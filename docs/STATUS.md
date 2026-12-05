@@ -135,6 +135,14 @@ it (2026-12-05):
   in `port/report.go`) refreshes; it failed with "binds no function or class" before. Tested with
   a split port that also has a `_test.go` and a `//go:build ignore` file; report-go refreshed and
   its check.sh passed (2073/2073 cases, gate passed) on 2026-12-05.
+- The Python wrapper's panic class is private (`_GoPanic`, still named `GoPanic` in tracebacks
+  and recordings), so an export of the original named `GoPanic` no longer replaces it: a Go panic
+  raised the export's function before. The module offers `GoPanic` only when no export, batch
+  class, class or kept function has that name. The Ruby wrapper refuses a module function of a
+  top-level module named `GoPanic` (the class every Ruby wrapper raises and the drivers rescue),
+  naming `--keep`. The JS, Rust, Java, Kotlin and C# wrappers have no clash: JS and Rust name a
+  panic by a string, and Java, Kotlin and C# keep the class in their own package or native class.
+  Tested with python3 and in the Ruby wrapper tests (2026-12-05).
 - `selftest` has three more rows that check what `bridge` keeps, with no harness: a Python function
   returning a `lambda`, one returning its inner `def`, and a C function printing with `putc`.
   The Python rows run after Python's table. C has no built-in original, so `selftest --lang c`

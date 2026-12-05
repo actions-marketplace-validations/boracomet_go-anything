@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -226,6 +227,11 @@ func PythonInit(m *core.Manifest, root string) ([]byte, error) {
 				e.Name, strings.Join(append([]string{"self"}, sig...), ", "), k.Name, e.Name, e.File, e.Line, pyStr(k.Name), pyStr(e.Name), args)
 		}
 	}
+	// The panic class is kept under a private name, so an export called GoPanic cannot replace
+	// it; the module offers it as GoPanic only when nothing of the original's has that name.
+	if !slices.Contains(all, "GoPanic") && !slices.Contains(keptNames, "GoPanic") {
+		b.WriteString("\n\nGoPanic = _GoPanic\n")
+	}
 	b.WriteString("\n\n__all__ = [")
 	for _, n := range all {
 		b.WriteString(pyStr(n) + ", ")
@@ -253,7 +259,7 @@ def _ask(request):
 
 def _answer(answer):
     if "panic" in answer:
-        raise GoPanic(answer["panic"])
+        raise _GoPanic(answer["panic"])
     if "error" in answer:
         raise _error(answer["error"])
     return answer
@@ -267,7 +273,7 @@ def _new(cls, args):
 def _method(cls, obj, name, args):
     handle = obj.__dict__.get("_go_handle")
     if handle is None:
-        raise GoPanic("go-anything: this %s has no object in Go (its constructor failed)" % cls)
+        raise _GoPanic("go-anything: this %s has no object in Go (its constructor failed)" % cls)
     request = {"class": cls, "method": name, "handle": handle, "args": [_enc(a) for a in args]}
     return _dec(_answer(_ask(request))["ok"])
 
@@ -302,9 +308,13 @@ _BIG = 2 ** 53
 _MISSING = object()
 
 
-class GoPanic(BaseException):
+class _GoPanic(BaseException):
     """The Go port panicked: a bug in the port, or a function not ported yet. Like a crash, it is
-    no exception of the original's, so ` + "`except Exception`" + ` does not catch it."""
+    no exception of the original's, so ` + "`except Exception`" + ` does not catch it. The module
+    names it GoPanic unless an export of the original has that name."""
+
+
+_GoPanic.__name__ = _GoPanic.__qualname__ = "GoPanic"
 
 
 _lib = None
@@ -481,7 +491,7 @@ def _error_class(kind):
                 continue
             if found is not None:
                 break
-    if isinstance(found, type) and issubclass(found, BaseException) and found is not GoPanic:
+    if isinstance(found, type) and issubclass(found, BaseException) and found is not _GoPanic:
         return found
     return None
 
@@ -554,7 +564,7 @@ def _call(name, args, changed):
     if answer.get("stdout"):
         _sys.stdout.write(answer["stdout"])
     if "panic" in answer:
-        raise GoPanic(answer["panic"])
+        raise _GoPanic(answer["panic"])
     if "error" in answer:
         raise _error(answer["error"])
     return _dec(answer["ok"])
