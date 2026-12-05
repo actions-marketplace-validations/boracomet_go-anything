@@ -64,10 +64,10 @@ for another round.
 
 ## Licensing
 
-go-anything is a derived work of rust-anything and is licensed under MIT OR Apache-2.0. Keep
-[LICENSE-MIT](LICENSE-MIT), [LICENSE-APACHE](LICENSE-APACHE) and [NOTICE](NOTICE) as they are.
-Unless you explicitly state otherwise, any contribution you intentionally submit for inclusion is
-dual licensed under the same terms, without any additional terms or conditions.
+go-anything is a derived work of rust-anything and is licensed under MIT. Keep
+[LICENSE-MIT](LICENSE-MIT) and [NOTICE](NOTICE) as they are. Unless you explicitly state
+otherwise, any contribution you intentionally submit for inclusion is licensed under MIT, without
+any additional terms or conditions.
 
 ## Security
 

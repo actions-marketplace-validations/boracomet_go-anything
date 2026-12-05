@@ -353,6 +353,9 @@ def _enc(v, _stack=()):
             v.encode("utf-8")
         except UnicodeEncodeError:
             raw = v.encode("utf-16-le", "surrogatepass")
+            if raw.decode("utf-16-le", "surrogatepass") != v:
+                # A high then a low surrogate code point would read back as one character.
+                return {"$codepoints": [ord(c) for c in v]}
             return {"$utf16": [int.from_bytes(raw[i:i + 2], "little") for i in range(0, len(raw), 2)]}
         return v
     if isinstance(v, int):
@@ -423,6 +426,8 @@ def _dec(v):
             return {_dec(k): _dec(x) for k, x in inner}
         if key == "$utf16" and isinstance(inner, list) and all(type(u) is int and 0 <= u <= 0xFFFF for u in inner):
             return b"".join(u.to_bytes(2, "little") for u in inner).decode("utf-16-le", "surrogatepass")
+        if key == "$codepoints" and isinstance(inner, list) and all(type(c) is int and 0 <= c <= 0x10FFFF for c in inner):
+            return "".join(chr(c) for c in inner)
     return {k: _dec(x) for k, x in v.items()}
 
 

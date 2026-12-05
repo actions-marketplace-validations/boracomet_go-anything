@@ -127,7 +127,7 @@ into `go-anything.json`, by the rules of rust-anything's `RType::from_ts`:
 
 | Dialect | Go in `port.go` | On the wire |
 | --- | --- | --- |
-| `string`, string literal unions | `string` | string, or `$utf16` |
+| `string`, string literal unions | `string` | string, or `$utf16` (`$codepoints` from Python) |
 | `number` | `float64` | number (written with `.0` or an exponent), or `$num` |
 | `int` | `int64` | integer, or `$int` |
 | `uint` (a Rust `u64` or `usize`, a Swift `UInt64` or `UInt`) | `uint64`, its whole range | integer, or `$int` |
@@ -325,6 +325,7 @@ objects, the same in requests, answers, `cases.jsonl` and `--inputs`:
 | `{"$int": "digits"}` | an int beyond 2^53 | Python, Rust and Ruby codecs | `int64` or `uint64` when it fits, else `TypeError` |
 | `{"$float": "1.0"}` | a Python float with an integral value, so `1.0` and `1` stay apart | Python record driver | `float64` |
 | `{"$utf16": [units]}` | a string with a lone surrogate | Python and JS codecs, Go (`goany.UTF16String`) | `string` when the units are well-formed; else `TypeError` (a Go string cannot hold one) |
+| `{"$codepoints": [code points]}` | a Python string with a high surrogate directly followed by a low one, which `$utf16` would read back as one character (`"\udc00\ud800\udc00"` and `"\udc00\U00010000"` stay apart); other lone-surrogate strings keep `$utf16`, so recordings made before stay valid | Python record driver and wrapper | `string` when it holds no surrogate; else `TypeError` |
 | `{"$bytes": [0..255]}` | `bytes`, `bytearray`, `Uint8Array` | Python and JS codecs, Go | `[]byte` |
 | `{"$buffer": [..]}` | a Node `Buffer` | JS codec | `[]byte` |
 | `{"$path": "text"}` | a `pathlib` path (`{"$path": {"$bytes": [..]}}` when its name is not UTF-8) | Python codec, Go | `string` (the name's bytes) |

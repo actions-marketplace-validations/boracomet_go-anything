@@ -167,6 +167,7 @@ func (Plugin) Scan(path, text string) *lang.FileFacts {
 		f.Imports = append(f.Imports, lang.Import{Specifier: "mod " + m[1]})
 	}
 	f.Loops = len(loopKw.FindAllString(text, -1))
+	scanEffects(text, f)
 	return f
 }
 

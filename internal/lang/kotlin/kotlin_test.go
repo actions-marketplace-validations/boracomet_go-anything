@@ -202,3 +202,37 @@ func TestScanAndDiscover(t *testing.T) {
 		t.Errorf("detect %d", (Plugin{}).Detect(root))
 	}
 }
+
+// rust-anything src/lang/effects.rs: Kotlin's randomness (#1363), shuffles and random picks
+// (#1276), the default locale, and a space before the parenthesis.
+func TestKotlinRandomnessAndTheDefaultLocaleAreListed(t *testing.T) {
+	cases := []struct {
+		code string
+		risk risks.Risk
+	}{
+		{"fun shuffledSuits(): List<String> = listOf(\"hearts\", \"spades\").shuffled()\n", risks.ClockAndRandom},
+		{"fun anySuit(): String = listOf(\"hearts\", \"spades\").random()\n", risks.ClockAndRandom},
+		{"fun shout(s: String): String = s.uppercase(Locale.getDefault())\n", risks.SharedState},
+		{"fun roll(): Int = ThreadLocalRandom.current().nextInt(6)\n", risks.ClockAndRandom},
+		{"fun f(): String? = System.getenv(\"A\")\n", risks.SharedState},
+	}
+	for _, c := range cases {
+		if facts := Scan(c.code); len(facts.Risks[c.risk]) == 0 {
+			t.Errorf("%s: %v", c.code, facts.Risks)
+		}
+	}
+	for _, code := range []string{
+		"fun roll(): Int = listOf(6).map { n -> Random.nextInt(n) }.first()\n",
+		"fun roll(): Int = when (6) {\n    0 -> 0\n    else -> Random.nextInt(6)\n}\n",
+		"fun roll(): Int = java.util.concurrent.ThreadLocalRandom.current().nextInt(6)\n",
+		"fun roll(): Int = java.security.SecureRandom().nextInt(6)\n",
+		"fun stamp(): Long = System.currentTimeMillis ()\n",
+	} {
+		if r := functionReason(nil, code); !strings.Contains(r, "reads the clock or randomness") {
+			t.Errorf("%s: %q", code, r)
+		}
+	}
+	if r := functionReason([]string{"s"}, "fun shout(s: String): String = s.uppercase(Locale.getDefault())\n"); !strings.Contains(r, "reads the environment") {
+		t.Errorf("the default locale: %q", r)
+	}
+}

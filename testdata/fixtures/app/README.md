@@ -14,4 +14,4 @@
   one JSON server in two languages, which the tests copy with one thing changed (a status, a
   header, a price, the key order) to see that replay names that difference.
 
-rust-anything is MIT OR Apache-2.0; see NOTICE at the repository root.
+rust-anything is MIT licensed; see NOTICE at the repository root.

@@ -112,6 +112,9 @@ func scan(source string) *lang.FileFacts {
 			if ok && IsSingletonCall(owner+"."+name) {
 				add(risks.AppState, node)
 			}
+			if unorderedFactory(node, b, name) {
+				add(risks.UnorderedIteration, node)
+			}
 		case "field_declaration":
 			if isStaticMutable(node, b) {
 				add(risks.AppState, node)
@@ -121,5 +124,61 @@ func scan(source string) *lang.FileFacts {
 		}
 		return true
 	})
+	scanEffects(source, facts)
 	return facts
+}
+
+// unorderedFactory reports `Set.of(...)`, `Map.of(...)` and the like, and `Collectors.toSet()`,
+// `toMap(...)` and `groupingBy(...)`, with or without their package: a set or map whose order is
+// not the order its elements were given in (`Set.of` and `Map.of` even salt it per JVM start).
+// `List.of` and `Collectors.toList` keep the order, and so does a collector given a TreeMap or a
+// LinkedHashMap.
+func unorderedFactory(node *sitter.Node, src []byte, name string) bool {
+	object := syntax.Field(node, "object")
+	if object == nil {
+		return false
+	}
+	switch object.Kind() {
+	case "identifier", "field_access", "scoped_identifier":
+	default:
+		return false
+	}
+	o := strings.Join(strings.Fields(syntax.Text(object, src)), "")
+	switch o[strings.LastIndex(o, ".")+1:] {
+	case "Set":
+		return name == "of" || name == "copyOf"
+	case "Map":
+		return name == "of" || name == "ofEntries" || name == "copyOf"
+	case "Collectors":
+		switch name {
+		case "toSet":
+			return true
+		case "toMap", "groupingBy":
+			return !orderedMapSupplier(node, src, name)
+		}
+	}
+	return false
+}
+
+// orderedMapSupplier reports a `toMap` (fourth argument) or `groupingBy` (second of three) given
+// an ordered map's constructor.
+func orderedMapSupplier(node *sitter.Node, src []byte, name string) bool {
+	var args []*sitter.Node
+	if a := syntax.Field(node, "arguments"); a != nil {
+		args = syntax.NamedChildren(a)
+	}
+	count, at := 3, 1
+	if name == "toMap" {
+		count, at = 4, 3
+	}
+	if len(args) != count {
+		return false
+	}
+	supplier := syntax.Text(args[at], src)
+	for _, m := range []string{"TreeMap", "LinkedHashMap", "EnumMap", "SkipListMap"} {
+		if strings.Contains(supplier, m) {
+			return true
+		}
+	}
+	return false
 }

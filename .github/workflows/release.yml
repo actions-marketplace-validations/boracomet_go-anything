@@ -77,7 +77,7 @@ jobs:
           mkdir -p "dist/$name"
           go build -trimpath -ldflags "-s -w -X github.com/boracomet/go-anything/internal/cli.Version=$version" \
             -o "dist/$name/go-anything$ext" ./cmd/go-anything
-          cp LICENSE-MIT LICENSE-APACHE NOTICE README.md "dist/$name/"
+          cp LICENSE-MIT NOTICE README.md "dist/$name/"
       - name: Check the binary
         shell: bash
         run: |

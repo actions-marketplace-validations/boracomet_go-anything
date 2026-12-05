@@ -3,6 +3,9 @@ package java
 import (
 	"fmt"
 	"strings"
+
+	"github.com/boracomet/go-anything/internal/lang"
+	"github.com/boracomet/go-anything/internal/risks"
 )
 
 // The Java rows of rust-anything's `lang/effects.rs`: what a method does that its return value
@@ -11,10 +14,15 @@ import (
 // is bridged, while standard error, the environment and a clock read by a method that takes
 // nothing keep a method in Java.
 var (
-	printsJava   = []string{"System.out.", "System.err."}
-	stdoutJava   = []string{"System.out."}
-	environment  = []string{"System.getenv(", "System.getProperty(", "System.getProperties(", "InetAddress.getLocalHost("}
-	clockRandom  = []string{"System.currentTimeMillis(", "System.nanoTime(", ".now(", "new Random(", "Math.random(", "UUID.randomUUID(", "Random."}
+	printsJava  = []string{"System.out.", "System.err."}
+	stdoutJava  = []string{"System.out."}
+	environment = []string{"System.getenv(", "System.getProperty(", "System.getProperties(", "InetAddress.getLocalHost("}
+	// localeReads are read by readsEnvironment for a method; the file scan lists them with the
+	// environment.
+	localeReads = []string{"Locale.getDefault(", "TimeZone.getDefault(", "ZoneId.systemDefault(", "Charset.defaultCharset("}
+	clockRandom = []string{"System.currentTimeMillis(", "System.nanoTime(", ".now(", "new Random(", "Math.random(",
+		"UUID.randomUUID(", "Random.", ".shuffled(", ".random(", "Collections.shuffle(", "ThreadLocalRandom.",
+		"SecureRandom(", ".Random(", ".ThreadLocalRandom.", ".SecureRandom("}
 	mutatorNames = map[string]bool{
 		"push": true, "pop": true, "shift": true, "unshift": true, "splice": true, "sort": true, "reverse": true,
 		"fill": true, "copywithin": true, "set": true, "add": true, "delete": true, "clear": true, "append": true,
@@ -203,7 +211,7 @@ func findAny(hay string, needles []string) string {
 // reason is why a method with these parameters and this code cannot be checked by its
 // recording (rust-anything's `function_reason` for Java), or "".
 func reason(params []string, code string) string {
-	code = Blank(code)
+	code = lang.JoinCallParens(Blank(code))
 	if what := findAny(code, environment); what != "" {
 		return fmt.Sprintf("reads the environment (`%s`): the recording would hold this machine's value", what)
 	}
@@ -238,4 +246,26 @@ func observed(params, nativeTypes []string, code string) (mutates []string, prin
 		}
 	}
 	return mutates, len(indexes(code, stdoutJava[0])) > 0
+}
+
+// scanEffects adds the environment, locale, clock and randomness risks by the names Java reads
+// them with, once per line (rust-anything's `effects::scan_risks`).
+func scanEffects(source string, facts *lang.FileFacts) {
+	for n, line := range strings.Split(lang.JoinCallParens(Blank(source)), "\n") {
+		for _, list := range []struct {
+			needles []string
+			risk    risks.Risk
+		}{{environment, risks.SharedState}, {localeReads, risks.SharedState}, {clockRandom, risks.ClockAndRandom}} {
+			if findAny(line, list.needles) == "" {
+				continue
+			}
+			seen := false
+			for _, at := range facts.Risks[list.risk] {
+				seen = seen || at == n+1
+			}
+			if !seen {
+				facts.AddRisk(list.risk, n+1)
+			}
+		}
+	}
 }

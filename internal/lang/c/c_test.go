@@ -209,3 +209,37 @@ func TestReadingTheEnvironmentKeepsTheFunctionInC(t *testing.T) {
 		t.Errorf("a variable named like it: %q", found[0].Blocker)
 	}
 }
+
+// rust-anything src/lang/effects.rs: C's finer clocks (#1437), random and the rand48 family
+// (#1389) read the clock or randomness; a member call through a pointer does not.
+func TestAFunctionThatTakesNothingAndReadsTheClockStaysInC(t *testing.T) {
+	codes := []string{
+		"long now_ns(void) {\n    struct timespec ts;\n    clock_gettime(CLOCK_MONOTONIC, &ts);\n    return ts.tv_sec;\n}\n",
+		"long now_us(void) {\n    struct timeval tv;\n    gettimeofday(&tv, 0);\n    return tv.tv_sec;\n}\n",
+		"long now_c11(void) {\n    struct timespec ts;\n    timespec_get(&ts, TIME_UTC);\n    return ts.tv_sec;\n}\n",
+		"int pick(void) {\n    return (int)arc4random_uniform(6) + 1;\n}\n",
+		"int roll(void) {\n    return (int)(random() % 6) + 1;\n}\n",
+		"double unit(void) {\n    return drand48();\n}\n",
+		"long stamp(void) {\n    return (long)time (0);\n}\n",
+	}
+	for _, code := range codes {
+		found := Prototypes("", "clock.c", []byte(code))
+		if len(found) != 1 || !strings.Contains(found[0].Blocker, "reads the clock or randomness") {
+			t.Errorf("%s: %+v", code, found)
+		}
+		if facts := (Plugin{}).Scan("clock.c", code); len(facts.Risks[risks.ClockAndRandom]) == 0 {
+			t.Errorf("%s: the scan lists %v", code, facts.Risks)
+		}
+	}
+	// With an argument, the answer varies with the input; a member through a pointer is not the global.
+	code := "long elapsed(const struct clock_ops *ops, long start) {\n    return ops->time(0) - start;\n}\n"
+	if facts := (Plugin{}).Scan("sched.c", code); len(facts.Risks[risks.ClockAndRandom]) != 0 {
+		t.Errorf("ops->time: %v", facts.Risks)
+	}
+	if found := Prototypes("", "s.c", []byte("long later(long n) {\n    return time(0) + n;\n}\n")); strings.Contains(found[0].Blocker, "clock") {
+		t.Errorf("with a parameter: %q", found[0].Blocker)
+	}
+	if facts := (Plugin{}).Scan("e.c", "int f(int x) {\n    return getenv(\"HOME\") ? x : 0;\n}\n"); len(facts.Risks[risks.SharedState]) == 0 {
+		t.Errorf("getenv: %v", facts.Risks)
+	}
+}

@@ -216,4 +216,4 @@ Two things M1 taught, now rules:
   `demo/ts-textkit/check.sh` exit 0.
 - Everything builds with Go 1.25, the oldest this repository supports: no dependency that asks
   for a newer Go, and no reliance on the Unicode tables of a newer toolchain.
-- Keep `LICENSE-MIT`, `LICENSE-APACHE` and `NOTICE` as they are: this is a derived work.
+- Keep `LICENSE-MIT` and `NOTICE` as they are: this is a derived work.

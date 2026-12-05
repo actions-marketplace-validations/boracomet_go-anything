@@ -267,13 +267,13 @@ func scan(source string) *lang.FileFacts {
 	// The environment and the clock, by the names PHP reads them with (rust-anything's
 	// `effects::scan_risks`).
 	for i, l := range strings.Split(source, "\n") {
-		code := stripStrings(l)
+		code := lang.JoinCallParens(stripStrings(l))
 		for _, list := range []struct {
 			needles []string
 			risk    risks.Risk
 		}{
-			{[]string{"getenv(", "$_ENV", "$_SERVER", "getcwd(", "gethostname("}, risks.SharedState},
-			{[]string{"time(", "date(", "rand(", "mt_rand(", "microtime(", "random_int(", "uniqid("}, risks.ClockAndRandom},
+			{environmentReads, risks.SharedState},
+			{clockAndRandom, risks.ClockAndRandom},
 		} {
 			for _, n := range list.needles {
 				hay := code
@@ -423,12 +423,28 @@ func callsName(code, needle string) bool {
 			return true
 		}
 		c := code[at-1]
-		if !(c == '_' || c == '$' || c == '>' || c == ':' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') {
+		// A method reached through `->` or `::`, with or without blanks after it
+		// (`$request-> date(`, `Calendar ::time(`), is not the global function (rust-anything #1397).
+		before := strings.TrimRight(code[:at], " \t\r\n")
+		member := strings.HasSuffix(before, "->") || strings.HasSuffix(before, "::")
+		if !member && !(c == '_' || c == '$' || c == '>' || c == ':' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') {
 			return true
 		}
 		from = at + 1
 	}
 }
+
+// environmentReads would hold this machine's value in a recording (rust-anything's
+// `effects::environment` for PHP).
+var environmentReads = []string{"getenv(", "$_ENV", "$_SERVER", "getcwd(", "gethostname(", "sys_get_temp_dir(",
+	"getmypid(", "getmyuid(", "get_current_user(", "php_uname("}
+
+// clockAndRandom give a different answer each call. A match starts at a name, so `date(` and
+// `time(` miss `gmdate(` and `strtotime(`, which read now when given no timestamp or a relative
+// string.
+var clockAndRandom = []string{"time(", "date(", "rand(", "mt_rand(", "microtime(", "random_int(", "uniqid(",
+	"shuffle(", "str_shuffle(", "array_rand(", "random_bytes(", "lcg_value(", "gmdate(", "idate(", "getdate(",
+	"localtime(", "mktime(", "gmmktime(", "strtotime(", "gettimeofday("}
 
 func oneOf(s string, list ...string) bool {
 	for _, x := range list {

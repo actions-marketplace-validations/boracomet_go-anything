@@ -87,6 +87,10 @@ def enc_str(v):
         v.encode("utf-8")
     except UnicodeEncodeError:
         raw = v.encode("utf-16-le", "surrogatepass")
+        if raw.decode("utf-16-le", "surrogatepass") != v:
+            # A high then a low surrogate code point: their units read back as one character, so
+            # "\udc00\ud800\udc00" and "\udc00\U00010000" would record alike.
+            return {"$codepoints": [ord(c) for c in v]}
         return {"$utf16": [int.from_bytes(raw[i:i + 2], "little") for i in range(0, len(raw), 2)]}
     return v
 
@@ -146,6 +150,8 @@ def dec(v):
             return {dec(k): dec(x) for k, x in inner}
         if key == "$utf16" and isinstance(inner, list) and all(isinstance(u, int) and not isinstance(u, bool) and 0 <= u <= 0xFFFF for u in inner):
             return b"".join(u.to_bytes(2, "little") for u in inner).decode("utf-16-le", "surrogatepass")
+        if key == "$codepoints" and isinstance(inner, list) and all(isinstance(c, int) and not isinstance(c, bool) and 0 <= c <= 0x10FFFF for c in inner):
+            return "".join(chr(c) for c in inner)
     if set(v) == {"$object", "attrs"} and isinstance(v["attrs"], dict):
         cls = dataclass_named(v["$object"])
         if cls is not None:

@@ -241,3 +241,51 @@ func TestExportsOfAUnit(t *testing.T) {
 		t.Fatal("detect")
 	}
 }
+
+// rust-anything src/lang/effects.rs: only `[datetime]::Now`, `UtcNow` and `Today` read the clock
+// (#1383), a time-only `[datetime]` parse or cast reads today's date and a space after `::` is the
+// same member (#1404, #1428), and a call is counted once per line (#1401).
+func TestOnlyTheClockMembersAndATimeOnlyParseReadTheClock(t *testing.T) {
+	for _, code := range []string{
+		"function F { [datetime]::IsLeapYear(2024) }\n",
+		"function F { [datetime]::DaysInMonth(2024, 2) }\n",
+		"function F { [datetime]::Parse('2024-02-29') }\n",
+		"function F { [datetime]::MinValue }\n",
+		"function F { [datetime]::Parse('2024-02-29 09:00') }\n",
+		"function F { [datetime]'1/2/2024' }\n",
+		"function F($s) { [datetime]::Parse($s) }\n",
+		"function F { # [datetime]::Parse('09:00')\n}\n",
+		"function F { [datetime]::ParseExact('20240229 09:00', 'yyyyMMdd HH:mm', $null) }\n",
+		"function F { [datetime]::ParseExact('09:00', 'HH:mm', $null, [Globalization.DateTimeStyles]::NoCurrentDateDefault) }\n",
+		"function F { [datetime]::Parse('20240229 09:00') }\n",
+		"function F { [datetime]::Parse('Sat, 18 Aug 2018 07:22:16 GMT') }\n",
+		"function F { [datetime]::ParseExact('09:00', 'HH:mm', (Get-Culture), [Globalization.DateTimeStyles]::NoCurrentDateDefault) }\n",
+		"function F { [datetime]::Nowhere }\n",
+	} {
+		if facts := Scan(code); len(facts.Risks[risks.ClockAndRandom]) != 0 {
+			t.Errorf("%s: %v", code, facts.Risks)
+		}
+	}
+	if r := reason(nil, "function F {\n  [datetime]::Parse(\n    '09:00')\n}\n"); !strings.Contains(r, "clock") {
+		t.Errorf("arguments on the next line: %q", r)
+	}
+	for _, code := range []string{
+		"function F { [datetime]::Parse('09:00') }\n",
+		"function F { [datetime]'17:30' }\n",
+		"function F { [datetime]:: Now }\n",
+		"function F { [System.DateTime]::ParseExact(\"17:30:15\", 'HH:mm:ss', $null) }\n",
+		"function F { [datetime]::ParseExact('0900', 'HHmm', $null) }\n",
+		"function F { $t = [datetime]'17:30'; $NoCurrentDateDefault = 0; $t }\n",
+		"function F { [datetime]::UtcNow }\n",
+		"function F { [datetime]::Today.DayOfWeek.ToString() }\n",
+		"function F { [DateTimeOffset]::Now }\n",
+		"function F { Get-Date }\n",
+	} {
+		if facts := Scan(code); !reflect.DeepEqual(facts.Risks[risks.ClockAndRandom], []int{1}) {
+			t.Errorf("%s: %v", code, facts.Risks[risks.ClockAndRandom])
+		}
+		if r := reason(nil, code); !strings.Contains(r, "clock") {
+			t.Errorf("%s: %q", code, r)
+		}
+	}
+}

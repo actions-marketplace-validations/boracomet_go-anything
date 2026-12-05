@@ -61,7 +61,7 @@ func TestReleaseBuildStepsRunHere(t *testing.T) {
 	key := strings.Replace(strings.Replace(host.Key, "-gnu", "", 1), "linux-x64", "linux-x64", 1)
 	work := t.TempDir()
 	repo, _ := filepath.Abs(filepath.Join("..", ".."))
-	for _, name := range []string{"go.mod", "go.sum", "cmd", "internal", "skills", "LICENSE-MIT", "LICENSE-APACHE", "NOTICE", "README.md"} {
+	for _, name := range []string{"go.mod", "go.sum", "cmd", "internal", "skills", "LICENSE-MIT", "NOTICE", "README.md"} {
 		if err := os.Symlink(filepath.Join(repo, name), filepath.Join(work, name)); err != nil {
 			t.Fatal(err)
 		}
@@ -79,7 +79,7 @@ puts doc['jobs']['build']['steps'].find { |s| s['name'] == ARGV[1] }['run']`, re
 	}
 	archive := filepath.Join(work, "dist", "go-anything-v9.9.9-rehearsal.1-"+key+".tar.gz")
 	listing := run(t, work, nil, "tar", "tzf", archive)
-	for _, want := range []string{"/go-anything", "/LICENSE-MIT", "/LICENSE-APACHE", "/NOTICE", "/README.md"} {
+	for _, want := range []string{"/go-anything", "/LICENSE-MIT", "/NOTICE", "/README.md"} {
 		if !strings.Contains(listing, want+"\n") && !strings.HasSuffix(listing, want) {
 			t.Errorf("the archive lacks %s:\n%s", want, listing)
 		}

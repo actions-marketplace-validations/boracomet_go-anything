@@ -52,6 +52,19 @@ func TestDecodersInferAndRead(t *testing.T) {
 	if _, err := String(lone); err == nil {
 		t.Fatal("a lone surrogate decoded")
 	}
+	// {"$codepoints": ..} (rust-anything #1504): without a surrogate it is a string; with one, a Go
+	// string cannot hold it.
+	if plain, _ := Parse([]byte(`{"$codepoints":[104,105,128512]}`)); true {
+		if s, err := String(plain); err != nil || s != "hi😀" {
+			t.Fatalf("%q, %v", s, err)
+		}
+	}
+	for _, bad := range []string{`{"$codepoints":[56320,55296,56320]}`, `{"$codepoints":[1114112]}`, `{"$codepoints":["a"]}`} {
+		v, _ := Parse([]byte(bad))
+		if _, err := String(v); err == nil {
+			t.Errorf("%s decoded", bad)
+		}
+	}
 }
 
 func TestEncodersKeepFloatsAndOrder(t *testing.T) {

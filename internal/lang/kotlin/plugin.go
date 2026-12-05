@@ -332,7 +332,7 @@ func Scan(source string) *lang.FileFacts {
 // scanStateRisks adds the environment, clock and randomness risks by the names Kotlin reads them
 // with, once per line (rust-anything's `effects::scan_risks`).
 func scanStateRisks(source string, facts *lang.FileFacts) {
-	for n, line := range strings.Split(blank(source), "\n") {
+	for n, line := range strings.Split(lang.JoinCallParens(blank(source)), "\n") {
 		for _, list := range []struct {
 			needles []string
 			risk    risks.Risk

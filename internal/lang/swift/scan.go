@@ -17,6 +17,15 @@ var graphemeMembers = map[string]bool{
 	"unicodeScalars": true, "utf16": true,
 }
 
+// hashed reports a Set or Dictionary type, generic or not (`Set<String>`, `Swift.Set<Int>`),
+// and not a member type of one (`Set<Int>.Element`): its order is the hash order.
+func hashed(name string) bool {
+	name = strings.TrimPrefix(strings.TrimSpace(name), "Swift.")
+	base := strings.TrimRight(strings.SplitN(name, "<", 2)[0], " \t")
+	args := strings.TrimLeft(name[len(base):], " \t")
+	return (base == "Set" || base == "Dictionary") && (args == "" || (strings.HasPrefix(args, "<") && strings.HasSuffix(args, ">")))
+}
+
 func scan(source string) *lang.FileFacts {
 	facts := &lang.FileFacts{LOC: syntax.CodeLines(source, []string{"//"})}
 	b := []byte(source)
@@ -91,11 +100,12 @@ func scan(source string) *lang.FileFacts {
 				add(risks.ClockAndRandom, node)
 			}
 		case "user_type":
+			if hashed(text(node)) {
+				add(risks.UnorderedIteration, node)
+			}
 			switch text(node) {
 			case "Character", "String.Index":
 				add(risks.GraphemeStrings, node)
-			case "Set", "Dictionary":
-				add(risks.UnorderedIteration, node)
 			case "Mirror":
 				add(risks.Reflection, node)
 			case "NSRegularExpression", "Regex":
@@ -112,6 +122,9 @@ func scan(source string) *lang.FileFacts {
 			callee := ""
 			if len(kids) > 0 {
 				callee = text(kids[0])
+			}
+			if hashed(callee) {
+				add(risks.UnorderedIteration, node)
 			}
 			switch callee {
 			case "Int", "Int32", "Int64", "UInt", "UInt8", "fatalError", "precondition":
@@ -143,5 +156,6 @@ func scan(source string) *lang.FileFacts {
 			}
 		}
 	}
+	scanEffects(source, facts)
 	return facts
 }
