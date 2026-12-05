@@ -14,5 +14,4 @@ means, the Rust-to-Go term table, the layout, the milestones and who owns which 
 - Before finishing a change: `gofmt -l .` prints nothing, `go vet ./...`, `go test ./...`, and
   update `docs/STATUS.md` when what works changed.
 - Never write that something is verified or works unless you ran it in this session.
-- This is a derived work under MIT OR Apache-2.0. Keep `LICENSE-MIT`, `LICENSE-APACHE` and
-  `NOTICE`. Do not copy rust-anything's logo, badges, sponsors, domain or contact addresses.
+- This is a derived work under MIT. Keep `LICENSE-MIT` and `NOTICE`. Do not copy rust-anything's logo, badges, sponsors, domain or contact addresses.

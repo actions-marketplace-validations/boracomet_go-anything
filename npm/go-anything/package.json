@@ -3,7 +3,7 @@
   "version": "0.0.0-dev",
   "private": true,
   "description": "Port Python and TypeScript/JavaScript to Go one unit at a time, checked against the original's recorded behavior. Installs the go-anything binary of this version for your platform.",
-  "license": "MIT OR Apache-2.0",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/boracomet/go-anything.git"
@@ -18,7 +18,6 @@
     "bin",
     "lib",
     "LICENSE-MIT",
-    "LICENSE-APACHE",
     "NOTICE"
   ],
   "engines": {

@@ -7,7 +7,7 @@
   },
   "homepage": "https://github.com/boracomet/go-anything",
   "repository": "https://github.com/boracomet/go-anything",
-  "license": "MIT OR Apache-2.0",
+  "license": "MIT",
   "keywords": [
     "go",
     "golang",

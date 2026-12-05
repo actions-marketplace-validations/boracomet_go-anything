@@ -7,7 +7,7 @@
 <p align="center">
 <a href="https://pkg.go.dev/github.com/boracomet/go-anything"><img src="https://img.shields.io/github/go-mod/go-version/boracomet/go-anything?style=flat&colorA=111111&colorB=00ADD8&label=go" alt="Go version"></a>
 <a href="https://github.com/boracomet/go-anything/stargazers"><img src="https://img.shields.io/github/stars/boracomet/go-anything?style=flat&colorA=111111&colorB=00ADD8&label=stars" alt="GitHub stars"></a>
-<a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-111111?style=flat&colorA=111111&colorB=00ADD8" alt="MIT or Apache-2.0 license"></a>
+<a href="#license"><img src="https://img.shields.io/badge/license-MIT-111111?style=flat&colorA=111111&colorB=00ADD8" alt="MIT license"></a>
 </p>
 
 <p align="center">
@@ -157,6 +157,6 @@ machine, so they are lower bounds.
 
 ## License
 
-Licensed under either of [MIT](./LICENSE-MIT) or [Apache-2.0](./LICENSE-APACHE), at your option. go-anything is a Go port of rust-anything, © [Erkam Yaman](https://github.com/erkamyaman); see [NOTICE](NOTICE). The mascot, Gondalf the Gopher, is based on the Go gopher, designed by Renee French, and licensed under [CC BY 4.0](https://go.dev/blog/gopher). Ports and generated code in your repository are yours.
+Licensed under [MIT](./LICENSE-MIT). go-anything is a Go port of rust-anything, © [Erkam Yaman](https://github.com/erkamyaman); see [NOTICE](NOTICE). The mascot, Gondalf the Gopher, is based on the Go gopher, designed by Renee French, and licensed under [CC BY 4.0](https://go.dev/blog/gopher). Ports and generated code in your repository are yours.
 
-Unless you explicitly state otherwise, any contribution you intentionally submit for inclusion in go-anything, as defined in the Apache-2.0 license, is dual licensed as above, without any additional terms or conditions.
+Unless you explicitly state otherwise, any contribution you intentionally submit for inclusion in go-anything is licensed under MIT, without any additional terms or conditions.

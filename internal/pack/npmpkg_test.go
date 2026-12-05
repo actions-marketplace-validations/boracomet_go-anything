@@ -34,7 +34,7 @@ func TestNPMPackageFiles(t *testing.T) {
 	for _, f := range packs[0].Files {
 		got = append(got, f.Path)
 	}
-	want := "LICENSE-APACHE LICENSE-MIT NOTICE README.md bin/go-anything.js lib/install.js lib/platform.js lib/postinstall.js package.json"
+	want := "LICENSE-MIT NOTICE README.md bin/go-anything.js lib/install.js lib/platform.js lib/postinstall.js package.json"
 	if strings.Join(got, " ") != want {
 		t.Errorf("the tarball holds\n%s\nwant\n%s", strings.Join(got, " "), want)
 	}
@@ -68,7 +68,7 @@ func TestNPMPackageFiles(t *testing.T) {
 			}
 		}
 	}
-	for _, name := range []string{"LICENSE-MIT", "LICENSE-APACHE", "NOTICE"} {
+	for _, name := range []string{"LICENSE-MIT", "NOTICE"} {
 		a, _ := os.ReadFile(filepath.Join(npmDir, name))
 		b, _ := os.ReadFile(filepath.Join("..", "..", name))
 		if len(a) == 0 || string(a) != string(b) {

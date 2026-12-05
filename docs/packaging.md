@@ -190,7 +190,7 @@ nothing, and it writes nothing but the release: no registry, no secret.
   set with `-ldflags "-X github.com/boracomet/go-anything/internal/cli.Version=<tag without v>"`, the
   binary is run with `--version` and must print the tag's version, and the archive
   `go-anything-<tag>-<key>.tar.gz` (`.zip` on Windows) holds the binary, `LICENSE-MIT`,
-  `LICENSE-APACHE`, `NOTICE` and `README.md`. `<key>` is `linux-x64`, `linux-arm64`, `darwin-arm64`,
+  `NOTICE` and `README.md`. `<key>` is `linux-x64`, `linux-arm64`, `darwin-arm64`,
   `darwin-x64` or `win32-x64`.
 - `github`: `SHA256SUMS` over every archive, and the release (a prerelease when the tag has a `-`),
   with generated notes.

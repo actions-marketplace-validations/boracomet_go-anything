@@ -23,4 +23,4 @@
   correct Go ports of them (`{{LIB}}` is the module name); `batch.index.go.tmpl` is a
   `ScoreIndex` a port may add (`{{EMPTY}}` lets a test plant a wrong value).
 
-rust-anything is MIT OR Apache-2.0; see NOTICE at the repository root.
+rust-anything is MIT licensed; see NOTICE at the repository root.
