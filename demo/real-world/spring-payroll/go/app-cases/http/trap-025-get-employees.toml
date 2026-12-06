@@ -1,0 +1,13 @@
+[request]
+method = "GET"
+path = "/employees/0"
+
+[request.headers]
+Accept = "application/json"
+
+[response]
+status = 404
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

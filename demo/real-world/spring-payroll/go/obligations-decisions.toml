@@ -1,0 +1,65 @@
+[[waive]]
+adr = "ADR-001"
+date = "2026-12-06"
+reason = "the Spring Boot entry point: the Go binary's main replaces it, and every route it serves is recorded"
+items = ["export:src/main/java/payroll/PayrollApplication.java#main"]
+
+[[attest]]
+adr = "ADR-002"
+date = "2026-12-06"
+family = "export"
+reason = "read by hand: one @RestController with five mappings and an advice, no command line, flags or environment beyond Spring's own; the error paths (400, 404, 405, 415, 500) are recorded cases"
+state = "partial"
+obligations = 1
+unlisted = 0
+fingerprint = "ffe322a16dc36ef6"
+
+[[attest]]
+adr = "ADR-002"
+date = "2026-12-06"
+family = "command"
+reason = "read by hand: one @RestController with five mappings and an advice, no command line, flags or environment beyond Spring's own; the error paths (400, 404, 405, 415, 500) are recorded cases"
+state = "unknown"
+obligations = 0
+unlisted = 0
+fingerprint = "7a2489e4c1982465"
+
+[[attest]]
+adr = "ADR-002"
+date = "2026-12-06"
+family = "flag"
+reason = "read by hand: one @RestController with five mappings and an advice, no command line, flags or environment beyond Spring's own; the error paths (400, 404, 405, 415, 500) are recorded cases"
+state = "unknown"
+obligations = 0
+unlisted = 0
+fingerprint = "7a2489e4c1982465"
+
+[[attest]]
+adr = "ADR-002"
+date = "2026-12-06"
+family = "route"
+reason = "read by hand: one @RestController with five mappings and an advice, no command line, flags or environment beyond Spring's own; the error paths (400, 404, 405, 415, 500) are recorded cases"
+state = "enumerated"
+obligations = 5
+unlisted = 0
+fingerprint = "e96df80561218e5e"
+
+[[attest]]
+adr = "ADR-002"
+date = "2026-12-06"
+family = "env"
+reason = "read by hand: one @RestController with five mappings and an advice, no command line, flags or environment beyond Spring's own; the error paths (400, 404, 405, 415, 500) are recorded cases"
+state = "none-found"
+obligations = 0
+unlisted = 0
+fingerprint = "900c51fe3fcf9110"
+
+[[attest]]
+adr = "ADR-002"
+date = "2026-12-06"
+family = "error-path"
+reason = "read by hand: one @RestController with five mappings and an advice, no command line, flags or environment beyond Spring's own; the error paths (400, 404, 405, 415, 500) are recorded cases"
+state = "unknown"
+obligations = 0
+unlisted = 0
+fingerprint = "7a2489e4c1982465"

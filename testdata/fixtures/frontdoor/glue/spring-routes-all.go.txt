@@ -1,0 +1,53 @@
+package routes
+
+import (
+	"io"
+	"net/http"
+	"regexp"
+)
+
+// The routes of NoteController, in Go: what the jar answers, byte for byte.
+
+var title = regexp.MustCompile(`"title"\s*:\s*"([^"]*)"`)
+
+const jsonType = "application/json"
+
+func send(w http.ResponseWriter, status int, contentType, body string) {
+	if contentType != "" {
+		w.Header().Set("Content-Type", contentType)
+	}
+	w.WriteHeader(status)
+	_, _ = io.WriteString(w, body)
+}
+
+// Register registers the routes of the Spring app ported to Go, and the 404 the jar answers
+// every other request with: nothing is left for the original.
+func Register(mux *http.ServeMux) {
+	Unmatched = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		send(w, http.StatusNotFound, "", "")
+	})
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		send(w, http.StatusOK, "text/plain;charset=UTF-8", "ok")
+	})
+	mux.HandleFunc("GET /api/notes", func(w http.ResponseWriter, r *http.Request) {
+		send(w, http.StatusOK, jsonType, `[{"id":1,"title":"first"},{"id":2,"title":"second"}]`)
+	})
+	mux.HandleFunc("GET /api/notes/{id}", func(w http.ResponseWriter, r *http.Request) {
+		switch id := r.PathValue("id"); {
+		case id == "1":
+			send(w, http.StatusOK, jsonType, `{"id":1,"title":"first"}`)
+		case id == "2":
+			send(w, http.StatusOK, jsonType, `{"id":2,"title":"second"}`)
+		default:
+			send(w, http.StatusNotFound, "", "")
+		}
+	})
+	mux.HandleFunc("POST /api/notes", func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		t := ""
+		if m := title.FindSubmatch(body); m != nil {
+			t = string(m[1])
+		}
+		send(w, http.StatusCreated, jsonType, `{"id":3,"title":"`+t+`"}`)
+	})
+}

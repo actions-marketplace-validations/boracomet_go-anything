@@ -1,0 +1,39 @@
+{"name": "001-list", "method": "GET", "path": "/employees", "headers": {"Accept": "application/json"}}
+{"name": "002-one", "method": "GET", "path": "/employees/1", "headers": {"Accept": "application/json"}}
+{"name": "003-two", "method": "GET", "path": "/employees/2"}
+{"name": "004-missing", "method": "GET", "path": "/employees/99"}
+{"name": "005-not-a-number", "method": "GET", "path": "/employees/abc"}
+{"name": "006-zero", "method": "GET", "path": "/employees/0"}
+{"name": "007-negative", "method": "GET", "path": "/employees/-1"}
+{"name": "008-create", "method": "POST", "path": "/employees", "headers": {"Content-Type": "application/json"}, "body": "{\"name\": \"Samwise Gamgee\", \"role\": \"gardener\"}"}
+{"name": "009-list-after-create", "method": "GET", "path": "/employees"}
+{"name": "010-create-unicode", "method": "POST", "path": "/employees", "headers": {"Content-Type": "application/json"}, "body": "{\"name\": \"Éowyn \\u00c7elik \\\"Shieldmaiden\\\"\", \"role\": \"warrior/rohan <b>\"}"}
+{"name": "011-create-null-role", "method": "POST", "path": "/employees", "headers": {"Content-Type": "application/json"}, "body": "{\"name\": \"Gollum\"}"}
+{"name": "012-create-extra-field", "method": "POST", "path": "/employees", "headers": {"Content-Type": "application/json"}, "body": "{\"name\": \"Pippin\", \"role\": \"guard\", \"age\": 29}"}
+{"name": "013-create-empty-object", "method": "POST", "path": "/employees", "headers": {"Content-Type": "application/json"}, "body": "{}"}
+{"name": "014-create-bad-json", "method": "POST", "path": "/employees", "headers": {"Content-Type": "application/json"}, "body": "{\"name\": "}
+{"name": "015-create-no-body", "method": "POST", "path": "/employees", "headers": {"Content-Type": "application/json"}}
+{"name": "016-create-text", "method": "POST", "path": "/employees", "headers": {"Content-Type": "text/plain"}, "body": "hello"}
+{"name": "017-create-with-id", "method": "POST", "path": "/employees", "headers": {"Content-Type": "application/json"}, "body": "{\"id\": 42, \"name\": \"Merry\", \"role\": \"esquire\"}"}
+{"name": "018-create-name-number", "method": "POST", "path": "/employees", "headers": {"Content-Type": "application/json"}, "body": "{\"name\": 7, \"role\": true}"}
+{"name": "019-replace", "method": "PUT", "path": "/employees/2", "headers": {"Content-Type": "application/json"}, "body": "{\"name\": \"Frodo Baggins\", \"role\": \"ring bearer\"}"}
+{"name": "020-replace-missing", "method": "PUT", "path": "/employees/500", "headers": {"Content-Type": "application/json"}, "body": "{\"name\": \"Gandalf\", \"role\": \"wizard\"}"}
+{"name": "021-replace-partial", "method": "PUT", "path": "/employees/1", "headers": {"Content-Type": "application/json"}, "body": "{\"role\": \"retired\"}"}
+{"name": "022-replace-bad-id", "method": "PUT", "path": "/employees/x", "headers": {"Content-Type": "application/json"}, "body": "{\"name\": \"A\", \"role\": \"B\"}"}
+{"name": "023-list-after-replace", "method": "GET", "path": "/employees"}
+{"name": "024-delete", "method": "DELETE", "path": "/employees/3"}
+{"name": "025-delete-missing", "method": "DELETE", "path": "/employees/777"}
+{"name": "026-delete-bad-id", "method": "DELETE", "path": "/employees/x"}
+{"name": "027-gone", "method": "GET", "path": "/employees/3"}
+{"name": "028-list-after-delete", "method": "GET", "path": "/employees"}
+{"name": "029-patch", "method": "PATCH", "path": "/employees", "headers": {"Content-Type": "application/json"}, "body": "{}"}
+{"name": "030-delete-collection", "method": "DELETE", "path": "/employees"}
+{"name": "031-post-one", "method": "POST", "path": "/employees/1", "headers": {"Content-Type": "application/json"}, "body": "{}"}
+{"name": "032-root", "method": "GET", "path": "/"}
+{"name": "033-unknown", "method": "GET", "path": "/nope"}
+{"name": "034-double-slash", "method": "GET", "path": "//employees"}
+{"name": "035-trailing-slash", "method": "GET", "path": "/employees/"}
+{"name": "036-query", "method": "GET", "path": "/employees?sort=name"}
+{"name": "037-head", "method": "HEAD", "path": "/employees"}
+{"name": "038-big-id", "method": "GET", "path": "/employees/9223372036854775807"}
+{"name": "039-too-big-id", "method": "GET", "path": "/employees/9223372036854775808"}

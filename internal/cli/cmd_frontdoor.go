@@ -27,8 +27,8 @@ func init() {
 
 func appFrontDoorCmd() *cobra.Command {
 	var (
-		check, noCheck, library, asJSON, laravelGo bool
-		commands                                   []string
+		check, noCheck, library, asJSON, laravelGo, springApp bool
+		commands                                              []string
 	)
 	cmd := &cobra.Command{
 		Use:   "front-door [repo]",
@@ -47,14 +47,20 @@ the code is yours from then on.
 its router answers the routes ported to Go in routes/web.go and routes/api.go, its fallback
 hands every other request, untouched by Laravel Go's middleware, to the original (php artisan
 serve), and the routes of the Laravel app still to port are listed in those files. app replay --build reports the fallback per route,
-and app lift refuses while any recorded case falls back.`,
+and app lift refuses while any recorded case falls back.
+
+--spring makes a recorded Spring Boot server's front door a plain Go server on the standard
+library (net/http, no new dependency): the http.ServeMux built in routes/routes.go answers the
+routes ported to Go, every request it has no pattern for goes to the original jar, and the
+routes of the Spring app still to port are listed there as Go patterns. Fallbacks are counted and
+replayed as with --laravel-go, and app lift removes the fallback once none is left.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			repo := "."
 			if len(args) == 1 {
 				repo = args[0]
 			}
-			out, err := frontdoor.FrontDoor(frontdoor.Options{Repo: repo, Check: check && !noCheck, Library: library, Commands: commands, LaravelGo: laravelGo})
+			out, err := frontdoor.FrontDoor(frontdoor.Options{Repo: repo, Check: check && !noCheck, Library: library, Commands: commands, LaravelGo: laravelGo, Spring: springApp})
 			if err != nil {
 				return err
 			}
@@ -93,6 +99,8 @@ and app lift refuses while any recorded case falls back.`,
 					fmt.Fprintf(w, "Every export is still only in the original (wiring a library's units is not built yet).\n")
 				case out.Kind == string(frontdoor.LaravelGo):
 					fmt.Fprintf(w, "A Laravel Go app; every request goes to the original. Port a route: a handler in go/app/handlers, a line in go/app/routes/api.go or web.go, `go build -o bin/%s .` in go/app, then %s app replay %s --build go/app/bin/%s (see go/app/AGENTS.md)\n", out.Binary, core.Name, repo, out.Binary)
+				case out.Kind == string(frontdoor.Spring):
+					fmt.Fprintf(w, "A Go server on net/http; every request goes to the original jar. Port a route: a handler and a line in go/app/routes/routes.go, `go build -o bin/%s .` in go/app, then %s app replay %s --build go/app/bin/%s (see go/app/AGENTS.md)\n", out.Binary, core.Name, repo, out.Binary)
 				case len(out.Routes) == 0:
 					fmt.Fprintf(w, "Every command runs the original. After a unit passes gate: %s app wire %s <unit> --command <name>\n", core.Name, repo)
 				default:
@@ -110,6 +118,7 @@ and app lift refuses while any recorded case falls back.`,
 	f.BoolVar(&noCheck, "no-check", false, "only write the files; skip the build and replay")
 	f.BoolVar(&library, "library", false, "treat the repository as a library even if it has a main: the front door is a Go module with the public API (found by default when nothing is recorded and there is no main and no server)")
 	f.BoolVar(&laravelGo, "laravel-go", false, "for a recorded server: make go/app a Laravel Go application (go.laravel.com) whose router answers the ported routes and proxies the rest to the original")
+	f.BoolVar(&springApp, "spring", false, "for a recorded Spring Boot server: make go/app a net/http server whose http.ServeMux answers the ported routes and proxies the rest to the original jar")
 	f.StringSliceVar(&commands, "command", nil, "subcommands for the front door (skips command inference); repeatable or comma-separated")
 	f.BoolVar(&asJSON, "json", false, "print the machine-readable report as JSON")
 	return cmd

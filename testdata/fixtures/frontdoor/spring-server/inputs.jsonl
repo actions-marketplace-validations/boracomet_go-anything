@@ -1,0 +1,5 @@
+{"name": "001-health", "method": "GET", "path": "/health"}
+{"name": "002-index", "method": "GET", "path": "/api/notes"}
+{"name": "003-show", "method": "GET", "path": "/api/notes/2"}
+{"name": "004-missing", "method": "GET", "path": "/api/notes/99"}
+{"name": "005-store", "method": "POST", "path": "/api/notes", "headers": {"Content-Type": "application/json"}, "body": "{\"title\":\"third\"}"}

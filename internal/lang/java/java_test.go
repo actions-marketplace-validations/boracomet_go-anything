@@ -342,6 +342,20 @@ func TestDependenciesOfAPomAndAGradleBuild(t *testing.T) {
 	}
 }
 
+// A Spring Boot pom names its parent's artifact first: the project's own name is the one after it.
+func TestThePomNameIsTheProjectsNotItsParents(t *testing.T) {
+	for pom, want := range map[string]string{
+		"<project><parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>3.3.4</version></parent><groupId>com.example</groupId><artifactId>notes</artifactId></project>": "notes",
+		"<project><!-- <artifactId>old</artifactId> --><artifactId> textkit </artifactId><dependencies><dependency><artifactId>guava</artifactId></dependency></dependencies></project>":                                         "textkit",
+		"<project><dependencies><dependency><artifactId>guava</artifactId></dependency></dependencies></project>":                                                                                                                "",
+	} {
+		got, ok := PomArtifact(pom)
+		if got != want || ok != (want != "") {
+			t.Errorf("%q: %q %v, want %q", pom, got, ok, want)
+		}
+	}
+}
+
 // The reference's fixture: a Maven module, its package a unit, `now` kept for the clock, and the
 // methods that change their arguments or print found.
 func TestTheFixtureUnit(t *testing.T) {

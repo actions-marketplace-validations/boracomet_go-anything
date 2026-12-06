@@ -1,0 +1,15 @@
+[request]
+method = "POST"
+path = "/employees"
+body = "  spaced   out  \n\n"
+
+[request.headers]
+Content-Type = "text/plain"
+
+[response]
+status = 415
+optional_headers = []
+
+[response.headers]
+accept = "application/json, application/*+json"
+content-type = "application/json"

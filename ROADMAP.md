@@ -161,6 +161,19 @@ the ported routes in Go and proxies the rest to Node, with route-by-route fallba
 at zero. `obligations` already reads Express routes. Rails and Django have no official Go framework;
 they wait.
 
+### 9b. Spring Boot → Go (large) — done
+
+[boracomet/go-anything#1](https://github.com/boracomet/go-anything/issues/1). Done on 2026-12-07
+(see [docs/spring.md](docs/spring.md)): `analyze --whole-app` maps a Spring Boot app to the standard
+library, `obligations` reads Spring routes and environment reads, `app front-door --spring` is a
+`net/http` front door, and `app lift` lifts it, run end to end with a JDK-only stand-in for the jar
+(`demo/spring-notes`), and on a real Spring Boot 3.5 app built with Maven
+([demo/real-world/spring-payroll](demo/real-world/spring-payroll/README.md): spring-guides/tut-rest's
+payroll service, 164/164 recorded requests through a fresh front door, ported, lifted). Left: run
+that demo in CI like the Laravel one (it needs a JDK and Maven's download), record a Spring app's
+database after each request (an H2 or PostgreSQL dump), and Spring Security's 401/403s as recorded
+cases.
+
 ### 10. What Go 1.27 makes possible (medium, optional)
 
 - The JSON wire on `encoding/json/v2` for modules on Go 1.27 or newer.

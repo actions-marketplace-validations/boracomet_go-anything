@@ -1,0 +1,14 @@
+[request]
+method = "POST"
+path = "/employees"
+body = "naïve café 👍🏽\nsecond line\n"
+
+[request.headers]
+Content-Type = "application/json"
+
+[response]
+status = 400
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

@@ -120,6 +120,21 @@ var (
 	xmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
 )
 
+// pomOwnless are the parts of a pom that name other projects: the parent (Spring Boot's
+// spring-boot-starter-parent), comments, and the dependency and plugin sections.
+var pomOwnless = regexp.MustCompile(`(?s)<!--.*?-->|<parent>.*?</parent>|<dependencyManagement>.*?</dependencyManagement>|<dependencies>.*?</dependencies>|<build>.*?</build>|<profiles>.*?</profiles>`)
+
+// PomArtifact is the project's own artifactId in a pom: the first one outside its parent, its
+// comments and its dependency, plugin and profile sections.
+func PomArtifact(pom string) (string, bool) {
+	_, rest, ok := strings.Cut(pomOwnless.ReplaceAllString(pom, ""), "<artifactId>")
+	if !ok {
+		return "", false
+	}
+	name, _, _ := strings.Cut(rest, "</artifactId>")
+	return strings.TrimSpace(name), true
+}
+
 // Dependencies are `groupId:artifactId` of each `<dependency>` in a pom, or `group:name` of
 // Gradle coordinates, split into the build's and the tests'. Comments do not count: a
 // commented-out `<dependency>` is not one the project declares.
@@ -197,8 +212,8 @@ func Discover(root string) (*lang.Workspace, error) {
 			text := string(data)
 			deps, dev := Dependencies(text)
 			pkg := lang.Package{Dir: dir, SrcRoot: dir, Deps: deps, DevDeps: dev}
-			if _, rest, ok := strings.Cut(text, "<artifactId>"); ok {
-				pkg.Name, _, _ = strings.Cut(rest, "</artifactId>")
+			if name, ok := PomArtifact(text); ok {
+				pkg.Name = name
 			} else if dir == "" {
 				pkg.Name = rootName
 			} else {

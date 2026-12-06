@@ -1,0 +1,107 @@
+{
+  "schema": "go-anything/obligations@1",
+  "language": "java",
+  "shape": "server",
+  "families": [
+    {
+      "family": "export",
+      "completeness": "partial",
+      "count": 1,
+      "reason": "the Java scan lists exported functions only; classes, values and types are not listed",
+      "detectors": [
+        "java-function-exports"
+      ]
+    },
+    {
+      "family": "command",
+      "completeness": "unknown",
+      "count": 0,
+      "reason": "no command detector for Java yet",
+      "detectors": []
+    },
+    {
+      "family": "flag",
+      "completeness": "unknown",
+      "count": 0,
+      "reason": "no flag detector for Java yet",
+      "detectors": []
+    },
+    {
+      "family": "route",
+      "completeness": "enumerated",
+      "count": 5,
+      "reason": "what the detectors recognise is listed; another way of declaring one would not be seen",
+      "detectors": [
+        "java-spring-routes",
+        "spring-mvc"
+      ]
+    },
+    {
+      "family": "env",
+      "completeness": "none-found",
+      "count": 0,
+      "reason": "no inventoried file reads the environment",
+      "detectors": [
+        "java-spring-env"
+      ]
+    },
+    {
+      "family": "error-path",
+      "completeness": "unknown",
+      "count": 0,
+      "reason": "no error-path detector for Java yet",
+      "detectors": []
+    }
+  ],
+  "obligations": [
+    {
+      "id": "export:src/main/java/payroll/PayrollApplication.java#main",
+      "family": "export",
+      "name": "main",
+      "site": "src/main/java/payroll/PayrollApplication.java:9",
+      "unit": "src/main/java/payroll/",
+      "detail": null
+    },
+    {
+      "id": "route:src/main/java/payroll/EmployeeController.java#DELETE /employees/{id}",
+      "family": "route",
+      "name": "DELETE /employees/{id}",
+      "site": "src/main/java/payroll/EmployeeController.java:59",
+      "unit": "src/main/java/payroll/",
+      "detail": "EmployeeController.deleteEmployee"
+    },
+    {
+      "id": "route:src/main/java/payroll/EmployeeController.java#GET /employees",
+      "family": "route",
+      "name": "GET /employees",
+      "site": "src/main/java/payroll/EmployeeController.java:25",
+      "unit": "src/main/java/payroll/",
+      "detail": "EmployeeController.all"
+    },
+    {
+      "id": "route:src/main/java/payroll/EmployeeController.java#GET /employees/{id}",
+      "family": "route",
+      "name": "GET /employees/{id}",
+      "site": "src/main/java/payroll/EmployeeController.java:38",
+      "unit": "src/main/java/payroll/",
+      "detail": "EmployeeController.one"
+    },
+    {
+      "id": "route:src/main/java/payroll/EmployeeController.java#POST /employees",
+      "family": "route",
+      "name": "POST /employees",
+      "site": "src/main/java/payroll/EmployeeController.java:31",
+      "unit": "src/main/java/payroll/",
+      "detail": "EmployeeController.newEmployee"
+    },
+    {
+      "id": "route:src/main/java/payroll/EmployeeController.java#PUT /employees/{id}",
+      "family": "route",
+      "name": "PUT /employees/{id}",
+      "site": "src/main/java/payroll/EmployeeController.java:45",
+      "unit": "src/main/java/payroll/",
+      "detail": "EmployeeController.replaceEmployee"
+    }
+  ],
+  "unresolved": []
+}

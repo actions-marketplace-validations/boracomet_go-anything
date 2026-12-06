@@ -735,6 +735,9 @@ func Tools() []Tool {
 				{Name: "laravel_go", Kind: Boolean, Flag: "laravel-go",
 					Description: "For a recorded server: make go/app a Laravel Go application (go.laravel.com) whose router " +
 						"answers the ported routes and proxies the rest to the original."},
+				{Name: "spring", Kind: Boolean, Flag: "spring",
+					Description: "For a recorded Spring Boot server: make go/app a net/http server on the standard library whose " +
+						"http.ServeMux answers the ported routes and proxies the rest to the original jar."},
 			},
 		},
 		{

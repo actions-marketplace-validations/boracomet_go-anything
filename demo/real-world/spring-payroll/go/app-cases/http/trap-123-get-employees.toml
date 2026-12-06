@@ -1,0 +1,10 @@
+[request]
+method = "GET"
+path = "/employees?sort=a%C2%A0b"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

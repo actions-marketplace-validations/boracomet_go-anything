@@ -1,0 +1,13 @@
+[request]
+method = "POST"
+path = "/employees"
+
+[request.headers]
+Content-Type = "application/json"
+
+[response]
+status = 400
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
