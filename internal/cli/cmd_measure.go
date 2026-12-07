@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/boracomet/go-anything/internal/cache"
+	"github.com/boracomet/go-anything/internal/explore"
 	"github.com/boracomet/go-anything/internal/fuzz"
 	"github.com/boracomet/go-anything/internal/portmap"
 	"github.com/boracomet/go-anything/internal/report"
@@ -51,6 +52,7 @@ func newFuzzCmd() *cobra.Command {
 		generator string
 		asJSON    bool
 		resolve   string
+		explored  explore.Bounds
 	)
 	cmd := &cobra.Command{
 		Use:   "fuzz [module]",
@@ -63,10 +65,15 @@ fresh case differs.
 --keep appends the mismatching cases to cases.jsonl, --keep=all every fresh case; the recorded
 lines stay as they are, so gate accepts the file and the next diff and gate check what was kept.
 --generator runs your command once per round (GO_ANYTHING_SEED and GO_ANYTHING_CASES set) and
-reads what it prints as record --inputs reads a file.`,
+reads what it prints as record --inputs reads a file. Every round also explores the states of each
+TS/JS and Python class again, as record does, with argument values drawn from the round's seed
+(--explore-states, --explore-depth; 0 states explores nothing).`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			opts := fuzz.Options{ModuleDir: measureArg(args), Cases: cases, Generator: generator}
+			if explored.States < 0 || explored.Depth < 0 {
+				return errors.New("`--explore-states` and `--explore-depth` must be 0 or more")
+			}
+			opts := fuzz.Options{ModuleDir: measureArg(args), Cases: cases, Generator: generator, Explore: &explored}
 			if cmd.Flags().Changed("seed") {
 				opts.Seed = &seed
 			}
@@ -124,6 +131,8 @@ reads what it prints as record --inputs reads a file.`,
 	f.StringVar(&keep, "keep", "", "append the mismatching cases (--keep) or every fresh case (--keep=all) to cases.jsonl")
 	f.Lookup("keep").NoOptDefVal = "mismatches"
 	f.StringVar(&generator, "generator", "", "command that prints each round's inputs in `record --inputs` format, in place of the built-in generator")
+	f.IntVar(&explored.States, "explore-states", 100, "explore the states of each TS/JS and Python class in every round, as record does, with argument values drawn from the round's seed, up to N distinct states a class; every transition is run followed by the calls that tell the state it reaches from the others; 0 explores nothing")
+	f.IntVar(&explored.Depth, "explore-depth", 8, "the longest call sequence state exploration follows")
 	f.BoolVar(&asJSON, "json", false, "print the outcome as JSON")
 	resolveFromFlag(f, &resolve)
 	return cmd

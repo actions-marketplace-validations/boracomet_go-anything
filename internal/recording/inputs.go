@@ -24,6 +24,11 @@ type Input struct {
 	Class string
 	Ctor  []jsonv.Value
 	Calls []jsonv.Value // each {"args": [..], "method": name}
+	// Snapshot asks the driver for the instance's own fields before call Snapshot (after the
+	// last call when it equals len(Calls)), as the line's "state": state exploration reads it.
+	// Ignore are fields left out of that state.
+	Snapshot *int
+	Ignore   []string
 }
 
 // Name is the function, or the class of a scenario.

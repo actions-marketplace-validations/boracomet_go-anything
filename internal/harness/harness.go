@@ -19,6 +19,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/explore"
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/mismatch"
 	"github.com/boracomet/go-anything/internal/pin"
@@ -83,6 +84,10 @@ type RecordOptions struct {
 	// Sandbox runs the original in the sandbox (`--sandbox`); a missing sandbox tool fails the
 	// recording.
 	Sandbox bool
+	// Explore bounds the state exploration of the unit's TS/JS and Python classes
+	// (`--explore-states`, `--explore-depth`); nil explores with explore.DefaultBounds, States 0
+	// explores nothing.
+	Explore *explore.Bounds
 }
 
 // EnvAllowDropped raises `record --allow-dropped` for every run, as rust-anything's
@@ -150,6 +155,10 @@ type RecordOutcome struct {
 	Pinned *pin.Pin
 	// Helper is the port's pinned helper when this run wrote it (pin.HelperPath).
 	Helper string
+	// Explored is a summary per class state exploration ran for, as recorded-from.json keeps it.
+	Explored []explore.Summary
+	// ExploreSkipped says why the unit's classes were not explored (another language).
+	ExploreSkipped string
 }
 
 // MostlyThrew warns when most cases threw: the generated inputs probably do not fit the
@@ -247,6 +256,19 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 	if err != nil {
 		return nil, err
 	}
+	bounds := explore.DefaultBounds()
+	if opts.Explore != nil {
+		bounds = *opts.Explore
+	}
+	// Every state of each class, breadth first; each transition is recorded followed by the calls
+	// that tell the state it reaches from the others (rust-anything's `record_exploring`).
+	graphs, err := exploreClasses(ctx, moduleDir, m, bounds, explore.DefaultValues(), "", opts.Inputs, opts.NodeArgs)
+	if err != nil {
+		return nil, err
+	}
+	for _, g := range graphs {
+		plan.Inputs = append(plan.Inputs, g.Scenarios()...)
+	}
 	results, err := runSide(ctx, moduleDir, m, original, plan.Inputs, opts.NodeArgs)
 	if err != nil {
 		return nil, err
@@ -299,9 +321,17 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 	if err := m.Write(moduleDir); err != nil {
 		return nil, err
 	}
-	err = recording.SaveRecordedFrom(moduleDir, m, fingerprint, files, recording.RecordedFrom{
-		Generated: len(plan.Inputs), Dropped: len(out.Dropped),
-	})
+	from := recording.RecordedFrom{Generated: len(plan.Inputs), Dropped: len(out.Dropped)}
+	if len(graphs) > 0 {
+		out.Explored = exploredSummaries(graphs, buf.Bytes())
+		if from.Explored, err = json.Marshal(out.Explored); err != nil {
+			return nil, err
+		}
+	}
+	if bounds.States > 0 && len(explore.Explorable(m)) > 0 {
+		out.ExploreSkipped = explore.Unsupported(m.Language)
+	}
+	err = recording.SaveRecordedFrom(moduleDir, m, fingerprint, files, from)
 	if err != nil {
 		return nil, err
 	}

@@ -251,7 +251,33 @@ func Tools() []Tool {
 					Description: "Android device serial; picked automatically when only one is connected."},
 				Param{Name: "sandbox", Kind: Boolean, Flag: "sandbox",
 					Description: "Run the original with no network, its repository read-only and a CPU limit and, on Linux only, a memory limit: bubblewrap on Linux, sandbox-exec on macOS. Fails when the tool is missing rather than recording unsandboxed. Not with test_command or profile android."},
+				Param{Name: "explore_states", Kind: Integer, Flag: "explore-states",
+					Description: "TS/JS and Python classes: explore up to this many distinct states of each class (default 100; 0 explores nothing). Every method is called in every state reached, and each transition is recorded followed by the calls that tell the state it reaches from every other state, so a port that answers right but lands in the wrong state fails diff. record prints a line per class, and recorded-from.json keeps it as `explored`."},
+				Param{Name: "explore_depth", Kind: Integer, Flag: "explore-depth",
+					Description: "The longest call sequence state exploration follows (default 8)."},
 			)...),
+		},
+		{
+			Name: "explore", Title: "Explore class states", Command: []string{"explore"}, JSON: true,
+			Hints: Hints{ReadOnly: true, Idempotent: true, OpenWorld: true},
+			Description: "Explore every state a class of the original reaches (TS/JS and Python), breadth first: from the constructor, " +
+				"call every method on small shared arguments in every state found. A state is the instance's own fields and what " +
+				"each call answers there. Returns each class's states (by the shortest call sequence that reaches them, with their " +
+				"fields), transitions, per-method coverage, which bound stopped the search, and the number of scenarios `record` " +
+				"adds for them (`summaries`, `lines`). Reads `explore.json` in the module for chosen arguments and bounds; leaves " +
+				"the recording as it was.",
+			Params: []Param{
+				moduleParam(),
+				{Name: "class", Kind: String, Flag: "class", Description: "Only this class."},
+				{Name: "states", Kind: Integer, Flag: "states", Min: 1, Description: "Stop after this many distinct states of a class (default 100)."},
+				{Name: "depth", Kind: Integer, Flag: "depth", Description: "The longest call sequence to follow (default 8)."},
+				{Name: "dot", Kind: String, Flag: "dot",
+					Description: "Also write the state graph as Graphviz DOT to this new file, in a folder that exists (an existing file is refused)."},
+				nodeArgs(),
+				resolveFrom(),
+				{Name: "sandbox", Kind: Boolean, Flag: "sandbox",
+					Description: "Run the original as record's sandbox does: no network, its repository read-only and a CPU limit and, on Linux only, a memory limit."},
+			},
 		},
 		{
 			Name: "build", Title: "Build port module", Command: []string{"build"},
@@ -406,6 +432,10 @@ func Tools() []Tool {
 					Description: "Append the mismatching fresh cases, or all of them, to cases.jsonl."},
 				{Name: "generator", Kind: String, Flag: "generator",
 					Description: `Command that prints each round's inputs in record's --inputs format ({"fn": .., "args": [..]}), in place of the built-in generator; it runs with GO_ANYTHING_SEED and GO_ANYTHING_CASES set, so a seed replays it. A non-zero exit or a bad line fails the run.`},
+				{Name: "explore_states", Kind: Integer, Flag: "explore-states",
+					Description: "TS/JS and Python classes: in every round, explore up to this many distinct states of each class as record does, with argument values drawn from the round's seed (default 100; 0 explores nothing). Every transition is run followed by the calls that tell the state it reaches from every other state. The result's `explored` counts the fresh cases that came from it."},
+				{Name: "explore_depth", Kind: Integer, Flag: "explore-depth",
+					Description: "The longest call sequence state exploration follows (default 8)."},
 				resolveFrom(),
 			},
 		},

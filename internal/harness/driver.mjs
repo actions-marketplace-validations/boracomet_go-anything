@@ -8,9 +8,11 @@
 // inputs.json is {"cases": [{"fn", "module", "args"} or {"class", "module", "ctor", "calls"}]}.
 // Before a call it writes {"start": i}; after it {"i": i, "ok" | "error" + "error_type",
 // "args_after", "stdout", "now"}, or for a class scenario {"i": i, "results": [one {"ok"} or
-// {"error", "error_type"} per step, the constructor first]}. Values use the
+// {"error", "error_type"} per step, the constructor first], "state" when "snapshot" asked for
+// it}. Values use the
 // record codec (go-anything's docs/wire.md). Written by go-anything; it is rust-anything's
 // RECORD_JS and DIFF_JS with the comparison moved to Go.
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync, writeSync } from 'node:fs'
 import * as nodeModule from 'node:module'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -174,31 +176,62 @@ const load = async (path) => {
 
 const thrown = error => ({ error: String(error?.message ?? error), error_type: errorType(error) })
 
+// A state for state exploration: the instance's own enumerable fields, Maps and Sets in their
+// order, an accessor as {$accessor: true} without running its getter (rust-anything's
+// SNAPSHOT_JS); the `ignore` fields left out; over 20,000 characters of JSON, its SHA-256.
+const withoutAccessors = (v, stack = []) => {
+  if (v === null || typeof v !== 'object') return v
+  if (stack.includes(v)) return { $cycle: true }
+  const next = [...stack, v]
+  if (Array.isArray(v)) return v.map(x => withoutAccessors(x, next))
+  if (v instanceof Map) return new Map([...v].map(([k, x]) => [withoutAccessors(k, next), withoutAccessors(x, next)]))
+  if (v instanceof Set) return new Set([...v].map(x => withoutAccessors(x, next)))
+  if (ArrayBuffer.isView(v) || v instanceof Date || v instanceof RegExp || v instanceof Error) return v
+  return Object.fromEntries(Object.keys(v).map(k => {
+    const d = Object.getOwnPropertyDescriptor(v, k)
+    return [k, d && 'value' in d ? withoutAccessors(d.value, next) : { $accessor: true }]
+  }))
+}
+const fieldsOf = (instance, ignore = []) => {
+  try {
+    const fields = withoutAccessors(instance)
+    if (Object.getPrototypeOf(fields) === Object.prototype) for (const k of ignore ?? []) delete fields[k]
+    const text = JSON.stringify(enc(fields))
+    return text.length <= 20000 ? JSON.parse(text) : { $sha256: createHash('sha256').update(text).digest('hex') }
+  } catch {
+    return null
+  }
+}
+
 // A class scenario: construct, then call each method in turn; every step's result is kept. A
-// constructor that throws ends the scenario.
+// constructor that throws ends the scenario. With `snapshot` set, the instance's fields before
+// that call (after the last one when it is the number of calls) come back as `state`.
 const runScenario = async (Class, c) => {
   const results = []
   let instance
+  let state
   try {
     instance = new Class(...c.ctor.map(dec))
     results.push({ ok: true })
   } catch (error) {
     results.push(thrown(error))
-    return results
+    return { results }
   }
   const stop = captureStdout()
   try {
-    for (const call of c.calls) {
+    for (const [i, call] of c.calls.entries()) {
+      if (c.snapshot === i) state = fieldsOf(instance, c.ignore)
       try {
         results.push({ ok: enc(await instance[call.method](...call.args.map(dec))) })
       } catch (error) {
         results.push(thrown(error))
       }
     }
+    if (c.snapshot === c.calls.length) state = fieldsOf(instance, c.ignore)
   } finally {
     stop()
   }
-  return results
+  return state === undefined ? { results } : { results, state }
 }
 
 // Bench: time whole passes over each function's recorded arguments (decoded once) and each
@@ -277,7 +310,7 @@ for (const [index, c] of cases.entries()) {
       emit({ i: index, missing: true })
       continue
     }
-    emit({ i: index, results: await runScenario(Class, c) })
+    emit({ i: index, ...(await runScenario(Class, c)) })
     continue
   }
   const fn = mod[c.fn]

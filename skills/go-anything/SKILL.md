@@ -48,7 +48,7 @@ needed only for the language you port. When a step fails because a tool is missi
 ## MCP
 
 `go-anything mcp` serves the steps below as MCP tools of the same names: `analyze`, `bridge`,
-`refresh`, `record`, `build`, `diff`, `profile`, `go`, `enable`, `disable`, `report`, `bench`,
+`refresh`, `record`, `explore`, `build`, `diff`, `profile`, `go`, `enable`, `disable`, `report`, `bench`,
 `fuzz`, `shadow`, `package`, `gate`, `selftest`, `map`, `log`, `obligations`, `obligations_check`, `obligations_fallbacks` and `rules`, and for a whole app
 `app_record`, `app_replay`, `app_drift`, `app_front_door`, `app_wire` and `app_lift`, and for a new app `new` and
 `spec_check` (they take the app's folder as `dir`). A tool's arguments are the CLI's
@@ -237,8 +237,16 @@ each answered, and `diff` says where a scenario first differs as `call N`. `benc
 whole scenarios, in a row named `class <Name>`. Methods take no `stdout` and no pointer
 parameters.
 
-What is not built for classes yet, per `docs/STATUS.md`: `fuzz` makes no class scenarios, and
-`gate` does not check classes (on a unit with a class and no function it failed the `recording`
+`record` also explores each TS/JS and Python class as a model checker explores a spec: every method
+on small shared arguments in every state found, breadth first, and each transition recorded with
+the calls that tell the state it reaches from the others. So a port that answers each call right
+but keeps the wrong state (an LRU whose `get` forgets recency) fails `diff`. `record` prints a line
+per class and names the bound that stopped it (`--explore-states`, default 100, 0 turns it off;
+`--explore-depth`, default 8). `go-anything explore <module>` lists each state by its shortest call
+sequence, `--dot <new file>` writes the graph for Graphviz, and `explore.json` in the module sets
+arguments, fields to ignore and bounds per class when the defaults miss a state.
+
+What is not built for classes yet, per `docs/STATUS.md`: `gate` does not check classes (on a unit with a class and no function it failed the `recording`
 check with `no recorded case for <Class>`). When `gate` fails like that, show the user the result of
 `diff` and say that `gate` cannot judge the class yet; do not call the unit done.
 
@@ -298,7 +306,8 @@ saying so. A batch is the remedy for a function called once per item:
 recorded cases did not cover. It prints the seed, so a failure can be replayed with `--seed`;
 `--cases` sets the cases per round, `--time` keeps running rounds, and `--keep` appends the
 mismatching cases to `cases.jsonl` so the next `diff` and `gate` check them. `--generator` runs your
-own command for the inputs. Exit status 1 means a fresh case differs: that is a finding to report
+own command for the inputs. Every round also explores each class again with values drawn from its
+seed (`--explore-states`, `--explore-depth`). Exit status 1 means a fresh case differs: that is a finding to report
 and fix in the port, not to ignore.
 
 ## 4. Ship it safely

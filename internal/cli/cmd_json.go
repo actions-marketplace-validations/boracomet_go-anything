@@ -21,7 +21,7 @@ import (
 
 // outputSchemas are the commands whose `--json` output carries a schema (rust-anything's
 // `state::SCHEMAS`).
-var outputSchemas = []string{"map", "gate", "diff", "report", "enable", "disable", "selftest", "error", "spec-check", "spec-approved"}
+var outputSchemas = []string{"map", "gate", "diff", "report", "enable", "disable", "selftest", "error", "spec-check", "spec-approved", "explore"}
 
 func init() {
 	cobra.AddTemplateFunc("goAnythingVersionJSON", versionJSON)

@@ -15,6 +15,9 @@ func (o *Outcome) Text() string {
 		fmt.Fprintf(&b, "No fresh cases (%s): every case it generated is already in the recording. Try a larger --cases or another --seed.\n", rounds)
 	} else {
 		fmt.Fprintf(&b, "%d/%d fresh cases match (%s)\n", o.Passed, o.Cases, rounds)
+		if o.Explored > 0 {
+			fmt.Fprintf(&b, "%d of them explore each class's states with values from the seed\n", o.Explored)
+		}
 	}
 	if o.Dropped > 0 {
 		fmt.Fprintf(&b, "%s not compared: the original timed out on it, ended the run, or its result could not be encoded\n", countOf(o.Dropped, "input"))

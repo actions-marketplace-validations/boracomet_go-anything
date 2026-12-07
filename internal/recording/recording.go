@@ -152,6 +152,9 @@ type RecordedFrom struct {
 	// on are neither recorded nor dropped: the original does this itself.
 	Generated int `json:"generated"`
 	Dropped   int `json:"dropped"`
+	// Explored is what state exploration found and recorded for each class (internal/explore's
+	// Summary list), absent when no class was explored.
+	Explored json.RawMessage `json:"explored,omitempty"`
 }
 
 // SaveRecordedFrom writes recorded-from.json in one step from the fingerprint taken before the

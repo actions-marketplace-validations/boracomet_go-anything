@@ -11,6 +11,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/explore"
 	"github.com/boracomet/go-anything/internal/fuzz"
 )
 
@@ -210,6 +211,8 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 		} else {
 			addIf(recordingCheck(moduleDir, m, deps.Original, base, opts, &out.Notes))
 		}
+		// What state exploration recorded for each class, or that it was recorded without it.
+		out.Notes = append(out.Notes, explore.Notes(moduleDir, m)...)
 		cov, covered := coverageCheck(ctx, h, harnessErr, moduleDir, m, sources, cases, casesErr, opts, &out.Notes)
 		out.Coverage = covered
 		add(cov)

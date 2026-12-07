@@ -24,9 +24,10 @@ import (
 // something the command line lacks, fails here. They port rust-anything's tests/tools.rs,
 // tests/skill.rs and tests/plugin.rs.
 
-// referenceTools are the 31 tools of rust-anything 5.1.1's `tools/list`. Every one is either
-// offered (spec.Tools) or listed as not offered yet (spec.NotOffered).
-var referenceTools = []string{"analyze", "bridge", "refresh", "record", "build", "diff", "profile", "go", "enable",
+// referenceTools are the 32 tools of rust-anything's `tools/list` (5.1.1's 31 and `explore`, added
+// with state exploration, #1228). Every one is either offered (spec.Tools) or listed as not
+// offered yet (spec.NotOffered).
+var referenceTools = []string{"analyze", "bridge", "refresh", "record", "explore", "build", "diff", "profile", "go", "enable",
 	"disable", "report", "bench", "fuzz", "shadow", "map", "log", "rules", "package", "gate", "selftest",
 	"app_record", "app_replay", "app_front_door", "app_wire", "obligations", "obligations_check",
 	"obligations_fallbacks", "app_lift", "app_drift", "new", "spec_check"}
