@@ -75,6 +75,8 @@ func GrammarOf(p string) (syntax.Grammar, bool) {
 		return syntax.JavaScript, true
 	case ".php":
 		return syntax.PHP, true
+	case ".java":
+		return syntax.Java, true
 	}
 	return "", false
 }

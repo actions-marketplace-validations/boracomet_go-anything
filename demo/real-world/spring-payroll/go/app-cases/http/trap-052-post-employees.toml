@@ -1,0 +1,15 @@
+[request]
+method = "POST"
+path = "/employees/0"
+body = "{}"
+
+[request.headers]
+Content-Type = "application/json"
+
+[response]
+status = 405
+optional_headers = []
+
+[response.headers]
+allow = "[..]"
+content-type = "application/json"

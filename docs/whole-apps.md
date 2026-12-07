@@ -138,6 +138,10 @@ go-anything app wire . textkit                          # 100% again, lower fall
 - `--laravel-go` makes a server's front door a Laravel Go application (`go.laravel.com`): its
   router answers the routes ported to Go and the original answers the rest; `app wire` does not
   apply, a route is ported as a handler in `go/app/handlers`. See [Laravel → Laravel Go](laravel.md).
+- `--spring` makes a recorded Spring Boot server's front door a plain Go server on the standard
+  library: the `http.ServeMux` of `go/app/routes/routes.go` answers the routes ported to Go and the
+  original jar answers the rest; `app wire` does not apply, a route is a handler and a line in
+  `routes/routes.go`. See [Spring → Go](spring.md).
 - A library (nothing recorded, and `analyze --whole-app` finds no main and no server; or
   `--library`) gets `go/app` as a Go module for its public API: `go-anything.json` lists each unit
   with its exports (`api`), and `lib.go` names the units still only in the original. Its replay is

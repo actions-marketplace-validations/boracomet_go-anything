@@ -36,11 +36,15 @@ type Options struct {
 	// LaravelGo makes a server's front door a Laravel Go application (go.laravel.com): its router
 	// answers the routes ported to Go and the original answers the rest.
 	LaravelGo bool
+	// Spring makes a recorded Spring Boot server's front door a net/http server on the standard
+	// library: its http.ServeMux answers the routes ported to Go and the original jar answers the
+	// rest.
+	Spring bool
 }
 
 // Outcome is what `app front-door` did.
 type Outcome struct {
-	// Kind is `laravel-go` for a Laravel Go front door, "" otherwise.
+	// Kind is `laravel-go` for a Laravel Go front door, `spring` for a Spring one, "" otherwise.
 	Kind     string   `json:"kind,omitempty"`
 	Dir      string   `json:"dir"`
 	Binary   string   `json:"binary"`
@@ -84,6 +88,12 @@ func FrontDoor(opts Options) (*Outcome, error) {
 	config, err := app.LoadConfig(repo)
 	if err != nil {
 		return nil, err
+	}
+	if opts.LaravelGo && opts.Spring {
+		return nil, errors.New("--laravel-go and --spring are for different apps: pick one")
+	}
+	if opts.Spring && (config == nil || opts.Library || !config.IsServer()) {
+		return nil, fmt.Errorf("--spring is for a recorded server: build the jar, then run `%s app record --http -- java -jar target/<app>.jar --server.port={port}` first", core.Name)
 	}
 	if opts.LaravelGo && (config == nil || opts.Library || !config.IsServer()) {
 		return nil, fmt.Errorf("--laravel-go is for a recorded server: run `%s app record --http -- php artisan serve --port {port}` first", core.Name)
@@ -148,6 +158,11 @@ func FrontDoor(opts Options) (*Outcome, error) {
 			lfiles, lnotes := laravelGoFiles(repo, config, readySecs, ready, len(http.Fresh) == 0)
 			files = append(files[:1], lfiles[1:]...)
 			notes = append(notes, lnotes...)
+		} else if opts.Spring {
+			state.Kind = Spring
+			sfiles, snotes := springFiles(repo, module, config, readySecs, ready, len(http.Fresh) == 0)
+			files = append(files, sfiles...)
+			notes = append(notes, snotes...)
 		} else {
 			files = append(files,
 				genFile{"main.go", strings.ReplaceAll(httpMainGo, "MODULE", module)},
@@ -192,8 +207,8 @@ func FrontDoor(opts Options) (*Outcome, error) {
 		return nil, err
 	}
 	out := &Outcome{Dir: dir, Binary: binary, Commands: commands, Routes: routes, API: []APIUnit{}, Flags: flags, Notes: notes}
-	if state.IsLaravelGo() {
-		out.Kind = string(LaravelGo)
+	if state.IsFramework() {
+		out.Kind = string(state.Kind)
 	}
 	for _, f := range files {
 		out.Files = append(out.Files, f.path)
@@ -230,7 +245,7 @@ func (f genFile) write(dir string) error {
 func Build(repo string, s *State) (string, error) {
 	dir := filepath.Join(repo, filepath.FromSlash(AppDir))
 	env := append(os.Environ(), "GOFLAGS=-mod=mod", "GOWORK=off")
-	if len(s.Units) > 0 || s.IsLaravelGo() {
+	if len(s.Units) > 0 || s.IsFramework() {
 		tidy := exec.Command("go", "mod", "tidy")
 		tidy.Dir, tidy.Env = dir, env
 		if out, err := tidy.CombinedOutput(); err != nil {
@@ -379,6 +394,9 @@ func wire(repo string, opts WireOptions) (*WireOutcome, error) {
 	}
 	if state.IsLaravelGo() {
 		return nil, errLaravelWire
+	}
+	if state.IsSpring() {
+		return nil, errSpringWire
 	}
 	if state.IsLibrary() {
 		return nil, fmt.Errorf("%s is a library: wiring a library's units into its front door is not built yet (the public API is in %s)", state.Name, filepath.Join(repo, filepath.FromSlash(AppDir), StateFile))

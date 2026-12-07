@@ -1,0 +1,14 @@
+[request]
+method = "PUT"
+path = "/employees/9223372036854775807"
+body = "{\"role\": \"retired\"}"
+
+[request.headers]
+Content-Type = "application/json"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

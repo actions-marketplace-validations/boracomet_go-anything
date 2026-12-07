@@ -1,0 +1,15 @@
+[request]
+method = "PUT"
+path = "/employees/"
+body = "{\"name\": \"A\", \"role\": \"B\"}"
+
+[request.headers]
+Content-Type = "application/json"
+
+[response]
+status = 404
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+vary = "Origin, Access-Control-Request-Method, Access-Control-Request-Headers"

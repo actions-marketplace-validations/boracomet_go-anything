@@ -266,12 +266,19 @@ func (r *Report) wholeAppMarkdown(out *strings.Builder) {
 	if f := a.Framework; f != nil {
 		w("\n### Framework: %s %s → %s\n\n", f.Name, f.Version, f.Target)
 		w("Found from: %s.\n\n", strings.Join(f.Evidence, "; "))
-		w("| Part | Found | Laravel Go | Fit | Note |\n")
+		column, missing := "Laravel Go", "none yet"
+		if f.Name == "spring" {
+			column, missing = "Go", "plain Go"
+		}
+		w("| Part | Found | %s | Fit | Note |\n", column)
 		w("| --- | --- | --- | --- | --- |\n")
 		for _, p := range f.Parts {
 			g := p.Go
 			if g == "" {
-				g = "none yet"
+				g = missing
+				if f.Name == "spring" && p.Fit == "none" {
+					g = "none"
+				}
 			}
 			w("| %s | %s | %s | %s | %s |\n", p.Part, p.Found, g, p.Fit, p.Note)
 		}

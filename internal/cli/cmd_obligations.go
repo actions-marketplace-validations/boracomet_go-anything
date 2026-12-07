@@ -16,6 +16,7 @@ import (
 	"github.com/boracomet/go-anything/internal/walk"
 
 	// The detectors of the registry: each registers itself from init.
+	_ "github.com/boracomet/go-anything/internal/obligations/java"
 	_ "github.com/boracomet/go-anything/internal/obligations/php"
 	_ "github.com/boracomet/go-anything/internal/obligations/python"
 	_ "github.com/boracomet/go-anything/internal/obligations/ts"

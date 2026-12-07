@@ -1,0 +1,14 @@
+[request]
+method = "PUT"
+path = "/employees/a%C2%A0b"
+body = "{\"name\": \"A\", \"role\": \"B\"}"
+
+[request.headers]
+Content-Type = "application/json"
+
+[response]
+status = 400
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

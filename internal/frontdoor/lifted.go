@@ -30,6 +30,8 @@ func GeneratedMain(s *State) string {
 	text := strings.ReplaceAll(cliMainGo, "MODULE", s.Module)
 	if s.IsLaravelGo() {
 		text = laravelMainGo
+	} else if s.IsSpring() {
+		text = strings.ReplaceAll(springMainGo, "MODULE", s.Module)
 	} else if s.isHTTP() {
 		text = strings.ReplaceAll(httpMainGo, "MODULE", s.Module)
 	}
@@ -165,6 +167,9 @@ func dropSwitch(text string) string {
 func LiftApp(appDir string, s *State) error {
 	if s.IsLaravelGo() {
 		return laravelLiftApp(appDir, s)
+	}
+	if s.IsSpring() {
+		return springLiftApp(appDir, s)
 	}
 	main := filepath.Join(appDir, "main.go")
 	current, err := os.ReadFile(main)

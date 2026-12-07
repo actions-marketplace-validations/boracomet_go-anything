@@ -496,3 +496,37 @@ func TestParityUnquoteFormValueUnescapesAWholeQuotedValue(t *testing.T) {
 		}
 	}
 }
+
+func TestAPathThatStartsWithTwoSlashesIsSentAsAPathNotAsAnAbsoluteURL(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	lines := make(chan string, 4)
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			head := make([]byte, 1024)
+			n, _ := c.Read(head)
+			line, _, _ := strings.Cut(string(head[:n]), "\r\n")
+			lines <- line
+			c.Write([]byte("HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"))
+			c.Close()
+		}
+	}()
+	for _, path := range []string{"//%C4%B0stanbul", "//employees?x=1", "/a//b"} {
+		if _, err := send(l.Addr().String(), &Req{Method: "GET", Path: path}, 2*time.Second); err != nil {
+			t.Fatalf("%s: %v", path, err)
+		}
+		if got := <-lines; got != "GET "+path+" HTTP/1.1" {
+			t.Errorf("%s: sent %q", path, got)
+		}
+	}
+	if _, err := send(l.Addr().String(), &Req{Method: "GET", Path: "//İ"}, 2*time.Second); err == nil {
+		t.Error("a // path that cannot be written as it is was sent as something else")
+	}
+}

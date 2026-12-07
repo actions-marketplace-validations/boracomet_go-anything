@@ -14,6 +14,7 @@ import (
 	"github.com/boracomet/go-anything/internal/lang"
 	"github.com/boracomet/go-anything/internal/laravel"
 	"github.com/boracomet/go-anything/internal/modules"
+	"github.com/boracomet/go-anything/internal/spring"
 	"github.com/boracomet/go-anything/internal/walk"
 )
 
@@ -34,17 +35,18 @@ type WholeApp struct {
 	// Decisions are questions for the user, numbered, each with a recommended answer.
 	Decisions []Decision `json:"decisions"`
 	// Framework is the web framework the app is built on, when one has a Go target of its own
-	// (a Laravel app goes to Laravel Go); nil otherwise.
+	// (a Laravel app goes to Laravel Go, a Spring Boot app to the standard library's net/http);
+	// nil otherwise.
 	Framework *Framework `json:"framework,omitempty"`
 }
 
 // Framework is a framework app and where each of its parts goes in the framework's Go target.
 type Framework struct {
-	// Name is `laravel`.
+	// Name is `laravel` or `spring`.
 	Name    string `json:"name"`
 	Version string `json:"version"`
-	// Target is the Go framework the port goes to (`Laravel Go v0.2.0 (beta)`), Module its
-	// module path.
+	// Target is the Go framework the port goes to (`Laravel Go v0.2.0 (beta)`, the Go standard
+	// library), Module its module path (`net/http` for the standard library).
 	Target   string   `json:"target"`
 	Module   string   `json:"module"`
 	Evidence []string `json:"evidence"`
@@ -558,8 +560,41 @@ func wholeApp(root string, an lang.Analyzer, ws *lang.Workspace, r *Report) *Who
 			}
 		}
 	}
+	if sp := spring.Detect(root); sp != nil && app.Framework == nil {
+		app.Framework = &Framework{Name: "spring", Version: sp.Version, Target: spring.GoTarget, Module: spring.GoModule, Evidence: sp.Evidence, Parts: spring.Parts(root, sp)}
+		for i := range app.Dependencies {
+			d := &app.Dependencies[i]
+			for _, n := range d.Names {
+				if strings.HasPrefix(n, "org.springframework") {
+					d.Go, d.Fit = strPtr(spring.GoModule), "partial"
+					d.Note = "Spring Boot goes to the Go standard library (net/http, encoding/json, database/sql): part by part in the Framework table"
+					break
+				}
+				if spring.Covers(n) && d.Fit == "unknown" {
+					// Jakarta EE, Jackson, Hibernate: the Framework table's parts say where they go.
+					d.Fit = "partial"
+					d.Note = "part of the Spring stack: see the Framework table"
+					break
+				}
+			}
+		}
+	}
 	app.Decisions = decisions(root, an, r, app)
 	return app
+}
+
+// coveredByFramework says the app's framework table already says where a dependency goes.
+func coveredByFramework(app *WholeApp, dep string) bool {
+	if app.Framework == nil {
+		return false
+	}
+	switch app.Framework.Name {
+	case "laravel":
+		return laravel.Covers(dep)
+	case "spring":
+		return spring.Covers(dep)
+	}
+	return false
 }
 
 // decisions are the questions the grilling round puts to the user, each with a recommended
@@ -581,6 +616,8 @@ func decisions(root string, an lang.Analyzer, r *Report, app *WholeApp) []Decisi
 	switch {
 	case app.Framework != nil && app.Framework.Name == "laravel":
 		rec = "Yes: record the PHP app (`app record --http -- php artisan serve --port {port}`), then a Laravel Go front door (`app front-door --laravel-go`) answers the routes ported to Laravel Go and proxies every other request to the PHP app"
+	case app.Framework != nil && app.Framework.Name == "spring":
+		rec = "Yes: build the jar and record it (`app record --http -- java -jar target/<app>.jar --server.port={port}`), then a net/http front door (`app front-door --spring`) answers the routes ported to Go and proxies every other request to the jar"
 	case app.Shape == "server":
 		rec = "Yes: a `net/http` front door (`app front-door`) takes the server over first"
 	case app.Shape == "cli":
@@ -614,6 +651,33 @@ func decisions(root string, an lang.Analyzer, r *Report, app *WholeApp) []Decisi
 				"Keep it in PHP behind the front door while the routes move; rewrite it once nothing else falls back, proved by its recorded cases")
 		}
 	}
+	if f := app.Framework; f != nil && f.Name == "spring" {
+		var missing []string
+		for _, p := range f.Parts {
+			if p.Fit == "none" {
+				missing = append(missing, p.Part)
+			}
+		}
+		gap := "Every part found has a Go counterpart in the standard library or a well-known package"
+		if len(missing) > 0 {
+			gap = "Go has no counterpart for: " + strings.Join(missing, ", ")
+		}
+		version := f.Version
+		if version != "" {
+			version = " " + version
+		}
+		ask("framework",
+			fmt.Sprintf("This is a Spring Boot%s app. Port it to idiomatic Go (%s), route by route, with the jar answering what is not ported? %s.", version, f.Target, gap),
+			"Yes: port the routes to handlers on the front door's http.ServeMux (go/app/routes) one at a time, check each against the recorded jar with `app replay --build`, and keep what Go lacks in Java behind the front door until it is rewritten")
+		for _, p := range f.Parts {
+			if p.Fit != "none" {
+				continue
+			}
+			ask("spring "+p.Part,
+				fmt.Sprintf("%s (%s): %s. Rewrite it in Go, or keep it in Java behind the front door?", p.Part, p.Found, strings.TrimRight(p.Note, ".")),
+				"Keep it in Java behind the front door while the routes move; rewrite it once nothing else falls back, proved by its recorded cases")
+		}
+	}
 	if an.Lang() == core.LangTS && hasElectron(root) {
 		ask("desktop shell",
 			"This is an Electron app. Its main process is Node code that can move to Go; its windows are web pages. Port the main-process logic and keep the web UI?",
@@ -639,6 +703,10 @@ func decisions(root string, an lang.Analyzer, r *Report, app *WholeApp) []Decisi
 			// Laravel itself has a Go target: the framework decision covers it.
 			continue
 		}
+		if app.Framework != nil && app.Framework.Name == "spring" && len(u.Notes) > 0 && strings.Contains(u.Notes[0], "`org.springframework`") {
+			// Spring itself has a Go target: the framework decision covers it.
+			continue
+		}
 		why := "see its risks"
 		if len(u.Notes) > 0 {
 			why = strings.TrimRight(u.Notes[0], ".")
@@ -651,8 +719,8 @@ func decisions(root string, an lang.Analyzer, r *Report, app *WholeApp) []Decisi
 		if dep.tooling && dep.UsedBy == 0 {
 			continue
 		}
-		if app.Framework != nil && app.Framework.Name == "laravel" && laravel.Covers(dep.Name) {
-			// The framework table says where Laravel's own packages go.
+		if coveredByFramework(app, dep.Name) {
+			// The framework table says where the framework's own packages go.
 			continue
 		}
 		users := "declared, no unit imports it"

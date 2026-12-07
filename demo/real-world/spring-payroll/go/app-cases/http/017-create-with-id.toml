@@ -1,0 +1,14 @@
+[request]
+method = "POST"
+path = "/employees"
+body = "{\"id\": 42, \"name\": \"Merry\", \"role\": \"esquire\"}"
+
+[request.headers]
+Content-Type = "application/json"
+
+[response]
+status = 500
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

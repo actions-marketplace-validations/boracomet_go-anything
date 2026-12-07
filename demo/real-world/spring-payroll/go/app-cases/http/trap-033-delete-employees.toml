@@ -1,0 +1,7 @@
+[request]
+method = "DELETE"
+path = "/employees/-1"
+
+[response]
+status = 200
+optional_headers = []

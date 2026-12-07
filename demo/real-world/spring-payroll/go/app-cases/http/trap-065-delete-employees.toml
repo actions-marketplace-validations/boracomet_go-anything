@@ -1,0 +1,10 @@
+[request]
+method = "DELETE"
+path = "/employees/18446744073709551616"
+
+[response]
+status = 400
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"

@@ -609,6 +609,15 @@ func send(addr string, req *Req, timeout time.Duration) (*resp, error) {
 	}
 	path, query, _ := strings.Cut(req.Path, "?")
 	u := &url.URL{Scheme: "http", Host: addr, Opaque: path, RawQuery: query}
+	if strings.HasPrefix(path, "//") {
+		// An opaque `//x` is written as the absolute form `http://x`, another request: send the
+		// path as an escaped path instead, which is written as it is when it is a valid escaping.
+		decoded, err := url.PathUnescape(path)
+		u = &url.URL{Scheme: "http", Host: addr, Path: decoded, RawPath: path, RawQuery: query}
+		if err != nil || u.EscapedPath() != path {
+			return nil, fmt.Errorf("the path %q starts with // and is not a valid escaping: it cannot be sent byte for byte", path)
+		}
+	}
 	var reader io.Reader = http.NoBody
 	if has {
 		reader = bytes.NewReader(body)

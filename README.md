@@ -116,6 +116,28 @@ hidden for the final replay. On an Apple M2 Pro, Laravel Go answered 2.4x to 12.
 per second of PHP's built-in server with 8 workers, and its handlers ran 2.8x to 6.4x faster in
 process. How it works and what Laravel Go does not have yet: [docs/laravel.md](docs/laravel.md).
 
+## Spring Boot → Go
+
+A Spring Boot (MVC) REST app moves to idiomatic Go on the standard library (`net/http`, no
+framework, no new dependency) route by route, each route checked against the running jar:
+
+```sh
+go-anything analyze --whole-app .                 # every part of the Spring app, where it goes in Go, and what has no counterpart
+go-anything app record . --http -- java -jar target/app.jar --server.port={port}
+go-anything obligations . --write                 # every @GetMapping/@RequestMapping route and every env var or @Value read
+go-anything app front-door . --spring             # go/app: an http.ServeMux; every unported request goes to the jar
+# port a route: a handler and a line in go/app/routes/routes.go, then
+(cd go/app && go build -o bin/app .)
+go-anything app replay . --build go/app/bin/app   # 100% must pass; the fallback is listed per route
+go-anything app lift .                            # refused while any case falls back; then pure Go
+```
+
+[demo/spring-notes](demo/spring-notes/README.md) runs it end to end in about ten seconds, with a
+JDK-only stand-in for the jar (not Spring); [spring-payroll](demo/real-world/spring-payroll/README.md)
+does it to a real Spring Boot 3 app (spring-guides/tut-rest's payroll service, built with Maven):
+164/164 recorded requests identical at 0% fallback, then lifted. How it
+works and what stays in Java: [docs/spring.md](docs/spring.md).
+
 ## Real-world ports
 
 Real code someone else wrote, taken through go-anything's loop. Each demo's README says what was run,
@@ -125,6 +147,7 @@ machine, so they are lower bounds.
 | Demo | What | Result |
 | --- | --- | --- |
 | [laravel-go](demo/real-world/laravel-go/README.md) | a Laravel 11 RealWorld API moved to Laravel Go | 58/58 requests identical, 0% fallback, lifted; 2.4x to 12.9x the requests per second of PHP |
+| [spring-payroll](demo/real-world/spring-payroll/README.md) | spring-guides/tut-rest's payroll service (Spring Boot 3.5, JPA on H2) moved to `net/http` | 164/164 requests identical, 0% fallback, lifted |
 | [prettier-go](demo/real-world/prettier-go/README.md) | Prettier 3.10.1, whole (JS/TS, CSS/SCSS/Less, Markdown, YAML, GraphQL) | 59/59 real files byte for byte, 13.8x one process per file; 4.6% fallback (rust-anything: 7.9%) |
 | [eslint-go](demo/real-world/eslint-go/README.md) | ESLint 10.15.0 and its 90 rules, whole | 11,149/11,149 runs identical, 3.4% fallback; 19.5x on 441 real files |
 | [ffmpeg-go](demo/real-world/ffmpeg-go/README.md) | 12 modules of FFmpeg's libavutil (C) | 59,425 calls match, `gate` passes on each |

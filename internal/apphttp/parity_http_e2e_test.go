@@ -212,10 +212,22 @@ func TestParityAServerStartedThroughAWrapperIsStoppedWithIt(t *testing.T) {
 		"inputs.jsonl": `{"name":"hi","path":"/"}` + "\n",
 		"wrapper.sh":   "'" + strings.TrimSpace(string(exe)) + "' server.py\necho done\n",
 	})
-	port := phttpPort(t)
-	o := phttpInputs(repo, "sh", "wrapper.sh")
-	o.Port = &port
-	out, err := app.Record(o)
+	// Between phttpPort freeing the port and the record binding it, a test running in parallel can
+	// be handed the same port by the system; that is not what this test is about, so it starts
+	// over on another.
+	var port int
+	var out *app.RecordOutcome
+	for attempt := 1; ; attempt++ {
+		port = phttpPort(t)
+		o := phttpInputs(repo, "sh", "wrapper.sh")
+		o.Port = &port
+		out, err = app.Record(o)
+		if err != nil && strings.Contains(err.Error(), "port "+strconv.Itoa(port)+" is already in use") && attempt < 3 {
+			t.Logf("port %d was taken by another test after it was freed; trying another", port)
+			continue
+		}
+		break
+	}
 	still := phttpListening(port)
 	if err != nil || out.Cases != 1 {
 		t.Fatalf("%+v %v", out, err)

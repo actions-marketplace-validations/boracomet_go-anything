@@ -1,0 +1,11 @@
+[request]
+method = "DELETE"
+path = "/employees"
+
+[response]
+status = 405
+optional_headers = []
+
+[response.headers]
+allow = "[..]"
+content-type = "application/json"
