@@ -35,7 +35,7 @@ func JDKTooOld(programs ...string) string {
 			continue
 		}
 		out, err := exec.Command(program, "--version").CombinedOutput()
-		line := firstLine(string(out))
+		line := bannerLine(string(out))
 		if err != nil {
 			return fmt.Sprintf("`%s --version` did not run: %s", program, line)
 		}
