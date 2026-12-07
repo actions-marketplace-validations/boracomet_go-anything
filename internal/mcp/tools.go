@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/delivery"
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/lift"
 	"github.com/boracomet/go-anything/internal/spec"
@@ -121,6 +122,8 @@ func paramSchema(p spec.Param) object {
 			items = append(items, field{"enum", p.Enum})
 		}
 		s = object{{"type", "array"}, {"items", items}}
+	case spec.Object:
+		s = object{{"type", "object"}, {"additionalProperties", object{{"type", []string{"string", "number", "boolean", "null"}}}}}
 	default:
 		s = object{{"type", string(p.Kind)}}
 	}
@@ -144,7 +147,8 @@ func (s *Server) callTool(ctx context.Context, name string, rawArgs json.RawMess
 		var value jsonv.Value
 		value, err = s.run(ctx, name, args)
 		if err == nil {
-			return toolResult(value)
+			// What the delivery budget measured is what the model reads: compact JSON, not indented.
+			return toolResultAs(value, delivery.HasSummary(name) || name == "result")
 		}
 	}
 	return errorResult(err.Error(), args)
@@ -182,6 +186,16 @@ func (s *Server) run(ctx context.Context, name string, args map[string]any) (jso
 	if !ok {
 		return jsonv.Value{}, fmt.Errorf("unknown tool `%s`", name)
 	}
+	if name == "result" {
+		return readResult(tool, args)
+	}
+	if _, has := tool.Param("detail"); has {
+		// A tool answers with its summary view when the complete result is over the budget; the
+		// command line's own default is the complete result.
+		if v, given := args["detail"]; !given || v == nil {
+			args = withDetail(args, string(delivery.Auto))
+		}
+	}
 	argv, err := commandLine(tool, args)
 	if err != nil {
 		return jsonv.Value{}, err
@@ -190,7 +204,12 @@ func (s *Server) run(ctx context.Context, name string, args map[string]any) (jso
 		// An open registry is the normal answer, not an error (the command exits 1 for it), and the
 		// answer carries more than the command prints: read in-process.
 		repo, _ := args["repo"].(string)
-		return obligationsCheck(repo)
+		value, err := obligationsCheck(repo)
+		if err != nil {
+			return jsonv.Value{}, err
+		}
+		detail, _ := args["detail"].(string)
+		return delivery.Deliver(name, value, delivery.Detail(detail), delivery.BudgetFromEnv()), nil
 	}
 	res, err := s.execute(ctx, argv)
 	if err != nil {
@@ -664,19 +683,118 @@ func withVerdict(name string, value jsonv.Value, exitedNonZero bool) jsonv.Value
 }
 
 // toolResult is the `tools/call` result of a tool that ran.
-func toolResult(value jsonv.Value) map[string]any {
+func toolResult(value jsonv.Value) map[string]any { return toolResultAs(value, false) }
+
+// toolResultAs is toolResult with the text indented, or compact: the tools held to the delivery
+// budget send the compact JSON the budget measured.
+func toolResultAs(value jsonv.Value, compact bool) map[string]any {
 	failed := false
 	if verdict, ok := value.Get("verdict"); ok {
 		failed = verdict.Str() == "fail"
 	}
-	var pretty bytes.Buffer
 	text := value.String()
-	if err := json.Indent(&pretty, []byte(text), "", "  "); err == nil {
-		text = pretty.String()
+	if !compact {
+		var pretty bytes.Buffer
+		if err := json.Indent(&pretty, []byte(text), "", "  "); err == nil {
+			text = pretty.String()
+		}
 	}
 	return map[string]any{
 		"content":           []any{map[string]any{"type": "text", "text": text}},
 		"structuredContent": value,
 		"isError":           failed,
 	}
+}
+
+// withDetail is args with `detail` set.
+func withDetail(args map[string]any, detail string) map[string]any {
+	out := make(map[string]any, len(args)+1)
+	for k, v := range args {
+		out[k] = v
+	}
+	out["detail"] = detail
+	return out
+}
+
+// readResult is the `result` tool: a part of a complete result the budget kept (package
+// delivery). It runs in this process, as `match` is an object and the command takes `--match`
+// once per field.
+func readResult(tool spec.Tool, args map[string]any) (jsonv.Value, error) {
+	for _, key := range sortedKeys(args) {
+		if _, ok := tool.Param(key); !ok {
+			return jsonv.Value{}, fmt.Errorf("`%s` is not an argument of `result`; its arguments are id, pointer, match, offset, limit", key)
+		}
+	}
+	text := func(key string) (string, bool, error) {
+		v, given := args[key]
+		if !given || v == nil {
+			return "", false, nil
+		}
+		s, ok := v.(string)
+		if !ok {
+			return "", true, fmt.Errorf("`%s` must be a string, not %s", key, abbreviate(show(v)))
+		}
+		return s, true, nil
+	}
+	count := func(key string, min uint64) (int, bool, error) {
+		v, given := args[key]
+		if !given || v == nil {
+			return 0, false, nil
+		}
+		n, ok := v.(json.Number)
+		u, err := strconv.ParseUint(n.String(), 10, 31)
+		if !ok || err != nil || u < min {
+			if min > 0 {
+				return 0, true, fmt.Errorf("`%s` must be an integer of at least %d, not %s", key, min, abbreviate(show(v)))
+			}
+			return 0, true, fmt.Errorf("`%s` must be a non-negative integer, not %s", key, abbreviate(show(v)))
+		}
+		return int(u), true, nil
+	}
+	id, given, err := text("id")
+	if err == nil && !given {
+		err = fmt.Errorf("missing `id`")
+	}
+	if err != nil {
+		return jsonv.Value{}, err
+	}
+	sel := delivery.Selection{ID: id}
+	if sel.Pointer, _, err = text("pointer"); err != nil {
+		return jsonv.Value{}, err
+	}
+	if sel.Offset, _, err = count("offset", 0); err != nil {
+		return jsonv.Value{}, err
+	}
+	if sel.Limit, _, err = count("limit", 1); err != nil {
+		return jsonv.Value{}, err
+	}
+	switch fields := args["match"].(type) {
+	case nil:
+	case map[string]any:
+		for _, key := range sortedKeys(fields) {
+			value, err := scalar(fields[key])
+			if err != nil {
+				return jsonv.Value{}, fmt.Errorf("`match` must map each field to a string, a number, a boolean or null, not %s for `%s`", abbreviate(show(fields[key])), key)
+			}
+			sel.Matches = append(sel.Matches, delivery.Match{Key: key, Value: value})
+		}
+	default:
+		return jsonv.Value{}, fmt.Errorf("`match` must be an object of field values, not %s", abbreviate(show(fields)))
+	}
+	return delivery.Select(sel, delivery.BudgetFromEnv())
+}
+
+// scalar is a decoded JSON string, number, boolean or null as a value.
+func scalar(v any) (jsonv.Value, error) {
+	switch v := v.(type) {
+	case nil:
+		return jsonv.NullValue(), nil
+	case string:
+		return jsonv.StringValue(v), nil
+	case bool:
+		return jsonv.BoolValue(v), nil
+	case json.Number:
+		return jsonv.NumberLiteral(v.String())
+	}
+	return jsonv.Value{}, fmt.Errorf("not a scalar")
 }

@@ -23,6 +23,7 @@ func init() {
 			wholeApp bool
 			out      string
 			language string
+			detail   string
 		)
 		cmd := &cobra.Command{
 			Use:   "analyze [root]",
@@ -43,6 +44,9 @@ func init() {
 				if language != "" && !validLang(language) {
 					return fmt.Errorf("invalid value %q for '--lang <LANG>' (possible values: %s)", language, langNames())
 				}
+				if err := checkDetail(detail, asJSON); err != nil {
+					return err
+				}
 				report, err := analyze.Run(dir, analyze.Options{Lang: core.Lang(language), WholeApp: wholeApp})
 				if err != nil {
 					return fmt.Errorf("analyzing %s: %w", dir, err)
@@ -51,6 +55,9 @@ func init() {
 				if asJSON {
 					text, err = report.JSON()
 					if err != nil {
+						return err
+					}
+					if text, err = deliverJSON("analyze", text, detail); err != nil {
 						return err
 					}
 				} else {
@@ -71,6 +78,7 @@ func init() {
 			},
 		}
 		cmd.Flags().BoolVar(&asJSON, "json", false, "Print the machine-readable report (schema `"+analyze.Schema+"`) instead of Markdown")
+		cmd.Flags().StringVar(&detail, "detail", "", detailUsage)
 		cmd.Flags().StringVarP(&out, "out", "o", "", "Write to this file instead of stdout")
 		cmd.Flags().StringVar(&language, "lang", "", "Source language (python, ts); detected from the repository when omitted")
 		cmd.Flags().BoolVar(&wholeApp, "whole-app", false, "Plan a whole-app port: entry points and shape, every dependency (imported or declared) with its Go fit, pieces in port order, and decisions for the user")

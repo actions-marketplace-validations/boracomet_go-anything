@@ -22,6 +22,10 @@ const (
 	Number  Kind = "number"
 	Boolean Kind = "boolean"
 	Strings Kind = "strings" // an array of strings
+	// Object is an object whose values are strings, numbers, booleans or null: the `match` of the
+	// `result` tool. It has no command line option of the same shape (the command repeats
+	// `--match field=value`), so a tool with one reads it itself.
+	Object Kind = "object"
 )
 
 // Param is one argument of a tool, and the command line option or argument it stands for.
@@ -135,6 +139,16 @@ var NotOffered = []Pending{}
 // person's decision, not the agent's.
 var NoTool = []string{"setup", "mcp", "doctor", "clean", "help", "completion"}
 
+// detailParam is the `detail` argument of the tools whose answer has a summary view (the result
+// budget, package delivery): `analyze`, `obligations` and `obligations_check`.
+func detailParam() Param {
+	return Param{Name: "detail", Kind: String, Flag: "detail", Enum: []string{"auto", "summary", "complete"},
+		Description: "How much to give. `auto` (the default): the complete result when its JSON fits the delivery budget " +
+			"(32,768 bytes, about 11,000 tokens; GO_ANYTHING_RESULT_BUDGET_BYTES sets it, 0 turns it off), otherwise its " +
+			"summary view with `delivery` facts, the complete result being kept for the `result` tool. `summary`: the " +
+			"summary view whatever the size. `complete`: everything in one answer whatever the size."}
+}
+
 // moduleParam is the first argument of every tool that works on one port module.
 func moduleParam() Param {
 	return Param{Name: "module", Kind: String, Required: true, Pos: 1,
@@ -177,6 +191,7 @@ func Tools() []Tool {
 					Description: "Plan a whole-app port: entry points and shape (cli, server, library), every dependency " +
 						"(imported or declared) with its Go fit, pieces in port order (units that import each other move " +
 						"together), and numbered decisions for the user, each with a recommended answer."},
+				detailParam(),
 			},
 		},
 		{
@@ -439,6 +454,28 @@ func Tools() []Tool {
 			},
 		},
 		{
+			Name: "result", Title: "Read a kept result", Command: []string{"result"},
+			Hints: Hints{ReadOnly: true, Idempotent: true},
+			Description: "Read a part of a complete result that was too large to give whole. A tool whose answer is over the " +
+				"delivery budget (`analyze`, `obligations`, `obligations_check`) gives its summary view and " +
+				"`delivery.result_id`; this tool reads the complete result it kept (for 7 days, in the user cache): `pointer` " +
+				"selects a part by JSON pointer (every item of a summary list has its own `at`), `match` keeps the items of a " +
+				"list whose fields have the given values, `offset` and `limit` page the list (`next_offset` is null on the " +
+				"last page). A list gives the items that fit the budget, each with its `at`; an object too large to give " +
+				"gives the outline of its keys. Read-only.",
+			Params: []Param{
+				{Name: "id", Kind: String, Required: true, Pos: 1, Description: "The 64 hexadecimal digits of `delivery.result_id`."},
+				{Name: "pointer", Kind: String, Flag: "pointer",
+					Description: "JSON pointer (RFC 6901) into the result, such as `/units/12` or `/obligations`; empty or omitted for the whole result."},
+				{Name: "match", Kind: Object, Flag: "match",
+					Description: "Keep the items of the selected list whose fields equal these values, such as `{\"family\": \"flag\"}`."},
+				{Name: "offset", Kind: Integer, Flag: "offset",
+					Description: "The first item of the list to give (after `match`); the previous answer's `next_offset`."},
+				{Name: "limit", Kind: Integer, Flag: "limit", Min: 1,
+					Description: "At most this many items, fewer when the budget is reached first."},
+			},
+		},
+		{
 			Name: "obligations", Title: "List what the original offers", Command: []string{"obligations"}, JSON: true,
 			Hints:   Hints{ReadOnly: true, Idempotent: true},
 			CLIOnly: []string{"write", "check"},
@@ -455,6 +492,7 @@ func Tools() []Tool {
 					Description: "Source language; detected from the repository when omitted."},
 				{Name: "evidence", Kind: Boolean, Flag: "evidence",
 					Description: "Return the evidence (go-anything/evidence@1) instead of the ledger: each obligation linked to the recorded cases that exercise it, and the ones no case exercises with a candidate input."},
+				detailParam(),
 			},
 		},
 		{
@@ -474,6 +512,7 @@ func Tools() []Tool {
 				"make this clear.",
 			Params: []Param{
 				{Name: "repo", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
+				detailParam(),
 			},
 		},
 		{
