@@ -144,8 +144,30 @@ func verifyRecording(moduleDir string, m *core.Manifest, orig Original, perExpor
 				v.Problems = append(v.Problems, fmt.Sprintf("the original unit %s exists but could not be read, so the stale-recording check could not run: %v", m.Unit, ferr))
 			case ferr != nil:
 				v.Notes = append(v.Notes, fmt.Sprintf("the original unit %s was not found, so the stale-recording check did not run", m.Unit))
-			case fp.Str() != now:
-				v.Problems = append(v.Problems, fmt.Sprintf("%s changed since it was recorded: re-run %s so the port is checked against what the original does now", m.Unit, record))
+			default:
+				// The digests name the files and catch a change the 64-bit fingerprint misses.
+				var digests map[string]string
+				if d, ok := saved.Get("file_sha256"); ok && d.Kind() == jsonv.Object {
+					digests = map[string]string{}
+					for _, mem := range d.Members() {
+						digests[mem.Key] = mem.Value.Str()
+					}
+				}
+				snap := recording.Snapshot{Hash: now}
+				if digests != nil {
+					if s, ok := recording.TakeSnapshot(moduleDir, m); ok {
+						snap = s
+						snap.Hash = now
+					} else {
+						digests = nil
+					}
+				}
+				if why := recording.StaleAgainst(moduleDir, m, fp.Str(), digests, snap); why != "" {
+					v.Problems = append(v.Problems, why)
+				}
+			}
+			if note := recording.RuntimeNote(moduleDir, m); note != "" {
+				v.Notes = append(v.Notes, note)
 			}
 			if uint64(len(all)) < n || recording.CasesHash([]byte(text), int(n)) != hash.Str() {
 				v.Problems = append(v.Problems, fmt.Sprintf("%s changed since `record` wrote it: its %d recorded lines were edited or removed (appending cases is fine); record again instead of editing the recording", core.CasesFile, n))

@@ -3,6 +3,8 @@ package recording
 import (
 	"bufio"
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,14 +30,43 @@ const fnvOffset, fnvPrime = 0xcbf29ce484222325, 0x100000001b3
 // A block `enable` added to a file is left out of its hash (block.Original), so switching a unit
 // on or off never makes its recording look stale.
 func Fingerprint(moduleDir string, m *core.Manifest) (hash string, files int, ok bool) {
+	snap, ok := TakeSnapshot(moduleDir, m)
+	return snap.Hash, snap.Files, ok
+}
+
+// Snapshot is what `record` keeps of the original's unit: the FNV-1a fingerprint, which
+// recordings have always carried, and the SHA-256 of each file, so a stale recording names the
+// files that changed and a change that keeps the 64-bit fingerprint is still seen.
+type Snapshot struct {
+	Hash  string
+	Files int
+	// Digests is the SHA-256 of each file as the original wrote it, by its path from the
+	// repository root.
+	Digests map[string]string
+}
+
+// digestKey is how a file is named in Snapshot.Digests: its path from the repository root with
+// "/". A file outside the root keeps only its name: recorded-from.json is committed, and a path
+// on this machine must not reach it.
+func digestKey(root, file string) string {
+	rel, err := filepath.Rel(root, file)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "(outside the repository)/" + filepath.Base(file)
+	}
+	return filepath.ToSlash(rel)
+}
+
+// TakeSnapshot is the unit's fingerprint, file count and per-file digests; ok is false when the
+// unit is not there or a file of it cannot be read.
+func TakeSnapshot(moduleDir string, m *core.Manifest) (snap Snapshot, ok bool) {
 	root, err := m.OriginalRoot(moduleDir)
 	if err != nil {
-		return "", 0, false
+		return Snapshot{}, false
 	}
 	unit := filepath.Join(root, m.Unit)
 	st, err := os.Stat(unit)
 	if err != nil {
-		return "", 0, false
+		return Snapshot{}, false
 	}
 	var list []string
 	if !st.IsDir() {
@@ -71,6 +102,7 @@ func Fingerprint(moduleDir string, m *core.Manifest) (hash string, files int, ok
 			h *= fnvPrime
 		}
 	}
+	digests := map[string]string{}
 	for _, file := range list {
 		rel, err := filepath.Rel(root, file)
 		if err != nil {
@@ -78,15 +110,18 @@ func Fingerprint(moduleDir string, m *core.Manifest) (hash string, files int, ok
 		}
 		data, err := os.ReadFile(file)
 		if err != nil {
-			return "", 0, false
+			return Snapshot{}, false
 		}
 		eat([]byte(filepath.ToSlash(rel)))
 		eat([]byte{0})
 		// The file as the original wrote it: a block `enable` put there is not a change.
-		eat([]byte(block.Original(string(data))))
+		original := []byte(block.Original(string(data)))
+		eat(original)
 		eat([]byte{0})
+		sum := sha256.Sum256(original)
+		digests[digestKey(root, file)] = hex.EncodeToString(sum[:])
 	}
-	return fmt.Sprintf("%016x", h), len(list), true
+	return Snapshot{Hash: fmt.Sprintf("%016x", h), Files: len(list), Digests: digests}, true
 }
 
 // lines splits text as Rust's `str::lines` does: on "\n", a trailing "\r" removed, no final
@@ -152,12 +187,29 @@ type RecordedFrom struct {
 	// on are neither recorded nor dropped: the original does this itself.
 	Generated int `json:"generated"`
 	Dropped   int `json:"dropped"`
+	// FileSHA256 is the SHA-256 of each file the fingerprint covers, by its path from the
+	// repository root, so a stale recording names the files that changed. Recordings made
+	// before it was kept have none and are judged by their fingerprint.
+	FileSHA256 map[string]string `json:"file_sha256,omitempty"`
+	// Runtime is what the original ran under when it was recorded; diff and gate note a
+	// different one. Nil in a recording made before it was kept.
+	Runtime *Runtime `json:"runtime,omitempty"`
 }
 
 // SaveRecordedFrom writes recorded-from.json in one step from the fingerprint taken before the
 // recording ran, the comparison settings, and the hash of cases.jsonl as it is now.
 func SaveRecordedFrom(moduleDir string, m *core.Manifest, fingerprint string, files int, r RecordedFrom) error {
 	r.Unit, r.Files, r.Fingerprint = m.Unit, files, fingerprint
+	if r.FileSHA256 == nil {
+		// The caller did not take the digests with the fingerprint (a recording made without
+		// `record`): take them now.
+		if snap, ok := TakeSnapshot(moduleDir, m); ok && snap.Hash == fingerprint {
+			r.FileSHA256 = snap.Digests
+		}
+	}
+	if r.Runtime == nil {
+		r.Runtime = RuntimeOf(m.Language)
+	}
 	r.Loosened = Loosened{IgnoreKeyOrder: m.IgnoreKeyOrder, Messages: m.Messages}
 	if m.FloatTolerance != 0 {
 		tol := m.FloatTolerance
@@ -191,19 +243,104 @@ func ReadRecordedFrom(moduleDir string) (*RecordedFrom, error) {
 	return &r, nil
 }
 
+// FileChanges are the files that differ between the digests `record` saved and the unit now.
+type FileChanges struct{ Changed, Added, Removed []string }
+
+// Empty reports no file differing.
+func (c FileChanges) Empty() bool { return len(c.Changed)+len(c.Added)+len(c.Removed) == 0 }
+
+// Changes compares the saved digests with the unit's now.
+func Changes(saved, now map[string]string) FileChanges {
+	var c FileChanges
+	for file, digest := range now {
+		was, ok := saved[file]
+		switch {
+		case !ok:
+			c.Added = append(c.Added, file)
+		case was != digest:
+			c.Changed = append(c.Changed, file)
+		}
+	}
+	for file := range saved {
+		if _, ok := now[file]; !ok {
+			c.Removed = append(c.Removed, file)
+		}
+	}
+	sort.Strings(c.Changed)
+	sort.Strings(c.Added)
+	sort.Strings(c.Removed)
+	return c
+}
+
+// StaleMessage is the stale-recording problem for the unit: it changed since `record`, and which
+// of its files did when the recording kept their digests (changes != nil). A file outside the
+// unit is marked "(imported)": the recording covers what the unit imports, so a change there
+// makes it stale too. record is the command that records again, with its backticks.
+func StaleMessage(unit, record string, changes *FileChanges) string {
+	const shown = 5
+	unitKey := strings.TrimPrefix(filepath.ToSlash(filepath.Clean(unit)), "./")
+	name := func(file string) string {
+		if file == unitKey || strings.HasPrefix(file, unitKey+"/") {
+			return file
+		}
+		return file + " (imported)"
+	}
+	list := func(what string, files []string) string {
+		if len(files) == 0 {
+			return ""
+		}
+		var names []string
+		for i, f := range files {
+			if i == shown {
+				names = append(names, fmt.Sprintf("%d more", len(files)-shown))
+				break
+			}
+			names = append(names, name(f))
+		}
+		return what + " " + strings.Join(names, ", ")
+	}
+	which := ""
+	if changes != nil {
+		var parts []string
+		for _, p := range []string{list("changed:", changes.Changed), list("added:", changes.Added), list("removed:", changes.Removed)} {
+			if p != "" {
+				parts = append(parts, p)
+			}
+		}
+		if len(parts) > 0 {
+			which = " (" + strings.Join(parts, "; ") + ")"
+		}
+	}
+	return fmt.Sprintf("%s changed since it was recorded%s: re-run %s so the port is checked against what the original does now", unit, which, record)
+}
+
 // Stale says why the recording no longer describes the original: the unit's files changed since
-// `record`. "" when they did not, or when there is nothing to compare.
+// `record`, by the fingerprint or by any file's digest. "" when they did not, or when there is
+// nothing to compare.
 func Stale(moduleDir string, m *core.Manifest) string {
 	saved, err := ReadRecordedFrom(moduleDir)
 	if err != nil {
 		return ""
 	}
-	now, _, ok := Fingerprint(moduleDir, m)
-	if !ok || saved.Fingerprint == now {
+	now, ok := TakeSnapshot(moduleDir, m)
+	if !ok {
 		return ""
 	}
-	return fmt.Sprintf("%s changed since it was recorded: re-run `%s record %s` so the port is checked against what the original does now",
-		m.Unit, core.Name, moduleDir)
+	return StaleAgainst(moduleDir, m, saved.Fingerprint, saved.FileSHA256, now)
+}
+
+// StaleAgainst is Stale for a saved fingerprint and digests (nil for a recording from before
+// they were kept, judged by its fingerprint alone) and the unit's snapshot now.
+func StaleAgainst(moduleDir string, m *core.Manifest, fingerprint string, digests map[string]string, now Snapshot) string {
+	var changes *FileChanges
+	if digests != nil {
+		c := Changes(digests, now.Digests)
+		changes = &c
+	}
+	if fingerprint == now.Hash && (changes == nil || changes.Empty()) {
+		return ""
+	}
+	return StaleMessage(m.Unit, fmt.Sprintf("`%s record %s`", core.Name, moduleDir), changes)
 }
 
 // CasesTampered says why cases.jsonl is no longer what `record` wrote: its recorded lines were
@@ -313,4 +450,15 @@ func HoldsIntBeyondInt64(v jsonv.Value) bool {
 		}
 	}
 	return false
+}
+
+// SaveRecordedFromRaw writes r as recorded-from.json as it is, with none of the fields
+// SaveRecordedFrom takes from the manifest and the cases: for a test that needs a recording as an
+// older version wrote it.
+func SaveRecordedFromRaw(moduleDir string, r *RecordedFrom) error {
+	data, err := json.MarshalIndent(r, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(moduleDir, core.RecordedFromFile), append(data, '\n'), 0o644)
 }
