@@ -87,6 +87,16 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 		classModules[c.Name] = filepath.Join(root, c.File)
 		sources = append(sources, filepath.Join(root, c.File))
 	}
+	if mod := moduleOf(ctx); mod != "" && s == original {
+		// Every function and class is imported from the one module the caller named.
+		for n := range modules {
+			modules[n] = mod
+		}
+		for n := range classModules {
+			classModules[n] = mod
+		}
+		sources = []string{mod}
+	}
 	pinned, err := pin.Load(moduleDir)
 	if err != nil {
 		return nil, err
@@ -288,6 +298,27 @@ func ResolveFrom(ctx context.Context, dir string) (context.Context, error) {
 		return ctx, fmt.Errorf("resolving %s: %w", dir, err)
 	}
 	return context.WithValue(ctx, resolveKey{}, abs), nil
+}
+
+type moduleKey struct{}
+
+// WithModule is ctx with the original imported from this JS module (`record --module`: the
+// built output of a TS project) instead of the source files, for the original's side of every
+// run. The file must exist; its error names it.
+func WithModule(ctx context.Context, module string) (context.Context, error) {
+	abs, err := filepath.Abs(module)
+	if err == nil {
+		abs, err = filepath.EvalSymlinks(abs)
+	}
+	if err != nil {
+		return ctx, fmt.Errorf("resolving %s: %w", module, err)
+	}
+	return context.WithValue(ctx, moduleKey{}, abs), nil
+}
+
+func moduleOf(ctx context.Context) string {
+	m, _ := ctx.Value(moduleKey{}).(string)
+	return m
 }
 
 type sandboxKey struct{}
