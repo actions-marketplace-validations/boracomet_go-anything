@@ -332,3 +332,33 @@ func TestFromTestsGivesTheRecordingTheCallsTheTestsMake(t *testing.T) {
 		})
 	}
 }
+
+// `record --module` imports the original from the built JavaScript, as `go` suggests when Node
+// cannot load the TypeScript source a compiled script came from.
+func TestRecordModuleImportsTheOriginalFromTheBuiltScript(t *testing.T) {
+	needTools(t, "node")
+	root := project(t, map[string]string{
+		"package.json": `{"name":"twice","version":"0.1.0"}`,
+		"src/twice.ts": "export function twice(n: number): number {\n  return n * 2\n}\n",
+		"dist/twice.js": "\"use strict\";\nObject.defineProperty(exports, \"__esModule\", { value: true });\n" +
+			"exports.twice = twice;\nfunction twice(n) {\n    return n * 3;\n}\n",
+	})
+	dir := filepath.Join(root, "port")
+	mustRun(t, "bridge", root, "src/twice.ts", "--out", dir)
+	// The source no longer loads (a build step it needed): the compiled script does.
+	if err := os.WriteFile(filepath.Join(root, "src/twice.ts"), []byte("throw new Error('the source is not loadable');\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runBridgeCLI(t, "record", dir, "--count", "5"); err == nil {
+		t.Fatalf("recording from the broken source must fail:\n%s", out)
+	}
+	mustRun(t, "record", dir, "--count", "5", "--module", filepath.Join(root, "dist/twice.js"))
+	cases := readText(t, filepath.Join(dir, core.CasesFile))
+	// twice(3) is 9 in the built script (the source would say 6): the cases are its answers.
+	if !strings.Contains(cases, `"args":[3.0],"ok":9`) {
+		t.Errorf("the cases hold what the built script returned:\n%s", cases)
+	}
+	if out, err := runBridgeCLI(t, "record", dir, "--module", filepath.Join(root, "dist/missing.js")); err == nil || !strings.Contains(out+err.Error(), "resolving") {
+		t.Errorf("a missing module is named: %v\n%s", err, out)
+	}
+}

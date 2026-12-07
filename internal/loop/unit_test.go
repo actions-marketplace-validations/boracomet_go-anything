@@ -1,6 +1,7 @@
 package loop
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -336,5 +337,43 @@ func TestStubsFindsWhatBridgeWroteAndFunctionsThatOnlyPanic(t *testing.T) {
 	write("package port\n\nfunc F(n int) int {\n\tif n < 0 {\n\t\tpanic(\"negative\")\n\t}\n\treturn n\n}\n")
 	if got := stubs(dir); len(got) != 0 {
 		t.Errorf("%q", got)
+	}
+}
+
+func compiledReport() *profile.Report {
+	r := report()
+	r.SourceMaps = []profile.ScriptMap{{Script: "dist/score.js", Sources: []string{"src/score.ts"}}}
+	return r
+}
+
+func TestAWorkloadThatRunsCompiledCodeSaysWhyItCapturedNothing(t *testing.T) {
+	r := report()
+	if why := compiledFrom(r, "src/score.ts"); why != "" {
+		t.Errorf("no compiled script, nothing to say: %s", why)
+	}
+	r = compiledReport()
+	why := compiledFrom(r, "src/score.ts")
+	if !strings.HasPrefix(why, "the workload runs `dist/score.js`, compiled from `src/score.ts`") || !strings.Contains(why, "npx tsx") {
+		t.Errorf("%s", why)
+	}
+	if why := compiledFrom(r, "src/other.ts"); why != "" {
+		t.Errorf("another file: %s", why)
+	}
+}
+
+func TestASourceNodeCannotLoadIsRecordedFromTheScriptTheWorkloadRan(t *testing.T) {
+	r := compiledReport()
+	failed := errors.New("node failed (exit status: 1):\nWarning: Failed to load the ES module: /repo/src/score.ts")
+	root := filepath.FromSlash("/repo")
+	hint := recordFromCompiled(r, "src/score.ts", "/repo/go/score-all", root, failed)
+	if !strings.HasSuffix(hint, "record /repo/go/score-all --module "+filepath.FromSlash("/repo/dist/score.js")+"`") ||
+		!strings.Contains(hint, core.Name+" record") {
+		t.Errorf("%s", hint)
+	}
+	if got := recordFromCompiled(r, "src/score.ts", "/repo/go/score-all", root, errors.New("node failed: TypeError: x is not a function")); got != "" {
+		t.Errorf("another error: %s", got)
+	}
+	if got := recordFromCompiled(report(), "src/score.ts", "/repo/go/score-all", root, failed); got != "" {
+		t.Errorf("no compiled script, nothing to suggest: %s", got)
 	}
 }

@@ -194,6 +194,9 @@ func Record(ctx context.Context, moduleDir string, opts RecordOptions) (*RecordO
 	if err != nil {
 		return nil, err
 	}
+	if moduleOf(ctx) != "" && m.Language != core.LangTS {
+		return nil, fmt.Errorf("--module is for TS/JS modules, and this one is %s", m.Language.DisplayName())
+	}
 	if opts.Sandbox {
 		if ctx, err = Sandboxed(ctx); err != nil {
 			return nil, err
