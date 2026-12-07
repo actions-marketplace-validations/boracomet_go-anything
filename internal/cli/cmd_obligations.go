@@ -33,6 +33,7 @@ func newObligationsCmd() *cobra.Command {
 		asJSON   bool
 		check    bool
 		withEvid bool
+		detail   string
 	)
 	cmd := &cobra.Command{
 		Use:   "obligations [repo]",
@@ -63,6 +64,9 @@ person's to make.`,
 			repo := "."
 			if len(args) == 1 {
 				repo = args[0]
+			}
+			if err := checkDetail(detail, asJSON); err != nil {
+				return err
 			}
 			if check && (write || withEvid) {
 				return fmt.Errorf("--check cannot be used with --write or --evidence")
@@ -97,7 +101,7 @@ person's to make.`,
 				}
 				out := cmd.OutOrStdout()
 				if asJSON {
-					if err := printJSON(out, found); err != nil {
+					if err := printJSONDelivered(out, "obligations_check", found, detail); err != nil {
 						return err
 					}
 				} else if _, err := fmt.Fprint(out, standing.Text(found)); err != nil {
@@ -144,6 +148,9 @@ person's to make.`,
 					if err != nil {
 						return err
 					}
+					if data, err = deliverJSON("obligations", data, detail); err != nil {
+						return err
+					}
 					_, err = out.Write(data)
 					return err
 				default:
@@ -156,6 +163,9 @@ person's to make.`,
 			case asJSON:
 				data, err := ledger.JSON()
 				if err != nil {
+					return err
+				}
+				if data, err = deliverJSON("obligations", data, detail); err != nil {
 					return err
 				}
 				_, err = out.Write(data)
@@ -177,6 +187,7 @@ person's to make.`,
 	f.BoolVar(&write, "write", false, "Write the ledger to "+obligations.LedgerFile+" in the repository instead of printing it")
 	f.BoolVar(&asJSON, "json", false, "Print the machine-readable ledger (schema `"+obligations.Schema+"`)")
 	f.BoolVar(&withEvid, "evidence", false, "Link each obligation to the recorded cases that exercise it, and list the ones with no case")
+	f.StringVar(&detail, "detail", "", detailUsage)
 	f.BoolVar(&check, "check", false, "Say what blocks `app lift` and how to unblock it; exit 1 when anything does")
 	cmd.AddCommand(newWaiveCmd(), newAttestCmd(), newFallbacksCmd())
 	return cmd

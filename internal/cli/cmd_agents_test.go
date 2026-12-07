@@ -24,12 +24,13 @@ import (
 // something the command line lacks, fails here. They port rust-anything's tests/tools.rs,
 // tests/skill.rs and tests/plugin.rs.
 
-// referenceTools are the 31 tools of rust-anything 5.1.1's `tools/list`. Every one is either
-// offered (spec.Tools) or listed as not offered yet (spec.NotOffered).
+// referenceTools are the 31 tools of rust-anything 5.1.1's `tools/list`, and `result`, which
+// its result budget added. Every one is either offered (spec.Tools) or listed as not offered yet
+// (spec.NotOffered).
 var referenceTools = []string{"analyze", "bridge", "refresh", "record", "build", "diff", "profile", "go", "enable",
 	"disable", "report", "bench", "fuzz", "shadow", "map", "log", "rules", "package", "gate", "selftest",
 	"app_record", "app_replay", "app_front_door", "app_wire", "obligations", "obligations_check",
-	"obligations_fallbacks", "app_lift", "app_drift", "new", "spec_check"}
+	"obligations_fallbacks", "app_lift", "app_drift", "new", "spec_check", "result"}
 
 func repoRoot(t *testing.T) string {
 	t.Helper()
