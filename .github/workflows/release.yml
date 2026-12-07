@@ -57,13 +57,18 @@ jobs:
         include:
           - { os: ubuntu-22.04, key: linux-x64 }
           - { os: ubuntu-22.04-arm, key: linux-arm64 }
-          - { os: macos-latest, key: darwin-arm64 }
+          # macOS arm64 runners are often out of capacity (the job is cancelled before it
+          # starts), so darwin-arm64 is cross-built on the Intel runner: Go passes -arch arm64 to
+          # clang for cgo. An Intel Mac cannot run the arm64 binary, so its check reads the
+          # architecture and the version string instead of running it.
+          - { os: macos-15-intel, key: darwin-arm64, goarch: arm64 }
           - { os: macos-15-intel, key: darwin-x64 }
           - { os: windows-latest, key: win32-x64 }
     runs-on: ${{ matrix.os }}
     env:
       CGO_ENABLED: '1'
       KEY: ${{ matrix.key }}
+      GOARCH: ${{ matrix.goarch }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -87,6 +92,13 @@ jobs:
           name="go-anything-$GITHUB_REF_NAME-$KEY"
           ext=""
           if [ "$RUNNER_OS" = Windows ]; then ext=".exe"; fi
+          if [ -n "$GOARCH" ]; then
+            archs="$(lipo -archs "dist/$name/go-anything")"
+            test "$archs" = "$GOARCH" || { echo "::error::the binary is built for '$archs', not $GOARCH"; exit 1; }
+            strings "dist/$name/go-anything" | grep -qx "$version" \
+              || { echo "::error::the binary does not carry the version $version"; exit 1; }
+            exit 0
+          fi
           got="$("dist/$name/go-anything$ext" --version)"
           test "$got" = "go-anything $version" || { echo "::error::the binary says '$got', the tag says $version"; exit 1; }
       # A .deb and an .rpm of the binary just built, attached to the release beside the archives and
