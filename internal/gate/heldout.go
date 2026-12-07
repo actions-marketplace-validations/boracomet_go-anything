@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/explore"
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/lang/c"
 	"github.com/boracomet/go-anything/internal/lang/ts"
@@ -739,6 +740,9 @@ func splitmix(x uint64) uint64 {
 }
 
 func showCall(c core.Case) string {
+	if c.IsScenario() {
+		return fmt.Sprintf("%s%s", c.Class, jsonv.ArrayValue(jsonv.ArrayValue(c.Ctor...), jsonv.ArrayValue(c.Calls...)))
+	}
 	parts := make([]string, len(c.Args))
 	for i, a := range c.Args {
 		parts[i] = a.String()
@@ -766,6 +770,30 @@ func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleD
 	root, _ := m.OriginalRoot(moduleDir)
 	inputs, fresh, illTyped := heldOutInputsIn(m, root, cases, opts.HeldOutCases, seed)
 	started := time.Now()
+	// Each TS/JS and Python class explored again with values drawn from the seed, the runs the
+	// recording does not hold put after the fresh inputs (rust-anything's `add_explored`).
+	explored := 0
+	if x, ok := h.(explorer); ok && harnessErr == nil {
+		more, err := x.ExploredInputs(ctx, moduleDir, splitmix(seed)|0x100, explore.DefaultBounds(), opts.NodeArgs)
+		if err != nil {
+			return Check{Name: name, Status: Fail, Detail: fmt.Sprintf("exploring the classes' states again with values from the seed failed (seed %d): %s", seed, lastLines(err.Error(), 15))}, nil
+		}
+		held := map[string]bool{}
+		for _, c := range cases {
+			if c.IsScenario() {
+				held[explore.ScenarioKey(c)] = true
+			}
+		}
+		var add []core.Case
+		for _, c := range more {
+			if k := explore.ScenarioKey(c); !held[k] {
+				held[k] = true
+				add = append(add, c)
+			}
+		}
+		explored = len(add)
+		inputs = append(append(append([]core.Case{}, inputs[:fresh]...), add...), inputs[fresh:]...)
+	}
 	secs := func() float64 { return time.Since(started).Seconds() }
 	if len(inputs) == 0 {
 		return pass(name, fmt.Sprintf("nothing new to try (%.1fs): every input it generated is already in the recording, so only the recorded cases were checked", secs())), nil
@@ -803,14 +831,23 @@ func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleD
 			Fix: fmt.Sprintf("raise %s (seconds), or check that the original runs; replay this draw with `%s gate %s --held-out-seed %d --held-out-cases %d`", "GO_ANYTHING_CASE_TIMEOUT", core.Name, moduleDir, seed, opts.HeldOutCases)}, nil
 	}
 	used := usedKnown(moduleDir, rep.StaleKnown)
-	perturbed := len(inputs) - fresh
-	freshFailed, perturbedFailed := 0, 0
+	perturbed := len(inputs) - fresh - explored
+	freshFailed, exploredFailed, perturbedFailed := 0, 0, 0
 	for _, mm := range rep.Mismatches {
-		if mm.Index < fresh {
+		switch {
+		case mm.Index < fresh:
 			freshFailed++
-		} else {
+		case mm.Index < fresh+explored:
+			exploredFailed++
+		default:
 			perturbedFailed++
 		}
+	}
+	kinds := fmt.Sprintf("%d fresh and %d perturbed", fresh, perturbed)
+	failedKinds := fmt.Sprintf("%d of %d fresh and %d of %d perturbed", freshFailed, fresh, perturbedFailed, perturbed)
+	if explored > 0 {
+		kinds = fmt.Sprintf("%d fresh, %d explored and %d perturbed", fresh, explored, perturbed)
+		failedKinds = fmt.Sprintf("%d of %d fresh, %d of %d explored and %d of %d perturbed", freshFailed, fresh, exploredFailed, explored, perturbedFailed, perturbed)
 	}
 	explained := ""
 	if rep.Known > 0 {
@@ -818,9 +855,9 @@ func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleD
 	}
 	if len(rep.Mismatches) == 0 && rep.Matched+rep.Known == rep.Total {
 		if rep.Known == 0 {
-			return pass(name, fmt.Sprintf("%d fresh and %d perturbed inputs match the original (seed %d, %.1fs)%s", fresh, perturbed, seed, secs(), leftOut)), used
+			return pass(name, fmt.Sprintf("%s inputs match the original (seed %d, %.1fs)%s", kinds, seed, secs(), leftOut)), used
 		}
-		return pass(name, fmt.Sprintf("%d fresh and %d perturbed inputs, %d match the original%s (seed %d, %.1fs)%s", fresh, perturbed, rep.Matched, explained, seed, secs(), leftOut)), used
+		return pass(name, fmt.Sprintf("%s inputs, %d match the original%s (seed %d, %.1fs)%s", kinds, rep.Matched, explained, seed, secs(), leftOut)), used
 	}
 	// The failing input with the shortest arguments first.
 	ms := append([]core.Mismatch(nil), rep.Mismatches...)
@@ -832,8 +869,8 @@ func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleD
 	if len(ms) > 0 {
 		first = showCall(inputs[min(ms[0].Index, len(inputs)-1)]) + ": " + ms[0].Detail
 	}
-	detail := fmt.Sprintf("%d of %d inputs the recording does not hold differ from the original; shortest: %s\n%d of %d fresh and %d of %d perturbed inputs differ%s (seed %d, %.1fs)%s",
-		failed, rep.Total, first, freshFailed, fresh, perturbedFailed, perturbed, explained, seed, secs(), leftOut)
+	detail := fmt.Sprintf("%d of %d inputs the recording does not hold differ from the original; shortest: %s\n%s inputs differ%s (seed %d, %.1fs)%s",
+		failed, rep.Total, first, failedKinds, explained, seed, secs(), leftOut)
 	for _, mm := range ms[min(1, len(ms)):min(5, len(ms))] {
 		detail += "\nalso: " + showCall(inputs[min(mm.Index, len(inputs)-1)]) + ": " + mm.Detail
 	}
@@ -844,6 +881,12 @@ func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleD
 	return Check{Name: name, Status: Fail, Detail: detail,
 		Fix: fmt.Sprintf("make the port compute what the original computes: it matches the recorded cases and not these inputs, which are drawn again on every gate. Replay this draw with `%s gate %s --held-out-seed %d --held-out-cases %d%s`; `%s fuzz %s --cases %d --keep%s` adds fresh failures to the recording",
 			core.Name, moduleDir, seed, opts.HeldOutCases, node, core.Name, moduleDir, opts.HeldOutCases, node)}, used
+}
+
+// explorer is a harness that explores each class again with values drawn from a seed
+// (internal/harness's ExploredInputs): the held-out check adds those runs when it has one.
+type explorer interface {
+	ExploredInputs(ctx context.Context, moduleDir string, seed uint64, b explore.Bounds, nodeArgs []string) ([]core.Case, error)
 }
 
 // heldOutLimit is how long the replay of the held-out inputs may take: twelve case timeouts, which

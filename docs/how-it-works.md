@@ -35,13 +35,14 @@ folder such as `go/textkit-go`; `<repo>` is the original's repository.
 | --- | --- | --- |
 | 1. Plan | `go-anything analyze [root] [--lang python\|ts] [--json] [-o FILE]` | Maps the repository and writes a ranked, ordered migration plan: units, waves, readiness, the risks with `file:line`, and what to port first. `--lang` is one of `python` or `ts`; it is detected when left out. |
 | 2. Bridge | `go-anything bridge <repo> <unit> [--lang python\|ts] [--name NAME] [--out DIR] [--exports FILE] [--keep NAME[: reason]] [--force]` | Writes `<repo>/go/<unit>-go/`: `go.mod`, `go-anything.json`, `port/port.go` with one typed stub per export, the generated `main.go` and `wire.go`, and the wrapper the original loads. It never overwrites a module; `--force` rewrites the generated files and keeps `port/port.go`. `--exports` reads the exports from a JSON file instead of the language plugin; `--keep` keeps an export in the original, with a reason. |
-| 3. Record | `go-anything record [module] [-- <test command>] [--cases N] [--inputs FILE] [--from-tests] [--pin-clock] [--no-pin-clock] [--sandbox] [--messages] [--no-messages] [--float-tolerance X] [--allow-large-tolerance] [--ignore-key-order] [--no-ignore-key-order] [--allow-dropped N] [--node-arg ARG]` | Runs the original on generated edge cases and on `--inputs`, and writes `cases.jsonl` (what each call returned or threw, its arguments after the call when they changed, and what it printed), `recorded-from.json` and the comparison settings in `go-anything.json`. `--from-tests -- <command>` also records the calls the original's own tests make; `--pin-clock` fixes the clock and random numbers; `--sandbox` runs the original without network. |
+| 3. Record | `go-anything record [module] [-- <test command>] [--cases N] [--inputs FILE] [--from-tests] [--pin-clock] [--no-pin-clock] [--sandbox] [--messages] [--no-messages] [--float-tolerance X] [--allow-large-tolerance] [--ignore-key-order] [--no-ignore-key-order] [--allow-dropped N] [--node-arg ARG] [--explore-states N] [--explore-depth N]` | Runs the original on generated edge cases and on `--inputs`, and writes `cases.jsonl` (what each call returned or threw, its arguments after the call when they changed, and what it printed), `recorded-from.json` and the comparison settings in `go-anything.json`. `--from-tests -- <command>` also records the calls the original's own tests make; `--pin-clock` fixes the clock and random numbers; `--sandbox` runs the original without network. A TS/JS or Python class is explored: every method is called in every state the class reaches, and each transition is recorded followed by the calls that tell the state it reaches from every other state ([Every state of a class](#every-state-of-a-class)). |
+| 3. Explore | `go-anything explore [module] [--class NAME] [--states N] [--depth N] [--dot FILE] [--json] [--node-arg ARG] [--sandbox]` | Lists every state a TS/JS or Python class of the unit reaches, each by its shortest call sequence with its fields, the transitions and new states each method has, the states where every call throws and the pairs of states no call tells apart; `--dot` writes the state graph for Graphviz to a new file, `--json` all of it. Changes nothing: `record` records the same exploration. |
 | 4. Port | you, or your agent | Writes the functions in `port/port.go`, the only file a person writes in a port module. |
 | Build | `go-anything build [module]` | Builds the C shared library (`go build -buildmode=c-shared`) into `build/`. |
 | Refresh | `go-anything refresh [module]` | After a signature in `port/port.go` changed: regenerates `main.go`, `wire.go`, `goany/` and the wrapper, and updates `go-anything.json`. `port/port.go` is never written. |
 | 5. Diff | `go-anything diff [module] [--json] [--redact] [--float-tolerance X] [--allow-large-tolerance] [--ignore-key-order] [--no-ignore-key-order] [--node-arg ARG]` | Replays every recorded case against the built port, called the way the original's callers call it. Lists each mismatch with where it first differs. Exits 1 when a case differs. `--redact` prints shapes and hashes instead of values. |
 | Bench | `go-anything bench [module] [--min-ms N] [--json] [--node-arg ARG]` | Times the recorded cases on the original and on the port, crossing included. `--min-ms` is the time measured per function and side (200 by default). A function whose cases do not all match is timed but left out of the verdict. |
-| Fuzz | `go-anything fuzz [module] [--cases N] [--seed N] [--time S] [--keep[=mismatches\|all]] [--generator CMD] [--json]` | Runs inputs the recording does not hold, from a new seed, through both sides. `--keep` appends the mismatching cases to `cases.jsonl`. Exits 1 when a fresh case differs. |
+| Fuzz | `go-anything fuzz [module] [--cases N] [--seed N] [--time S] [--keep[=mismatches\|all]] [--generator CMD] [--explore-states N] [--explore-depth N] [--json]` | Runs inputs the recording does not hold, from a new seed, through both sides; each class's states are explored again with values drawn from the round's seed. `--keep` appends the mismatching cases to `cases.jsonl`. Exits 1 when a fresh case differs. |
 | Shadow | `go-anything shadow <module> [--out FILE] [--json]` | Writes a drop-in module with the original's names. It returns the original's result and compares the port with it. Without `--out` it writes `<module>/shadow/`. |
 | 6. Gate | `go-anything gate [module] [--held-out-cases N] [--held-out-seed N] [--accept-known-diffs N] [--accept-dropped N] [--accept-smaller-recording] [--json] [--json-events] [--node-arg ARG]` | Runs every check a port must pass before it ships, listed in the next section. Exits 0 when all pass and 1 when one fails. |
 | Selftest | `go-anything selftest [--lang python\|ts] [--only ID] [--keep] [--strict] [--json]` | Plants wrong ports and tampers with a recording in a scratch folder, and requires `diff` or `gate` to refuse each one and to pass a correct port ([Does the checking work?](#does-the-checking-work)). |
@@ -86,6 +87,82 @@ for i in range(count):
 
 ```sh
 go-anything fuzz go/textkit-go --generator "python3 gen_titles.py" --seed 42 --cases 5
+```
+
+## Every state of a class
+
+A class is a state machine: what a method answers depends on the calls before it, and a port can
+answer each call right while keeping the wrong state. Random call sequences reach few of its
+states. So `record` explores each class of a TS/JS or Python unit the way a model checker explores
+a spec, with the original class as the spec. The idea is rust-anything's (#1228), which took it from
+[everystate](https://github.com/mattzcarey/everystate), a TLA+ model checker in Rust: a
+breadth-first search over every reachable state, a fingerprint per state, the shortest trace to
+each, coverage per action, a DOT graph, and bounds. It runs on the recording drivers
+(`internal/explore`, with no dependency).
+
+- **Start and steps.** Each constructor argument list starts the search (the `class` lines of
+  `--inputs` first, eight at most, then small generated ones until there are three). Every method
+  is a step, called on small shared arguments so that calls meet again: `"a"`, `"b"`, `"c"`; `0`,
+  `1`, `2` (`0.0`, `1.0`, `2.0` for a `number`); `false` and `true`; every literal of a union, four
+  at most; `[]` and a one-item list; an optional argument also left out. Generated argument lists
+  fill a method up to six, after its `--inputs` ones (eight at most); lists set in `explore.json`
+  are used as they are.
+- **A state** is the instance's own fields after the calls plus what every call answers from
+  there. JS: its own enumerable properties, Maps and Sets in their order, not `#private` fields,
+  an accessor as `{"$accessor": true}` without running its getter. Python: the instance's
+  `__dict__` and its `__slots__`, a private slot by its mangled name, read without calling the
+  class's `__getattribute__`. Numbers are compared by value and object keys kept in their order.
+  A class whose fields cannot be read is told apart by the answers alone. Fields under `ignore`
+  are left out, and fields over 20,000 characters of JSON are compared by their SHA-256. A
+  constructor that throws is one state.
+- **Breadth first**: every call from every state found, so each state is reached by its shortest
+  call sequence, and a call that ends in a state already seen is a transition to it, not followed
+  further.
+- **Bounds**: `--explore-states` (100 states a class; 0 turns exploration off), `--explore-depth`
+  (8 calls) and 30,000 runs of the original. The line `record` prints names a bound that stopped
+  the search; transitions past it reach a state nobody looked at and are not checked.
+- **What is recorded**: every transition, followed by the calls that tell the state it reaches from
+  every other state found. For each pair of states the shortest such call sequence is found breadth
+  first over pairs, and each state gets a few that between them tell it from all the others (the
+  W-method of testing state machines). A run that is the start of another is left out. Calls tell
+  two states apart only as `diff` compares answers: an error by its class (and its message under
+  `record --messages`), object keys in their order unless key order is ignored, floats within
+  `--float-tolerance` as equal. At most 10,000 scenarios a class, transitions included, and no
+  checking calls above 2,000 states.
+- **What is reported**: `record` prints a line per class, `recorded-from.json` keeps it as
+  `explored`, and `gate` and the `report` card repeat it as a note (or say the class was recorded
+  without it). The line also counts the pairs of states no call tells apart and the scenarios the
+  recording does not hold (left out or timed out). `explore` prints the states, the coverage per
+  method and those pairs. A state that holds the value of a secret-looking environment variable
+  stops `explore` before it prints or writes anything.
+- **Fresh values in `fuzz` and `gate`**: every `fuzz` round and `gate`'s held-out check explore each
+  class again with argument values drawn from their seed: three strings out of twelve (`""`, `" "`,
+  `"A"`, `"ab"` and `"é"` among them), three integers out of `-1` to `7`, three numbers out of
+  `-1.0` to `4.0`. Literals, `explore.json` arguments and the bounds stay as they are
+  (`fuzz --explore-states` and `--explore-depth` set its bounds; `gate` uses the defaults). Runs
+  the recording already holds are left out, and the rest go through the original and the port.
+
+On rust-anything's 27-line LRU cache (capacity 0, 1 or 2; keys `a`, `b`, `c`), in TypeScript and in
+Python, the search finds 37 states and 370 transitions, all checked by 1,143 scenarios; with
+`--cases 5` the recording has 1,163 cases. A port whose `get` does not mark the key as recently
+used passes `diff` on a recording made with `--explore-states 0` (20 random scenarios), and fails
+22 of the 1,163 cases recorded with exploration (`internal/harness/explore_e2e_test.go`; the
+counts are the same as rust-anything's).
+
+`explore.json` in the port module sets what the defaults cannot reach, per class:
+
+```json
+{ "Lru": { "ctor": [[2]], "calls": { "get": [["a"], ["b"]], "set": [["a", 1], ["c", 3]] },
+           "ignore": ["hits"], "states": 200, "depth": 6 } }
+```
+
+`ctor` and `calls` replace the generated argument lists, `ignore` leaves fields out of a state, and
+`states` and `depth` replace the bounds. A class or method the unit does not have, an unknown key,
+or `"states": 0` is an error.
+
+```sh
+go-anything explore <module>                    # each state by its shortest call sequence, with its fields
+go-anything explore <module> --dot states.dot   # the state graph for Graphviz, to a new file
 ```
 
 ## What a call is compared on
@@ -254,8 +331,10 @@ What each check refuses, in short:
 - **api**: the port exports the functions the original exports.
 - **behavior**: every recorded case matches.
 - **held-out**: after `behavior` passes, `gate` runs inputs the recording does not hold, through the
-  original and the port, and a difference fails it. The seed is printed, so a failing run can be
-  replayed with `--held-out-seed`. `--held-out-cases 0` turns the check off.
+  original and the port, and a difference fails it. Each TS/JS or Python class is explored again
+  with values drawn from the seed, and the runs the recording does not hold are counted as
+  `explored`. The seed is printed, so a failing run can be replayed with `--held-out-seed`.
+  `--held-out-cases 0` turns the check off.
 - **accepted diffs**: the entries of `known-diffs.jsonl` are the differences a person accepted. Their
   count must be given with `--accept-known-diffs N`, so new entries are read before they pass.
 

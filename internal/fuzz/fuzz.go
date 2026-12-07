@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/explore"
 	"github.com/boracomet/go-anything/internal/harness"
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/recording"
@@ -53,6 +54,10 @@ type Options struct {
 	// Environ is the environment the kept cases are checked for secrets against; os.Environ()
 	// when nil.
 	Environ []string
+	// Explore bounds the exploration of each TS/JS and Python class every round makes again
+	// with argument values drawn from the round's seed (`--explore-states`, `--explore-depth`);
+	// nil explores with explore.DefaultBounds, States 0 explores nothing.
+	Explore *explore.Bounds
 }
 
 // Outcome is what a run found.
@@ -73,6 +78,8 @@ type Outcome struct {
 	Recording string `json:"recording"`
 	// Dropped counts fresh inputs the original could not be recorded on: they were not compared.
 	Dropped int `json:"dropped,omitempty"`
+	// Explored counts the fresh cases that explore a class's states with values from the seed.
+	Explored int `json:"explored,omitempty"`
 }
 
 // RandomSeed is a seed from the clock, below a billion, so it is short to read and to type.
@@ -101,6 +108,10 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 		return nil, err
 	}
 	defer unlock()
+	bounds := explore.DefaultBounds()
+	if opts.Explore != nil {
+		bounds = *opts.Explore
+	}
 	seed := RandomSeed()
 	if opts.Seed != nil {
 		seed = *opts.Seed
@@ -150,6 +161,20 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 					fresh = append(fresh, c)
 				}
 			}
+			// Each class explored again with values drawn from this round's seed (rust-anything's
+			// `add_explored`): a state only other values reach is checked too.
+			explored, err := harness.ExploredInputs(ctx, moduleDir, recording.SplitMix(roundSeed)|0x100, bounds, nil)
+			if err != nil {
+				return fmt.Errorf("round %d (seed %d): %w", out.Rounds, roundSeed, err)
+			}
+			exploredIDs := map[string]bool{}
+			for _, c := range explored {
+				if id := caseID(c); !seen[id] {
+					seen[id] = true
+					exploredIDs[id] = true
+					fresh = append(fresh, c)
+				}
+			}
 			if len(fresh) == 0 {
 				// This round's seed made nothing new. With a time budget the next round has
 				// another seed; a generator that stays exhausted is given up on.
@@ -167,6 +192,11 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 				unrecorded += len(fresh)
 			}
 			out.Dropped += rep.Left
+			for _, c := range rep.Recorded {
+				if exploredIDs[caseID(c)] {
+					out.Explored++
+				}
+			}
 			out.Cases += rep.Total
 			out.Passed += rep.Passed
 			out.Failed += rep.Failed
@@ -299,6 +329,9 @@ func canon(v jsonv.Value, b *strings.Builder) {
 // round) holds. Positional arguments and keyword arguments stay apart, so calls with different
 // argument styles are different calls; empty keyword arguments are none.
 func caseID(c core.Case) string {
+	if c.IsScenario() {
+		return explore.ScenarioKey(c)
+	}
 	var b strings.Builder
 	b.WriteString(jsonv.StringValue(c.Fn).String())
 	b.WriteByte('|')

@@ -1,0 +1,60 @@
+// Package port is the Go port of `src/lru.py`: an LRU cache whose insertion order is recency,
+// as in the Python dict.
+package port
+
+import "errors"
+
+// Lru is the port of class `Lru`.
+type Lru struct {
+	keys     []string
+	values   map[string]int64
+	capacity int64
+}
+
+// NewLru is the port of the constructor of `Lru`.
+func NewLru(capacity int64) (*Lru, error) {
+	if capacity < 0 {
+		return nil, errors.New("ValueError: capacity")
+	}
+	return &Lru{values: map[string]int64{}, capacity: capacity}, nil
+}
+
+func (l *Lru) remove(key string) {
+	for i, k := range l.keys {
+		if k == key {
+			l.keys = append(l.keys[:i], l.keys[i+1:]...)
+			return
+		}
+	}
+}
+
+// Get is the port of `Lru.get`: a hit marks the key as the most recently used.
+func (l *Lru) Get(key string) (*int64, error) {
+	value, ok := l.values[key]
+	if !ok {
+		return nil, nil
+	}
+	l.remove(key)
+	l.keys = append(l.keys, key)
+	return &value, nil
+}
+
+// Set is the port of `Lru.set`.
+func (l *Lru) Set(key string, value int64) error {
+	if _, ok := l.values[key]; ok {
+		l.remove(key)
+	}
+	l.keys = append(l.keys, key)
+	l.values[key] = value
+	if int64(len(l.keys)) > l.capacity {
+		oldest := l.keys[0]
+		l.keys = l.keys[1:]
+		delete(l.values, oldest)
+	}
+	return nil
+}
+
+// Size is the port of `Lru.size`.
+func (l *Lru) Size() (int64, error) {
+	return int64(len(l.keys)), nil
+}

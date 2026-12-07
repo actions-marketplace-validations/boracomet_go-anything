@@ -74,6 +74,27 @@ Runs the original's code or commands.
 | `profile` | string |  | Record on this machine (default) or on a connected Android device (Java and Kotlin units). |
 | `device` | string |  | Android device serial; picked automatically when only one is connected. |
 | `sandbox` | boolean |  | Run the original with no network, its repository read-only and a CPU limit and, on Linux only, a memory limit: bubblewrap on Linux, sandbox-exec on macOS. Fails when the tool is missing rather than recording unsandboxed. Not with test_command or profile android. |
+| `explore_states` | integer |  | TS/JS and Python classes: explore up to this many distinct states of each class (default 100; 0 explores nothing). Every method is called in every state reached, and each transition is recorded followed by the calls that tell the state it reaches from every other state, so a port that answers right but lands in the wrong state fails diff. record prints a line per class, and recorded-from.json keeps it as `explored`. |
+| `explore_depth` | integer |  | The longest call sequence state exploration follows (default 8). |
+
+## Explore class states
+
+Tool `explore` · CLI `go-anything explore`
+
+Explore every state a class of the original reaches (TS/JS and Python), breadth first: from the constructor, call every method on small shared arguments in every state found. A state is the instance's own fields and what each call answers there. Returns each class's states (by the shortest call sequence that reaches them, with their fields), transitions, per-method coverage, which bound stopped the search, and the number of scenarios `record` adds for them (`summaries`, `lines`). Reads `explore.json` in the module for chosen arguments and bounds; leaves the recording as it was.
+
+Read-only, runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `class` | string |  | Only this class. |
+| `states` | integer |  | Stop after this many distinct states of a class (default 100). |
+| `depth` | integer |  | The longest call sequence to follow (default 8). |
+| `dot` | string |  | Also write the state graph as Graphviz DOT to this new file, in a folder that exists (an existing file is refused). |
+| `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+| `resolve_from` | string |  | TS/JS: resolve npm packages the original imports from this folder's node_modules when its own tree has none installed. |
+| `sandbox` | boolean |  | Run the original as record's sandbox does: no network, its repository read-only and a CPU limit and, on Linux only, a memory limit. |
 
 ## Build port module
 
@@ -216,6 +237,8 @@ Runs the original's code or commands.
 | `time` | number |  | Keep running new rounds until this many seconds have passed; one round when omitted. |
 | `keep` | string |  | Append the mismatching fresh cases, or all of them, to cases.jsonl. |
 | `generator` | string |  | Command that prints each round's inputs in record's --inputs format ({"fn": .., "args": [..]}), in place of the built-in generator; it runs with GO_ANYTHING_SEED and GO_ANYTHING_CASES set, so a seed replays it. A non-zero exit or a bad line fails the run. |
+| `explore_states` | integer |  | TS/JS and Python classes: in every round, explore up to this many distinct states of each class as record does, with argument values drawn from the round's seed (default 100; 0 explores nothing). Every transition is run followed by the calls that tell the state it reaches from every other state. The result's `explored` counts the fresh cases that came from it. |
+| `explore_depth` | integer |  | The longest call sequence state exploration follows (default 8). |
 | `resolve_from` | string |  | TS/JS: resolve npm packages the original imports from this folder's node_modules when its own tree has none installed. |
 
 ## Generate shadow module

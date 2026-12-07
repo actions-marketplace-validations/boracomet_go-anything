@@ -273,8 +273,16 @@ func writeDriver(m *core.Manifest, moduleDir string) (Driver, string, error) {
 // class scenario {"class", "module", "ctor", "calls"}.
 func driverCase(in recording.Input, modules, classModules map[string]string) map[string]any {
 	if in.Class != "" {
-		return map[string]any{"class": in.Class, "module": classModules[in.Class],
+		c := map[string]any{"class": in.Class, "module": classModules[in.Class],
 			"ctor": json.RawMessage(jsonv.ArrayValue(in.Ctor...).String()), "calls": json.RawMessage(jsonv.ArrayValue(in.Calls...).String())}
+		if in.Snapshot != nil {
+			// State exploration: the instance's fields before this call come back as "state".
+			c["snapshot"] = *in.Snapshot
+			if len(in.Ignore) > 0 {
+				c["ignore"] = in.Ignore
+			}
+		}
+		return c
 	}
 	c := map[string]any{"fn": in.Fn, "module": modules[in.Fn], "args": json.RawMessage(jsonv.ArrayValue(in.Args...).String())}
 	if in.Kwargs != nil {

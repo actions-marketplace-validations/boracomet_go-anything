@@ -194,6 +194,9 @@ type RecordedFrom struct {
 	// Runtime is what the original ran under when it was recorded; diff and gate note a
 	// different one. Nil in a recording made before it was kept.
 	Runtime *Runtime `json:"runtime,omitempty"`
+	// Explored is what state exploration found and recorded for each class (internal/explore's
+	// Summary list), absent when no class was explored.
+	Explored json.RawMessage `json:"explored,omitempty"`
 }
 
 // SaveRecordedFrom writes recorded-from.json in one step from the fingerprint taken before the

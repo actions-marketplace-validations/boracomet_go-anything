@@ -21,6 +21,7 @@ import (
 	"github.com/boracomet/go-anything/internal/bridge"
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/explore"
 	"github.com/boracomet/go-anything/internal/fromtests"
 	"github.com/boracomet/go-anything/internal/gate"
 	"github.com/boracomet/go-anything/internal/harness"
@@ -229,6 +230,7 @@ func recordCmd() *cobra.Command {
 	var resolveFrom, module string
 	var fromTests, pinClock, noPinClock bool
 	var profile, device string
+	explored := explore.DefaultBounds()
 	cmd := &cobra.Command{
 		Use:   "record [module] [-- test command]",
 		Short: "Run the original on generated and given inputs and save what each call did",
@@ -241,7 +243,14 @@ recorded-from.json, and saves the comparison settings in go-anything.json for di
 unit's functions (` + "`-- npx jest`" + ` or any runner for TS/JS, ` + "`-- pytest`" + ` for Python); the calls are kept
 in test-inputs.jsonl. --pin-clock fixes the clock and random numbers on both sides for this and
 every later run (pinned.json), and writes pinned/pinned.go for the port to read them from.
---sandbox runs the original with no network, its repository read-only and a CPU limit.`,
+--sandbox runs the original with no network, its repository read-only and a CPU limit.
+
+Each TS/JS and Python class is explored as a model checker explores a spec: from each
+constructor, every method is called on small shared arguments in every state found, breadth
+first; every transition is recorded followed by the calls that tell the state it reaches from
+every other state, so a port that answers each call right but keeps the wrong state fails diff.
+--explore-states and --explore-depth bound it (0 states explores nothing); explore.json in the
+module sets arguments, fields to ignore and bounds per class.`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if dash := cmd.ArgsLenAtDash(); dash >= 0 {
 				args = args[:dash]
@@ -286,6 +295,10 @@ every later run (pinned.json), and writes pinned/pinned.go for the port to read 
 			if pinClock || noPinClock {
 				opts.PinClock = &pinClock
 			}
+			if explored.States < 0 || explored.Depth < 0 {
+				return errors.New("`--explore-states` and `--explore-depth` must be 0 or more")
+			}
+			opts.Explore = &explored
 			if cmd.Flags().Changed("float-tolerance") {
 				if err := mismatch.CheckTolerance(tolerance); err != nil {
 					return err
@@ -362,6 +375,12 @@ every later run (pinned.json), and writes pinned/pinned.go for the port to read 
 					fmt.Fprintf(w, "  class %s: %s\n", c.Name, plural(out.PerFunction[c.Name], "scenario"))
 				}
 			}
+			for _, s := range out.Explored {
+				fmt.Fprintf(w, "Explored the states of %s\n", explore.SummaryLine(s))
+			}
+			if out.ExploreSkipped != "" {
+				fmt.Fprintf(w, "Not explored: %s\n", out.ExploreSkipped)
+			}
 			fmt.Fprintf(w, "%s from the semantic traps, %s from --inputs\n", plural(out.Traps, "case"), plural(out.FromFile, "case"))
 			if warning := out.MostlyThrew(); warning != "" {
 				fmt.Fprintf(w, "Warning: %s.\n", warning)
@@ -420,6 +439,8 @@ every later run (pinned.json), and writes pinned/pinned.go for the port to read 
 	f.BoolVar(&fromTests, "from-tests", false, "also record every call the original's own test suite makes to the unit's functions: --from-tests -- npx jest (TS/JS, any runner) or -- pytest (Python)")
 	f.BoolVar(&pinClock, "pin-clock", false, "pin the clock and random numbers (TZ=UTC, Date.now, new Date, Math.random; time.time, datetime.now, date.today, random) on both sides, now and in every later run, saved in pinned.json; writes pinned/pinned.go for the port")
 	f.BoolVar(&noPinClock, "no-pin-clock", false, "stop pinning the clock and random numbers")
+	f.IntVar(&explored.States, "explore-states", explored.States, "explore the states of each class (TS/JS and Python), up to N distinct states a class: every method is called in every state reached, and each transition is recorded followed by the calls that tell the state it reaches from every other state, so a port that answers right but lands in the wrong state fails diff; 0 explores nothing")
+	f.IntVar(&explored.Depth, "explore-depth", explored.Depth, "the longest call sequence state exploration follows")
 	f.StringVar(&profile, "profile", "host", "target: `host` (this machine) or `android` (the original runs under ART on a connected device; Java and Kotlin units)")
 	f.StringVar(&device, "device", "", "Android device serial; picked automatically when only one is connected")
 	resolveFromFlag(f, &resolveFrom)

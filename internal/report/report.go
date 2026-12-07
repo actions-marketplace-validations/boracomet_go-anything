@@ -29,6 +29,7 @@ import (
 	"github.com/boracomet/go-anything/internal/card"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/enable"
+	"github.com/boracomet/go-anything/internal/explore"
 	"github.com/boracomet/go-anything/internal/harness"
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/recording"
@@ -80,6 +81,7 @@ func Run(ctx context.Context, opts Options) (*card.Card, error) {
 	if diff.Accepted > 0 {
 		notes = append(notes, fmt.Sprintf("%d of %d cases are accepted as known differences (%s), not matches", diff.Accepted, diff.Total, core.KnownDiffsFile))
 	}
+	notes = append(notes, explore.Notes(moduleDir, m)...)
 	bench, benchNote := ReadBench(moduleDir)
 	if benchNote != "" {
 		notes = append(notes, benchNote)

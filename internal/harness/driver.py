@@ -8,7 +8,8 @@ package) and writes what each did, one JSON line per call, to file descriptor 3.
 inputs.json is {"sources": [unit files], "cases": [{"fn", "module", "args", "kwargs"} or {"class",
 "module", "ctor", "calls"}]}. Before a call it writes {"start": i}; after it {"i": i, "ok" |
 "error", "args_after", "kwargs_after", "stdout", "now"}, or for a class scenario {"i": i,
-"results": [one {"ok"} or {"error"} per step, the constructor first]}. In bench mode it times the cases on the original and on the port and writes one line,
+"results": [one {"ok"} or {"error"} per step, the constructor first], "state" when "snapshot"
+asked for it}. In bench mode it times the cases on the original and on the port and writes one line,
 {"rows": [{"fn", "cases", "original_ns", "go_ns", "speedup"}]}. Values use the record codec (go-anything's docs/wire.md). Written by
 go-anything; it is rust-anything's DRIVER_PY with the comparison moved to Go.
 """
@@ -214,13 +215,51 @@ def call_args(args, fn=None):
     return [dec(a) for a in args]
 
 
+def fields_of(instance, ignore=()):
+    """A state for state exploration (rust-anything's `fields_of`): the instance's `__dict__` and
+    its `__slots__` (a private slot by its mangled name), read without calling the class's
+    `__getattribute__`; the `ignore` fields left out; over 20,000 characters of JSON, its
+    SHA-256. None when they cannot be read."""
+    try:
+        try:
+            fields = dict(object.__getattribute__(instance, "__dict__"))
+        except AttributeError:
+            fields = {}
+        for klass in type(instance).__mro__:
+            own = klass.__dict__
+            slots = own.get("__slots__", ())
+            for name in (slots,) if isinstance(slots, str) else slots:
+                prefix = klass.__name__.lstrip("_")
+                if name.startswith("__") and not name.endswith("__") and prefix:
+                    name = f"_{prefix}{name}"
+                slot = own.get(name)
+                if name in fields or not inspect.ismemberdescriptor(slot):
+                    continue
+                try:
+                    fields[name] = slot.__get__(instance, klass)
+                except AttributeError:
+                    pass
+        for name in ignore or ():
+            fields.pop(name, None)
+        text = json.dumps(enc(fields), ensure_ascii=False)
+        if len(text) <= 20000:
+            return json.loads(text)
+        import hashlib
+        return {"$sha256": hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()}
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def run_scenario(mod, c):
     """A class scenario: construct, then call each method in turn; every step's result is kept.
-    A constructor that throws ends the scenario."""
+    A constructor that throws ends the scenario. With "snapshot" set, the instance's fields before
+    that call (after the last one when it is the number of calls) come back as "state"."""
     cls = getattr(mod, c["class"], None)
     if not isinstance(cls, type):
         return {"missing": True}
     results = []
+    snapshot = c.get("snapshot")
+    state = {}
     try:
         instance = cls(*call_args(c["ctor"], cls))
         results.append({"ok": True})
@@ -230,7 +269,9 @@ def run_scenario(mod, c):
         results.append({"error": error_text(e)})
         return {"results": results}
     with contextlib.redirect_stdout(io.StringIO()):
-        for call in c["calls"]:
+        for i, call in enumerate(c["calls"]):
+            if snapshot == i:
+                state["state"] = fields_of(instance, c.get("ignore"))
             try:
                 method = getattr(instance, call["method"])
                 out = method(*call_args(call["args"], method))
@@ -239,8 +280,10 @@ def run_scenario(mod, c):
                 raise
             except BaseException as e:  # noqa: BLE001
                 results.append({"error": error_text(e)})
+        if snapshot == len(c["calls"]):
+            state["state"] = fields_of(instance, c.get("ignore"))
     del instance
-    return {"results": results}
+    return {"results": results, **state}
 
 
 def run_case(mod, c):

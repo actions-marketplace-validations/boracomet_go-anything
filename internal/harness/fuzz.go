@@ -41,7 +41,7 @@ func ReplayRecorded(ctx context.Context, moduleDir string, cases []core.Case, o 
 	}
 	inputs := make([]recording.Input, len(cases))
 	for i, c := range cases {
-		inputs[i] = recording.Input{Fn: c.Fn, Args: c.Args, Kwargs: c.Kwargs}
+		inputs[i] = inputOf(c)
 	}
 	expected, err := runSide(ctx, moduleDir, m, original, inputs, o.NodeArgs)
 	if err != nil {

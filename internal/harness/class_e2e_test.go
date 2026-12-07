@@ -109,8 +109,8 @@ func TestPythonClassEndToEnd(t *testing.T) {
 	cases, _ := core.ReadCases(dir)
 	// The recording keeps each step: the full stack refuses the second push and keeps going.
 	want := `{"class":"Stack","ctor":[1],"calls":[{"args":["a"],"method":"push"},{"args":["b"],"method":"push"},{"args":[],"method":"pop"},{"args":[],"method":"pop"}],"results":[{"ok":true},{"ok":1},{"error":"OverflowError: stack is full"},{"ok":"a"},{"ok":null}]}`
-	if got := string(cases[len(cases)-1].Line()); got != want {
-		t.Fatalf("recorded\n%s\nwant\n%s", got, want)
+	if !recordedLine(cases, want) {
+		t.Fatalf("no recorded case is\n%s", want)
 	}
 
 	// The stubs never match: a Go panic is no error of the original's.
@@ -198,8 +198,8 @@ func TestTSClassEndToEnd(t *testing.T) {
 	}
 	cases, _ := core.ReadCases(dir)
 	want := `{"class":"LruCache","ctor":[0],"calls":[{"args":[],"method":"keys"}],"results":[{"error":"capacity must be at least 1","error_type":"RangeError"}]}`
-	if got := string(cases[len(cases)-2].Line()); got != want {
-		t.Fatalf("recorded\n%s\nwant\n%s", got, want)
+	if !recordedLine(cases, want) {
+		t.Fatalf("no recorded case is\n%s", want)
 	}
 
 	mustBuild(t, dir)
@@ -274,4 +274,15 @@ settle()
 	}
 	mustBuild(t, dir)
 	expectAllMatch(t, diff(t, dir))
+}
+
+// recordedLine reports whether one of the cases records as want. record adds the scenarios state
+// exploration finds after the given ones, so a given scenario is found by its line, not its place.
+func recordedLine(cases []core.Case, want string) bool {
+	for _, c := range cases {
+		if string(c.Line()) == want {
+			return true
+		}
+	}
+	return false
 }
