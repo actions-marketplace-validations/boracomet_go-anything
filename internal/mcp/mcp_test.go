@@ -124,7 +124,7 @@ func structured(t *testing.T, m map[string]any) map[string]any {
 }
 
 var wantTools = []string{"analyze", "bridge", "refresh", "record", "explore", "build", "diff", "profile", "go", "enable", "disable", "report",
-	"bench", "fuzz", "shadow", "map", "obligations", "obligations_check", "obligations_fallbacks", "log", "rules", "package", "gate", "selftest", "app_record", "app_replay",
+	"bench", "fuzz", "shadow", "map", "result", "obligations", "obligations_check", "obligations_fallbacks", "log", "rules", "package", "gate", "selftest", "app_record", "app_replay",
 	"app_lift", "app_drift", "app_front_door", "app_wire", "new", "spec_check"}
 
 func TestInitializeAndToolList(t *testing.T) {

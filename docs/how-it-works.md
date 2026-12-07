@@ -55,7 +55,7 @@ folder such as `go/textkit-go`; `<repo>` is the original's repository.
 | Clean | `go-anything clean [repo] [--dry-run] [--force] [--go-cache] [--json]` | Removes what port modules build (`build/`, the `node_modules` a TS/JS wrapper installed, and the scratch state in `.go-anything/`). Never removes gate's baseline (`.go-anything/tests.json`) or its last verdict. See [One build cache](#one-build-cache). |
 | Profile | `go-anything profile <root> -- <workload> [--lang python\|ts] [--json]` | Runs the workload under the language's own profiler (cProfile for Python, the CPU profiler for node) and says which functions are hot, which loops to batch, and what to port. |
 | Setup | `go-anything setup [--agent NAME] [--dry-run] [--remove] [--no-backup] [--json]` | Registers the MCP server and the workflow skill with your coding agents. See [Install](install.md#agents). |
-| MCP | `go-anything mcp` | Serves every step above as an MCP tool over stdio. |
+| MCP | `go-anything mcp` | Serves every step above as an MCP tool over stdio. A result too large to read is delivered as a summary, and the `result` tool reads the rest: see [the result budget](result-budget.md). |
 | Doctor | `go-anything doctor [--json]` | Checks the toolchain and prints the fix for each missing item. See [Install](install.md#what-the-machine-needs). |
 
 ## Fuzz with your own inputs
