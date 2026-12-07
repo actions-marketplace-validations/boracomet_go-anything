@@ -370,3 +370,22 @@ func TestMissingBuildToolsNameTheSdkmanagerFix(t *testing.T) {
 		t.Fatalf("fix command must be directly executable in Bash: %q", c.Fix)
 	}
 }
+
+// With JAVA_TOOL_OPTIONS set, a JVM tool prints "Picked up JAVA_TOOL_OPTIONS: ..." before its
+// banner; behind a proxy its first number (127) is not the tool's version.
+func TestAJVMOptionsNoteIsNotTheVersion(t *testing.T) {
+	for _, banner := range []string{
+		"Picked up JAVA_TOOL_OPTIONS: -Dhttps.proxyHost=127.0.0.1\ninfo: kotlinc-jvm 1.8.0 (JRE 21)",
+		"Picked up _JAVA_OPTIONS: -Dhttp.proxyPort=8080\nNOTE: Picked up JDK_JAVA_OPTIONS: -Xmx99g\ninfo: kotlinc-jvm 1.8.0 (JRE 21)",
+	} {
+		m := healthy()
+		m.answers["kotlinc -version"] = answer{out: banner}
+		c := runtimeCheck(m, "darwin", kotlinRuntime)
+		if c.Status != Outdated || !strings.HasPrefix(c.Detail, "info: kotlinc-jvm 1.8.0") {
+			t.Errorf("%q: %v %q", banner, c.Status, c.Detail)
+		}
+	}
+	if got := bannerLine("Picked up JAVA_TOOL_OPTIONS: -Dx=1\n"); got != "" {
+		t.Errorf("a banner of only the note: %q", got)
+	}
+}
