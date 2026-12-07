@@ -354,6 +354,7 @@ func TestFailuresAreStructured(t *testing.T) {
 		{"no recorded cases: run `go-anything record` first", "no_recording", false, "go-anything record go/slug"},
 		{"cases.jsonl holds no recorded case: run x", "no_recording", false, "go-anything record go/slug"},
 		{"slug changed since it was recorded: re-run `go-anything record go/slug`", "stale_recording", false, "go-anything record go/slug"},
+		{"src/pkg changed since it was recorded (changed: util.py (imported); added: src/pkg/c.py; removed: src/pkg/b.py): re-run `go-anything record go/slug` so the port is checked", "stale_recording", false, "go-anything record go/slug"},
 		{"`gofmt` not found on PATH; run `go-anything doctor`", "missing_tool", false, "go-anything doctor"},
 		{"go build failed (exit status 1):\nmain.go:1", "build_failed", false, "fix the compiler errors in the message, then go-anything build go/slug"},
 		{"`go-anything gate .` was still running after 600s and was stopped", "timed_out", true, "retry; if it times out again, restart the MCP server with GO_ANYTHING_COMMAND_TIMEOUT set higher"},
