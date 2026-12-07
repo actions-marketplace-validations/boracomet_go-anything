@@ -401,7 +401,9 @@ with `"kwargs": {..}` for Python only, and `{"class": name, "ctor": [..], "calls
   "cases": 612,
   "cases_hash": "0f1e2d3c4b5a6978",
   "generated": 612,
-  "dropped": 0
+  "dropped": 0,
+  "file_sha256": {"src/textkit/index.ts": "e3b0c442...", "src/util.ts": "9f86d081..."},
+  "runtime": {"program": "node", "version": "v22.11.0"}
 }
 ```
 
@@ -421,6 +423,20 @@ any and keeps the previous `cases.jsonl`, unless `--allow-dropped N` (or
 Inputs the original ran too long on are neither recorded nor dropped. Which
 inputs were left out, and why, is in `.go-anything/left-out.json` (`{"timed_out": [..],
 "dropped": [..]}`, each `{"fn", "args", "why"}`).
+
+`file_sha256` is the SHA-256 of each file the fingerprint covers (as the original wrote it, a
+block `enable` put there left out), by its path from the repository root, taken with the
+fingerprint. A stale recording then names the files: `src/a.ts changed since it was recorded
+(changed: util.ts (imported); added: src/c.ts; removed: src/b.ts)`, a file outside the unit marked
+`(imported)`, at most five per kind and "N more" after that. A change that keeps the 64-bit
+fingerprint is still stale. A recording made before `file_sha256` was kept has none and is judged by
+its fingerprint, which says only that the unit changed. `runtime` is the program the original ran
+under and the first line of its version banner (`node --version`, `python3 --version`, the C
+compiler named by `CC` or `cc`, `ruby`, `java -version`, `php`, `dotnet`, `pwsh`, `swiftc`,
+`cargo`). `diff` and `gate` add a note, not a failure, when they run under another: "the recording
+was made under `node` (v22.11.0) and this run uses `node` (v24.1.0): a mismatch may come from the
+runtime rather than the port". A recording without `runtime`, or a machine where the runtime does
+not run, gets no note. Both fields are additive: older readers ignore them.
 
 ## known-diffs.jsonl
 

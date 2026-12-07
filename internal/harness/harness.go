@@ -203,6 +203,9 @@ func Record(ctx context.Context, moduleDir string, opts RecordOptions) (*RecordO
 	if err != nil {
 		return nil, err
 	}
+	if moduleOf(ctx) != "" && m.Language != core.LangTS {
+		return nil, fmt.Errorf("--module is for TS/JS modules, and this one is %s", m.Language.DisplayName())
+	}
 	if opts.Sandbox {
 		if ctx, err = Sandboxed(ctx); err != nil {
 			return nil, err
@@ -248,7 +251,8 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 	if err != nil {
 		return nil, err
 	}
-	fingerprint, files, ok := recording.Fingerprint(moduleDir, m)
+	snapshot, ok := recording.TakeSnapshot(moduleDir, m)
+	fingerprint, files := snapshot.Hash, snapshot.Files
 	if !ok {
 		return nil, fmt.Errorf("the original's unit %s is not in %s", m.Unit, root)
 	}
@@ -321,7 +325,10 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 	if err := m.Write(moduleDir); err != nil {
 		return nil, err
 	}
-	from := recording.RecordedFrom{Generated: len(plan.Inputs), Dropped: len(out.Dropped)}
+	from := recording.RecordedFrom{
+		Generated: len(plan.Inputs), Dropped: len(out.Dropped),
+		FileSHA256: snapshot.Digests, Runtime: recording.RuntimeOf(m.Language),
+	}
 	if len(graphs) > 0 {
 		out.Explored = exploredSummaries(graphs, buf.Bytes())
 		if from.Explored, err = json.Marshal(out.Explored); err != nil {
@@ -554,6 +561,9 @@ func Diff(ctx context.Context, moduleDir string, o core.DiffOptions) (*Outcome, 
 	}
 	if why := recording.Stale(moduleDir, m); why != "" {
 		out.Problems = append(out.Problems, why)
+	}
+	if note := recording.RuntimeNote(moduleDir, m); note != "" {
+		out.Notes = append(out.Notes, note)
 	}
 	if _, err := os.Stat(filepath.Join(moduleDir, core.RecordedFromFile)); err != nil {
 		out.Problems = append(out.Problems, fmt.Sprintf("%s is missing, so the recording cannot be verified: record again", core.RecordedFromFile))

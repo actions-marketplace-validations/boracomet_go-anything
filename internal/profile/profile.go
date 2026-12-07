@@ -161,6 +161,23 @@ type Report struct {
 	// ChildProcesses is where the run waits on child processes, longest first (each at least 1%
 	// of the run).
 	ChildProcesses []ChildProcess `json:"child_processes,omitempty"`
+	// SourceMaps are the compiled JavaScript scripts the run executed that name a source map: the
+	// sources their functions are reported at, or why they stay at the compiled file.
+	SourceMaps []ScriptMap `json:"source_maps,omitempty"`
+}
+
+// ScriptMap is a script the run executed that names a source map (`//# sourceMappingURL=`).
+type ScriptMap struct {
+	// Script is the script V8 ran, from the repository root.
+	Script string `json:"script"`
+	// Sources are the sources its functions are reported at, from the repository root.
+	Sources []string `json:"sources,omitempty"`
+	// Unmapped is why its functions stay at the script: the map could not be read, or names no
+	// source on disk.
+	Unmapped string `json:"unmapped,omitempty"`
+	// ChangedSinceBuild are the sources whose text differs from the text the map holds for them:
+	// the script was built from an older version, and the lines shown are that version's.
+	ChangedSinceBuild []string `json:"changed_since_build,omitempty"`
 }
 
 // encode is json.Marshal without HTML escaping (`<module>` stays readable).
@@ -216,6 +233,31 @@ func (r *Report) Notes() []string {
 	}
 	if p, ok := Profilers.Lookup(r.Language); ok && p.Note() != "" {
 		notes = append(notes, p.Note())
+	}
+	var mapped []string
+	for _, m := range r.SourceMaps {
+		if len(m.Sources) > 0 {
+			mapped = append(mapped, fmt.Sprintf("`%s` -> `%s`", m.Script, strings.Join(m.Sources, "`, `")))
+		}
+	}
+	if len(mapped) > 0 {
+		more := ""
+		if len(mapped) > 3 {
+			more = fmt.Sprintf("; %d more", len(mapped)-3)
+			mapped = mapped[:3]
+		}
+		notes = append(notes, fmt.Sprintf("The run executed compiled JavaScript; its functions are shown at the source its "+
+			"source map names (%s%s).", strings.Join(mapped, "; "), more))
+	}
+	for _, m := range r.SourceMaps {
+		if m.Unmapped != "" {
+			notes = append(notes, fmt.Sprintf("`%s` names a source map that was not used (%s): its functions are shown in "+
+				"the compiled file, outside the analyzed units.", m.Script, m.Unmapped))
+		}
+		if len(m.ChangedSinceBuild) > 0 {
+			notes = append(notes, fmt.Sprintf("`%s` changed since `%s` was built from it: the lines shown are those of the "+
+				"version that ran. Rebuild and profile again before porting by them.", strings.Join(m.ChangedSinceBuild, "`, `"), m.Script))
+		}
 	}
 	var waiting []string
 	for i := range r.Hot {
@@ -284,11 +326,22 @@ func ProfileFor(ctx context.Context, caller, root string, command []string, lang
 	}
 	defer done()
 	p, _ := Profilers.Lookup(lang)
-	functions, unowned, total, err := p.Run(ctx, abs, command, work)
+	var maps []ScriptMap
+	var functions map[key]*acc
+	var unowned, total float64
+	if mp, ok := p.(interface {
+		RunMapped(ctx context.Context, root string, command []string, work string) (map[key]*acc, float64, float64, []ScriptMap, error)
+	}); ok {
+		functions, unowned, total, maps, err = mp.RunMapped(ctx, abs, command, work)
+	} else {
+		functions, unowned, total, err = p.Run(ctx, abs, command, work)
+	}
 	if err != nil {
 		return nil, err
 	}
-	return buildReport(abs, lang, command, functions, unowned, total), nil
+	r := buildReport(abs, lang, command, functions, unowned, total)
+	r.SourceMaps = maps
+	return r, nil
 }
 
 // workDir is a scratch folder of this call's own, so calls at the same time never share one, and

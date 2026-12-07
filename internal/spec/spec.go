@@ -256,6 +256,8 @@ func Tools() []Tool {
 				Param{Name: "explore_depth", Kind: Integer, Flag: "explore-depth",
 					Description: "The longest call sequence state exploration follows (default 8)."},
 			)...),
+			// `--module` is the terminal's: the tool's `module` is the port module's folder.
+			CLIOnly: []string{"module"},
 		},
 		{
 			Name: "explore", Title: "Explore class states", Command: []string{"explore"}, JSON: true,
@@ -326,7 +328,9 @@ func Tools() []Tool {
 			Description: "Run a real workload (a command: a node or python3 script) under the language's profiler and rank " +
 				"the repository's hot functions by inclusive time, with their callers, call counts and advice: what to port " +
 				"together, which loops to batch, what is already compiled, and the time spent waiting on child processes, " +
-				"which porting does not shorten. Profile before porting: leaf functions called one at a time are slower in " +
+				"which porting does not shorten. Compiled JavaScript whose script names a source map (`//# sourceMappingURL=`, " +
+				"tsc's `sourceMap`) is reported at the TypeScript source and line the map gives; `source_maps` lists each " +
+				"such script with its sources, why one could not be used, and sources edited since the build. Profile before porting: leaf functions called one at a time are slower in " +
 				"Go once each call crosses the bridge.",
 			Params: []Param{
 				{Name: "root", Kind: String, Required: true, Pos: 1, Description: "Repository root."},

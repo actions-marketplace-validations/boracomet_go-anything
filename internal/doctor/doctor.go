@@ -326,7 +326,7 @@ func runtimeCheck(r Runner, goos string, spec runtimeSpec) Check {
 	program := spec.program(goos)
 	banner, err := r.Run("", nil, program, spec.args...)
 	ran := err == nil
-	line := firstLine(banner)
+	line := bannerLine(banner)
 	version, found := ParseVersion(line)
 	status := grade(ran, version, found, spec.minimum)
 	check := Check{Name: spec.name, Status: status, Required: spec.required}
@@ -454,6 +454,21 @@ func optionalTool(r Runner, name, module string) Check {
 	check.Status = OK
 	check.Detail = path
 	return check
+}
+
+// bannerLine is the first line of a version banner that is not the JVM's note about an options
+// variable: with JAVA_TOOL_OPTIONS, _JAVA_OPTIONS or JDK_JAVA_OPTIONS set, every JVM tool (javac,
+// kotlinc, java) prints "Picked up JAVA_TOOL_OPTIONS: ..." first, and behind a proxy
+// (-Dhttps.proxyHost=127.0.0.1) the first number of that line would be read as version 127.
+func bannerLine(text string) string {
+	for _, line := range strings.Split(strings.TrimSpace(text), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(strings.TrimPrefix(line, "NOTE: "), "Picked up ") {
+			continue
+		}
+		return line
+	}
+	return ""
 }
 
 func firstLine(text string) string {

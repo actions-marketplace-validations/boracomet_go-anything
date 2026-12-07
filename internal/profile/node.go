@@ -146,6 +146,13 @@ const defaultLanguage = core.LangTS
 type nodeProfiler struct{}
 
 func (nodeProfiler) Run(ctx context.Context, root string, command []string, work string) (map[key]*acc, float64, float64, error) {
+	f, u, t, _, err := runNode(ctx, root, command, work)
+	return f, u, t, err
+}
+
+// RunMapped is Run that also says which compiled scripts were reported at the sources their
+// source maps name.
+func (nodeProfiler) RunMapped(ctx context.Context, root string, command []string, work string) (map[key]*acc, float64, float64, []ScriptMap, error) {
 	return runNode(ctx, root, command, work)
 }
 
@@ -159,10 +166,10 @@ func (nodeProfiler) Functions(file string, data []byte) []lang.Fn {
 
 func (nodeProfiler) Compiled(string) []Compiled { return nil }
 
-func runNode(ctx context.Context, root string, command []string, work string) (map[key]*acc, float64, float64, error) {
+func runNode(ctx context.Context, root string, command []string, work string) (map[key]*acc, float64, float64, []ScriptMap, error) {
 	dir := filepath.Join(work, "node")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return nil, 0, 0, err
+		return nil, 0, 0, nil, err
 	}
 	probed := "node"
 	if isNode(command[0]) {
@@ -171,7 +178,7 @@ func runNode(ctx context.Context, root string, command []string, work string) (m
 	refused := nodeRefusingCPUProfOption(probed, root)
 	launch, err := makeNodeLaunch(command, refused, dir, os.Getenv("NODE_OPTIONS"))
 	if err != nil {
-		return nil, 0, 0, err
+		return nil, 0, 0, nil, err
 	}
 	env := os.Environ()
 	if launch.nodeOptions != "" {
@@ -179,29 +186,30 @@ func runNode(ctx context.Context, root string, command []string, work string) (m
 	}
 	argv := append([]string{command[0]}, launch.args...)
 	if _, err := runWorkload(ctx, root, argv, env); err != nil {
-		return nil, 0, 0, err
+		return nil, 0, 0, nil, err
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return nil, 0, 0, err
+		return nil, 0, 0, nil, err
 	}
 	functions := map[key]*acc{}
 	var total, unowned float64
+	maps := &scriptMaps{}
 	for _, e := range entries {
 		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
 		if err != nil {
-			return nil, 0, 0, err
+			return nil, 0, 0, nil, err
 		}
 		var p cpuProfile
 		if err := json.Unmarshal(data, &p); err != nil {
-			return nil, 0, 0, fmt.Errorf("reading %s: %w", e.Name(), err)
+			return nil, 0, 0, nil, fmt.Errorf("reading %s: %w", e.Name(), err)
 		}
-		total += mergeCPUProfile(root, &p, functions, &unowned)
+		total += mergeCPUProfileMapped(root, &p, functions, &unowned, maps)
 	}
 	if total == 0 {
-		return nil, 0, 0, fmt.Errorf("no CPU profile was written: is the workload a node process?")
+		return nil, 0, 0, nil, fmt.Errorf("no CPU profile was written: is the workload a node process?")
 	}
-	return functions, unowned, total, nil
+	return functions, unowned, total, maps.summary(), nil
 }
 
 // cpuProfile is the part of a `.cpuprofile` this reads.
@@ -220,6 +228,7 @@ type cpuNode struct {
 		FunctionName string `json:"functionName"`
 		URL          string `json:"url"`
 		LineNumber   int64  `json:"lineNumber"`
+		ColumnNumber int64  `json:"columnNumber"`
 	} `json:"callFrame"`
 }
 
@@ -249,6 +258,12 @@ func anonymous(name string) bool { return strings.HasPrefix(name, "(anonymous)")
 // mergeCPUProfile adds one `.cpuprofile` to functions, and to unowned the waits on child
 // processes with no user frame above them; it returns the profile's duration in ms.
 func mergeCPUProfile(root string, p *cpuProfile, functions map[key]*acc, unowned *float64) float64 {
+	return mergeCPUProfileMapped(root, p, functions, unowned, &scriptMaps{})
+}
+
+// mergeCPUProfileMapped is mergeCPUProfile reporting the frames of compiled scripts at the
+// sources their maps name.
+func mergeCPUProfileMapped(root string, p *cpuProfile, functions map[key]*acc, unowned *float64, maps *scriptMaps) float64 {
 	if p.Nodes == nil {
 		return 0
 	}
@@ -267,11 +282,20 @@ func mergeCPUProfile(root string, p *cpuProfile, functions map[key]*acc, unowned
 		}
 		var k *key
 		if file, ok := relative(root, url); ok {
-			shown := name
-			if name == "" {
-				shown = fmt.Sprintf("(anonymous):%d", line)
+			placed := true
+			switch at := maps.place(root, file, int(n.CallFrame.LineNumber), int(n.CallFrame.ColumnNumber)); {
+			case at.library:
+				placed = false
+			case at.file != "":
+				file, line = at.file, at.line
 			}
-			k = &key{file, shown, line}
+			if placed {
+				shown := name
+				if name == "" {
+					shown = fmt.Sprintf("(anonymous):%d", line)
+				}
+				k = &key{file, shown, line}
+			}
 		}
 		for _, c := range n.Children {
 			isChild[c] = true

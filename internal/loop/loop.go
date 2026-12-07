@@ -208,6 +208,11 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 		}
 		captured = c.Calls()
 		say(capturedLine(captured))
+		if captured == 0 {
+			if why := compiledFrom(report, pick.File); why != "" {
+				say(why)
+			}
+		}
 		if notice := c.CappedNotice(); notice != "" {
 			say(notice)
 		}
@@ -216,6 +221,9 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 		}
 		rec, err := harness.Record(ctx, moduleDir, harness.RecordOptions{Cases: opts.Count, Inputs: inputs})
 		if err != nil {
+			if hint := recordFromCompiled(report, pick.File, moduleDir, root, err); hint != "" {
+				return nil, fmt.Errorf("%w\n%s", err, hint)
+			}
 			return nil, err
 		}
 		facts = RecordingFacts{Cases: rec.Cases, Generated: intp(max(rec.Cases-captured, 0)), Threw: rec.Errors}
@@ -510,4 +518,55 @@ func check(ctx context.Context, moduleDir, version string, say func(string)) (*c
 		r.stage = GateFailed
 	}
 	return r, nil
+}
+
+// compiledFrom is why no call was captured when the workload runs a script compiled from the
+// picked file: calls are captured in the source, which that run never loads. "" when it runs no
+// such script.
+func compiledFrom(report *profile.Report, file string) string {
+	scripts := compiledScripts(report, file)
+	if len(scripts) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("the workload runs `%s`, compiled from `%s`, and calls are captured in `%s` itself, "+
+		"so none were seen: to record real calls, run the workload from the source (for example through `npx tsx`)",
+		strings.Join(scripts, "`, `"), file, file)
+}
+
+// compiledScripts are the scripts the workload ran that were compiled from file.
+func compiledScripts(report *profile.Report, file string) []string {
+	var scripts []string
+	for _, m := range report.SourceMaps {
+		for _, s := range m.Sources {
+			if s == file {
+				scripts = append(scripts, m.Script)
+				break
+			}
+		}
+	}
+	return scripts
+}
+
+// recordFromCompiled is what to run when Node could not load the picked TypeScript source (a
+// CommonJS package with `export` in its `.ts` files) while the workload ran a script compiled
+// from it: record that script, as the workload runs it. "" when the error is another one or no
+// single script is known.
+func recordFromCompiled(report *profile.Report, file, moduleDir, root string, err error) string {
+	text := err.Error()
+	if !(strings.Contains(text, "Failed to load the ES module") ||
+		strings.Contains(text, "Unexpected token 'export'") ||
+		strings.Contains(text, "Cannot use import statement outside a module")) {
+		return ""
+	}
+	scripts := compiledScripts(report, file)
+	if len(scripts) != 1 {
+		return ""
+	}
+	script := scripts[0]
+	if !filepath.IsAbs(script) {
+		script = filepath.Join(root, filepath.FromSlash(script))
+	}
+	return fmt.Sprintf("Node could not load `%s` as it is: the workload runs `%s`, compiled from it. Record from that script, "+
+		"then run `go` again (it keeps the recording): `%s record %s --module %s`",
+		file, scripts[0], core.Name, shownPath(moduleDir), shownPath(script))
 }

@@ -185,8 +185,86 @@ func TestNodeWritesProfileToATempPathWithSpaces(t *testing.T) {
 	if err := os.MkdirAll(work, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	_, _, total, err := runNode(context.Background(), root, []string{"node", "-e", "console.log('workload')"}, work)
+	_, _, total, _, err := runNode(context.Background(), root, []string{"node", "-e", "console.log('workload')"}, work)
 	if err != nil || total <= 0 {
 		t.Fatalf("%v %v", total, err)
 	}
+}
+
+// A `tsc` build run as `node dist/main.js` is reported at the TypeScript source its maps name.
+// The fixture's dist/ and maps are committed (built with `npx tsc -p .`): the test needs node
+// only.
+func TestProfileTscBuildIsReportedAtTheSource(t *testing.T) {
+	need(t, "node")
+	root := fixture(t, "tsc-project")
+	r, err := Profile(context.Background(), root, []string{"node", "dist/main.js"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := hotNamed(t, r, "scoreAll")
+	if h.File != "src/score.ts" || h.Line != 11 || h.Unit == nil || *h.Unit != "src/score.ts" || !h.Exported || !h.Portable {
+		t.Fatalf("scoreAll is at src/score.ts:11, in unit src/score.ts: %+v", h)
+	}
+	if !strings.Contains(h.Advice, "port it") {
+		t.Errorf("advice: %s", h.Advice)
+	}
+	for _, x := range r.Hot {
+		if strings.HasPrefix(x.File, "dist/") {
+			t.Errorf("nothing is left in dist/: %+v", x)
+		}
+	}
+	var score *ScriptMap
+	for i := range r.SourceMaps {
+		if r.SourceMaps[i].Script == "dist/score.js" {
+			score = &r.SourceMaps[i]
+		}
+	}
+	if score == nil || len(score.Sources) != 1 || score.Sources[0] != "src/score.ts" || score.Unmapped != "" || len(score.ChangedSinceBuild) != 0 {
+		t.Fatalf("source_maps: %+v", r.SourceMaps)
+	}
+	j, _ := r.JSON()
+	if !strings.Contains(string(j), `"source_maps"`) || !strings.Contains(r.Markdown(), "source map names") {
+		t.Errorf("the JSON and the report say it:\n%s", j)
+	}
+
+	// The source edited since the build: named, since the lines shown are those that ran.
+	if err := os.WriteFile(filepath.Join(root, "src/score.ts"), []byte("// edited\n"+mustRead(t, filepath.Join(root, "src/score.ts"))), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r, err = Profile(context.Background(), root, []string{"node", "dist/main.js"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	notes := strings.Join(r.Notes(), "\n")
+	if !strings.Contains(notes, "`src/score.ts` changed since `dist/score.js` was built from it") {
+		t.Errorf("an edited source is named:\n%s", notes)
+	}
+
+	// A map that cannot be used leaves the frames at the compiled file, and says why.
+	if err := os.Remove(filepath.Join(root, "dist/score.js.map")); err != nil {
+		t.Fatal(err)
+	}
+	r, err = Profile(context.Background(), root, []string{"node", "dist/main.js"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h = hotNamed(t, r, "scoreAll")
+	if h.File != "dist/score.js" || h.Unit != nil {
+		t.Errorf("without its map scoreAll stays in dist/score.js: %+v", h)
+	}
+	if n := strings.Join(r.Notes(), "\n"); !strings.Contains(n, "names a source map that was not used (its map `score.js.map` cannot be read") {
+		t.Errorf("the reason is in the notes:\n%s", n)
+	}
+	if j, _ := r.JSON(); !strings.Contains(string(j), `"unmapped"`) {
+		t.Errorf("the reason is in the JSON:\n%s", j)
+	}
+}
+
+func mustRead(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }

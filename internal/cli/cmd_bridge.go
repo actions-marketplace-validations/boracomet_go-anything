@@ -227,7 +227,7 @@ func boolPair(cmd *cobra.Command, name string) *bool {
 func recordCmd() *cobra.Command {
 	var opts harness.RecordOptions
 	var tolerance float64
-	var resolveFrom string
+	var resolveFrom, module string
 	var fromTests, pinClock, noPinClock bool
 	var profile, device string
 	explored := explore.DefaultBounds()
@@ -352,6 +352,11 @@ module sets arguments, fields to ignore and bounds per class.`,
 			if err != nil {
 				return err
 			}
+			if module != "" {
+				if ctx, err = harness.WithModule(ctx, module); err != nil {
+					return err
+				}
+			}
 			out, err := harness.Record(ctx, dir, opts)
 			if err != nil {
 				return err
@@ -439,6 +444,7 @@ module sets arguments, fields to ignore and bounds per class.`,
 	f.StringVar(&profile, "profile", "host", "target: `host` (this machine) or `android` (the original runs under ART on a connected device; Java and Kotlin units)")
 	f.StringVar(&device, "device", "", "Android device serial; picked automatically when only one is connected")
 	resolveFromFlag(f, &resolveFrom)
+	f.StringVar(&module, "module", "", "TS/JS: import the original from this JS module (the built output, e.g. dist/score.js) instead of the TypeScript source")
 	f.BoolVar(&opts.Sandbox, "sandbox", false, "run the original with no network, its repository read-only and a CPU limit ("+process.EnvSandboxCPU+" seconds, 600 by default; "+process.EnvSandboxMemoryMB+", 4096, Linux only): bubblewrap on Linux, sandbox-exec on macOS; fails when the tool is missing")
 	return cmd
 }
