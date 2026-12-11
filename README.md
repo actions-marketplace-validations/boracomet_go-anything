@@ -43,14 +43,15 @@ CLI and OpenCode) and `go-anything doctor` (checks the runtimes your original ne
 
 ```sh
 go install github.com/boracomet/go-anything/cmd/go-anything@latest   # needs Go 1.25+ and a C compiler
+export PATH="$(go env GOPATH)/bin:$PATH"   # if go-anything is then "command not found"
 ```
 
 The [releases page](https://github.com/boracomet/go-anything/releases) has binaries for macOS (arm64,
 x64), Linux (arm64, x64, glibc 2.35+) and Windows (x64), `.deb` and `.rpm` packages from the next
 release on, and `SHA256SUMS`. With Nix: `nix run github:boracomet/go-anything` (the flake has not been built with Nix yet).
 
-The release workflow also feeds these channels; each goes live once its repository or token exists,
-and until then its release job is skipped:
+The release workflow also feeds these channels. **None of them is live yet**: each starts working
+once its token is set and a release runs, and until then the commands below fail.
 
 | Channel | Command |
 | --- | --- |

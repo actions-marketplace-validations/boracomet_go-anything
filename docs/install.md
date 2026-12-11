@@ -13,14 +13,15 @@ Pick one. Every channel installs the same binary, `go-anything`; then run `go-an
 | Release binaries | download from the [releases page](https://github.com/boracomet/go-anything/releases) | yes, since v0.2.0 |
 | `.deb` / `.rpm` | `sudo apt install ./go-anything_<version>-1_amd64.deb`, `sudo dnf install ./go-anything-<version>-1.x86_64.rpm` | from the first release after v0.2.0 |
 | Nix | `nix run github:boracomet/go-anything`, `nix profile install github:boracomet/go-anything` | once this flake is on the default branch; never built (no Nix on the machine in STATUS) |
-| Homebrew | `brew install boracomet/tap/go-anything` | once `boracomet/homebrew-tap` and the `HOMEBREW_TAP_TOKEN` secret exist |
+| Homebrew | `brew install boracomet/tap/go-anything` | **not yet**: the tap exists, but holds no `go-anything` formula until the `HOMEBREW_TAP_TOKEN` secret is set and a release runs |
 | Scoop | `scoop bucket add boracomet https://github.com/boracomet/scoop-bucket` then `scoop install go-anything` | once `boracomet/scoop-bucket` and the `SCOOP_BUCKET_TOKEN` secret exist |
 | npm | `npm install -g go-anything`, or `npx go-anything` | once the `NPM_TOKEN` secret exists and a release runs |
 
 The last three are written to by [`release.yml`](../.github/workflows/release.yml) after each
 release that is not a prerelease. Its `channels` job checks which of the three secrets are set, and
 the job of a channel whose secret is missing is skipped, not failed, so a release works without
-them. None of the three repositories or secrets exists yet.
+them. `boracomet/homebrew-tap` exists; none of the three secrets is set yet, so none of these
+channels has published anything ([#9](https://github.com/boracomet/go-anything/issues/9)).
 
 ### Go
 
@@ -29,8 +30,17 @@ go install github.com/boracomet/go-anything/cmd/go-anything@latest
 ```
 
 It builds from source, so it needs Go 1.25 or newer and a C compiler (tree-sitter is linked with
-cgo; see below). A binary built this way reports `go-anything 0.0.0-dev`, because `go install` sets
-no version.
+cgo; see below). The binary goes to `$(go env GOPATH)/bin` (`~/go/bin` unless `GOBIN` or `GOPATH`
+is set), which is often not on `PATH`: if `go-anything` is then "command not found", add it.
+
+```sh
+export PATH="$(go env GOPATH)/bin:$PATH"   # put this line in ~/.zshrc or ~/.bashrc to keep it
+```
+
+A cgo warning from tree-sitter-swift (`'TOKEN_COUNT' macro redefined`) is printed during the build
+and is harmless. A binary built this way reports the module version it was installed at (`@latest`
+gives the latest tag); `go build` in a checkout reports the version Go derives from git (for
+example `0.3.1-0.20261207205634-b7b60c74eed8+dirty`), and `go run` reports `0.0.0-dev`.
 
 ### Release binaries
 
