@@ -50,14 +50,15 @@ The [releases page](https://github.com/boracomet/go-anything/releases) has binar
 x64), Linux (arm64, x64, glibc 2.35+) and Windows (x64), `.deb` and `.rpm` packages from the next
 release on, and `SHA256SUMS`. With Nix: `nix run github:boracomet/go-anything` (the flake has not been built with Nix yet).
 
-The release workflow also feeds these channels. **None of them is live yet**: each starts working
-once its token is set and a release runs, and until then the commands below fail.
+With Homebrew (macOS, Linux):
 
-| Channel | Command |
-| --- | --- |
-| Homebrew (macOS, Linux) | `brew install boracomet/tap/go-anything` |
-| Scoop (Windows) | `scoop bucket add boracomet https://github.com/boracomet/scoop-bucket; scoop install go-anything` |
-| npm | `npm install -g go-anything` or `npx go-anything` |
+```sh
+brew install boracomet/tap/go-anything
+```
+
+Scoop (Windows: `scoop bucket add boracomet https://github.com/boracomet/scoop-bucket; scoop install go-anything`)
+and npm (`npm install -g go-anything`) are **not live yet**: the release workflow feeds them once
+their tokens are set, and until then those commands fail.
 
 Every channel, what each needs and what has been checked: [docs/install.md](docs/install.md).
 
