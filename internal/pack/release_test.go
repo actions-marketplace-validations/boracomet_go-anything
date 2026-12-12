@@ -34,7 +34,7 @@ puts doc['jobs'].select { |_, j| j['permissions'] }.map { |k, j| k + ':' + j['pe
 	want := []string{
 		// JSON, not Ruby's inspect, which writes a hash differently from one Ruby version to the next.
 		`["push"]`, `["tags"]`, `["v*"]`, `{"contents":"read"}`, `[` + strings.Join(quoted(releaseJobs), ",") + `]`,
-		"linux-x64=ubuntu-22.04 linux-arm64=ubuntu-22.04-arm darwin-arm64=macos-latest darwin-x64=macos-15-intel win32-x64=windows-latest",
+		"linux-x64=ubuntu-22.04 linux-arm64=ubuntu-22.04-arm darwin-arm64=macos-15-intel darwin-x64=macos-15-intel win32-x64=windows-latest",
 		`github:{"contents":"write"}`,
 	}
 	if strings.Join(strings.Split(got, "\n"), "|") != strings.Join(want, "|") {
@@ -44,10 +44,15 @@ puts doc['jobs'].select { |_, j| j['permissions'] }.map { |k, j| k + ':' + j['pe
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, word := range []string{"npm login", "id-token", "cargo", "crates", "erkamyaman", "rust-anything", "GOOS", "GOARCH"} {
+	for _, word := range []string{"npm login", "id-token", "cargo", "crates", "erkamyaman", "rust-anything", "GOOS"} {
 		if strings.Contains(string(text), word) {
 			t.Errorf("release.yml has %q", word)
 		}
+	}
+	// darwin-arm64 is the one cross-build (macOS arm64 runners are often out of capacity): it is
+	// built on the Intel runner with GOARCH=arm64, and no other entry sets goarch.
+	if n := strings.Count(string(text), "goarch:"); n != 1 || !strings.Contains(string(text), "key: darwin-arm64, goarch: arm64 }") {
+		t.Errorf("release.yml sets goarch %d times; want it once, on darwin-arm64", n)
 	}
 	if !strings.Contains(string(text), "internal/cli.Version=") {
 		t.Error("the version is not set with -ldflags -X")
