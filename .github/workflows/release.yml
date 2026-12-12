@@ -95,7 +95,9 @@ jobs:
           if [ -n "$GOARCH" ]; then
             archs="$(lipo -archs "dist/$name/go-anything")"
             test "$archs" = "$GOARCH" || { echo "::error::the binary is built for '$archs', not $GOARCH"; exit 1; }
-            strings "dist/$name/go-anything" | grep -qx "$version" \
+            # Not `grep -q`: it stops at the first match, strings then dies of SIGPIPE, and under
+            # pipefail the step fails although the version is there (v0.3.1).
+            strings "dist/$name/go-anything" | grep -x "$version" > /dev/null \
               || { echo "::error::the binary does not carry the version $version"; exit 1; }
             exit 0
           fi
