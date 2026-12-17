@@ -627,7 +627,7 @@ func verdictFailed(name string, value jsonv.Value) (failed, has bool) {
 		return ok && v.Kind() == jsonv.Bool && v.Bool() == want
 	}
 	switch name {
-	case "gate", "selftest":
+	case "gate", "selftest", "mutate":
 		return boolean("passed", false), true
 	case "diff":
 		recording, _ := value.Get("recording")
