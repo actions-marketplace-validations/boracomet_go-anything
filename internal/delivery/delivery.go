@@ -668,7 +668,8 @@ func SelectIn(dir string, sel Selection, budget Budget) (jsonv.Value, error) {
 	if err != nil {
 		return jsonv.Value{}, fmt.Errorf("reading the kept result %s: %w", path, err)
 	}
-	pointer := strings.TrimSpace(sel.Pointer)
+	// Not trimmed: `/name ` selects the key with a trailing space (upstream #2111).
+	pointer := sel.Pointer
 	if pointer != "" && !strings.HasPrefix(pointer, "/") {
 		return jsonv.Value{}, fmt.Errorf("`pointer` must be empty or start with `/`, not `%s`", pointer)
 	}

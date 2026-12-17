@@ -1,0 +1,38 @@
+package cli
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+// Upstream 5.3.0 #1350 (`--version --json` lists the schemas of analyze, profile, obligations and
+// the evidence, standing and fallbacks reports) and #1975 (`result` writes its errors on stdout
+// as the error envelope, code `result_not_kept` when nothing is kept).
+func TestGapVersionJSONListsTheReportSchemasAndResultErrorsAreEnvelopes(t *testing.T) {
+	out, _, status := pcliExecute(t, "--version", "--json")
+	var v struct {
+		Schemas map[string]string `json:"schemas"`
+	}
+	if err := json.Unmarshal([]byte(out), &v); status != 0 || err != nil {
+		t.Fatalf("status %d: %v\n%s", status, err, out)
+	}
+	for _, c := range []string{"analyze", "profile", "obligations", "evidence", "standing", "fallbacks", "confidence", "mutate", "next", "contract"} {
+		if v.Schemas[c] != "go-anything/"+c+"@1" {
+			t.Errorf("schemas[%s] = %q", c, v.Schemas[c])
+		}
+	}
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	out, _, status = pcliExecute(t, "result", strings.Repeat("a", 64))
+	var env struct {
+		Schema string `json:"schema"`
+		Error  struct{ Code, Message string }
+	}
+	if err := json.Unmarshal([]byte(out), &env); err != nil || status != 2 {
+		t.Fatalf("status %d: %v\n%s", status, err, out)
+	}
+	if env.Schema != "go-anything/error@1" || env.Error.Code != "result_not_kept" || env.Error.Message == "" {
+		t.Errorf("%+v", env)
+	}
+}

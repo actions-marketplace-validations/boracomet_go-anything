@@ -357,7 +357,7 @@ func Summary(e Entry) string {
 // Text is `log`'s text: a line per entry, then what it switched and where it ran.
 func Text(l *Log) string {
 	var b strings.Builder
-	if len(l.Entries) == 0 {
+	if len(l.Entries) == 0 && l.Unreadable == 0 {
 		fmt.Fprintf(&b, "No changes logged yet in %s.\n", l.File)
 	}
 	for _, e := range l.Entries {
@@ -393,7 +393,12 @@ func Text(l *Log) string {
 		if l.Unreadable == 1 {
 			verb, noun = "was", "line"
 		}
-		fmt.Fprintf(&b, "%d %s in %s could not be read and %s skipped.\n", l.Unreadable, noun, l.File, verb)
+		if len(l.Entries) == 0 {
+			// Every line failed: not "no changes yet" (upstream #1753).
+			fmt.Fprintf(&b, "No entry in %s could be read: %d %s %s skipped.\n", l.File, l.Unreadable, noun, verb)
+		} else {
+			fmt.Fprintf(&b, "%d %s in %s could not be read and %s skipped.\n", l.Unreadable, noun, l.File, verb)
+		}
 	}
 	return b.String()
 }

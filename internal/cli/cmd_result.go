@@ -88,6 +88,22 @@ func printJSONDelivered(w io.Writer, tool string, v any, detail string) error {
 	return err
 }
 
+// printResultError writes err as a go-anything/error@1 envelope; `result_not_kept` says there is no
+// kept result (never kept, expired, or changed), as the MCP `result` tool does.
+func printResultError(w io.Writer, err error) {
+	code := errorCode(err)
+	if strings.Contains(err.Error(), "no kept result") {
+		code = "result_not_kept"
+	}
+	data, merr := json.Marshal(map[string]any{
+		"schema": core.Name + "/error@1",
+		"error":  map[string]string{"code": code, "message": err.Error()},
+	})
+	if merr == nil {
+		fmt.Fprintln(w, string(data))
+	}
+}
+
 func newResultCmd() *cobra.Command {
 	var (
 		pointer string
@@ -103,7 +119,14 @@ user cache) and print its id as delivery.result_id. Prints JSON.
 
 ` + "`" + core.Name + ` result <id> --pointer /obligations --match family=flag` + "`",
 		Args: cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
+		RunE: func(cmd *cobra.Command, args []string) (err error) {
+			// `result` always answers in JSON, so its errors are the error envelope on stdout too
+			// (upstream #1975); the error still goes back to Execute, which says it on stderr.
+			defer func() {
+				if err != nil {
+					printResultError(cmd.OutOrStdout(), err)
+				}
+			}()
 			sel := delivery.Selection{ID: args[0], Pointer: pointer, Offset: offset}
 			if cmd.Flags().Changed("limit") {
 				if limit < 1 {
