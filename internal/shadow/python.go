@@ -29,7 +29,15 @@ func (pythonShadower) Code(dir, root string, m *core.Manifest, shadowDir string)
 	return pythonShadow(dir, root, m, shadowDir)
 }
 
+func (pythonShadower) codeWith(dir, root string, m *core.Manifest, shadowDir string, r resolved) (string, error) {
+	return pythonShadowWith(dir, root, m, shadowDir, r)
+}
+
 func pythonShadow(dir, root string, m *core.Manifest, shadowDir string) (string, error) {
+	return pythonShadowWith(dir, root, m, shadowDir, resolved{})
+}
+
+func pythonShadowWith(dir, root string, m *core.Manifest, shadowDir string, limits resolved) (string, error) {
 	codec, err := harness.PythonCodec()
 	if err != nil {
 		return "", err
@@ -43,13 +51,17 @@ func pythonShadow(dir, root string, m *core.Manifest, shadowDir string) (string,
 	if names := effectful(m); len(names) > 0 {
 		set = "{" + strings.Join(quoteAll(names, strconv.Quote), ", ") + "}"
 	}
+	sample, until, side := limits.python()
 	code := fill(pythonTemplate, map[string]string{
-		"MODE":        `"old" if os.environ.get("` + block.KillSwitch(m.ModuleName) + `") == "original" else os.environ.get("` + core.EnvMode + `", "shadow")`,
-		"SOURCES":     strings.Join(paths, ", "),
-		"PACKAGE_DIR": strconv.Quote(relative(shadowDir, filepath.Join(dir, "python"))),
-		"CODEC":       strings.TrimRight(codec, "\n"),
-		"LIB":         strconv.Quote(codegen.LibName(m)),
-		"EFFECTFUL":   set,
+		"SAMPLE":       sample,
+		"UNTIL":        until,
+		"SIDE_EFFECTS": side,
+		"MODE":         `"old" if os.environ.get("` + block.KillSwitch(m.ModuleName) + `") == "original" else os.environ.get("` + core.EnvMode + `", "shadow")`,
+		"SOURCES":      strings.Join(paths, ", "),
+		"PACKAGE_DIR":  strconv.Quote(relative(shadowDir, filepath.Join(dir, "python"))),
+		"CODEC":        strings.TrimRight(codec, "\n"),
+		"LIB":          strconv.Quote(codegen.LibName(m)),
+		"EFFECTFUL":    set,
 	})
 	var b strings.Builder
 	b.WriteString(code)
@@ -83,7 +95,7 @@ class %[1]s:
             return
         snapshot = _snapshot(kwargs)
         self._legacy = getattr(_legacy[%[2]d], %[3]s)(*args, **kwargs)
-        if _native is None or _MODE == "old":
+        if _native is None or _MODE == "old" or not _compared(%[3]s):
             return
         try:
             self._native = _native.%[1]s(*args, **kwargs)
@@ -96,7 +108,7 @@ class %[1]s:
     def _call(self, method, args, kwargs):
         if self._legacy is None:
             return getattr(self._native, method)(*args, **kwargs)
-        if self._native is None:
+        if self._native is None or not _compared(%[3]s, f"%[1]s.{method}"):
             return getattr(self._legacy, method)(*args, **kwargs)
         snapshot = _snapshot(kwargs)
         try:

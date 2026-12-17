@@ -22,6 +22,7 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/explore"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/knownfail"
 	"github.com/boracomet/go-anything/internal/mismatch"
 	"github.com/boracomet/go-anything/internal/pin"
 	"github.com/boracomet/go-anything/internal/recording"
@@ -480,6 +481,20 @@ type Outcome struct {
 	Trend *Trend
 	// Batches are the custom batch indexes checked on the recorded cases (`diff` only).
 	Batches []BatchDiff
+	// KnownFailures is how the failing cases stand against known-failures.txt; set by the `diff`
+	// command, never by Diff itself, so enable, gate and every other reader see plain failures.
+	KnownFailures *KnownFailuresView
+}
+
+// KnownFailuresView is what `diff` says about known-failures.txt. Failed stays the number of
+// cases that differ: a listed case is reported apart and never counts as a match.
+type KnownFailuresView struct {
+	Listed       int               `json:"listed"`
+	KnownFailing int               `json:"known_failing"`
+	Failing      int               `json:"failing"`
+	Fixed        []knownfail.Fixed `json:"fixed,omitempty"`
+	// Said is what a write or a prune did to the file.
+	Said string `json:"said,omitempty"`
 }
 
 // Report is the outcome as core.DiffReport.
@@ -487,7 +502,11 @@ func (o *Outcome) Report() *core.DiffReport {
 	r := &core.DiffReport{Total: o.Total, Matched: o.Passed - o.Accepted, Legacy: o.Legacy, Known: o.Accepted}
 	for _, s := range o.Mismatches {
 		p := mismatch.WithoutIndices(s.At.PathText())
-		r.Mismatches = append(r.Mismatches, core.Mismatch{
+		key := mismatch.Hash(s.Args)
+		if _, missing := s.Actual.Get("missing"); missing {
+			key = ""
+		}
+		r.Mismatches = append(r.Mismatches, core.Mismatch{Case: key,
 			Index: s.Index, Fn: s.Fn, Where: s.At.Channel, Path: s.At.PathText(), Kind: s.At.Kind,
 			ID: mismatch.GroupID(s.Fn, s.At, p), Detail: s.At.Describe(),
 		})

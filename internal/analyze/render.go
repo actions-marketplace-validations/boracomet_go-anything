@@ -33,6 +33,9 @@ func (r *Report) Markdown(title string) string {
 	for _, warning := range r.Warnings {
 		w("> **Warning:** %s\n\n", warning)
 	}
+	if r.Scope != nil {
+		r.Scope.markdown(w)
+	}
 	w("| Ready | Caution | Blocked | Keep in source language |\n")
 	w("| ---: | ---: | ---: | ---: |\n")
 	w("| %d | %d | %d | %d |\n\n", s.Ready, s.Caution, s.Blocked, s.Keep)

@@ -269,3 +269,34 @@ func TestGateJUnitAndJUnitFrom(t *testing.T) {
 		t.Fatalf("expected module conflict error, got status=%d stderr=%q", status, stderr)
 	}
 }
+
+// `gate --history` prints the counts of earlier runs and runs no gate; `--accept-known-failures`
+// is refused with it, since nothing would read it.
+func TestGateHistoryPrintsEarlierRunsAndRunsNothing(t *testing.T) {
+	mod := filepath.Join(copyFixture(t), "go", "textkit-go")
+	out, _, status := run(t, "gate", mod, "--history")
+	if status != 0 || !strings.Contains(out, "no gate run is recorded") {
+		t.Fatalf("status %d:\n%s", status, out)
+	}
+	line := `{"at":"2026-01-02T03:04:05Z","passing":80,"known_failing":15,"failing":5,"total":100,"result":"failed"}` + "\n"
+	if err := os.MkdirAll(filepath.Join(mod, ".go-anything"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mod, ".go-anything", "progress.jsonl"), []byte(line), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, _, _ = run(t, "gate", mod, "--history")
+	if !strings.Contains(out, "passing 80, known-failing 15, failing 5 of 100 cases") || !strings.Contains(out, "(failed)") {
+		t.Errorf("%s", out)
+	}
+	out, _, _ = run(t, "gate", mod, "--history", "--json")
+	if !strings.Contains(out, `"known_failing": 15`) {
+		t.Errorf("%s", out)
+	}
+	if _, errText, _ := run(t, "gate", mod, "--history", "--accept-known-failures", "1"); !strings.Contains(errText, "cannot be used with --accept-known-failures") {
+		t.Errorf("%s", errText)
+	}
+	if _, err := os.Stat(filepath.Join(mod, ".go-anything", "last-gate.json")); err == nil {
+		t.Error("--history ran the gate")
+	}
+}

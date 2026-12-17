@@ -109,6 +109,8 @@ your machine and works offline.
 | **16 migration skills** for your coding agent: HTTP services, partial updates, databases, queues, schedules, streams, concurrency and more. | `go-anything skills install` | [skills](docs/skills.md) |
 | **A printable report of the whole migration,** with what has no evidence listed as missing. | `go-anything app report .` | [evidence](docs/evidence.md) |
 | **What next, and how sure are we?** Reads the saved evidence; gives no invented score. | `go-anything next .`, `confidence <module>` | [evidence](docs/evidence.md) |
+| **Port a function at a time.** `diff --write-known-failures` lists the cases the port does not match yet; `gate --accept-known-failures N` then says `passed with N known failures`. That is progress, not done: `enable` and `app lift` still refuse it. | `go-anything diff <module> --write-known-failures` | [tools](docs/tools.md) |
+| **Shadow part of the traffic.** The shadow module compares a share of calls (`--sample`), stops on a date (`--until`), leaves side-effect exports alone (`--side-effects`), and can journal what differed for `fuzz --journal`. The journal holds real arguments, so it is created readable by its owner only. | `go-anything shadow <module> --sample 0.1`, `GO_ANYTHING_SHADOW_JOURNAL=<file>` | [rollout](docs/rollout.md), [privacy](docs/privacy.md) |
 | **HTTP tools:** trace a server, compare sampled reads, replay recorded dependency answers, check a client's retries, streams and cancellation. | `go-anything app capture`, `inspect`, `shadow`, `shadow-replay`, `client-check` | [app HTTP](docs/app-http.md) |
 
 A pass covers the cases that ran, not the whole app: read what the report lists as missing.
@@ -197,14 +199,14 @@ machine, so they are lower bounds.
 | Command | What it does |
 | --- | --- |
 | `go-anything go -- <workload>` | Profile, bridge the hottest function, record it, hand the port to your agent, gate it, switch it on |
-| `go-anything analyze <repo>` | Ranked migration plan: units, readiness, risks, dependencies |
+| `go-anything analyze <repo>` | Ranked migration plan: units, readiness, risks, dependencies (`--package`, `--include`, `--exclude` plan only part of a repository) |
 | `go-anything profile <repo> -- <workload>` | What is hot under a real workload, and what to port or batch |
 | `go-anything bridge <repo> <unit>` | Go port module with bindings for one unit, stubs in `port/port.go` |
 | `go-anything record <module>` | Record what the original returns, throws and prints (`--inputs`, `--from-tests`, `--pin-clock`) |
-| `go-anything diff <module>` | Replay every recorded case against the Go port |
-| `go-anything bench <module>` | Time the original and Go on the recorded cases, bridge included |
-| `go-anything fuzz <module>` | Fresh inputs through both sides: what the recording did not cover |
-| `go-anything gate <module>` | The definition of done |
+| `go-anything diff <module>` | Replay every recorded case against the Go port (`--group`, `--show`; `--write-known-failures` / `--prune-known-failures` keep a list of cases not matched yet) |
+| `go-anything bench <module>` | Time the original and Go on the recorded cases, bridge included (`--explain`; `--baseline` times the original before there is a port, `--batch-sweep` over `--batch-sizes`, TS/JS) |
+| `go-anything fuzz <module>` | Fresh inputs through both sides: what the recording did not cover (`--journal` takes the inputs from a shadow journal) |
+| `go-anything gate <module>` | The definition of done. `--accept-known-failures N` counts listed failures and says `passed with N known failures`, never a clean pass; `--history` prints earlier counts |
 | `go-anything selftest` | Plant wrong ports in a scratch folder and check that `diff` and `gate` refuse each |
 | `go-anything enable` / `disable <module>` | Switch callers to Go, or back |
 | `go-anything coverage` / `mutate` / `confidence` / `next <module>` | What the recording does not try, whether it notices mistakes, the evidence so far, one next step |

@@ -42,8 +42,16 @@ to its first line and 120 characters.
   `go/app-cases/shadow/inputs.jsonl`; that file can hold what your users sent (headers, cookies,
   bodies), so keep it out of version control unless you have checked it. `app capture` keeps only
   method, status, body sizes and timing by default; `--save-cases` writes paths, headers and bodies in plaintext, so use it only on synthetic traffic.
+- **Shadow journal** (`GO_ANYTHING_SHADOW_JOURNAL=<file>`, TS/JS and Python shadow modules).
+  It appends each mismatching function call with its raw arguments, as the callers passed them.
+  It is off unless the variable is set. The module creates the file readable by its owner only
+  (mode 0600) and tightens a looser file left by an earlier run. Never commit it, and delete it
+  once `fuzz --journal` or `record --inputs` has read it.
 - **Fallback journals** (`GO_ANYTHING_FALLBACK_JOURNAL`) and `go/obligations-fallbacks.jsonl`
-  hold command lines and requests as typed. Review them before committing.
+  hold command lines and requests as typed. Review them before committing. The front door writes
+  a fallback journal with the mode of its generated code (0644, world-readable on a shared
+  machine); point the variable at a file in a folder only you can read. Generated front doors
+  already committed are not changed here.
 
 ## What is kept outside the repository
 

@@ -45,7 +45,7 @@ func (tsDriver) Command(r Run) (string, []string) {
 	switch r.Mode {
 	case "port":
 		args = append(args, filepath.Join(r.ModuleDir, "index.cjs"))
-	case "bench":
+	case "bench", "baseline", "sweep":
 		args = append(args, filepath.Join(r.ModuleDir, "index.cjs"), r.MinMs)
 	}
 	return "node", args
