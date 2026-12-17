@@ -137,15 +137,17 @@ Runs the original's code or commands.
 
 Tool `profile` · CLI `go-anything profile`
 
-Run a real workload (a command: a node or python3 script) under the language's profiler and rank the repository's hot functions by inclusive time, with their callers, call counts and advice: what to port together, which loops to batch, what is already compiled, and the time spent waiting on child processes, which porting does not shorten. Compiled JavaScript whose script names a source map (`//# sourceMappingURL=`, tsc's `sourceMap`) is reported at the TypeScript source and line the map gives; `source_maps` lists each such script with its sources, why one could not be used, and sources edited since the build. Profile before porting: leaf functions called one at a time are slower in Go once each call crosses the bridge.
+Run a real workload (a command: a node or python3 script) under the language's profiler and rank the repository's hot functions by inclusive time, with their callers, call counts and advice: what to port together, which loops to batch, what is already compiled, and the time spent waiting on child processes, which porting does not shorten. Compiled JavaScript whose script names a source map (`//# sourceMappingURL=`, tsc's `sourceMap`) is reported at the TypeScript source and line the map gives; `source_maps` lists each such script with its sources, why one could not be used, and sources edited since the build. With `pprof`, import a local symbolized CPU profile exported by Pyroscope or Go (protobuf, optionally gzip) instead of running a workload. Profile before porting: leaf functions called one at a time are slower in Go once each call crosses the bridge.
 
 Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `root` | string | yes | Repository root. |
-| `command` | string[] | yes | The workload, run in root: ["node", "bench.mjs"] or ["python3", "bench.py"]. |
+| `command` | string[] |  | The workload, run in root: ["node", "bench.mjs"] or ["python3", "bench.py"]. Required unless `pprof` is given. |
 | `lang` | string |  | Source language; detected from the repository when omitted. |
+| `pprof` | string |  | Path to a regular file containing a symbolized pprof CPU profile (protobuf, optionally gzip). MCP uses stdin for JSON-RPC. Use the CLI to import from stdin. |
+| `strip_prefix` | string |  | Map this profile source directory (for example `/app`) to the repository root. Only with `pprof`. |
 
 ## Run the hot-path loop
 

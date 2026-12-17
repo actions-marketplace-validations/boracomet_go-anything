@@ -21,12 +21,14 @@ func init() {
 
 func newProfileCmd() *cobra.Command {
 	var (
-		asJSON   bool
-		language string
+		asJSON      bool
+		language    string
+		pprofPath   string
+		stripPrefix string
 	)
 	cmd := &cobra.Command{
-		Use:   "profile <root> -- <workload>",
-		Short: "0. Run a real workload under the language's profiler and say what to port: hot functions, their callers, loops to batch",
+		Use:   "profile <root> [--pprof <file.pb.gz|->] [-- <workload>]",
+		Short: "0. Run a real workload under the language's profiler (or import a pprof CPU profile) and say what to port",
 		Long: `Runs the workload under the language's own profiler (node's CPU profiler for TS/JS, cProfile
 for Python, a call tracer for Ruby) and says what to port: hot functions by inclusive time with the callers that spend
 it, loops to batch, functions already compiled (numba, Cython, JAX) where a port gains little,
@@ -37,6 +39,10 @@ function under 5% of the run, or any function of a run under 100 ms, is not advi
   go-anything profile <repo> -- node bench.mjs
   go-anything profile <repo> -- python3 bench.py
   go-anything profile <repo> -- ruby bench.rb
+  go-anything profile <repo> --pprof cpu.pb.gz --strip-prefix /app
+
+With --pprof, import a local symbolized CPU profile exported by Pyroscope or Go (protobuf,
+optionally gzip; use - for stdin) instead of running a workload.
 
 Any other language stops with the profiler to use instead. The workload's own output goes to
 stderr, so --json stays clean on stdout.`,
@@ -46,7 +52,7 @@ stderr, so --json stays clean on stdout.`,
 				at = len(args)
 			}
 			if at != 1 {
-				return fmt.Errorf("`profile` takes the repository folder, then the workload after `--`, " +
+				return fmt.Errorf("`profile` takes the repository folder, then `--pprof <file>` or the workload after `--`, " +
 					"e.g. `go-anything profile . -- node bench.mjs`")
 			}
 			return nil
@@ -56,11 +62,25 @@ stderr, so --json stays clean on stdout.`,
 				return fmt.Errorf("invalid value %q for '--lang <LANG>' (supported: ts, python, ruby)", language)
 			}
 			var command []string
-			if at := cmd.ArgsLenAtDash(); at >= 0 {
-				command = args[at:]
+			hasDash := cmd.ArgsLenAtDash() >= 0
+			if hasDash {
+				command = args[cmd.ArgsLenAtDash():]
+			}
+			if pprofPath != "" {
+				if hasDash || len(command) > 0 {
+					return fmt.Errorf("`--pprof` cannot be combined with a workload command")
+				}
+				report, err := profile.ImportPprof(args[0], pprofPath, core.Lang(language), stripPrefix, cmd.InOrStdin())
+				if err != nil {
+					return err
+				}
+				return writeProfile(cmd.OutOrStdout(), report, asJSON)
+			}
+			if stripPrefix != "" {
+				return fmt.Errorf("`--strip-prefix` requires `--pprof`")
 			}
 			if len(command) == 0 {
-				return fmt.Errorf("give the workload to run after `--`, e.g. `%s profile . -- node bench.mjs`", core.Name)
+				return fmt.Errorf("give `--pprof <file>` or the workload to run after `--`, e.g. `%s profile . -- node bench.mjs`", core.Name)
 			}
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
 			defer stop()
@@ -72,7 +92,9 @@ stderr, so --json stays clean on stdout.`,
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print the machine-readable report (schema `"+profile.Schema+"`) instead of Markdown")
-	cmd.Flags().StringVar(&language, "lang", "", "Source language: ts, python or ruby; detected from the repository when omitted. Any other language stops with the profiler to use")
+	cmd.Flags().StringVar(&language, "lang", "", "Source language: ts, python or ruby for live profiling (any supported language with --pprof); detected when omitted")
+	cmd.Flags().StringVar(&pprofPath, "pprof", "", "Import a symbolized pprof CPU profile from Pyroscope or Go (protobuf, optionally gzip). Use - for stdin")
+	cmd.Flags().StringVar(&stripPrefix, "strip-prefix", "", "Map a profile source directory such as /app to this repository root (only with --pprof)")
 	return cmd
 }
 
