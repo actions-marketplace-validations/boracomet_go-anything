@@ -15,14 +15,23 @@ import (
 // the environment, module state, or the clock and randomness with nothing to vary). PowerShell
 // names are case-insensitive, so the code is searched lower-cased.
 var (
-	prints      = []string{"write-host", "write-error", "write-warning", "write-verbose", "write-information", "write-debug", "out-host", "out-file", "[console]::"}
-	environment = []string{"$env:", "[environment]::", "get-location", "$pwd", "$home"}
+	prints      = []string{"write-host", "write-error", "write-warning", "write-verbose", "write-information", "write-debug", "out-host", "out-file", "[console]::", "[system.console]::"}
+	environment = []string{"$env:", "[environment]::", "[system.environment]::", "get-location", "$pwd", "$home", "$pshome", "$pid",
+		"$psscriptroot", "$pscommandpath", "$psculture", "$psuiculture", "get-culture", "get-uiculture", "get-timezone",
+		"resolve-path", "convert-path", "[io.path]::getfullpath(", "[system.io.path]::getfullpath(",
+		"[io.path]::gettemppath(", "[system.io.path]::gettemppath(",
+		"[io.path]::gettempfilename(", "[system.io.path]::gettempfilename(",
+		"[io.path]::getrandomfilename(", "[system.io.path]::getrandomfilename(", "new-temporaryfile"}
 	// Only these static members of `[datetime]` read the clock; `IsLeapYear` and `DaysInMonth`
 	// compute from their arguments, and so does `Parse` when the string has a date. `Parse` of a
 	// time-only string (`'09:00'`) reads today's date: see timeOnly.
 	clockRandom = []string{"get-date", "get-random", "new-guid", "[datetime]::now", "[datetime]::utcnow",
 		"[datetime]::today", "[system.datetime]::now", "[system.datetime]::utcnow", "[system.datetime]::today",
-		"[datetimeoffset]::now", "[datetimeoffset]::utcnow", "[system.datetimeoffset]::now", "[system.datetimeoffset]::utcnow"}
+		"[datetimeoffset]::now", "[datetimeoffset]::utcnow", "[system.datetimeoffset]::now", "[system.datetimeoffset]::utcnow",
+		"[guid]::newguid(", "[system.guid]::newguid(", "[random]::new()", "[system.random]::new()",
+		"new-object random", "new-object system.random",
+		"[diagnostics.stopwatch]::gettimestamp(", "[system.diagnostics.stopwatch]::gettimestamp(",
+		"[diagnostics.stopwatch]::startnew(", "[system.diagnostics.stopwatch]::startnew("}
 	sharedState = []string{"$script:", "$global:"}
 )
 
@@ -81,6 +90,27 @@ func blank(code string) string {
 						continue
 					}
 				}
+				if c == '"' && b[j] == '`' && j+1 < len(b) {
+					j += 2 // an escaped `$` is text
+					continue
+				}
+				// `"$env:HOME/x"` and `"$PSScriptRoot"` read the variable: it stays visible.
+				if c == '"' && b[j] == '$' && j+1 < len(b) && (isIdent(rune(b[j+1])) || b[j+1] == '{') {
+					end := j + 1
+					if b[end] == '{' {
+						for end < len(b) && b[end] != '}' && b[end] != '\n' {
+							end++
+						}
+						end = min(end+1, len(b))
+					} else {
+						for end < len(b) && (isIdent(rune(b[end])) || (b[end] == ':' && end+1 < len(b) && isIdent(rune(b[end+1])))) {
+							end++
+						}
+					}
+					kept = append(kept, [2]int{j, end})
+					j = end
+					continue
+				}
 				if b[j] == '\n' && c != '`' {
 					break
 				}
@@ -135,7 +165,9 @@ func findAll(hay, needle string) []int {
 	var out []int
 	first, _ := utf8.DecodeRuneInString(needle)
 	last, _ := utf8.DecodeLastRuneInString(needle)
-	member := strings.Contains(needle, "::") && isIdent(last)
+	// A name that ends in a letter must end the name in the code: `Get-DateFormat` is not
+	// `Get-Date`, `$PidFile` is not `$PID` (upstream #1856, #1926, #1204).
+	member := isIdent(last)
 	for from := 0; ; {
 		i := strings.Index(hay[from:], needle)
 		if i < 0 {

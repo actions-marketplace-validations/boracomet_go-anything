@@ -218,6 +218,9 @@ func SignatureReason(f *Fn, env TypeEnv) string {
 				isKey = true
 				keys[word] = n - 1
 			}
+			if ts && !isKey && (word == "symbol" || word == "Symbol") {
+				return "uses `symbol`: symbol identity does not survive the bridge"
+			}
 			if ts && !isKey && env != nil {
 				if why := env.Opaque(word); why != "" {
 					return why

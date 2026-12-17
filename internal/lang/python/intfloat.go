@@ -27,7 +27,7 @@ func intFloatNotes(root *sitter.Node, s src) []lang.Note {
 		if nameNode == nil || paramsNode == nil || body == nil {
 			continue
 		}
-		params, _ := parameters(paramsNode, s, false)
+		params, _ := parameters(paramsNode, s, false, nil)
 		before := map[string]bool{}
 		for _, p := range params {
 			before[p.Name] = p.TSType == "unknown" && p.Default == ""

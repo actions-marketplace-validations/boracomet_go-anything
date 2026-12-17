@@ -174,7 +174,9 @@ const load = async (path) => {
   return modules.get(path)
 }
 
-const thrown = error => ({ error: String(error?.message ?? error), error_type: errorType(error) })
+const wellFormed = s => typeof s.toWellFormed === 'function' ? s.toWellFormed() : s
+
+const thrown = error => ({ error: wellFormed(String(error?.message ?? error)), error_type: errorType(error) })
 
 // A state for state exploration: the instance's own enumerable fields, Maps and Sets in their
 // order, an accessor as {$accessor: true} without running its getter (rust-anything's
@@ -322,13 +324,30 @@ for (const [index, c] of cases.entries()) {
   const before = JSON.stringify(encodeArgs(args))
   const stop = captureStdout()
   let result
+  let called
+  let ok = false
   try {
-    result = { ok: enc(await fn(...args)) }
+    called = await fn(...args)
+    ok = true
   } catch (error) {
     result = thrown(error)
   }
-  const printed = stop()
-  const after = encodeArgs(args)
+  const printed = wellFormed(stop())
+  if (ok) {
+    try {
+      result = { ok: enc(called) }
+    } catch (error) {
+      emit({ i: index, unencodable: wellFormed(String(error?.message ?? error)) })
+      continue
+    }
+  }
+  let after
+  try {
+    after = encodeArgs(args)
+  } catch (error) {
+    emit({ i: index, unencodable: wellFormed(String(error?.message ?? error)) })
+    continue
+  }
   if (JSON.stringify(after) !== before) result.args_after = after
   if (printed) result.stdout = printed
   result.now = { args_after: after }

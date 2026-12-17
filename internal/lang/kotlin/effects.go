@@ -23,29 +23,89 @@ var mutators = setOf("push", "pop", "shift", "unshift", "splice", "sort", "rever
 	"putall", "putifabsent", "addall", "removeall", "retainall", "removeif", "offer", "poll",
 	"addfirst", "addlast", "removefirst", "removelast", "addrange", "removeat", "removerange",
 	"setlength", "sortby", "sortwith", "shuffle", "swap", "prepend", "delete_at", "delete_if",
-	"keep_if", "store", "write")
+	"keep_if", "store", "write",
+	"merge", "compute", "computeifabsent", "computeifpresent", "replace", "replaceall",
+	"pollfirst", "polllast", "offerfirst", "offerlast")
 
 // printCalls print; stdoutPrinters are the ones whose text goes to standard output, which the
 // driver swaps (`println` and `print` write to `System.out`).
 var (
-	printCalls     = []string{"println(", "print(", "System.out.", "System.err."}
-	stdoutPrinters = []string{"println(", "print(", "System.out."}
+	printCalls     = []string{"println(", "print(", "System.out.", "System.out::", "System.err.", "System.err::", "Throwable::printStackTrace", ".printStackTrace()"}
+	stdoutPrinters = []string{"println(", "print(", "System.out.", "System.out::"}
 )
 
 // environmentReads would hold this machine's value in a recording.
 // The default locale, time zone and charset change case folding, formatting and dates.
-var environmentReads = []string{"System.getenv(", "System.getProperty(", "System.getProperties(", "InetAddress.getLocalHost(",
-	"Locale.getDefault(", "TimeZone.getDefault(", "ZoneId.systemDefault(", "Charset.defaultCharset("}
+var environmentReads = []string{
+	"System.getenv(", "java.lang.System.getenv(",
+	"System.getProperty(", "java.lang.System.getProperty(",
+	"System.getProperties(", "java.lang.System.getProperties(",
+	"System.lineSeparator(", "java.lang.System.lineSeparator(",
+	"Runtime.getRuntime(", "java.lang.Runtime.getRuntime(",
+	"ProcessHandle.current(", "java.lang.ProcessHandle.current(",
+	"InetAddress.getLocalHost(", "java.net.InetAddress.getLocalHost(",
+	"Locale.getDefault(", "java.util.Locale.getDefault(",
+	"TimeZone.getDefault(", "java.util.TimeZone.getDefault(",
+	"ZoneId.systemDefault(", "java.time.ZoneId.systemDefault(",
+	"Charset.defaultCharset(", "java.nio.charset.Charset.defaultCharset(",
+	"File.createTempFile(", "java.io.File.createTempFile(",
+	"Files.createTempFile(", "java.nio.file.Files.createTempFile(",
+	"Files.createTempDirectory(", "java.nio.file.Files.createTempDirectory(",
+	"kotlin.io.path.createTempFile(", "createTempDir(", "createTempDirectory(",
+	".toAbsolutePath(", ".toRealPath(", ".getAbsolutePath(", ".getCanonicalPath(",
+	".getAbsoluteFile(", ".getCanonicalFile(",
+	".absolutePath", ".canonicalPath", ".absoluteFile", ".canonicalFile",
+	".absolutePathString(", ".absolute(",
+}
 
 // clockAndRandom give a different answer each call: one recorded case is one moment.
-// A name after `.` is skipped unless the entry starts with one, so the full names
-// (`java.util.Random(`, `java.util.concurrent.ThreadLocalRandom.`) have their own entries.
-var clockAndRandom = []string{"System.currentTimeMillis(", "System.nanoTime(", ".now(", "new Random(",
-	"Math.random(", "UUID.randomUUID(", "Random.", ".shuffled(", ".random(", "Collections.shuffle(",
-	".Collections.shuffle(", "ThreadLocalRandom.", "SecureRandom(", ".Random(", ".ThreadLocalRandom.", ".SecureRandom("}
+// Qualified standard JVM/Kotlin packages are listed explicitly so `com.acme.Random` or
+// `com.acme.Collections.shuffle(xs)` is not mistaken for a standard helper.
+var clockAndRandom = []string{
+	"System.currentTimeMillis(", "java.lang.System.currentTimeMillis(",
+	"System.nanoTime(", "java.lang.System.nanoTime(",
+	".now(", "new Date(", "new java.util.Date(", "Date(",
+	"Clock.systemUTC(", "java.time.Clock.systemUTC(",
+	"Clock.systemDefaultZone(", "java.time.Clock.systemDefaultZone(",
+	"Clock.system(", "java.time.Clock.system(",
+	"measureTimeMillis", "measureNanoTime", "TimeSource.Monotonic.markNow(",
+	"new Random(", "java.util.Random(", "kotlin.random.Random.",
+	"Math.random(", "java.lang.Math.random(",
+	"UUID.randomUUID(", "java.util.UUID.randomUUID(",
+	"Random.", ".shuffled(", ".random(",
+	"Collections.shuffle(", "java.util.Collections.shuffle(",
+	"ThreadLocalRandom.", "java.util.concurrent.ThreadLocalRandom.",
+	"SecureRandom(", "java.security.SecureRandom(",
+}
+
+// clockAlwaysKept are clock calls that keep a Kotlin function in Kotlin even when it takes
+// parameters (#1592), matching Java's clock check.
+var clockAlwaysKept = []string{
+	"System.currentTimeMillis(", "java.lang.System.currentTimeMillis(",
+	"System.nanoTime(", "java.lang.System.nanoTime(",
+	"Instant.now(", "java.time.Instant.now(",
+	"LocalDate.now(", "java.time.LocalDate.now(",
+	"LocalTime.now(", "java.time.LocalTime.now(",
+	"LocalDateTime.now(", "java.time.LocalDateTime.now(",
+	"ZonedDateTime.now(", "java.time.ZonedDateTime.now(",
+	"OffsetDateTime.now(", "java.time.OffsetDateTime.now(",
+	"OffsetTime.now(", "java.time.OffsetTime.now(",
+	"Year.now(", "java.time.Year.now(",
+	"YearMonth.now(", "java.time.YearMonth.now(",
+	"MonthDay.now(", "java.time.MonthDay.now(",
+	"Clock.systemUTC(", "java.time.Clock.systemUTC(",
+	"Clock.systemDefaultZone(", "java.time.Clock.systemDefaultZone(",
+	"Clock.system(", "java.time.Clock.system(",
+	"measureTimeMillis", "measureNanoTime", "TimeSource.Monotonic.markNow(",
+}
 
 // mutatingFunctions change their first argument: `Collections.sort(xs)`.
-var mutatingFunctions = []string{"Collections.sort(", "Collections.reverse(", "Collections.shuffle("}
+var mutatingFunctions = []string{
+	"Collections.sort(", "java.util.Collections.sort(",
+	"Collections.reverse(", "java.util.Collections.reverse(",
+	"Collections.shuffle(", "java.util.Collections.shuffle(",
+	"Arrays.sort(", "java.util.Arrays.sort(",
+}
 
 func setOf(xs ...string) map[string]bool {
 	m := map[string]bool{}
@@ -90,12 +150,22 @@ func blank(code string) string {
 			wipe(i, end)
 			i = end
 		case len(rest) > 1 && rest[0] == '/' && rest[1] == '*':
-			end := len(b)
-			if j := strings.Index(code[i+2:], "*/"); j >= 0 {
-				end = i + 2 + j + 2
+			// Kotlin block comments nest (`/* outer /* inner */ still comment */`).
+			depth := 1
+			j := i + 2
+			for j < len(b) && depth > 0 {
+				if j+1 < len(b) && b[j] == '/' && b[j+1] == '*' {
+					depth++
+					j += 2
+				} else if j+1 < len(b) && b[j] == '*' && b[j+1] == '/' {
+					depth--
+					j += 2
+				} else {
+					j++
+				}
 			}
-			wipe(i, end)
-			i = end
+			wipe(i, j)
+			i = j
 		case rest[0] == '"' || rest[0] == '\'':
 			c := rest[0]
 			long := c == '"' && len(rest) > 2 && rest[1] == '"' && rest[2] == '"'
@@ -169,7 +239,13 @@ func findAll(hay, needle string) []int {
 		from = i + 1
 		before, _ := utf8.DecodeLastRuneInString(hay[:i])
 		first, _ := utf8.DecodeRuneInString(needle)
+		last, _ := utf8.DecodeLastRuneInString(needle)
 		continues := i > 0 && ((isIdentRune(first) && isIdentRune(before)) || (before == '.' && first != '.'))
+		if !continues && isIdentRune(last) {
+			if after, size := utf8.DecodeRuneInString(hay[i+len(needle):]); size > 0 && isIdentRune(after) {
+				continues = true
+			}
+		}
 		if !continues {
 			out = append(out, i)
 		}
@@ -295,7 +371,7 @@ func mutatedParam(params []string, code string) string {
 // collection and array types, which change under the caller) it changes in place, and whether it
 // prints to standard output.
 func observed(params []string, code string) (mutates []string, prints bool) {
-	code = blank(code)
+	code = lang.JoinCallParens(blank(code))
 	for _, p := range params {
 		if p != "" && mutatedParam([]string{p}, code) != "" {
 			mutates = append(mutates, p)
@@ -330,6 +406,8 @@ func functionReason(params []string, code string) string {
 		if what := find(clockAndRandom); what != "" {
 			return fmt.Sprintf("takes nothing and reads the clock or randomness (`%s`): one recorded case is one moment", what)
 		}
+	} else if what := find(clockAlwaysKept); what != "" {
+		return fmt.Sprintf("reads the clock (`%s`)", what)
 	}
 	for _, p := range printCalls {
 		if contains(stdoutPrinters, p) {

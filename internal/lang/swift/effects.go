@@ -14,14 +14,21 @@ import (
 // (it prints), or by running it on any machine (it reads the environment, or the clock and
 // randomness with nothing to vary).
 var (
-	prints      = []string{"print(", "debugPrint(", "dump(", "NSLog(", "fputs("}
+	prints = []string{"print(", "debugPrint(", "dump(", "NSLog(", "fputs(",
+		"FileHandle.standardOutput", "FileHandle.standardError"}
 	environment = []string{"ProcessInfo", "FileManager.default.currentDirectoryPath",
 		// In full: a name after `.` is not matched, so `homeDirectoryForCurrentUser` alone never is.
 		"FileManager.default.homeDirectoryForCurrentUser", "FileManager.default.temporaryDirectory",
-		"NSHomeDirectory(", "NSTemporaryDirectory(", "NSUserName(", "NSFullUserName(", "getenv("}
+		"NSHomeDirectory(", "NSTemporaryDirectory(", "NSUserName(", "NSFullUserName(", "getenv(",
+		"CommandLine.arguments", "CommandLine.argc", "getpid(", "getppid(", "getuid(", "geteuid(", "gethostname(",
+		"TimeZone.current", "Locale.current", "Calendar.current", "TimeZone.autoupdatingCurrent",
+		"Locale.autoupdatingCurrent", "Calendar.autoupdatingCurrent"}
 	clockRandom = []string{"Date()", "Date.now", ".random", "UUID()", ".randomElement(", ".shuffled(",
 		"arc4random(", "arc4random_uniform(", "arc4random_buf(", "drand48(", "CFAbsoluteTimeGetCurrent(",
-		"DispatchTime.now(", "mach_absolute_time("}
+		"DispatchTime.now(", "mach_absolute_time(", "CACurrentMediaTime(", "NSDate()", "NSUUID()",
+		"erand48(", "lrand48(", "nrand48(", "mrand48(", "jrand48(", "Date(timeIntervalSinceNow:",
+		"Date.timeIntervalSinceReferenceDate", "ContinuousClock.now", "ContinuousClock().now",
+		"SuspendingClock.now", "SuspendingClock().now", "time(nil)"}
 )
 
 func isIdent(c rune) bool { return unicode.IsLetter(c) || unicode.IsDigit(c) || c == '_' }
@@ -240,7 +247,8 @@ func find(hay string, needles []string) string {
 // reason is why an export with these parameters and this body cannot be checked by its return
 // value; "" when it has none as far as a text scan of the body can tell.
 func reason(params []string, code string) string {
-	code = lang.JoinCallParens(blank(code))
+	// `Darwin.getpid()` and `Glibc.getpid()` are the global call (upstream #1960 family).
+	code = strings.NewReplacer("Darwin.", "", "Glibc.", "", "Foundation.", "").Replace(lang.JoinCallParens(blank(code)))
 	if what := findNamed(code, environment); what != "" {
 		return fmt.Sprintf("reads the environment (`%s`): the recording would hold this machine's value", what)
 	}

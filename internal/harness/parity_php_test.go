@@ -159,3 +159,36 @@ func TestParityDiffCountsACaseWhoseFunctionIsGoneAsMissing(t *testing.T) {
 		t.Fatalf("%+v", d)
 	}
 }
+
+// A recorded "undefined" argument for a required nullable parameter is passed as null, not
+// dropped (upstream #1729): dropping it shifted the later arguments or raised ArgumentCountError.
+func TestParity62PHPRequiredNullableParameterGetsNull(t *testing.T) {
+	if _, err := exec.LookPath("php"); err != nil {
+		t.Skip("php is not installed")
+	}
+	root := t.TempDir()
+	unit := "<?php\nfunction pick(?int $a, int $b) { return $a === null ? 'none' . $b : 'some' . $a; }\nfunction tail(int $a, ?int $b) { return $b === null ? 'none' : 'some'; }\n"
+	phpWriteTree(t, root, map[string]string{"unit.php": unit})
+	fns, _ := php.Read("unit.php", []byte(unit))
+	m := &core.Manifest{Root: "..", Unit: "unit.php", Language: core.LangPHP, ModuleName: "unit-go"}
+	for _, f := range fns {
+		m.Exports = append(m.Exports, f.Export)
+	}
+	dir := filepath.Join(root, "unit-go")
+	phpWriteTree(t, dir, map[string]string{
+		codegen.PHPWrapperPath(m): unit,
+		core.CasesFile: "{\"fn\":\"pick\",\"args\":[{\"$undefined\":true},7],\"ok\":\"none7\"}\n" +
+			"{\"fn\":\"tail\",\"args\":[1,{\"$undefined\":true}],\"ok\":\"none\"}\n",
+		filepath.Join(build.Dir, build.LibraryFile(m)): "",
+	})
+	if err := m.Write(dir); err != nil {
+		t.Fatal(err)
+	}
+	d, err := Diff(context.Background(), dir, core.DiffOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Total != 2 || d.Passed != 2 {
+		t.Fatalf("%+v", d)
+	}
+}

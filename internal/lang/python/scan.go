@@ -1,6 +1,7 @@
 package python
 
 import (
+	"sort"
 	"strings"
 	"unicode"
 
@@ -108,7 +109,58 @@ func scanFile(source string) *lang.FileFacts {
 		facts.ParseErrors = 1
 	}
 	add := func(r risks.Risk, n *sitter.Node) { facts.AddRisk(r, syntax.Line(n)) }
-	aliases := importAliases(root, s)
+	modB := moduleBindings(root, s)
+	uses := map[uintptr][]string{}
+	recordUse := func(n *sitter.Node, resolved []string) {
+		id := n.Id()
+		merged := append(uses[id], resolved...)
+		sort.Strings(merged)
+		uses[id] = dedup(merged)
+	}
+	walkBindingStmts(root, s, importedBindings{}, false, recordUse)
+	// Walk function bodies under final module bindings so imported aliases/values inside
+	// functions resolve in lexical order and respect parameter shadowing.
+	syntax.Walk(root, func(n *sitter.Node) bool {
+		if n.Kind() == "function_definition" && atModuleLevel(n, root) {
+			walkFunctionUses(n, s, modB, recordUse)
+			return false
+		}
+		if n.Kind() == "class_definition" && atModuleLevel(n, root) {
+			if body := syntax.Field(n, "body"); body != nil {
+				for _, item := range syntax.NamedChildren(body) {
+					_, def := unwrapDecorated(item, s)
+					if def.Kind() == "function_definition" {
+						walkFunctionUses(def, s, modB, recordUse)
+					}
+				}
+			}
+			return false
+		}
+		return true
+	})
+	containers := moduleContainerNames(root, s)
+	localCache := map[uintptr]map[string]bool{}
+	writesShared := func(n *sitter.Node) bool {
+		if len(containers) == 0 {
+			return false
+		}
+		var fn *sitter.Node
+		for p := n.Parent(); p != nil; p = p.Parent() {
+			if p.Kind() == "function_definition" {
+				fn = p
+				break
+			}
+		}
+		if fn == nil {
+			return false
+		}
+		locals, ok := localCache[fn.Id()]
+		if !ok {
+			locals = localBindingsInScope(fn, s)
+			localCache[fn.Id()] = locals
+		}
+		return containerWriteName(n, s, containers, locals) != ""
+	}
 	syntax.Walk(root, func(node *sitter.Node) bool {
 		switch kind := node.Kind(); kind {
 		case "import_statement":
@@ -138,52 +190,67 @@ func scanFile(source string) *lang.FileFacts {
 				facts.Imports = append(facts.Imports, lang.Import{Specifier: module + sep + s.text(name), TypeOnly: true})
 			}
 		case "call":
+			if writesShared(node) {
+				add(risks.SharedState, node)
+			}
 			function := syntax.Field(node, "function")
 			if function == nil {
 				return true
 			}
-			// `from re import sub`, `import re as regex`: the scan judges the name the module has.
-			callee := resolveAlias(s.text(function), aliases)
-			switch callee {
-			case "eval", "exec", "compile", "__import__", "importlib.import_module":
-				add(risks.DynamicCode, node)
-			case "getattr", "setattr", "hasattr", "delattr", "isinstance", "type":
-				add(risks.DynamicTyping, node)
-			case "globals", "locals", "vars":
-				add(risks.Reflection, node)
-			case "time.time", "time.time_ns", "datetime.now", "datetime.utcnow", "datetime.today",
-				"date.today", "datetime.datetime.now", "datetime.datetime.utcnow",
-				"datetime.date.today", "uuid.uuid4", "os.urandom":
-				add(risks.ClockAndRandom, node)
-			case "set", "frozenset":
-				add(risks.UnorderedIteration, node)
-			case "threading.Thread", "Thread", "ThreadPoolExecutor", "ProcessPoolExecutor", "asyncio.gather":
-				add(risks.Concurrency, node)
-			case "re.compile", "re.match", "re.search", "re.fullmatch", "re.sub", "re.subn",
-				"re.split", "re.findall", "re.finditer":
-				var pattern *sitter.Node
-				if args := syntax.Field(node, "arguments"); args != nil {
-					if cs := syntax.NamedChildren(args); len(cs) > 0 {
-						pattern = cs[0]
-					}
+			reported := map[risks.Risk]bool{}
+			addOnce := func(r risks.Risk) {
+				if !reported[r] {
+					reported[r] = true
+					add(r, node)
 				}
-				// An f-string builds its pattern at runtime.
-				if pattern != nil && !(pattern.Kind() == "string" && !hasKind(syntax.NamedChildren(pattern), "interpolation")) {
-					pattern = nil
-				}
-				if pattern == nil {
-					add(risks.DynamicRegex, node)
-				} else if t := s.text(pattern); risks.RegexNeedsFancy(t, "") || risks.RegexClassesDifferUnicode(t) {
-					add(risks.RegexSyntax, node)
-				}
-			case "os.getenv", "os.environ.get", "os.getcwd", "getenv":
-				add(risks.SharedState, node)
-			default:
+			}
+			recordCallee := func(callee string) {
 				switch {
-				case strings.HasPrefix(callee, "random.") || strings.HasPrefix(callee, "secrets."):
-					add(risks.ClockAndRandom, node)
+				case callee == "eval" || callee == "exec" || callee == "compile" || callee == "__import__" || callee == "importlib.import_module":
+					addOnce(risks.DynamicCode)
+				case callee == "getattr" || callee == "setattr" || callee == "hasattr" || callee == "delattr" || callee == "isinstance" || callee == "type":
+					addOnce(risks.DynamicTyping)
+				case callee == "globals" || callee == "locals" || callee == "vars":
+					addOnce(risks.Reflection)
+				case pythonClockRead(callee):
+					addOnce(risks.ClockAndRandom)
+				case callee == "set" || callee == "frozenset":
+					if !onlyTested(node) {
+						addOnce(risks.UnorderedIteration)
+					}
+				case callee == "threading.Thread" || callee == "Thread" || callee == "ThreadPoolExecutor" || callee == "ProcessPoolExecutor" || callee == "asyncio.gather":
+					addOnce(risks.Concurrency)
+				case callee == "re.compile" || callee == "re.match" || callee == "re.search" || callee == "re.fullmatch" ||
+					callee == "re.sub" || callee == "re.subn" || callee == "re.split" || callee == "re.findall" || callee == "re.finditer":
+					var pattern *sitter.Node
+					if args := syntax.Field(node, "arguments"); args != nil {
+						if cs := syntax.NamedChildren(args); len(cs) > 0 {
+							pattern = cs[0]
+						}
+					}
+					// An f-string builds its pattern at runtime.
+					if pattern != nil && !(pattern.Kind() == "string" && !hasKind(syntax.NamedChildren(pattern), "interpolation")) {
+						pattern = nil
+					}
+					if pattern == nil {
+						addOnce(risks.DynamicRegex)
+					} else if t := s.text(pattern); risks.RegexNeedsFancy(t, "") || risks.RegexClassesDifferUnicode(t) {
+						addOnce(risks.RegexSyntax)
+					}
+				case pythonEnvCall(callee) || callee == "os.environ.get" || callee == "environ.get":
+					addOnce(risks.SharedState)
 				case strings.HasSuffix(callee, ".find") || strings.HasSuffix(callee, ".index") || strings.HasSuffix(callee, ".rfind"):
-					add(risks.StringOffsets, node)
+					addOnce(risks.StringOffsets)
+				}
+			}
+			if callees, ok := uses[node.Id()]; ok {
+				for _, c := range callees {
+					recordCallee(c)
+				}
+			} else {
+				raw := s.text(function)
+				if !requiresImport(raw) {
+					recordCallee(raw)
 				}
 			}
 		case "subscript":
@@ -191,6 +258,9 @@ func scanFile(source string) *lang.FileFacts {
 				add(risks.StringOffsets, node)
 			}
 		case "binary_operator", "augmented_assignment":
+			if kind == "augmented_assignment" && writesShared(node) {
+				add(risks.SharedState, node)
+			}
 			op := ""
 			if o := syntax.Field(node, "operator"); o != nil {
 				op = s.text(o)
@@ -210,7 +280,9 @@ func scanFile(source string) *lang.FileFacts {
 				add(risks.NumberSemantics, node)
 			}
 		case "set", "set_comprehension":
-			add(risks.UnorderedIteration, node)
+			if !onlyTested(node) {
+				add(risks.UnorderedIteration, node)
+			}
 		case "decorator":
 			if risks.CompiledBy(s.text(node)) != "" {
 				add(risks.AlreadyCompiled, node)
@@ -223,6 +295,10 @@ func scanFile(source string) *lang.FileFacts {
 			}
 		case "global_statement":
 			add(risks.SharedState, node)
+		case "attribute", "identifier":
+			if _, ok := uses[node.Id()]; ok {
+				add(risks.SharedState, node)
+			}
 		case "raise_statement", "try_statement":
 			add(risks.Exceptions, node)
 		case "yield":
@@ -231,6 +307,13 @@ func scanFile(source string) *lang.FileFacts {
 			add(risks.Async, node)
 		case "for_statement", "while_statement", "list_comprehension", "dictionary_comprehension", "generator_expression":
 			facts.Loops++
+			if kind == "for_statement" && writesShared(node) {
+				add(risks.SharedState, node)
+			}
+		case "for_in_clause", "as_pattern", "with_item":
+			if writesShared(node) {
+				add(risks.SharedState, node)
+			}
 		case "class_definition":
 			if syntax.Field(node, "superclasses") != nil {
 				add(risks.ClassInheritance, node)
@@ -247,15 +330,20 @@ func scanFile(source string) *lang.FileFacts {
 					}
 				}
 			}
-		case "assignment":
-			// `Class.method = ...`, `module.attr = ...`: rewriting code at runtime.
-			left := ""
-			if l := syntax.Field(node, "left"); l != nil {
-				left = s.text(l)
+		case "assignment", "delete_statement":
+			if writesShared(node) {
+				add(risks.SharedState, node)
 			}
-			if strings.Contains(left, ".") && !strings.HasPrefix(left, "self.") && left != "" {
-				if unicode.IsUpper([]rune(left)[0]) {
-					add(risks.Monkeypatching, node)
+			if kind == "assignment" {
+				// `Class.method = ...`, `module.attr = ...`: rewriting code at runtime.
+				left := ""
+				if l := syntax.Field(node, "left"); l != nil {
+					left = s.text(l)
+				}
+				if strings.Contains(left, ".") && !strings.HasPrefix(left, "self.") && left != "" {
+					if unicode.IsUpper([]rune(left)[0]) {
+						add(risks.Monkeypatching, node)
+					}
 				}
 			}
 		}

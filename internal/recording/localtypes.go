@@ -11,6 +11,8 @@ import (
 
 	"github.com/boracomet/go-anything/internal/lang/python"
 	"github.com/boracomet/go-anything/internal/syntax"
+	"unicode/utf16"
+	"unicode/utf8"
 )
 
 // LocalType is a type a source file declares, which a parameter's type may name
@@ -42,11 +44,40 @@ func PythonTypes(root, file string) []LocalType {
 	}
 	var out []LocalType
 	for _, f := range files {
-		if text, err := os.ReadFile(f); err == nil {
-			out = append(out, DataclassTypes(text)...)
+		if raw, err := os.ReadFile(f); err == nil {
+			if text, ok := decodeSourceBytes(raw); ok {
+				out = append(out, DataclassTypes([]byte(text))...)
+			}
 		}
 	}
 	return out
+}
+
+// decodeSourceBytes decodes UTF-8 (stripping a leading BOM) or UTF-16LE/BE with BOM.
+func decodeSourceBytes(data []byte) (string, bool) {
+	if len(data) >= 3 && data[0] == 0xef && data[1] == 0xbb && data[2] == 0xbf {
+		data = data[3:]
+	}
+	if utf8.Valid(data) {
+		return string(data), true
+	}
+	if len(data) >= 2 && (len(data)-2)%2 == 0 {
+		le := data[0] == 0xff && data[1] == 0xfe
+		be := data[0] == 0xfe && data[1] == 0xff
+		if le || be {
+			body := data[2:]
+			units := make([]uint16, len(body)/2)
+			for i := range units {
+				if le {
+					units[i] = uint16(body[2*i]) | uint16(body[2*i+1])<<8
+				} else {
+					units[i] = uint16(body[2*i])<<8 | uint16(body[2*i+1])
+				}
+			}
+			return string(utf16.Decode(units)), true
+		}
+	}
+	return "", false
 }
 
 // DataclassTypes are the top-level `@dataclass` classes of a Python source, each as the shape

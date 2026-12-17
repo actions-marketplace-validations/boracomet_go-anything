@@ -96,6 +96,11 @@ def enc_str(v):
     return v
 
 
+def well_formed_text(v):
+    # As JS's `toWellFormed`: join surrogate pairs and replace each lone surrogate with U+FFFD.
+    return v.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+
+
 def standard_value(v, stack):
     import datetime
     import decimal
@@ -122,7 +127,7 @@ def standard_value(v, stack):
     return None
 
 
-def dec(v):
+def dec(v, hashable=False):
     if isinstance(v, list):
         return [dec(x) for x in v]
     if not isinstance(v, dict):
@@ -138,9 +143,10 @@ def dec(v):
         if key == "$int":
             return int(inner)
         if key == "$tuple":
-            return tuple(dec(x) for x in inner)
+            return tuple(dec(x, hashable) for x in inner)
         if key == "$set":
-            return {dec(x) for x in inner}
+            items = (dec(x, True) for x in inner)
+            return frozenset(items) if hashable else set(items)
         if key == "$bytes":
             return bytes(inner)
         if key == "$path":
@@ -148,7 +154,7 @@ def dec(v):
                 return pathlib.Path(os.fsdecode(bytes(inner["$bytes"])))
             return pathlib.Path(inner)
         if key == "$dict":
-            return {dec(k): dec(x) for k, x in inner}
+            return {dec(k, True): dec(x) for k, x in inner}
         if key == "$utf16" and isinstance(inner, list) and all(isinstance(u, int) and not isinstance(u, bool) and 0 <= u <= 0xFFFF for u in inner):
             return b"".join(u.to_bytes(2, "little") for u in inner).decode("utf-16-le", "surrogatepass")
         if key == "$codepoints" and isinstance(inner, list) and all(isinstance(c, int) and not isinstance(c, bool) and 0 <= c <= 0x10FFFF for c in inner):
@@ -189,7 +195,7 @@ def load(path):
 
 
 def error_text(e):
-    return f"{type(e).__name__}: {e}"
+    return well_formed_text(f"{type(e).__name__}: {e}")
 
 
 def required_count(fn):
@@ -311,11 +317,13 @@ def run_case(mod, c):
         after = [enc(a) for a in args]
         kw = {k: enc(v) for k, v in kwargs.items()}
         was_args, was_kwargs = json.loads(before)
-        if after != was_args:
+        # Compare canonical JSON text so dictionary insertion order and int-vs-bool (`1` vs `True`)
+        # mutations are preserved.
+        if json.dumps(after, ensure_ascii=False) != json.dumps(was_args, ensure_ascii=False):
             result["args_after"] = after
-        if kw != was_kwargs:
+        if json.dumps(kw, ensure_ascii=False) != json.dumps(was_kwargs, ensure_ascii=False):
             result["kwargs_after"] = kw
-        printed = buffer.getvalue() if buffer is not None else ""
+        printed = well_formed_text(buffer.getvalue()) if buffer is not None else ""
         if printed:
             result["stdout"] = printed
         result["now"] = {"args_after": after, "kwargs_after": kw}

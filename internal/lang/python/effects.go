@@ -33,23 +33,112 @@ var printCalls = []string{"print(", "sys.stdout.write(", "sys.stderr.write("}
 // in Python.
 var stdoutPrinters = []string{"print(", "sys.stdout.write("}
 
-// environmentReads are reads of the environment, working directory or home: the recording
-// would hold this machine's value.
+// environmentReads are reads of the environment, working directory, locale, platform or process:
+// the recording would hold this machine's value.
 var environmentReads = []string{
-	"os.environ", "os.getenv(", "environ[", "environ.get(", "getenv(", "os.getcwd(",
-	"Path.home(", "Path.cwd(", "expanduser(", "socket.gethostname(", "os.getpid(", "os.getppid(",
-	"os.getlogin(", "getpass.getuser(", "platform.node(", "os.uname(", "tempfile.gettempdir(",
-	"os.cpu_count(",
+	"os.environ", "os.getenv(", "environ[", "environ.get(", "getenv(",
+	"sys.argv", "sys.orig_argv", "sys.executable",
+	"os.getcwd(", "os.getcwdb(",
+	"Path.home(", "Path.cwd(",
+	"expanduser(", "os.path.expanduser(", "os.path.expandvars(",
+	"os.path.abspath(", "os.path.realpath(",
+	"os.getpid(", "os.getppid(", "getpass.getuser(", "tempfile.gettempdir(",
+	"socket.gethostname(", "os.getlogin(", "os.getuid(", "os.geteuid(",
+	"os.getgid(", "os.getegid(", "os.getgroups(",
+	"os.cpu_count(", "multiprocessing.cpu_count(",
+	"platform.node(", "os.uname(", "platform.uname(",
+	"locale.getlocale(", "locale.getpreferredencoding(", "locale.getencoding(",
+	"locale.getdefaultlocale(", "locale.localeconv(", "locale.nl_langinfo(",
+	"time.tzname", "time.timezone", "time.altzone", "time.daylight",
+	"shutil.get_terminal_size(", "os.get_terminal_size(", "shutil.disk_usage(",
+	"os.getloadavg(", "os.times(", "shutil.which(",
+	"platform.system(", "platform.machine(", "platform.processor(",
+	"platform.release(", "platform.version(", "platform.platform(",
+	"platform.architecture(", "platform.python_version(",
+	"platform.python_version_tuple(", "platform.python_implementation(",
+	"platform.libc_ver(", "platform.mac_ver(", "platform.win32_ver(",
+	"platform.freedesktop_os_release(",
 }
 
 // clockAndRandomCalls: a function that takes nothing and reads one gives a different answer
 // each call, and the single recorded case is one moment.
 var clockAndRandomCalls = []string{
-	"time.time(", "time.monotonic(", "datetime.now(", "datetime.utcnow(", "date.today(",
+	"time.time(", "time.time_ns(", "time.monotonic(", "time.monotonic_ns(",
+	"time.perf_counter(", "time.perf_counter_ns(",
+	"time.process_time(", "time.process_time_ns(",
+	"time.thread_time(", "time.thread_time_ns(",
+	"time.clock_gettime(", "time.clock_gettime_ns(",
+	"os.urandom(",
+	"datetime.now(", "datetime.utcnow(", "date.today(", "datetime.today(",
 	"datetime.datetime.now(", "datetime.datetime.utcnow(", "datetime.datetime.today(", "datetime.date.today(",
-	"datetime.today(", "time.time_ns(", "time.monotonic_ns(", "time.perf_counter(", "time.perf_counter_ns(",
-	"time.process_time(", "time.localtime(", "time.gmtime(", "time.strftime(", "time.ctime(", "time.asctime(",
-	"os.urandom(", "random.", "uuid.uuid", "secrets.",
+	"time.localtime(", "time.gmtime(", "time.strftime(", "time.ctime(", "time.asctime(",
+	"random.", "uuid.uuid", "secrets.",
+	"tempfile.mkstemp(", "tempfile.mkdtemp(",
+}
+
+// pythonClockRead reports whether a resolved dotted callee reads the clock or randomness.
+func pythonClockRead(name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, n := range clockAndRandomCalls {
+		switch {
+		case strings.HasSuffix(n, "("):
+			if name == strings.TrimSuffix(n, "(") {
+				return true
+			}
+		case strings.HasSuffix(n, "."):
+			if strings.HasPrefix(name, n) {
+				return true
+			}
+		case n == "uuid.uuid":
+			if strings.HasPrefix(name, n) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// pythonEnvCall reports whether a resolved dotted callee reads the environment or machine state.
+func pythonEnvCall(name string) bool {
+	if name == "" {
+		return false
+	}
+	if name == "pathlib.Path.home" || name == "pathlib.Path.cwd" {
+		return true
+	}
+	for _, n := range environmentReads {
+		if strings.HasSuffix(n, "(") && name == strings.TrimSuffix(n, "(") {
+			return true
+		}
+	}
+	return false
+}
+
+// requiresImport reports whether a machine/clock read needs a real resolved module binding
+// rather than a raw text hit (for example `datetime.time()` after `import datetime` is a type,
+// whereas after `import time as datetime` it is `time.time()`).
+func requiresImport(name string) bool {
+	if pythonClockRead(name) {
+		return true
+	}
+	switch name {
+	case "time.tzname", "time.timezone", "time.altzone", "time.daylight",
+		"locale.getlocale", "locale.getpreferredencoding", "locale.getencoding",
+		"locale.getdefaultlocale", "locale.localeconv", "locale.nl_langinfo",
+		"shutil.get_terminal_size", "os.get_terminal_size", "shutil.disk_usage",
+		"os.getloadavg", "os.times", "shutil.which",
+		"platform.system", "platform.machine", "platform.processor",
+		"platform.release", "platform.version", "platform.platform",
+		"platform.architecture", "platform.python_version",
+		"platform.python_version_tuple", "platform.python_implementation",
+		"platform.libc_ver", "platform.mac_ver", "platform.win32_ver",
+		"platform.freedesktop_os_release",
+		"pathlib.Path.home", "pathlib.Path.cwd":
+		return true
+	}
+	return false
 }
 
 // spaceBeforeParen is a name followed by blanks and an opening parenthesis: `time.time ()` is the
@@ -203,11 +292,14 @@ func interpolationEnd(quote byte, b []byte, open, at int) (int, bool) {
 
 func isASCIIAlpha(c byte) bool { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }
 
-// findAll lists the positions of needle in hay that do not continue a longer name before them:
-// `pprint(` is not `print(`, `x.print(` is not a global print.
+// findAll lists the positions of needle in hay that do not continue a longer name before them
+// (or after them for whole-word value needles): `pprint(` is not `print(`, `x.print(` is not a
+// global print, and `time.timezone_offset` is not `time.timezone`.
 func findAll(hay, needle string) []int {
 	var out []int
 	first, _ := utf8.DecodeRuneInString(needle)
+	last, _ := utf8.DecodeLastRuneInString(needle)
+	checkAfter := isIdent(last) && needle != "uuid.uuid"
 	for from := 0; ; {
 		p := strings.Index(hay[from:], needle)
 		if p < 0 {
@@ -217,6 +309,11 @@ func findAll(hay, needle string) []int {
 		from = i + 1
 		before, size := utf8.DecodeLastRuneInString(hay[:i])
 		continues := size > 0 && ((isIdent(first) && isIdent(before)) || before == '.')
+		if !continues && checkAfter {
+			if after, asize := utf8.DecodeRuneInString(hay[i+len(needle):]); asize > 0 && isIdent(after) {
+				continues = true
+			}
+		}
 		if !continues {
 			out = append(out, i)
 		}
@@ -379,7 +476,7 @@ type Observed struct {
 }
 
 func observed(params []string, code string) Observed {
-	code = blank(code)
+	code = spaceBeforeParen.ReplaceAllString(blank(code), "$1(")
 	var o Observed
 	for _, p := range params {
 		if p != "" && mutatedParam([]string{p}, code) != "" {
@@ -402,7 +499,7 @@ func trimCallEnd(s string) string { return strings.TrimRight(s, "( .") }
 // return value: it prints, or changes an argument in place. "" when it does neither as far as a
 // text scan of the body can tell. With observedCall, standard output and in-place changes are
 // seen by `record` and are not reasons.
-func reasonWith(params []string, code string, observedCall bool) string {
+func reasonWith(params []string, code string, observedCall, deferImports bool) string {
 	code = spaceBeforeParen.ReplaceAllString(blank(code), "$1(")
 	if !observedCall {
 		if why := mutatedParam(params, code); why != "" {
@@ -411,6 +508,9 @@ func reasonWith(params []string, code string, observedCall bool) string {
 	}
 	find := func(needles []string) string {
 		for _, n := range needles {
+			if deferImports && requiresImport(strings.TrimSuffix(n, "(")) {
+				continue
+			}
 			if hasHit(code, n) {
 				return trimCallEnd(n)
 			}
@@ -459,11 +559,13 @@ func contains(list []string, s string) bool {
 
 // reason is for a class method: its effects stay unseen (the calls after it show the instance,
 // not the arguments).
-func reason(params []string, code string) string { return reasonWith(params, code, false) }
+func reason(params []string, code string) string { return reasonWith(params, code, false, false) }
 
 // functionReason is for a top-level function: changing an argument in place and printing to
 // standard output are seen by `record` and are not reasons to keep it.
-func functionReason(params []string, code string) string { return reasonWith(params, code, true) }
+func functionReason(params []string, code string) string {
+	return reasonWith(params, code, true, false)
+}
 
 // hasValueReturn reports whether the text of a function body has a `return` that gives a value
 // (`return x`, not a bare `return`).
