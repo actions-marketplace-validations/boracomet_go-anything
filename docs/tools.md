@@ -210,15 +210,16 @@ Runs the original's code or commands.
 
 Tool `bench` · CLI `go-anything bench`
 
-Time the recorded cases on the original and on the built Go module, crossing the bridge included; speedup below 1 means the port is slower as its callers call it. Returns one row per function in `rows`.
+Time the recorded cases on the original and on the built Go module, crossing the bridge included; speedup below 1 means the port is slower as its callers call it. With `compare` ([before, after]), compares two saved bench --json reports offline by function without running either program. Returns one row per function in `rows`.
 
 Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `module` | string |  | Folder of the port module (holds go-anything.json). Omit when using `compare`. |
 | `min_ms` | integer |  | Minimum measured time per function and side, in milliseconds (default 200). |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+| `compare` | string[] |  | Two saved bench --json files ([before, after]) to compare offline without running either program. |
 | `resolve_from` | string |  | TS/JS: resolve npm packages the original imports from this folder's node_modules when its own tree has none installed. |
 
 ## Fuzz port against original
@@ -379,6 +380,7 @@ Runs the original's code or commands.
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
 | `held_out_cases` | integer |  | Fresh inputs per function (and as many perturbed recorded ones) the held-out check runs after behavior passes (default 50); 0 turns it off. |
 | `held_out_seed` | integer |  | Draw the held-out inputs from this seed to replay a failing run (the failure prints it); the clock otherwise, on every run. |
+| `junit` | string |  | Write JUnit XML (check names and outcomes only, no raw inputs) to this file. |
 
 ## Check that diff and gate catch planted bugs
 
@@ -661,6 +663,70 @@ Read-only.
 | `local` | boolean |  | Probe the built-in HTTP transport on this OS using loopback fixtures (transport suite only). |
 | `original` | string |  | Path to the original client's observations JSON file (must be separate from candidate). |
 | `candidate` | string |  | Path to the candidate client's observations JSON file (must be separate from original). |
+
+## Mutation-test a port against its recording
+
+Tool `mutate` · CLI `go-anything mutate`
+
+Plant small deliberate AST changes in a temporary copy of the Go port (comparison operators, +/-1, negation, constants, dropped early returns), build each mutant, and replay the recording against it. Refuses to start unless the unchanged port builds and passes diff. Bounded by limit and timeout, deterministic by seed, and never modifies the user's port files.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `limit` | integer |  | Maximum number of mutations to test (1 to 64, default 20). |
+| `seed` | integer |  | Seed for deterministic selection of mutation sites (default 1). |
+| `timeout` | number |  | Wall-clock time limit in seconds across all mutations (default 60). |
+| `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+
+## Summarize saved evidence for a port
+
+Tool `confidence` · CLI `go-anything confidence`
+
+Read-only summary of saved evidence for one port module: recording freshness, last diff, last gate, last mutate, fallback rate, and shadow status, plus one concrete next step. Never runs the port and never invents a numeric score.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+
+## Diagnose the next migration step
+
+Tool `next` · CLI `go-anything next`
+
+Inspect saved evidence for a port module or repository and name one concrete next step as an argument vector (or stop-and-review notice). Read-only: never executes the suggested command.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `target` | string | yes | Port module folder (holds go-anything.json) or repository root. |
+
+## Build whole-app evidence report
+
+Tool `app_report` · CLI `go-anything app report`
+
+Build a whole-app evidence report across all units (internal/portmap): cases, matched, accepted differences, dropped cases, stale recordings, gate result and date, fallback rate, unmet obligations, what has no evidence, and rollback steps. Read-only, no raw recorded inputs; missing evidence is listed as missing, never as a pass.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repo` | string | yes | Repository root. |
+
+## Explain a Go porting pitfall
+
+Tool `explain` · CLI `go-anything explain`
+
+Offline guidance on common Go mistakes made when porting code (shadowed-err, typed-nil, map-order, integer-wrap, goroutine-races, slice-aliasing, defer-in-loops, bytes-vs-runes, time-zones, float-formatting), each with what to test. Omit `topic` to list all topics.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `topic` | string |  | Topic ID or alias (omit to list all available topics). |
 
 ## Not offered yet
 

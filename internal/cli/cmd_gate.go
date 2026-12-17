@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -38,6 +39,8 @@ func printJSON(w io.Writer, v any) error {
 func newGateCmd() *cobra.Command {
 	var (
 		asJSON, jsonEvents bool
+		junitPath          string
+		junitFrom          string
 		heldOutCases       int
 		heldOutSeed        uint64
 		acceptKnown        int
@@ -60,6 +63,32 @@ Every gate, passed or failed, appends a line to go/audit.jsonl in the original's
 The exit status is 0 when every check passes and 1 when one fails.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.Flags().Changed("junit-from") {
+				if len(args) > 0 {
+					return fmt.Errorf("--junit-from cannot be used with a module path")
+				}
+				for _, conflict := range []string{"json", "json-events", "held-out-cases", "held-out-seed", "accept-known-diffs", "accept-smaller-recording", "accept-dropped", "node-arg"} {
+					if cmd.Flags().Changed(conflict) {
+						return fmt.Errorf("--junit-from cannot be used with --%s", conflict)
+					}
+				}
+				if junitPath != "" {
+					var buf bytes.Buffer
+					if err := gate.WriteJUnitFromFile(&buf, junitFrom); err != nil {
+						return fmt.Errorf("converting %s: %w", junitFrom, err)
+					}
+					if dir := filepath.Dir(junitPath); dir != "" && dir != "." {
+						if err := os.MkdirAll(dir, 0o755); err != nil {
+							return err
+						}
+					}
+					return os.WriteFile(junitPath, buf.Bytes(), 0o644)
+				}
+				if err := gate.WriteJUnitFromFile(cmd.OutOrStdout(), junitFrom); err != nil {
+					return fmt.Errorf("converting %s: %w", junitFrom, err)
+				}
+				return nil
+			}
 			moduleDir := "."
 			if len(args) == 1 {
 				moduleDir = args[0]
@@ -114,6 +143,11 @@ The exit status is 0 when every check passes and 1 when one fails.`,
 			default:
 				fmt.Fprint(out, gate.Text(outcome))
 			}
+			if junitPath != "" {
+				if err := gate.WriteJUnitFile(junitPath, outcome); err != nil {
+					return err
+				}
+			}
 			if !outcome.Passed {
 				exit(1)
 			}
@@ -123,6 +157,8 @@ The exit status is 0 when every check passes and 1 when one fails.`,
 	f := cmd.Flags()
 	f.BoolVar(&asJSON, "json", false, "print the machine-readable report as JSON")
 	f.BoolVar(&jsonEvents, "json-events", false, "print each check as a JSON line as soon as it is known, then a result line")
+	f.StringVar(&junitPath, "junit", "", "write JUnit XML (check names and outcomes only, no raw inputs) to this file")
+	f.StringVar(&junitFrom, "junit-from", "", "convert a saved `gate --json` file to JUnit XML without running the gate")
 	f.IntVar(&heldOutCases, "held-out-cases", gate.HeldOutCases, "fresh inputs per function (and as many perturbed recorded ones) the held-out check runs after behavior passes; 0 turns it off")
 	f.Uint64Var(&heldOutSeed, "held-out-seed", 0, "draw the held-out inputs from this seed, to replay a failing run")
 	f.IntVar(&acceptKnown, "accept-known-diffs", 0, "you have read the entries of known-diffs.jsonl (this many): cases they accept count as matches")

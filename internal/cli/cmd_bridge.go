@@ -762,15 +762,50 @@ func benchCmd() *cobra.Command {
 	var opts core.BenchOptions
 	var asJSON bool
 	var resolveFrom string
+	var compare []string
 	cmd := &cobra.Command{
 		Use:   "bench [module]",
 		Short: "Time the recorded cases on the original and on the Go port, bridge included",
 		Long: `bench times every recorded case on the original and on the Go port, called the way the
 original's callers call it, so the crossing is part of the time: per function, whole passes over
 its recorded arguments until --min-ms has passed on each side; per class, whole scenarios. A
-function whose recorded cases do not all match is timed but left out of the verdict.`,
+function whose recorded cases do not all match is timed but left out of the verdict.
+
+With --compare before.json after.json, compares two saved bench --json reports offline without
+running either program.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.Flags().Changed("compare") {
+				for _, conflict := range []string{"min-ms", "node-arg", "resolve-from"} {
+					if cmd.Flags().Changed(conflict) {
+						return fmt.Errorf("--compare cannot be used with --%s", conflict)
+					}
+				}
+				paths := append(append([]string(nil), compare...), args...)
+				if len(paths) != 2 {
+					return fmt.Errorf("--compare takes two bench --json files (before.json after.json), got %d", len(paths))
+				}
+				rows, err := harness.CompareBenchFiles(paths[0], paths[1])
+				if err != nil {
+					return err
+				}
+				w := cmd.OutOrStdout()
+				if asJSON {
+					if rows == nil {
+						rows = []harness.BenchComparison{}
+					}
+					data, err := json.MarshalIndent(rows, "", "  ")
+					if err != nil {
+						return err
+					}
+					_, err = fmt.Fprintf(w, "%s\n", data)
+					return err
+				}
+				for _, r := range rows {
+					fmt.Fprintln(w, r.Line())
+				}
+				return nil
+			}
 			dir := moduleArg(args)
 			ctx, err := withResolveFrom(cmd.Context(), resolveFrom)
 			if err != nil {
@@ -814,6 +849,7 @@ function whose recorded cases do not all match is timed but left out of the verd
 	f.IntVar(&opts.MinMs, "min-ms", 200, "minimum measured time per function and side, in milliseconds")
 	f.BoolVar(&asJSON, "json", false, "print the rows as JSON")
 	f.StringArrayVar(&opts.NodeArgs, "node-arg", nil, "an extra argument for node, e.g. --node-arg=--import=tsx (repeatable)")
+	f.StringArrayVar(&compare, "compare", nil, "compare two saved bench --json reports without running either program (--compare before.json after.json)")
 	resolveFromFlag(f, &resolveFrom)
 	return cmd
 }

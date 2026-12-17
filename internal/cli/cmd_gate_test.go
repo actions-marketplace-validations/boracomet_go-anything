@@ -220,3 +220,52 @@ func TestSelftestPlantsAndPrintsEachBug(t *testing.T) {
 		t.Errorf("%d %q", status, stderr)
 	}
 }
+
+func TestGateJUnitAndJUnitFrom(t *testing.T) {
+	withoutHarness(t)
+	repo := copyFixture(t)
+	mod := filepath.Join(repo, "go", "textkit-go")
+	dir := t.TempDir()
+	junitFile := filepath.Join(dir, "gate.xml")
+	jsonFile := filepath.Join(dir, "gate.json")
+
+	// Run gate with --json and --junit simultaneously; harness is missing so gate fails (exit 1)
+	// but still writes both JSON output and JUnit XML.
+	out, stderr, status := run(t, "gate", "--json", "--junit", junitFile, mod)
+	if status != 1 {
+		t.Fatalf("expected exit 1 without harness, got %d (stderr=%q)", status, stderr)
+	}
+	if err := os.WriteFile(jsonFile, []byte(out), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	xmlFromRun, err := os.ReadFile(junitFile)
+	if err != nil {
+		t.Fatalf("reading --junit output: %v", err)
+	}
+	if !strings.Contains(string(xmlFromRun), `<testsuite name="go-anything gate"`) {
+		t.Fatalf("unexpected JUnit XML:\n%s", xmlFromRun)
+	}
+	if !strings.Contains(string(xmlFromRun), `<testcase classname="go-anything.gate" name="build"><failure message="Gate check failed"/></testcase>`) {
+		t.Fatalf("expected failing build testcase:\n%s", xmlFromRun)
+	}
+	if strings.Contains(string(xmlFromRun), repo) || strings.Contains(string(xmlFromRun), "harness is missing") {
+		t.Fatalf("JUnit XML must not contain diagnostics or paths:\n%s", xmlFromRun)
+	}
+
+	// Convert the saved gate.json with --junit-from without rerunning the gate.
+	outXML, stderr, status := run(t, "gate", "--junit-from", jsonFile)
+	if status != 0 {
+		t.Fatalf("gate --junit-from failed (%d): %s", status, stderr)
+	}
+	if outXML != string(xmlFromRun) {
+		t.Fatalf("--junit-from XML differs from --junit XML:\ngot:\n%s\nwant:\n%s", outXML, xmlFromRun)
+	}
+
+	// Conflicting flags with --junit-from are refused.
+	if _, stderr, status := run(t, "gate", "--junit-from", jsonFile, "--json"); status == 0 || !strings.Contains(stderr, "--junit-from cannot be used with --json") {
+		t.Fatalf("expected conflict error, got status=%d stderr=%q", status, stderr)
+	}
+	if _, stderr, status := run(t, "gate", "--junit-from", jsonFile, mod); status == 0 || !strings.Contains(stderr, "--junit-from cannot be used with a module path") {
+		t.Fatalf("expected module conflict error, got status=%d stderr=%q", status, stderr)
+	}
+}
