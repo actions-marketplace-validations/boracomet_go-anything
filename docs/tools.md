@@ -533,6 +533,23 @@ Runs the original's code or commands.
 | `dir` | string | yes | The app's folder. |
 | `case` | string |  | Run only this case. |
 
+## Capture loopback HTTP traffic
+
+Tool `app_capture` · CLI `go-anything app capture`
+
+Proxy local HTTP/1 traffic to one running loopback server without a second build. By default trace.jsonl records only fixed metadata (method category, status, sizes, timing, result) with no URLs, headers or bodies. Pass `save_cases: true` on synthetic data only to write plaintext replay cases to `<out>/go/app-cases/http/` in `app replay` format.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `upstream` | string | yes | Loopback IP:PORT of the running server, e.g. 127.0.0.1:3000. |
+| `out` | string | yes | New private output directory; existing paths are never overwritten. |
+| `listen` | integer |  | Port on 127.0.0.1 to listen on (0 picks a free port). |
+| `requests` | integer |  | Stop after N parsed requests. |
+| `timeout` | integer |  | Seconds allowed for each client request and upstream exchange (default 30). |
+| `save_cases` | boolean |  | Write plaintext replay cases (paths, headers, bodies); synthetic test data only. |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.

@@ -656,7 +656,7 @@ func verdictFailed(name string, value jsonv.Value) (failed, has bool) {
 		}
 		return false, true
 	}
-	return false, false
+	return verdictFailedAppHTTP(name, value)
 }
 
 // withVerdict adds `verdict` ("pass" or "fail") and `ok` to the answer of a tool that has a
