@@ -89,5 +89,24 @@ func appHTTPTools() []Tool {
 					Description: "Disable the built-in sandbox only when the adapter is already isolated."},
 			},
 		},
+		{
+			Name: "app_client_check", Title: "Check HTTP client conformance", Command: []string{"app", "client-check"}, JSON: true,
+			Hints: Hints{ReadOnly: true, Idempotent: true},
+			Description: "Emit an offline conformance test plan for HTTP/SDK client ports (sse, retry, cancel, " +
+				"schema, credentials, memory, transport), probe the built-in loopback transport on this OS (`local: true` " +
+				"with `transport`), or validate separate `original` and `candidate` observation JSON files independently " +
+				"against each suite's oracle.",
+			Params: []Param{
+				{Name: "suite", Kind: String, Required: true, Pos: 1,
+					Enum:        []string{"sse", "retry", "cancel", "schema", "credentials", "memory", "transport"},
+					Description: "Conformance suite: sse, retry, cancel, schema, credentials, memory, or transport."},
+				{Name: "local", Kind: Boolean, Flag: "local",
+					Description: "Probe the built-in HTTP transport on this OS using loopback fixtures (transport suite only)."},
+				{Name: "original", Kind: String, Flag: "original",
+					Description: "Path to the original client's observations JSON file (must be separate from candidate)."},
+				{Name: "candidate", Kind: String, Flag: "candidate",
+					Description: "Path to the candidate client's observations JSON file (must be separate from original)."},
+			},
+		},
 	}
 }

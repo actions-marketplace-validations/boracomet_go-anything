@@ -184,3 +184,44 @@ func TestAppShadowReplayCLI(t *testing.T) {
 		t.Fatalf("unexpected report: %+v", report)
 	}
 }
+
+func TestAppClientCheckCLI(t *testing.T) {
+	// Plan mode.
+	root := NewRoot()
+	var stdout bytes.Buffer
+	root.SetOut(&stdout)
+	root.SetArgs([]string{"app", "client-check", "retry"})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("client-check retry plan failed: %v", err)
+	}
+	var plan []map[string]any
+	if err := json.Unmarshal(stdout.Bytes(), &plan); err != nil {
+		t.Fatalf("invalid plan json %q: %v", stdout.String(), err)
+	}
+	if len(plan) != 4 {
+		t.Fatalf("expected 4 retry plan cases, got %d", len(plan))
+	}
+
+	// --local transport probe.
+	root2 := NewRoot()
+	var out2 bytes.Buffer
+	root2.SetOut(&out2)
+	root2.SetArgs([]string{"app", "client-check", "transport", "--local"})
+	if err := root2.Execute(); err != nil {
+		t.Fatalf("client-check transport --local failed: %v", err)
+	}
+	var localRows []map[string]any
+	if err := json.Unmarshal(out2.Bytes(), &localRows); err != nil {
+		t.Fatalf("invalid local json %q: %v", out2.String(), err)
+	}
+	if len(localRows) != 3 {
+		t.Fatalf("expected 3 local transport rows, got %d", len(localRows))
+	}
+
+	// --local with non-transport suite fails.
+	root3 := NewRoot()
+	root3.SetArgs([]string{"app", "client-check", "retry", "--local"})
+	if err := root3.Execute(); err == nil {
+		t.Fatal("expected --local with retry to fail")
+	}
+}

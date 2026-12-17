@@ -23,7 +23,7 @@ func init() {
 	Register(func(root *cobra.Command) {
 		for _, c := range root.Commands() {
 			if c.Name() == "app" {
-				c.AddCommand(appCaptureCmd(), appInspectCmd(), appShadowReplayCmd())
+				c.AddCommand(appCaptureCmd(), appInspectCmd(), appShadowReplayCmd(), appClientCheckCmd())
 				return
 			}
 		}
@@ -267,5 +267,53 @@ func appShadowReplayCmd() *cobra.Command {
 	f.BoolVar(&externallyIsolated, "externally-isolated", false, "disable the built-in sandbox only when the adapter is already isolated")
 	f.BoolVar(&asJSON, "json", false, "print the machine-readable report as JSON")
 	cmd.MarkFlagRequired("build")
+	return cmd
+}
+
+func appClientCheckCmd() *cobra.Command {
+	var (
+		local, asJSON       bool
+		original, candidate string
+	)
+	cmd := &cobra.Command{
+		Use:   "client-check <suite>",
+		Short: "Print an offline client test plan, or check original and candidate captures against it (suites: sse, retry, cancel, schema, credentials, memory, transport)",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			suite, err := apphttp.ParseClientCheckSuite(args[0])
+			if err != nil {
+				return err
+			}
+			w := cmd.OutOrStdout()
+			if local {
+				if suite != apphttp.SuiteTransport {
+					return fmt.Errorf("--local requires transport")
+				}
+				data, err := apphttp.LocalTransport()
+				if err != nil {
+					return err
+				}
+				fmt.Fprintln(w, string(data))
+				return nil
+			}
+			data, pass, err := apphttp.ClientCheck(suite, original, candidate)
+			if err != nil {
+				return err
+			}
+			_ = asJSON
+			fmt.Fprintln(w, string(data))
+			if !pass {
+				return Verdict("client-check %s failed", suite)
+			}
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.BoolVar(&local, "local", false, "probe the built-in HTTP transport on this OS using loopback fixtures")
+	f.StringVar(&original, "original", "", "JSON file of observations from the original client")
+	f.StringVar(&candidate, "candidate", "", "JSON file of observations from the candidate client")
+	f.BoolVar(&asJSON, "json", false, "print the machine-readable plan or report as JSON")
+	cmd.MarkFlagsMutuallyExclusive("local", "original")
+	cmd.MarkFlagsMutuallyExclusive("local", "candidate")
 	return cmd
 }

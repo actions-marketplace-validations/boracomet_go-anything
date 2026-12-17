@@ -603,6 +603,21 @@ Runs the original's code or commands.
 | `timeout` | integer |  | Deadline per adapter process in seconds (1..3600, default 10). |
 | `externally_isolated` | boolean |  | Disable the built-in sandbox only when the adapter is already isolated. |
 
+## Check HTTP client conformance
+
+Tool `app_client_check` · CLI `go-anything app client-check`
+
+Emit an offline conformance test plan for HTTP/SDK client ports (sse, retry, cancel, schema, credentials, memory, transport), probe the built-in loopback transport on this OS (`local: true` with `transport`), or validate separate `original` and `candidate` observation JSON files independently against each suite's oracle.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `suite` | string | yes | Conformance suite: sse, retry, cancel, schema, credentials, memory, or transport. |
+| `local` | boolean |  | Probe the built-in HTTP transport on this OS using loopback fixtures (transport suite only). |
+| `original` | string |  | Path to the original client's observations JSON file (must be separate from candidate). |
+| `candidate` | string |  | Path to the candidate client's observations JSON file (must be separate from original). |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.

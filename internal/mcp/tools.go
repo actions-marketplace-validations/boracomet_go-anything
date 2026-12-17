@@ -545,7 +545,7 @@ func shape(tool spec.Tool, res result) (jsonv.Value, error) {
 			return jsonv.Value{}, fmt.Errorf("`%s %s` printed something that is not JSON: %v",
 				core.Name, strings.Join(tool.Command, " "), err)
 		}
-		if value.Kind() == jsonv.Array && tool.Name == "bench" {
+		if value.Kind() == jsonv.Array && (tool.Name == "bench" || tool.Name == "app_client_check") {
 			value = jsonv.ObjectValue(jsonv.Member{Key: "rows", Value: value})
 		}
 		if value.Kind() != jsonv.Object {

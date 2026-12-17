@@ -18,6 +18,11 @@ func verdictFailedAppHTTP(name string, value jsonv.Value) (failed, has bool) {
 	case "app_shadow_replay":
 		failures, _ := value.Get("failures")
 		return len(failures.Items()) > 0, true
+	case "app_client_check":
+		if passed, ok := value.Get("passed"); ok && passed.Kind() == jsonv.Bool {
+			return !passed.Bool(), true
+		}
+		return false, false
 	}
 	return false, false
 }
