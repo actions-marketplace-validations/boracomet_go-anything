@@ -44,8 +44,8 @@ func extractExactID(raw []byte) (int64, error) {
 
 ```go
 type RecordRef struct {
-	ID       int64  `json:"id"`
-	StringID int64  `json:"string_id,string"`
+	ID       int64       `json:"id"`
+	StringID int64       `json:"string_id,string"`
 	Raw      json.Number `json:"raw_id,omitempty"`
 }
 ```
