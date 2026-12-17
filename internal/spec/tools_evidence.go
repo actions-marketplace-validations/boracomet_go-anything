@@ -40,5 +40,17 @@ func evidenceTools() []Tool {
 					Description: "Port module folder (holds go-anything.json) or repository root."},
 			},
 		},
+		{
+			Name: "app_report", Title: "Build whole-app evidence report", Command: []string{"app", "report"}, JSON: true,
+			Hints:   Hints{ReadOnly: true, Idempotent: true},
+			CLIOnly: []string{"out"},
+			Description: "Build a whole-app evidence report across all units (internal/portmap): cases, matched, " +
+				"accepted differences, dropped cases, stale recordings, gate result and date, fallback rate, unmet " +
+				"obligations, what has no evidence, and rollback steps. Read-only, no raw recorded inputs; missing " +
+				"evidence is listed as missing, never as a pass.",
+			Params: []Param{
+				{Name: "repo", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
+			},
+		},
 	}
 }

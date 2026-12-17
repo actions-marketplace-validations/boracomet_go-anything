@@ -83,3 +83,25 @@ func TestConfidenceAndNextCLI(t *testing.T) {
 		t.Fatalf("next --json repo failed (%d, %q):\n%s", status, stderr, nextOut)
 	}
 }
+
+func TestAppReportCLI(t *testing.T) {
+	repo := copyFixture(t)
+	outHTML := filepath.Join(t.TempDir(), "evidence.html")
+
+	_, stderr, status := run(t, "app", "report", "--out", outHTML, repo)
+	if status != 0 || stderr != "" {
+		t.Fatalf("app report --out failed (%d): %s", status, stderr)
+	}
+	data, err := os.ReadFile(outHTML)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "<!DOCTYPE html>") || !strings.Contains(string(data), "@media print") {
+		t.Fatalf("unexpected HTML output:\n%s", string(data)[:min(len(data), 300)])
+	}
+
+	outJSON, stderr, status := run(t, "app", "report", "--json", repo)
+	if status != 0 || stderr != "" || !strings.Contains(outJSON, `"schema": "go-anything/app-report@1"`) {
+		t.Fatalf("app report --json failed (%d, %q):\n%s", status, stderr, outJSON)
+	}
+}

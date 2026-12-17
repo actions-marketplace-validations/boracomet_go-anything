@@ -575,6 +575,18 @@ Read-only.
 | --- | --- | --- | --- |
 | `target` | string | yes | Port module folder (holds go-anything.json) or repository root. |
 
+## Build whole-app evidence report
+
+Tool `app_report` · CLI `go-anything app report`
+
+Build a whole-app evidence report across all units (internal/portmap): cases, matched, accepted differences, dropped cases, stale recordings, gate result and date, fallback rate, unmet obligations, what has no evidence, and rollback steps. Read-only, no raw recorded inputs; missing evidence is listed as missing, never as a pass.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repo` | string | yes | Repository root. |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.

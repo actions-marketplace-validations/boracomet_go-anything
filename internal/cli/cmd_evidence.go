@@ -5,10 +5,12 @@ import (
 	"math"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/boracomet/go-anything/internal/appreport"
 	"github.com/boracomet/go-anything/internal/confidence"
 	"github.com/boracomet/go-anything/internal/mutate"
 )
@@ -16,6 +18,13 @@ import (
 func init() {
 	Register(func(root *cobra.Command) {
 		root.AddCommand(newMutateCmd(), newConfidenceCmd(), newNextCmd())
+		for _, c := range root.Commands() {
+			if c.Name() == "app" {
+				c.AddCommand(newAppReportCmd())
+				return
+			}
+		}
+		panic("app report: no `app` command to add itself to")
 	})
 }
 
@@ -149,5 +158,65 @@ suggested command.`,
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print the next step as JSON")
+	return cmd
+}
+
+func newAppReportCmd() *cobra.Command {
+	var (
+		outPath string
+		asJSON  bool
+	)
+	cmd := &cobra.Command{
+		Use:   "report [repo]",
+		Short: "Generate a self-contained printable HTML (or JSON) evidence report for the whole app",
+		Long: `Builds a whole-app evidence report from saved artifacts across all units in the repository:
+cases, matched counts, accepted differences, dropped cases, stale recordings, gate result and date,
+fallback rate, unmet obligations, missing evidence, and rollback steps. Writes self-contained HTML
+(no external assets, light/dark and print CSS, fully escaped, no raw recorded inputs) or JSON with --json.`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			repo := "."
+			if len(args) == 1 {
+				repo = args[0]
+			}
+			rep, err := appreport.Build(repo)
+			if err != nil {
+				return err
+			}
+			if asJSON {
+				if outPath != "" {
+					if dir := filepath.Dir(outPath); dir != "" && dir != "." {
+						if err := os.MkdirAll(dir, 0o755); err != nil {
+							return err
+						}
+					}
+					f, err := os.Create(outPath)
+					if err != nil {
+						return err
+					}
+					defer f.Close()
+					return printJSON(f, rep)
+				}
+				return printJSON(cmd.OutOrStdout(), rep)
+			}
+			htmlText, err := appreport.RenderHTML(rep)
+			if err != nil {
+				return err
+			}
+			if outPath != "" {
+				if dir := filepath.Dir(outPath); dir != "" && dir != "." {
+					if err := os.MkdirAll(dir, 0o755); err != nil {
+						return err
+					}
+				}
+				return os.WriteFile(outPath, []byte(htmlText), 0o644)
+			}
+			_, err = fmt.Fprint(cmd.OutOrStdout(), htmlText)
+			return err
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&outPath, "out", "", "write the report to this file instead of stdout")
+	f.BoolVar(&asJSON, "json", false, "print the machine-readable evidence report as JSON")
 	return cmd
 }
