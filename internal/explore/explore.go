@@ -94,7 +94,7 @@ func (c Compare) answer(a jsonv.Value) jsonv.Value {
 	e, ok := a.Get("error")
 	if !ok {
 		v := exact(a)
-		if c.IgnoreKeyOrder || c.FloatTolerance != 0 {
+		if c.IgnoreKeyOrder {
 			return sorted(v)
 		}
 		return v

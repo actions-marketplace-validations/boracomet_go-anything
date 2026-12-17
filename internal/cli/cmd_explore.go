@@ -56,7 +56,7 @@ to a new file.`,
 				lines := make([]string, len(graphs))
 				for i, g := range graphs {
 					summaries[i] = g.Summary()
-					lines[i] = explore.SummaryLine(summaries[i])
+					lines[i] = explore.ExploreSummaryLine(summaries[i])
 				}
 				if graphs == nil {
 					graphs = []*explore.Graph{}

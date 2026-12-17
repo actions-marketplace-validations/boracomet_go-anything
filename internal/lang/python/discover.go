@@ -199,6 +199,7 @@ func normalizedName(name string) string {
 // lines inside the block do not end it; `[options.extras_require]` and other sections are
 // ignored.
 func setupCfgRequirements(text string) []string {
+	text = strings.TrimPrefix(text, "\ufeff")
 	var out []string
 	inOptions, inInstall := false, false
 	for _, raw := range strings.Split(text, "\n") {
@@ -312,7 +313,8 @@ func requirementsFrom(rootCanon, file string, out []string, seen map[string]bool
 		return out
 	}
 	dir := filepath.Dir(key)
-	for _, line := range strings.Split(string(data), "\n") {
+	text := strings.TrimPrefix(string(data), "\ufeff")
+	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(line)
 		rest, ok := strings.CutPrefix(line, "--requirement")
 		if !ok {

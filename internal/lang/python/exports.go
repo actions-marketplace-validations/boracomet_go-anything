@@ -2,7 +2,9 @@ package python
 
 import (
 	"fmt"
+	"math"
 	"sort"
+	"strconv"
 	"strings"
 
 	sitter "github.com/tree-sitter/go-tree-sitter"
@@ -48,13 +50,16 @@ func fileExports(path string, source []byte) ([]lang.Fn, []lang.Class) {
 		return false
 	}
 	entry := entryCalls(root, s, strings.HasSuffix(path, "__main__.py"))
+	modB := moduleBindings(root, s)
+	containers := moduleContainerNames(root, s)
+	aliases := collectTypeAliases(root, s)
 	var fns []lang.Fn
 	var classes []lang.Class
 	for _, item := range syntax.NamedChildren(root) {
 		decorators, def := unwrapDecorated(item, s)
 		switch def.Kind() {
 		case "function_definition":
-			f, ok := function(path, def, s, decorators, false)
+			f, ok := function(path, def, s, decorators, false, modB, containers, aliases)
 			if !ok {
 				continue
 			}
@@ -69,7 +74,7 @@ func fileExports(path string, source []byte) ([]lang.Fn, []lang.Class) {
 				fns = append(fns, f)
 			}
 		case "class_definition":
-			c, ok := class(path, def, s, decorators)
+			c, ok := class(path, def, s, decorators, modB, containers, aliases)
 			if !ok {
 				continue
 			}
@@ -365,14 +370,14 @@ func inferNumbers(params []core.Param, body *sitter.Node, s src) {
 	}
 }
 
-func function(path string, node *sitter.Node, s src, decorators []string, method bool) (lang.Fn, bool) {
+func function(path string, node *sitter.Node, s src, decorators []string, method bool, modB importedBindings, containers map[string]bool, aliases map[string]pyAlias) (lang.Fn, bool) {
 	nameNode := syntax.Field(node, "name")
 	paramsNode := syntax.Field(node, "parameters")
 	if nameNode == nil || paramsNode == nil {
 		return lang.Fn{}, false
 	}
 	name := s.text(nameNode)
-	params, blocker := parameters(paramsNode, s, method)
+	params, blocker := parameters(paramsNode, s, method, aliases)
 	body := syntax.Field(node, "body")
 	if body != nil {
 		inferNumbers(params, body, s)
@@ -416,7 +421,11 @@ func function(path string, node *sitter.Node, s src, decorators []string, method
 	}
 	returns := "unknown"
 	if rt := syntax.Field(node, "return_type"); rt != nil {
-		returns = ToTSType(s.text(rt))
+		var aliasBlocker string
+		returns, aliasBlocker = resolveHintWithAliases(s.text(rt), aliases)
+		if blocker == "" && aliasBlocker != "" {
+			blocker = aliasBlocker
+		}
 	}
 	// The annotation says `None`, or there is none and the body never returns a value.
 	if !generator && returns == "unknown" && body != nil && !hasValueReturn(s.text(body)) {
@@ -427,11 +436,13 @@ func function(path string, node *sitter.Node, s src, decorators []string, method
 		names := paramNames(params)
 		// A method's effects stay unseen (the calls after it show the instance, not the
 		// arguments); a top-level function's are recorded.
-		if method {
-			blocker = reason(names, fnText)
-		} else {
-			blocker = functionReason(names, fnText)
-		}
+		blocker = reasonWith(names, fnText, !method, true)
+	}
+	if blocker == "" {
+		blocker = importedEffectReason(node, s, modB, params)
+	}
+	if blocker == "" {
+		blocker = moduleContainerWriteReason(node, s, containers)
 	}
 	var mutates []string
 	prints := false
@@ -521,9 +532,52 @@ func observedEffects(params []core.Param, code string) ([]string, bool) {
 	return o.Mutates, o.Prints
 }
 
+// defaultLiteralType infers the dialect type of an unannotated default value expression,
+// including signed numeric literals (`-1`, `-0.5`, `+2`) while keeping imaginary and non-finite
+// floats as `unknown`.
+func defaultLiteralType(value *sitter.Node, s src) string {
+	if value == nil {
+		return "unknown"
+	}
+	literal := value
+	if value.Kind() == "unary_operator" {
+		op := syntax.Field(value, "operator")
+		arg := syntax.Field(value, "argument")
+		if op == nil || arg == nil {
+			return "unknown"
+		}
+		if o := s.text(op); (o != "-" && o != "+") || (arg.Kind() != "integer" && arg.Kind() != "float") {
+			return "unknown"
+		}
+		literal = arg
+	}
+	litText := s.text(literal)
+	switch literal.Kind() {
+	case "integer":
+		if strings.HasSuffix(litText, "j") || strings.HasSuffix(litText, "J") {
+			return "unknown"
+		}
+		return "int"
+	case "float":
+		if strings.HasSuffix(litText, "j") || strings.HasSuffix(litText, "J") {
+			return "unknown"
+		}
+		f, err := strconv.ParseFloat(strings.ReplaceAll(litText, "_", ""), 64)
+		if err != nil || math.IsInf(f, 0) || math.IsNaN(f) {
+			return "unknown"
+		}
+		return "number"
+	case "string":
+		return "string"
+	case "true", "false":
+		return "boolean"
+	}
+	return "unknown"
+}
+
 // parameters are a function's parameters in the type dialect, and a reason when the signature
 // cannot cross a bridge.
-func parameters(node *sitter.Node, s src, method bool) ([]core.Param, string) {
+func parameters(node *sitter.Node, s src, method bool, aliases map[string]pyAlias) ([]core.Param, string) {
 	params := []core.Param{}
 	blocker := ""
 	keywordOnly := false
@@ -539,7 +593,11 @@ func parameters(node *sitter.Node, s src, method bool) ([]core.Param, string) {
 			}
 			ty := "unknown"
 			if t := syntax.Field(p, "type"); t != nil {
-				ty = ToTSType(s.text(t))
+				var aliasBlocker string
+				ty, aliasBlocker = resolveHintWithAliases(s.text(t), aliases)
+				if blocker == "" && aliasBlocker != "" {
+					blocker = aliasBlocker
+				}
 			}
 			if inner != nil && inner.Kind() == "list_splat_pattern" {
 				blocker = "takes `*args`"
@@ -558,21 +616,13 @@ func parameters(node *sitter.Node, s src, method bool) ([]core.Param, string) {
 			}
 			var ty string
 			if t := syntax.Field(p, "type"); t != nil {
-				ty = ToTSType(s.text(t))
-			} else {
-				ty = "unknown"
-				if value != nil {
-					switch value.Kind() {
-					case "integer":
-						ty = "int"
-					case "float":
-						ty = "number"
-					case "string":
-						ty = "string"
-					case "true", "false":
-						ty = "boolean"
-					}
+				var aliasBlocker string
+				ty, aliasBlocker = resolveHintWithAliases(s.text(t), aliases)
+				if blocker == "" && aliasBlocker != "" {
+					blocker = aliasBlocker
 				}
+			} else {
+				ty = defaultLiteralType(value, s)
 			}
 			param = core.Param{Name: s.text(syntax.Field(p, "name")), TSType: ty, Optional: true, Default: def}
 		case "list_splat_pattern":
@@ -596,7 +646,7 @@ func parameters(node *sitter.Node, s src, method bool) ([]core.Param, string) {
 	return params, blocker
 }
 
-func class(path string, node *sitter.Node, s src, decorators []string) (lang.Class, bool) {
+func class(path string, node *sitter.Node, s src, decorators []string, modB importedBindings, containers map[string]bool, aliases map[string]pyAlias) (lang.Class, bool) {
 	nameNode, bodyNode := syntax.Field(node, "name"), syntax.Field(node, "body")
 	if nameNode == nil || bodyNode == nil {
 		return lang.Class{}, false
@@ -630,14 +680,18 @@ func class(path string, node *sitter.Node, s src, decorators []string) (lang.Cla
 				if pn == nil {
 					return lang.Class{}, false
 				}
-				params, blocker := parameters(pn, s, true)
+				params, blocker := parameters(pn, s, true, aliases)
 				constructor = params
 				if blocker != "" {
 					blockers = append(blockers, blocker)
 				}
 				// `self.name = ...` with a public name: callers can read the attribute.
+				// Nested classes and functions have their own `self` and do not block the outer class.
 				if body := syntax.Field(def, "body"); body != nil {
 					syntax.Walk(body, func(n *sitter.Node) bool {
+						if n != body && (n.Kind() == "class_definition" || n.Kind() == "function_definition") {
+							return false
+						}
 						if n.Kind() == "assignment" {
 							if l := syntax.Field(n, "left"); l != nil {
 								if attr, ok := strings.CutPrefix(s.text(l), "self."); ok && !strings.HasPrefix(attr, "_") && !strings.Contains(attr, ".") {
@@ -654,14 +708,14 @@ func class(path string, node *sitter.Node, s src, decorators []string) (lang.Cla
 			case len(decos) > 0:
 				blockers = append(blockers, fmt.Sprintf("`@%s` method `%s`", decos[0], methodName))
 			default:
-				f, ok := function(path, def, s, nil, true)
+				f, ok := function(path, def, s, nil, true, modB, containers, aliases)
 				if !ok {
 					continue
 				}
 				if f.IsAsync || f.IsGenerator {
 					blockers = append(blockers, fmt.Sprintf("async or generator method `%s`", f.Name))
 				}
-				for _, w := range strings.FieldsFunc(f.Returns, func(r rune) bool { return !(isAlnum(r) || r == '_') }) {
+				for _, w := range lang.Words(f.Returns) {
 					if w == name || w == "Self" {
 						blockers = append(blockers, fmt.Sprintf("method `%s` returns an instance", f.Name))
 						break
