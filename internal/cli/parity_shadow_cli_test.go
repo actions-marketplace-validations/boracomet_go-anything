@@ -15,7 +15,7 @@ import (
 
 func TestParityShadowCLIHelpAndRefusals(t *testing.T) {
 	stdout, _, status := appRun(t, t.TempDir(), "app", "shadow", "--help")
-	if status != 0 || !strings.Contains(stdout, "app shadow [repo] --build <command>") || !strings.Contains(stdout, "shadow/mismatches.jsonl") {
+	if status != 0 || !strings.Contains(stdout, "app shadow [repo]") || !strings.Contains(stdout, "shadow/mismatches.jsonl") {
 		t.Fatalf("%d\n%s", status, stdout)
 	}
 	for _, flag := range []string{"--build", "--listen", "--upstream", "--requests", "--timeout", "--keep", "--json"} {
@@ -88,14 +88,14 @@ func TestParityShadowCLIPrintsTheMismatchAsAShapeAndExitsOne(t *testing.T) {
 	if !strings.Contains(answer, "/secret-path plain") {
 		t.Fatalf("the client did not get the original's answer: %q", answer)
 	}
-	if status != 1 || !strings.Contains(stderr, "1 of 1 requests differ") {
+	if status != 1 || !strings.Contains(stderr, "1 mismatches across 1 compared responses") {
 		t.Fatalf("%d\n%s\n%s", status, stdout, stderr)
 	}
 	for _, want := range []string{
 		"Shadowing on http://127.0.0.1:" + strconv.Itoa(port) + ": answers come from the original, `env FLAVOR=spicy python3 server.py` is compared",
 		"- GET ",
 		": body (text)",
-		"0/1 requests matched",
+		"0/1 responses matched (1 selected, 1 eligible, 1 requests)",
 		"1 distinct difference in 1 case:",
 		filepath.Join("go", "app-cases", "shadow", "mismatches.jsonl") + "\n",
 		"Kept: ",
