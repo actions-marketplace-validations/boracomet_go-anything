@@ -533,6 +533,19 @@ Runs the original's code or commands.
 | `dir` | string | yes | The app's folder. |
 | `case` | string |  | Run only this case. |
 
+## Migration skills
+
+Tool `skills` · CLI `go-anything skills`
+
+Browse go-anything's free embedded migration skills (original task guides for porting HTTP services, partial updates, databases, CLIs, Python extensions, protobuf, scheduled jobs, streams, queue workers, and verifying JSON IDs, fallbacks, benchmarks, child processes, file state, concurrency and migrations). Use action `list` (the default) to list all skills with descriptions, or `get` with `name` to read the full SKILL.md.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `action` | string |  | What to do: `list` (default) lists every migration skill; `get` returns the full SKILL.md for `name`. |
+| `name` | string |  | Skill name to fetch when `action` is `get` (for example `port-partial-updates`). |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.
