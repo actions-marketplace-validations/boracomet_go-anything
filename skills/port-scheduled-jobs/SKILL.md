@@ -39,7 +39,7 @@ func nextDailyRun(after time.Time, hour, minute int, loc *time.Location) time.Ti
 }
 ```
 
-4. **Leaking timers in loops.** Never call `time.Tick` inside a short-lived function; create `time.NewTicker` and `defer ticker.Stop()`, and exit cleanly on `ctx.Done()`.
+4. **Timers that cannot be stopped.** `time.Tick` gives no way to stop the ticker (before Go 1.23 it also leaked). Create `time.NewTicker` with `defer ticker.Stop()`, and exit cleanly on `ctx.Done()`.
 
 ```go
 func runPeriodic(ctx context.Context, interval time.Duration, job func(context.Context)) {
