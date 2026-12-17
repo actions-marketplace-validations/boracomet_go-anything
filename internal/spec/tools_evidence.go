@@ -52,5 +52,16 @@ func evidenceTools() []Tool {
 				{Name: "repo", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
 			},
 		},
+		{
+			Name: "explain", Title: "Explain a Go porting pitfall", Command: []string{"explain"}, JSON: true,
+			Hints: Hints{ReadOnly: true, Idempotent: true},
+			Description: "Offline guidance on common Go mistakes made when porting code (shadowed-err, typed-nil, " +
+				"map-order, integer-wrap, goroutine-races, slice-aliasing, defer-in-loops, bytes-vs-runes, time-zones, " +
+				"float-formatting), each with what to test. Omit `topic` to list all topics.",
+			Params: []Param{
+				{Name: "topic", Kind: String, Pos: 1,
+					Description: "Topic ID or alias (omit to list all available topics)."},
+			},
+		},
 	}
 }

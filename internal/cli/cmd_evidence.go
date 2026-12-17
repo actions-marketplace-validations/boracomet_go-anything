@@ -12,12 +12,13 @@ import (
 
 	"github.com/boracomet/go-anything/internal/appreport"
 	"github.com/boracomet/go-anything/internal/confidence"
+	"github.com/boracomet/go-anything/internal/explain"
 	"github.com/boracomet/go-anything/internal/mutate"
 )
 
 func init() {
 	Register(func(root *cobra.Command) {
-		root.AddCommand(newMutateCmd(), newConfidenceCmd(), newNextCmd())
+		root.AddCommand(newMutateCmd(), newConfidenceCmd(), newNextCmd(), newExplainCmd())
 		for _, c := range root.Commands() {
 			if c.Name() == "app" {
 				c.AddCommand(newAppReportCmd())
@@ -218,5 +219,39 @@ fallback rate, unmet obligations, missing evidence, and rollback steps. Writes s
 	f := cmd.Flags()
 	f.StringVar(&outPath, "out", "", "write the report to this file instead of stdout")
 	f.BoolVar(&asJSON, "json", false, "print the machine-readable evidence report as JSON")
+	return cmd
+}
+
+func newExplainCmd() *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "explain [topic]",
+		Short: "Offline guidance on Go porting pitfalls and what to test",
+		Long: `Prints offline guidance on common Go mistakes made when porting code from other languages
+(shadowed-err, typed-nil, map-order, integer-wrap, goroutine-races, slice-aliasing,
+defer-in-loops, bytes-vs-runes, time-zones, float-formatting), each with concrete things to test.
+Run without a topic to list all topics.`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			out := cmd.OutOrStdout()
+			if len(args) == 0 {
+				if asJSON {
+					return printJSON(out, explain.ListJSON())
+				}
+				_, err := fmt.Fprint(out, explain.FormatList())
+				return err
+			}
+			topic, err := explain.Lookup(args[0])
+			if err != nil {
+				return err
+			}
+			if asJSON {
+				return printJSON(out, explain.TopicJSON(topic))
+			}
+			_, err = fmt.Fprint(out, explain.FormatTopic(topic))
+			return err
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the topic list or topic guidance as JSON")
 	return cmd
 }

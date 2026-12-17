@@ -105,3 +105,29 @@ func TestAppReportCLI(t *testing.T) {
 		t.Fatalf("app report --json failed (%d, %q):\n%s", status, stderr, outJSON)
 	}
 }
+
+func TestExplainCLI(t *testing.T) {
+	list, stderr, status := run(t, "explain")
+	if status != 0 || stderr != "" {
+		t.Fatalf("explain list failed (%d): %s", status, stderr)
+	}
+	for _, id := range []string{"shadowed-err", "typed-nil", "map-order", "integer-wrap", "goroutine-races", "slice-aliasing", "defer-in-loops", "bytes-vs-runes", "time-zones", "float-formatting"} {
+		if !strings.Contains(list, id) {
+			t.Errorf("explain list missing %q", id)
+		}
+	}
+
+	detail, stderr, status := run(t, "explain", "slice-aliasing")
+	if status != 0 || stderr != "" || !strings.Contains(detail, "What to test:") {
+		t.Fatalf("explain slice-aliasing failed (%d, %q):\n%s", status, stderr, detail)
+	}
+
+	detailJSON, stderr, status := run(t, "explain", "--json", "typed-nil")
+	if status != 0 || stderr != "" || !strings.Contains(detailJSON, `"id": "typed-nil"`) {
+		t.Fatalf("explain --json typed-nil failed (%d, %q):\n%s", status, stderr, detailJSON)
+	}
+
+	if _, stderr, status := run(t, "explain", "nonexistent"); status == 0 || !strings.Contains(stderr, "unknown topic") {
+		t.Fatalf("expected unknown topic error, got status=%d stderr=%q", status, stderr)
+	}
+}

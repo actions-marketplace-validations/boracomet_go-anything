@@ -587,6 +587,18 @@ Read-only.
 | --- | --- | --- | --- |
 | `repo` | string | yes | Repository root. |
 
+## Explain a Go porting pitfall
+
+Tool `explain` · CLI `go-anything explain`
+
+Offline guidance on common Go mistakes made when porting code (shadowed-err, typed-nil, map-order, integer-wrap, goroutine-races, slice-aliasing, defer-in-loops, bytes-vs-runes, time-zones, float-formatting), each with what to test. Omit `topic` to list all topics.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `topic` | string |  | Topic ID or alias (omit to list all available topics). |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.
