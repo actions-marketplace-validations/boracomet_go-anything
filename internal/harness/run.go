@@ -253,6 +253,11 @@ func writeInputs(work, side string, payload []byte) (string, error) {
 // writeDriver writes the language's driver into the port module's work folder: its Driver and
 // the script's path.
 func writeDriver(m *core.Manifest, moduleDir string) (Driver, string, error) {
+	if m.Language == core.LangRuby {
+		if err := rubyVersionErr(); err != nil {
+			return nil, "", err
+		}
+	}
 	drv, err := Drivers.For(m.Language, m, moduleDir)
 	if err != nil {
 		return nil, "", err
@@ -467,6 +472,13 @@ func runDriver(ctx context.Context, run driverRun, total int, put func(int, outc
 					why += ": " + err.Error()
 				}
 				if tail := lastLines(stderr.String(), 12); tail != "" {
+					// A driver that stops on purpose says why on a line of its own: `error: ...`.
+					for _, l := range strings.Split(tail, "\n") {
+						if reason, ok := strings.CutPrefix(strings.TrimSpace(l), "error: "); ok {
+							why = reason
+							break
+						}
+					}
 					why += "\n" + tail
 				}
 				switch {

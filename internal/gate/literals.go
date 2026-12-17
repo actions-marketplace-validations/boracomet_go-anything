@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"go/ast"
 	"go/token"
+	"math"
 	"math/big"
 	"regexp"
 	"sort"
@@ -219,6 +220,20 @@ func literalsCheck(files []*goFile, cases []core.Case, original string) Check {
 		j, _ := json.Marshal(text)
 		return len(j) >= 2 && strings.Contains(original, string(j[1:len(j)-1]))
 	}
+	// The original may write a number in hexadecimal, octal or binary or with digit separators.
+	origInts, origFloats := numbersSpelled(original)
+	spelledInOriginal := func(unsigned string, floatBits uint64) bool {
+		if origInts[unsigned] {
+			return true
+		}
+		// A whole float (`1234567.0`) is the integer the original may write as `0x12D687`.
+		if f := math.Float64frombits(floatBits); f == math.Trunc(f) && math.Abs(f) < 1<<63 {
+			if origInts[strconv.FormatInt(int64(math.Abs(f)), 10)] {
+				return true
+			}
+		}
+		return strings.ContainsAny(unsigned, ".eE") && origFloats[bits(math.Abs(math.Float64frombits(floatBits)))]
+	}
 	type finding struct{ key, shown, at string }
 	var found []finding
 	var exempted []string
@@ -319,7 +334,7 @@ func literalsCheck(files []*goFile, cases []core.Case, original string) Check {
 				continue
 			}
 			unsigned := strings.TrimPrefix(n.value, "-")
-			if rec.numbers[bits(v)] && !strings.Contains(original, unsigned) {
+			if rec.numbers[bits(v)] && !strings.Contains(original, unsigned) && !spelledInOriginal(unsigned, bits(v)) {
 				note(f, fmt.Sprintf("n%d", bits(v)), n.value, n.line, markedLines)
 			}
 		}

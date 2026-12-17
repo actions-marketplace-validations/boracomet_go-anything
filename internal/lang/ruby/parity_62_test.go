@@ -2,6 +2,7 @@ package ruby
 
 import (
 	"github.com/boracomet/go-anything/internal/lang"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -83,5 +84,33 @@ func TestParity62RubyDefaultsCommentsAndPrinters(t *testing.T) {
 	}
 	if ty := got["lit"].Params[3].TSType; ty != "int" {
 		t.Errorf("0xff: %q", ty)
+	}
+}
+
+func TestParityRuntimeGroupsMultilineGemCallsAndParenthesizedVisibility(t *testing.T) {
+	deps, dev := gemNames("group :production do\ngem(\n 'rack'\n)\nend\ngroup :test do\ngem(\n 'rspec'\n)\nend")
+	if !reflect.DeepEqual(deps, []string{"rack"}) || !reflect.DeepEqual(dev, []string{"rspec"}) {
+		t.Errorf("deps %v dev %v", deps, dev)
+	}
+	deps, dev = gemNames("group :default do\n gem 'a'\nend\ngroup 'production' do\n gem 'b'\nend\ngroup :development, :production do\n gem 'c'\nend")
+	if !reflect.DeepEqual(deps, []string{"a", "b"}) || !reflect.DeepEqual(dev, []string{"c"}) {
+		t.Errorf("deps %v dev %v", deps, dev)
+	}
+	for _, src := range []string{
+		"module Demo\nextend self\nprivate()\ndef hidden(v); v; end\npublic()\ndef visible(v); v; end\nend",
+		"class Demo\n  class << self\n    def visible(v); v; end\n    private()\n    def hidden(v); v; end\n  end\nend",
+	} {
+		f := FileExports("m.rb", []byte(src))
+		if len(f) != 1 || !strings.Contains(f[0].Name, "visible") {
+			t.Errorf("%q: %+v", src, f)
+		}
+	}
+}
+
+func TestParityYardBooleanPairsAreOneBoolean(t *testing.T) {
+	for in, want := range map[string]string{"true, false": "boolean", "TrueClass, FalseClass": "boolean", "String, nil": "string | undefined", "Integer, nil": "int | undefined"} {
+		if got := yardToTS(in); got != want {
+			t.Errorf("yardToTS(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
