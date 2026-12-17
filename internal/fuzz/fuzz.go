@@ -124,6 +124,11 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 	for _, c := range recorded {
 		seen[caseID(c)] = true
 	}
+	root, err := m.OriginalRoot(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	found := recording.FindBoundaries(m, root)
 	out := &Outcome{Seed: seed, Missing: []string{}, Mismatches: []jsonv.Value{}, Recording: filepath.Join(moduleDir, core.CasesFile)}
 	var keep strings.Builder
 	var budget time.Duration
@@ -150,6 +155,9 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 			} else {
 				salt := recording.SplitMix(roundSeed) | 0x100
 				for _, in := range recording.Fresh(m, opts.Cases, salt) {
+					generated = append(generated, core.Case{Fn: in.Fn, Args: in.Args, Kwargs: in.Kwargs})
+				}
+				for _, in := range recording.FreshBoundaries(m, found, recorded, opts.Cases, salt) {
 					generated = append(generated, core.Case{Fn: in.Fn, Args: in.Args, Kwargs: in.Kwargs})
 				}
 				generated = append(generated, variants(recorded, opts.Cases, salt)...)

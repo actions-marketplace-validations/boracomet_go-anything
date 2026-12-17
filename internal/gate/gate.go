@@ -164,6 +164,9 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 	add(testsCheck(files, base))
 	raised, raiseErr := deps.Original.RaiseSites(m, moduleDir)
 	add(errorCasesCheck(raised, raiseErr, m.Language, cases))
+	if haveCases && casesErr == nil {
+		add(boundariesCheck(moduleDir, m, repoRoot, cases))
+	}
 	add(panicsCheck(moduleDir, files, failingExports(m, raised, cases)))
 	if base == nil && passedBefore(moduleDir, m.ModuleName) {
 		out.Notes = append(out.Notes, "the tests baseline is missing although this module passed gate before: tests or assertions removed since then are not noticed")

@@ -17,6 +17,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/boracomet/go-anything/internal/boundaries"
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/explore"
@@ -143,6 +144,7 @@ type RecordOutcome struct {
 	Cases          int
 	Errors         int // cases that threw
 	Traps          int
+	Boundaries     int // cases at the constants the original compares with
 	FromFile       int
 	Generated      int
 	PerFunction    map[string]int
@@ -159,6 +161,10 @@ type RecordOutcome struct {
 	Explored []explore.Summary
 	// ExploreSkipped says why the unit's classes were not explored (another language).
 	ExploreSkipped string
+	// BoundariesMissed are the constants compared with a parameter that no recorded case hits,
+	// and BoundariesOver how many constants were left out because a function has too many.
+	BoundariesMissed []recording.Untested
+	BoundariesOver   int
 }
 
 // MostlyThrew warns when most cases threw: the generated inputs probably do not fit the
@@ -278,11 +284,12 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 		return nil, err
 	}
 	out := &RecordOutcome{
-		Path: filepath.Join(moduleDir, core.CasesFile), Traps: plan.Traps, FromFile: plan.FromFile,
+		Path: filepath.Join(moduleDir, core.CasesFile), Traps: plan.Traps, Boundaries: plan.Boundaries, FromFile: plan.FromFile,
 		Generated: len(plan.Inputs), PerFunction: map[string]int{}, RegexFunctions: plan.RegexFunctions, Decoded: plan.Decoded,
 		Pinned: pinned,
 	}
 	var buf bytes.Buffer
+	var recorded []core.Case
 	for i, in := range plan.Inputs {
 		r := results[i]
 		if r.Left != "" {
@@ -305,6 +312,7 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 		}
 		out.Cases++
 		out.PerFunction[in.Name()]++
+		recorded = append(recorded, c)
 		buf.Write(c.Line())
 		buf.WriteByte('\n')
 	}
@@ -328,6 +336,14 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 	from := recording.RecordedFrom{
 		Generated: len(plan.Inputs), Dropped: len(out.Dropped),
 		FileSHA256: snapshot.Digests, Runtime: recording.RuntimeOf(m.Language),
+	}
+	out.BoundariesMissed, _ = plan.Found.Untested(m, recorded)
+	out.BoundariesOver = plan.Found.Dropped()
+	from.Boundaries = &recording.BoundaryNote{Scan: boundaries.Version, Inputs: plan.Boundaries}
+	if opts.Cases > 0 { // with --cases 0 nothing tried them, and gate says so
+		for _, u := range out.BoundariesMissed {
+			from.Boundaries.LeftOut = append(from.Boundaries.LeftOut, u.Key)
+		}
 	}
 	if len(graphs) > 0 {
 		out.Explored = exploredSummaries(graphs, buf.Bytes())

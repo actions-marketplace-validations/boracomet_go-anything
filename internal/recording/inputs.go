@@ -72,6 +72,10 @@ type Generated struct {
 	// strings rarely reach what the decoded content decides, so `record` points them at
 	// `--inputs` (rust-anything's `Generated::decoded`).
 	Decoded []string
+	// Boundaries counts the inputs at the constants the original compares with, and Found is
+	// those constants.
+	Boundaries int
+	Found      *Boundaries
 }
 
 // Plan is every input `record` runs for a port module: `count` generated per function plus its
@@ -83,7 +87,8 @@ func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generat
 	if err := needSource(m); err != nil {
 		return nil, err
 	}
-	g := &Generated{}
+	g := &Generated{Found: FindBoundaries(m, root)}
+	bases := map[string][][]jsonv.Value{}
 	regexFiles := map[string]bool{}
 	decodedFiles := map[string][]lang.Decoded{}
 	pyTypes := map[string][]LocalType{}
@@ -139,6 +144,7 @@ func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generat
 		}
 		for i, args := range all {
 			ShapeArgs(m.Language, i, f.Params, args)
+			bases[f.Name] = append(bases[f.Name], args)
 			g.Inputs = append(g.Inputs, splitKeywordOnly(f, args))
 		}
 	}
@@ -147,12 +153,13 @@ func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generat
 			g.Inputs = append(g.Inputs, sc)
 		}
 	}
+	var lines []Input
 	if inputsFile != "" {
 		text, err := os.ReadFile(inputsFile)
 		if err != nil {
 			return nil, fmt.Errorf("reading --inputs: %w", err)
 		}
-		lines, err := ParseInputs(m, text, func(n int) string { return fmt.Sprintf("%s:%d", inputsFile, n) })
+		lines, err = ParseInputs(m, text, func(n int) string { return fmt.Sprintf("%s:%d", inputsFile, n) })
 		if err != nil {
 			return nil, err
 		}
@@ -163,7 +170,41 @@ func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generat
 		g.Inputs = append(g.Inputs, nested...)
 		g.Nested = len(nested)
 	}
+	if count > 0 {
+		g.addBoundaries(m, lines, bases)
+	}
 	return g, nil
+}
+
+// addBoundaries adds the inputs at the constants each function compares with, after every other
+// input: the `--inputs` calls of the function are the first arguments they are put into, since
+// those are calls a person knows to be real, then the generated ones.
+func (g *Generated) addBoundaries(m *core.Manifest, lines []Input, bases map[string][][]jsonv.Value) {
+	for _, f := range m.Exports {
+		if len(g.Found.Functions[f.Name].Constants) == 0 {
+			continue
+		}
+		seen := map[string]bool{}
+		for _, in := range g.Inputs {
+			if in.Fn == f.Name {
+				seen[in.Value().String()] = true
+			}
+		}
+		var from [][]jsonv.Value
+		for _, in := range lines {
+			if in.Fn == f.Name && len(in.Args) > 0 && (in.Kwargs == nil || len(in.Kwargs.Members()) == 0) && len(from) < boundaryBases-1 {
+				from = append(from, in.Args)
+			}
+		}
+		for _, args := range g.Found.Args(f, append(from, bases[f.Name]...), maxBoundaryInputs) {
+			in := splitKeywordOnly(f, args)
+			if key := in.Value().String(); !seen[key] {
+				seen[key] = true
+				g.Inputs = append(g.Inputs, in)
+				g.Boundaries++
+			}
+		}
+	}
 }
 
 // splitKeywordOnly moves Python keyword-only arguments (after `*`) from args into kwargs; an

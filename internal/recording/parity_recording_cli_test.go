@@ -206,12 +206,14 @@ func precRTRecordPrintsCoverage(t *testing.T, printed, want string) {
 	}
 }
 
-// recording.rs `record_reports_lines_of_the_original_no_case_reached`.
+// recording.rs `record_reports_lines_of_the_original_no_case_reached`. The word is put together
+// from two strings: one compared as it stands is an input here (internal/boundaries), which
+// rust-anything does not generate.
 func TestParityRecordingReportsLinesOfTheOriginalNoCaseReached(t *testing.T) {
 	precRTNeed(t, "node")
 	root := precRTProject(t, map[string]string{
 		"package.json": "{\"name\": \"sign\", \"type\": \"module\"}\n",
-		"sign.ts":      "export function sign(n: number, word: string): string {\n  if (word === 'xyzzy-never-generated') {\n    return 'magic'\n  }\n  return n < 0 ? 'negative' : 'other'\n}\n",
+		"sign.ts":      "export function sign(n: number, word: string): string {\n  if (word === 'xyzzy' + '-never-generated') {\n    return 'magic'\n  }\n  return n < 0 ? 'negative' : 'other'\n}\n",
 	})
 	dir := precRTBridged(t, root, "sign.ts")
 	printed, cov := precRTCoverage(t, dir, filepath.Join(root, "sign.ts"))
@@ -240,7 +242,7 @@ func TestParityRecordingReportsLinesOfAPythonOriginalNoCaseReached(t *testing.T)
 	}
 	root := precRTProject(t, map[string]string{
 		"pyproject.toml": precRTPyproject("sign"),
-		"sign.py": "\"\"\"Signs.\"\"\"\n\n\nclass _Words:\n    \"\"\"Words no case holds.\"\"\"\n\n    magic: str\n\n\ndef _is_magic(\n    word: str,\n) -> bool:\n    return word == \"xyzzy-never-generated\"\n\n\n" +
+		"sign.py": "\"\"\"Signs.\"\"\"\n\n\nclass _Words:\n    \"\"\"Words no case holds.\"\"\"\n\n    magic: str\n\n\ndef _is_magic(\n    word: str,\n) -> bool:\n    return word == \"xyzzy\" + \"-never-generated\"\n\n\n" +
 			"def sign(n: int, word: str) -> str:\n    \"\"\"The sign of n.\"\"\"\n    # only a word no case holds takes the first branch\n\n    if _is_magic(word):\n        return \"magic\"\n    return \"negative\" if n < 0 else \"other\"\n",
 	})
 	dir := precRTBridged(t, root, "sign.py")

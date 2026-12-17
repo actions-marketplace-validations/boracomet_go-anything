@@ -25,7 +25,7 @@ import (
 // tests/skill.rs and tests/plugin.rs.
 
 // referenceTools are the tools of rust-anything's `tools/list`: 5.1.1's 31, `explore`, added with
-// state exploration (#1228), and `result`, which its result budget added. Every one is either
+// state exploration (#1228), `result`, which its result budget added, and `coverage` (v6). Every one is either
 // offered (spec.Tools) or listed as not offered yet (spec.NotOffered).
 var referenceTools = []string{"analyze", "bridge", "refresh", "record", "explore", "build", "diff", "profile", "go", "enable",
 	"disable", "report", "bench", "fuzz", "shadow", "map", "log", "rules", "package", "gate", "selftest",
@@ -35,6 +35,7 @@ var referenceTools = []string{"analyze", "bridge", "refresh", "record", "explore
 
 // ownTools are go-anything's own, which the reference's table above does not have.
 var ownTools = []string{"coverage", "mutate", "confidence", "next", "explain", "app_report", "deps", "security", "skills"}
+	"obligations_fallbacks", "app_lift", "app_drift", "new", "spec_check", "result", "coverage"}
 
 func repoRoot(t *testing.T) string {
 	t.Helper()
@@ -99,7 +100,7 @@ func canonical(name string) string {
 		return "args"
 	case "crate", "crate_dir":
 		return "module"
-	case "command", "route": // app front-door and app wire: --command, --route; the tools' commands, routes
+	case "command", "route", "interval": // repeated options: --command, --route, --interval; the tools' commands, routes, intervals
 		return name + "s"
 	}
 	return name

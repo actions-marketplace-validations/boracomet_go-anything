@@ -128,6 +128,7 @@ var wantTools = []string{"analyze", "bridge", "refresh", "record", "explore", "b
 	"app_lift", "app_drift", "app_front_door", "app_wire", "new", "spec_check",
 	"skills", "deps", "security", "app_capture", "app_inspect", "app_shadow", "app_shadow_replay", "app_client_check",
 	"mutate", "confidence", "next", "app_report", "explain", "cases", "contract"}
+	"app_lift", "app_drift", "app_front_door", "app_wire", "new", "spec_check", "coverage"}
 
 func TestInitializeAndToolList(t *testing.T) {
 	got := session(t, Config{},

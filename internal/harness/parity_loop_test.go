@@ -351,7 +351,7 @@ func TestParityLoopDiffRejectsAnEmptyRecording(t *testing.T) {
 // recording's integrity on this same recording: a removed case is seen, an appended one is not.
 func TestParityLoopRecordAndDiffCatchABehaviorChange(t *testing.T) {
 	_, dir, rec := ploopRecordedUtil(t)
-	if rec.Cases-rec.Traps != 360 || rec.Traps == 0 {
+	if rec.Cases-rec.Traps-rec.Boundaries != 360 || rec.Traps == 0 {
 		t.Fatalf("recorded %d cases, %d of them traps: want 360 generated besides the traps", rec.Cases, rec.Traps)
 	}
 
@@ -574,7 +574,7 @@ func TestParityLoopRecordFollowsBundlerStyleImports(t *testing.T) {
 	if err != nil {
 		t.Fatalf("record cannot load a unit that imports `./util.js` for util.ts: the resolver of driver.mjs appends extensions to a failed specifier but never substitutes .js with .ts (nor .mjs/.cjs with .mts/.cts) as TypeScript's bundler resolution does; rust-anything src/harness.rs (RECORD_JS resolver); error: %.300s", err)
 	}
-	if rec.Cases-rec.Traps != 5 || rec.Errors != rec.Cases {
+	if rec.Cases-rec.Traps-rec.Boundaries != 5 || rec.Errors != rec.Cases {
 		t.Fatalf("%+v", rec)
 	}
 }
@@ -670,7 +670,7 @@ func TestParityLoopTsconfigAliasesAreFollowed(t *testing.T) {
 	}
 	need(t, "node")
 	rec, _ := ploopRecordOne(t, repo, "src/greet.ts", 5, "PENDING (harness): record does not follow tsconfig `paths` aliases (greet.ts imports through them): node fails with ERR_MODULE_NOT_FOUND; analyze follows them (internal_deps src/lib/, src/util/), record does not; rust-anything src/harness.rs (RECORD_JS resolver reads tsconfig paths)")
-	if rec.Cases-rec.Traps != 5 || rec.Errors != 0 {
+	if rec.Cases-rec.Traps-rec.Boundaries != 5 || rec.Errors != 0 {
 		t.Fatalf("%+v", rec)
 	}
 }
@@ -698,7 +698,7 @@ func TestParityLoopRecordResolvesWorkspacePackagesToSource(t *testing.T) {
 	need(t, "node")
 	repo := ploopRepo(t, "monorepo")
 	rec, _ := ploopRecordOne(t, repo, "packages/b/src/titles.ts", 10, "PENDING (harness): record does not resolve a workspace package (`@m/a`) to its source when it has no build output: node fails with ERR_MODULE_NOT_FOUND; rust-anything src/harness.rs (RECORD_JS resolver maps workspace packages)")
-	if rec.Cases-rec.Traps != 10 || rec.Errors != 0 {
+	if rec.Cases-rec.Traps-rec.Boundaries != 10 || rec.Errors != 0 {
 		t.Fatalf("%+v", rec)
 	}
 }
