@@ -128,6 +128,7 @@ Runs the original's code or commands.
 | `float_tolerance` | number |  | Floats match within this tolerance for this run (the one saved by record otherwise). Above 1e-6 needs allow_large_tolerance. |
 | `allow_large_tolerance` | boolean |  | Allow a float_tolerance above 1e-6. |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+| `all` | boolean |  | List every mismatch, not only the first 20 (the distinct differences always count them all). |
 | `redact` | boolean |  | Mismatches as shapes only: where they differ, types, lengths and hashes, never values or arguments; safe to paste into an issue or hand to another agent. |
 | `profile` | string |  | Diff on this machine (default) or on a connected Android device, against the library built for its ABI (Java and Kotlin units). |
 | `device` | string |  | Android device serial; picked automatically when only one is connected. |

@@ -1,0 +1,45 @@
+# Parity with rust-anything 6.2: user-visible features since 5.2.0
+
+Source: upstream CHANGELOG from 5.2.0 to Unreleased, checked against upstream's `docs/tools.md`
+(every MCP tool and parameter) and its CLI commands, compared with this repository's `docs/tools.md`
+and `go-anything <command> --help`. Bug fixes are not listed. Status is `have`, `n/a` (with why) or
+`missing` (with a size: S under a day, M a few days, L a week or more). A parameter that exists here
+under another name (`crate` is `module`, `crates` is `modules`, `count` is `cases`) counts as have.
+"This package" means the neon/extras branch; "other package" means built on another branch of the
+same release and not on this one. Last checked from the 5.2.0 to Unreleased changelog and the tool
+tables; the changelog's 749 entries were not each read, so a feature that adds no command, flag or
+tool parameter may be missing from this table.
+
+| Feature (upstream) | Status | Note |
+| --- | --- | --- |
+| `app capture`, `app inspect` (capture local HTTP traffic, inspect offline) | have | `app capture`, `app inspect` |
+| `app shadow`, `app shadow-replay` (sampled live comparison, offline replay with recorded dependency replies) | have | `app shadow`, `app shadow-replay` |
+| `app client-check` (offline client test plans) | have | |
+| `app report` (printable evidence report) | have | |
+| `gate --junit`, `--junit-from` | have | |
+| `bench --compare` | have | |
+| `mutate`, `confidence`, `next`, `explain` | have | `explain` covers Go porting pitfalls, not upstream's inputs/messages/values topics (those are in [inputs](inputs.md)) |
+| `deps`, `security`, `skills` (lookups and checks) | have | written from scratch here; upstream's hosted/Pro parts are not ported |
+| `coverage`, `boundaries` (which exports and input boundaries the recording covers) | other package | not on this branch |
+| `profile --pprof`, `--strip-prefix` | have | this package: Pyroscope and Go pprof files, protobuf decoded by hand |
+| `cases` (`--stats`, `--minimize [--write]`, `--json`) | have | this package. Sources (`from`) are counted only when a case carries one; this port's `record` does not tag cases, so `--minimize` drops exact duplicates only, never "same shape" cases |
+| `contract` (`--check <sha256>`, `--json`) | have | this package. The Go-side run (`--check`) is covered by an existing diff path but was not run end to end here |
+| `diff --all` (every mismatch, not the first 20) | have | this package |
+| `docs/rollout.md`, `privacy.md`, `inputs.md` | have | this package |
+| `analyze --package`, `--include`, `--exclude` (plan only part of a repository) | missing | M. `analyze` has `--whole-app` and `--detail` only |
+| `app record --stderr`, `--error-bodies` (`exact` or `status-only` comparison of error output and of 4xx/5xx bodies, saved with the cases) | missing | M |
+| `bench --baseline` (time the original before there is a port, TS/JS) | missing | S to M |
+| `bench --batch-sweep <fn>`, `--batch-sizes` (time a batch function over batch sizes) | missing | M. go-anything does generate batch functions (`bridge --batch function:param`, `refresh --batch`, the wire's batches, `diff` checks custom `<Fn>Index`), so a sweep makes sense; `bench` does not time them at all yet. Needs a batch timing driver per language and a sweep table |
+| `bench --explain` (which dominates: original, port or the crossing) | missing | S. The rows already hold the numbers |
+| `bench --counts`, `--instructions` (callgrind instruction counts of the Rust port) | n/a | valgrind/callgrind of a Rust binary; Go has `profile --pprof` and `go test -bench` instead |
+| `diff --group <id>`, `--show N` (one distinct difference in full) | missing | S. Groups are computed; `--all` covers the common need |
+| `diff --write-known-failures`, `--prune-known-failures`; `gate --accept-known-failures`, `--accept-missing-baseline`, `--history` (known-failures.txt, tests baseline, gate progress) | missing | L. No `known-failures.txt` or tests baseline exists here; the nearest is `known-diffs.jsonl` |
+| `fuzz --journal` (take inputs from a shadow journal, keep what the port gets wrong) | missing | M. Needs the shadow module to write a journal first |
+| `fuzz --sandbox`, `--node-arg` | missing | S. `record --sandbox` exists; the flag only needs passing through |
+| `shadow --sample`, `--until`, `--side-effects` (the shadow module compares a share of calls, stops on a date, keeps the port away from side-effect exports) | missing | M. `shadow` has `--out` only |
+| `go --stop-on-repeat` | missing | S |
+| `report --min-ms`, `--node-arg`, `--resolve-from` (pass-through to the embedded bench) | missing | S. `bench` has them; `report` has `--out` only |
+| `bridge --allocator` | n/a | Rust allocator choice for the port |
+| `host`, `napi`, `wasm` commands | n/a | Rust build wrappers; `build` (and `build --kind wasm`) does this here |
+| `record --count` | have | hidden alias of `--cases` |
+| `app drift`, `app front-door` extras (`laravel_go`, `spring`) | have, extra | this port adds Laravel and Spring entry points that upstream lacks |

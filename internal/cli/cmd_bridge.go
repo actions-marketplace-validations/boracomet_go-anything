@@ -481,7 +481,7 @@ func comparisonLine(o mismatch.Options, known int) string {
 func diffCmd() *cobra.Command {
 	var profile, device, jniLibs string
 	var nodeArgs []string
-	var asJSON, redact bool
+	var asJSON, redact, all bool
 	var tolerance float64
 	var allowLarge bool
 	cmd := &cobra.Command{
@@ -522,12 +522,19 @@ func diffCmd() *cobra.Command {
 				return err
 			}
 			w := cmd.OutOrStdout()
+			limit := shownMismatches
+			if all {
+				limit = len(d.Mismatches) // no case or batch mismatch is cut
+				for _, b := range d.Batches {
+					limit += len(b.Mismatches)
+				}
+			}
 			if asJSON {
-				if err := printDiffJSON(w, d, redact); err != nil {
+				if err := printDiffJSON(w, d, redact, limit); err != nil {
 					return err
 				}
 			} else {
-				printDiff(w, d, redact)
+				printDiff(w, d, redact, limit)
 			}
 			if d.Failed > 0 || len(d.Problems) > 0 {
 				return Verdict("%d of %d cases differ%s%s", d.Failed, d.Total, harness.BatchFailureSuffix(d.Batches), problemSuffix(d))
@@ -540,6 +547,7 @@ func diffCmd() *cobra.Command {
 	}
 	f := cmd.Flags()
 	f.BoolVar(&asJSON, "json", false, "print the outcome as JSON")
+	f.BoolVar(&all, "all", false, "list every mismatch, not only the first 20 (the distinct differences always count them all)")
 	f.BoolVar(&redact, "redact", false, "print mismatches as shapes only: types, lengths and unsalted FNV-64 hashes, no values (a hash of a short or guessable value can be found by trying candidates)")
 	f.Bool("ignore-key-order", false, "compare objects regardless of key order for this run")
 	f.Bool("no-ignore-key-order", false, "compare key order for this run, whatever record saved")
@@ -572,7 +580,7 @@ func problemSuffix(d *harness.Outcome) string {
 	return ", and the recording cannot be trusted"
 }
 
-func printDiff(w io.Writer, d *harness.Outcome, redact bool) {
+func printDiff(w io.Writer, d *harness.Outcome, redact bool, limit int) {
 	fmt.Fprintln(w, comparisonLine(d.Options, d.KnownEntries))
 	if d.UncheckedMessages > 0 {
 		fmt.Fprintf(w, "error messages not compared: %s checked by class only (`record --messages` compares the text too)\n", plural(d.UncheckedMessages, "recorded error"))
@@ -591,7 +599,7 @@ func printDiff(w io.Writer, d *harness.Outcome, redact bool) {
 	for _, b := range d.Batches {
 		fmt.Fprintln(w, b.Line())
 		for i, m := range b.Mismatches {
-			if i == shownMismatches {
+			if i == limit {
 				break
 			}
 			if redact {
@@ -625,8 +633,8 @@ func printDiff(w io.Writer, d *harness.Outcome, redact bool) {
 		}
 	}
 	for i, m := range d.Mismatches {
-		if i == shownMismatches {
-			fmt.Fprintf(w, "- ... and %d more\n", len(d.Mismatches)-shownMismatches)
+		if i == limit {
+			fmt.Fprintf(w, "- ... and %d more (--all lists them)\n", len(d.Mismatches)-limit)
 			break
 		}
 		if redact {
@@ -649,10 +657,10 @@ func printDiff(w io.Writer, d *harness.Outcome, redact bool) {
 	}
 }
 
-func printDiffJSON(w io.Writer, d *harness.Outcome, redact bool) error {
+func printDiffJSON(w io.Writer, d *harness.Outcome, redact bool, limit int) error {
 	var mismatches, groups, stale []jsonv.Value
 	for i, m := range d.Mismatches {
-		if i == shownMismatches {
+		if i == limit {
 			break
 		}
 		if redact {

@@ -327,6 +327,7 @@ func Tools() []Tool {
 				"Floats match within this tolerance for this run (the one saved by record otherwise). Above 1e-6 needs allow_large_tolerance.",
 			),
 				nodeArgs(),
+				Param{Name: "all", Kind: Boolean, Flag: "all", Description: "List every mismatch, not only the first 20 (the distinct differences always count them all)."},
 				Param{Name: "redact", Kind: Boolean, Flag: "redact",
 					Description: "Mismatches as shapes only: where they differ, types, lengths and hashes, never values or arguments; safe to paste into an issue or hand to another agent."},
 				Param{Name: "profile", Kind: String, Flag: "profile", Enum: []string{"host", "android"},
