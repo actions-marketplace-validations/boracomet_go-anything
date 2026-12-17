@@ -409,6 +409,8 @@ sure you are:
   a test database first. "not checked" is not a pass.
 - `go-anything skills` (`skills`) lists task guides (HTTP services, partial updates, queues, ...): read the one that
   fits before you port.
+- `go-anything cases <module>` (`cases`) counts what was recorded and what threw, without printing values.
+  `go-anything contract <module>` (`contract`) gives one SHA-256 for a recording, so two machines check the same one.
 - For a server: `app capture` (`app_capture`), `app inspect` (`app_inspect`), `app shadow` (`app_shadow`),
   `app shadow-replay` (`app_shadow_replay`) and `app client-check` (`app_client_check`).
 
