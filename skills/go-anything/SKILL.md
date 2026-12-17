@@ -375,9 +375,21 @@ recording does not hold, run through the original and the port, with the seed pr
 can be replayed (`--held-out-seed`). A missing `go.sum` and `govulncheck` findings only warn. Read
 the verdict of each check; do not loosen one to get a pass.
 
+**Known failures are never "done".** `diff --write-known-failures` lists the recorded cases the port
+does not match yet in `known-failures.txt`, so a port can land a function at a time. `gate` ignores
+the list unless the user says `gate --accept-known-failures <N>` (N: entries added since the last
+passing gate); the verdict then reads `passed with N known failures`, `passed` is false and
+`enable` and `app lift` refuse it. Never write that list to get a green gate, never pass the flag
+on your own, and report the unit as not done while any case is listed. A listed case that now passes
+fails the gate until its line is deleted (`diff --prune-known-failures`). `gate --history` prints the
+counts of earlier runs.
+
+`GO_ANYTHING_SHADOW_JOURNAL=<file>` makes a shadow module keep the real arguments of each
+mismatching call (file mode 0600); never commit that file.
+
 **Never loosen a verdict to turn it green.** These make a pass weaker, and only the user decides to
 use them, after reading what they cover: `gate --accept-known-diffs <count>`,
-`gate --accept-smaller-recording`, `gate --held-out-cases 0` (turns the held-out check off),
+`gate --accept-known-failures <count>`, `gate --accept-smaller-recording`, `gate --held-out-cases 0` (turns the held-out check off),
 `record --allow-dropped`, `--float-tolerance` (above `1e-6` also `--allow-large-tolerance`),
 `--ignore-key-order`, `record --no-messages`, and `enable --force`. Do not write a `[[size]]`
 decision, add lines to `known-diffs.jsonl`, delete `recorded-from.json` or a recorded case, or edit
