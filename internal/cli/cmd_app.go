@@ -286,6 +286,9 @@ func appReplayCmd() *cobra.Command {
 
 func sayReplay(w io.Writer, out *app.ReplayOutcome) {
 	fmt.Fprintf(w, "%d/%d cases passed\n", out.Passed, out.Total)
+	if out.Selection != nil {
+		fmt.Fprintf(w, "%s (--case).\n", out.Selection)
+	}
 	if out.Fallback != nil {
 		fmt.Fprintf(w, "Fallback rate: %.1f%% (%d/%d)\n", out.Fallback.Rate*100, out.Fallback.Cases, out.Fallback.Total)
 		if routes := out.Fallback.Routes; len(routes) > 0 && out.Fallback.Cases > 0 {
