@@ -226,6 +226,10 @@ func execSecurityRun(ctx context.Context, w io.Writer, planPath, original, port 
 		return Verdict("security check failed: %d regression(s), %d stricter (strict=%t)",
 			rep.Summary.Regression, rep.Summary.Stricter, rep.Strict)
 	}
+	// A check that could not run proves nothing: exit non-zero, or CI reads it as a pass.
+	if n := rep.Summary.NotChecked; n > 0 || rep.Summary.Total == 0 {
+		return Verdict("security check incomplete: %d of %d check(s) not checked", n, rep.Summary.Total)
+	}
 	return nil
 }
 

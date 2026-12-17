@@ -129,3 +129,19 @@ path = "/api"
 		t.Fatalf("expected Passed=true, got %+v", passRep)
 	}
 }
+
+// A plan whose checks could not run must not look like a pass to CI.
+func TestSecurityRunFailsWhenNothingWasChecked(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := runSecCLI("security", "init", "access_control", "--out", dir); err != nil {
+		t.Fatal(err)
+	}
+	plans, _ := filepath.Glob(filepath.Join(dir, "*.toml"))
+	if len(plans) == 0 {
+		t.Fatal("init wrote no plan")
+	}
+	_, err := runSecCLI("security", "run", plans[0], "--original", "http://127.0.0.1:1", "--port", "http://127.0.0.1:1")
+	if err == nil || !strings.Contains(err.Error(), "not checked") {
+		t.Fatalf("err = %v, want an incomplete verdict", err)
+	}
+}

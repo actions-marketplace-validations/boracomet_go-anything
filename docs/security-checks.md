@@ -155,7 +155,7 @@ If the Go port accidentally updates the record before returning `403 Forbidden`:
       // Only write to the store after authorization succeeds.
 ```
 
-The command exits with status `1`.
+The command exits with status `1`. It also does when a check could not run (`NOT_CHECKED`).
 
 ### 4. Apply the Go fix and re-run
 
