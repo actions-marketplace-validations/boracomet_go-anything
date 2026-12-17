@@ -862,6 +862,7 @@ func Tools() []Tool {
 		},
 	}
 	tools = append(tools, skillsTools()...)
+	tools = append(tools, depsTools()...)
 	return tools
 }
 

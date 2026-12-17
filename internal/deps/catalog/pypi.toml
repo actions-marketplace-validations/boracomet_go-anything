@@ -1,0 +1,1270 @@
+# Go package equivalents and porting behavior differences for PyPI packages.
+# Standard library entries must appear before third-party modules.
+# evidence = "run" requires a matching test in internal/deps/behavior_test.go.
+
+ecosystem = "pypi"
+
+# --- HTTP clients ---
+
+[[packages]]
+name = "requests"
+category = "http-client"
+summary = "Synchronous HTTP client for Python"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "Default choice for HTTP calls, connection pooling (http.Client reuse), timeouts, and custom RoundTrippers."
+
+[[packages.go]]
+pkg = "github.com/go-resty/resty/v2"
+stdlib = false
+when = "When you want concise JSON request/response helpers, query params, and automatic retries."
+
+[[packages.differences]]
+note = "net/http returns err == nil for 4xx/5xx responses (like requests before raise_for_status()); check resp.StatusCode and always close resp.Body."
+evidence = "run"
+test = "TestBehaviorHTTPNon2xxNotError"
+
+[[packages.differences]]
+note = "http.DefaultClient has Timeout == 0 (waits forever), matching requests' default; always set Client.Timeout or a context deadline."
+evidence = "run"
+test = "TestBehaviorHTTPClientZeroTimeout"
+
+[[packages.differences]]
+note = "http.Client does not persist cookies across requests unless Client.Jar is explicitly set (unlike requests.Session)."
+evidence = "run"
+test = "TestBehaviorHTTPCookiesDisabledByDefault"
+
+[[packages.differences]]
+note = "net/http strips Authorization and Cookie headers on cross-domain redirects and stops after 10 redirects (requests defaults to 30)."
+evidence = "run"
+test = "TestBehaviorHTTPRedirectHeaders"
+
+[[packages]]
+name = "httpx"
+category = "http-client"
+summary = "Sync and async HTTP/1.1 & HTTP/2 client for Python"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "Go's net/http already supports HTTP/2 over TLS and concurrent calls across goroutines."
+
+[[packages.go]]
+pkg = "github.com/go-resty/resty/v2"
+stdlib = false
+when = "When you want fluent client configuration and JSON unmarshaling helpers."
+
+[[packages.differences]]
+note = "http.DefaultClient has no timeout (httpx defaults to 5 seconds)."
+evidence = "run"
+test = "TestBehaviorHTTPClientZeroTimeout"
+
+[[packages.differences]]
+note = "net/http follows up to 10 redirects by default and strips Authorization/Cookie headers on cross-domain redirects (httpx disables redirects by default)."
+evidence = "run"
+test = "TestBehaviorHTTPRedirectHeaders"
+
+[[packages.differences]]
+note = "http.Client does not keep cookies across calls unless Client.Jar is configured (httpx.Client keeps cookies by default)."
+evidence = "run"
+test = "TestBehaviorHTTPCookiesDisabledByDefault"
+
+[[packages]]
+name = "aiohttp"
+category = "http-client"
+summary = "Asyncio HTTP client and server"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "Go goroutines with a shared http.Client and http.Server replace both sides of aiohttp without async/await coloring."
+
+[[packages.differences]]
+note = "net/http does not treat 4xx/5xx responses as errors and has no default client timeout (aiohttp defaults to a 5-minute total timeout)."
+evidence = "run"
+test = "TestBehaviorHTTPClientZeroTimeout"
+
+[[packages.differences]]
+note = "http.Client does not maintain a cookie jar unless Client.Jar is set (aiohttp.ClientSession maintains a CookieJar by default)."
+evidence = "run"
+test = "TestBehaviorHTTPCookiesDisabledByDefault"
+
+# --- HTTP servers & frameworks ---
+
+[[packages]]
+name = "fastapi"
+category = "http-server"
+summary = "Type-annotated ASGI API framework with OpenAPI generation"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "Go 1.22+ http.ServeMux handles method routing and {param} path extraction with zero dependencies."
+
+[[packages.go]]
+pkg = "github.com/go-chi/chi/v5"
+stdlib = false
+when = "When you want route groups, composable middleware, and full net/http compatibility."
+
+[[packages.go]]
+pkg = "github.com/gin-gonic/gin"
+stdlib = false
+when = "When you want integrated JSON binding and tag-based request validation."
+
+[[packages.differences]]
+note = "encoding/json ignores unknown request fields by default unless Decoder.DisallowUnknownFields is set, and Go does not generate OpenAPI specs automatically from handler signatures."
+evidence = "run"
+test = "TestBehaviorJSONUnknownFieldsIgnored"
+
+[[packages.differences]]
+note = "encoding/json escapes '<', '>', and '&' as Unicode sequences by default, unlike FastAPI's JSONResponse."
+evidence = "run"
+test = "TestBehaviorJSONHTMLEscaping"
+
+[[packages.differences]]
+note = "encoding/json marshals a nil slice as 'null' instead of '[]'."
+evidence = "run"
+test = "TestBehaviorJSONNilSliceVsEmptySlice"
+
+[[packages]]
+name = "flask"
+category = "http-server"
+summary = "Lightweight WSGI web framework"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "Go 1.22+ http.ServeMux plus html/template covers Flask's core routing and templates."
+
+[[packages.go]]
+pkg = "github.com/go-chi/chi/v5"
+stdlib = false
+when = "When you want Blueprint-style subrouters and middleware stacks."
+
+[[packages.differences]]
+note = "Go 1.22+ http.ServeMux panics on ambiguous overlapping routes rather than matching by registration order."
+evidence = "run"
+test = "TestBehaviorHTTPMuxMethodAndPath"
+
+[[packages.differences]]
+note = "Go has no thread-local request global (flask.request / flask.g); pass r *http.Request and r.Context() explicitly."
+evidence = "unverified"
+
+[[packages]]
+name = "django"
+category = "http-server"
+summary = "Full-stack web framework with ORM, admin, migrations, and auth"
+no_direct_equivalent = true
+advice = "Go has no all-in-one equivalent to Django's ORM + admin + migrations + auth stack. Compose standard net/http (or chi/echo) + sqlc or gorm + goose/migrate + html/template, or keep Django admin while porting hot API routes."
+
+[[packages.differences]]
+note = "Go's html/template auto-escapes by HTML/JS/URL context like Django templates, but uses Go template syntax rather than Jinja/Django tags."
+evidence = "run"
+test = "TestBehaviorHTMLTemplateAutoEscape"
+
+[[packages.differences]]
+note = "Go has no built-in ORM migration autogenerator or admin UI; write SQL migrations explicitly (e.g. with pressly/goose)."
+evidence = "unverified"
+
+[[packages]]
+name = "starlette"
+category = "http-server"
+summary = "Lightweight ASGI toolkit"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "Standard library http.ServeMux and http.Handler middleware."
+
+[[packages.go]]
+pkg = "github.com/go-chi/chi/v5"
+stdlib = false
+when = "When you want composable middleware and mounted subrouters."
+
+[[packages.differences]]
+note = "Go 1.22+ http.ServeMux enforces unambiguous patterns at registration time with a panic."
+evidence = "run"
+test = "TestBehaviorHTTPMuxMethodAndPath"
+
+# --- Validation & schemas ---
+
+[[packages]]
+name = "pydantic"
+category = "validation"
+summary = "Data validation and serialization using Python type hints"
+pitfalls = ["docs/pitfalls.md#a-go-float64-cannot-tell-an-int-from-a-float"]
+
+[[packages.go]]
+pkg = "encoding/json"
+stdlib = true
+when = "Go structs with explicit types and Validate() methods handle most API models."
+
+[[packages.go]]
+pkg = "github.com/go-playground/validator/v10"
+stdlib = false
+when = "When you want declarative struct-tag constraints (required, email, gte, lte, oneof)."
+
+[[packages.differences]]
+note = "encoding/json ignores extra fields by default (like Pydantic's default extra='ignore'); call Decoder.DisallowUnknownFields for extra='forbid'."
+evidence = "run"
+test = "TestBehaviorJSONUnknownFieldsIgnored"
+
+[[packages.differences]]
+note = "encoding/json into any/map[string]any decodes all JSON numbers as float64, losing precision for integers > 2^53 unless Decoder.UseNumber is used."
+evidence = "run"
+test = "TestBehaviorJSONLargeIntAsFloat64"
+
+[[packages.differences]]
+note = "Go does not coerce '123' into int or apply field defaults during json.Unmarshal; missing fields become zero values."
+evidence = "unverified"
+
+[[packages]]
+name = "marshmallow"
+category = "validation"
+summary = "Object serialization, deserialization, and validation"
+
+[[packages.go]]
+pkg = "encoding/json"
+stdlib = true
+when = "Typed structs with json tags and Validate() methods."
+
+[[packages.go]]
+pkg = "github.com/go-playground/validator/v10"
+stdlib = false
+when = "For struct-tag validation across DTOs."
+
+[[packages.differences]]
+note = "encoding/json ignores unknown fields by default (marshmallow raises ValidationError on unknown fields by default); use Decoder.DisallowUnknownFields."
+evidence = "run"
+test = "TestBehaviorJSONUnknownFieldsIgnored"
+
+[[packages]]
+name = "jsonschema"
+category = "validation"
+summary = "JSON Schema validator for Python"
+
+[[packages.go]]
+pkg = "github.com/santhosh-tekuri/jsonschema/v6"
+stdlib = false
+when = "Direct Go JSON Schema validator supporting Draft 4 through Draft 2020-12."
+
+[[packages.differences]]
+note = "Unmarshaling arbitrary JSON into any turns numbers into float64, which can blur integer boundaries above 2^53 unless Decoder.UseNumber is used."
+evidence = "run"
+test = "TestBehaviorJSONLargeIntAsFloat64"
+
+[[packages.differences]]
+note = "Go's RE2 regex engine rejects lookarounds and backreferences that Python's re module allows."
+evidence = "run"
+test = "TestBehaviorRegexpNoLookbehindOrBackref"
+
+# --- Dates & time ---
+
+[[packages]]
+name = "python-dateutil"
+aliases = ["dateutil"]
+category = "dates"
+summary = "Date parsing, relativedelta, and timezone utilities"
+
+[[packages.go]]
+pkg = "time"
+stdlib = true
+when = "Standard library time.Parse, time.RFC3339, time.LoadLocation, and time.AddDate."
+
+[[packages.differences]]
+note = "time.Parse requires an explicit Go reference-time layout ('2006-01-02') rather than fuzzy free-form parsing like dateutil.parser.parse."
+evidence = "run"
+test = "TestBehaviorTimeReferenceLayout"
+
+[[packages.differences]]
+note = "time.Time.AddDate(0, 1, 0) on Jan 31 produces Mar 3 rather than clamping to Feb 28/29 as dateutil.relativedelta(months=1) does."
+evidence = "run"
+test = "TestBehaviorTimeAddDateOverflow"
+
+[[packages]]
+name = "pendulum"
+aliases = ["arrow"]
+category = "dates"
+summary = "Drop-in Python datetime replacement with timezones and formatting"
+
+[[packages.go]]
+pkg = "time"
+stdlib = true
+when = "Go's time.Time is immutable, timezone-aware via time.Location, and supports RFC3339 out of the box."
+
+[[packages.differences]]
+note = "time.Format uses Go's reference date 'Mon Jan 2 15:04:05 MST 2006' instead of strftime or token patterns."
+evidence = "run"
+test = "TestBehaviorTimeReferenceLayout"
+
+[[packages.differences]]
+note = "time.Time.AddDate overflows month ends (Jan 31 + 1 month = Mar 3) instead of clamping."
+evidence = "run"
+test = "TestBehaviorTimeAddDateOverflow"
+
+[[packages]]
+name = "pytz"
+category = "dates"
+summary = "IANA timezone definitions for Python"
+
+[[packages.go]]
+pkg = "time"
+stdlib = true
+when = "Use time.LoadLocation and import _ \"time/tzdata\" if the binary runs in minimal containers without system zoneinfo."
+
+[[packages.differences]]
+note = "Go's time.Date and time.In apply IANA DST transitions directly without pytz's localize()/normalize() ceremony."
+evidence = "unverified"
+
+# --- IDs ---
+
+[[packages]]
+name = "python-ulid"
+aliases = ["ulid-py"]
+category = "ids"
+summary = "ULID generation and parsing"
+
+[[packages.go]]
+pkg = "github.com/oklog/ulid/v2"
+stdlib = false
+when = "Direct Go ULID implementation with monotonic entropy and SQL/JSON interfaces."
+
+[[packages.differences]]
+note = "Wrap oklog/ulid's monotonic entropy source in a mutex before sharing across goroutines."
+evidence = "unverified"
+
+[[packages]]
+name = "shortuuid"
+category = "ids"
+summary = "Concise base57-encoded UUID generator"
+
+[[packages.go]]
+pkg = "github.com/google/uuid"
+stdlib = false
+when = "Generate standard UUIDs (or base58/base64-encode the 16 raw bytes if short strings are required)."
+
+[[packages.go]]
+pkg = "github.com/matoous/go-nanoid/v2"
+stdlib = false
+when = "When you just need short URL-safe random IDs and do not need round-trip UUID encoding."
+
+[[packages.differences]]
+note = "Short string IDs are ASCII bytes, but Go len() always counts bytes rather than Unicode characters."
+evidence = "run"
+test = "TestBehaviorStringLenBytesNotChars"
+
+# --- Auth, JWT & crypto ---
+
+[[packages]]
+name = "pyjwt"
+aliases = ["jwt"]
+category = "auth"
+summary = "JSON Web Token implementation in Python"
+
+[[packages.go]]
+pkg = "github.com/golang-jwt/jwt/v5"
+stdlib = false
+when = "Direct Go equivalent for signing and verifying JWTs with HMAC, RSA, ECDSA, and EdDSA."
+
+[[packages.differences]]
+note = "Always pass jwt.WithValidMethods(...) when verifying tokens so algorithm selection cannot be downgraded."
+evidence = "unverified"
+
+[[packages.differences]]
+note = "Numeric claims decoded into jwt.MapClaims arrive as float64 unless typed struct claims or Decoder.UseNumber are used."
+evidence = "run"
+test = "TestBehaviorJSONLargeIntAsFloat64"
+
+[[packages]]
+name = "bcrypt"
+category = "auth"
+summary = "bcrypt password hashing"
+
+[[packages.go]]
+pkg = "golang.org/x/crypto/bcrypt"
+module = "golang.org/x/crypto"
+stdlib = false
+when = "Pure-Go bcrypt compatible with standard $2a$/$2b$ hashes."
+
+[[packages.differences]]
+note = "golang.org/x/crypto/bcrypt returns ErrPasswordTooLong past 72 UTF-8 bytes; check byte length explicitly."
+evidence = "run"
+test = "TestBehaviorStringLenBytesNotChars"
+
+[[packages]]
+name = "passlib"
+category = "auth"
+summary = "Multi-scheme password hashing framework"
+
+[[packages.go]]
+pkg = "golang.org/x/crypto/bcrypt"
+module = "golang.org/x/crypto"
+stdlib = false
+when = "When verifying or creating bcrypt password hashes."
+
+[[packages.go]]
+pkg = "golang.org/x/crypto/argon2"
+module = "golang.org/x/crypto"
+stdlib = false
+when = "When verifying or creating Argon2id password hashes."
+
+[[packages.differences]]
+note = "Go has no single drop-in CryptContext registry; parse the PHC hash prefix ($2b$, $argon2id$, $pbkdf2-sha256$) and dispatch to the matching verifier."
+evidence = "unverified"
+
+[[packages]]
+name = "cryptography"
+category = "auth"
+summary = "Symmetric/asymmetric cryptography, X.509, and Fernet"
+
+[[packages.go]]
+pkg = "crypto"
+stdlib = true
+when = "Go stdlib crypto/aes, crypto/cipher (GCM), crypto/ed25519, crypto/ecdsa, crypto/rsa, crypto/sha256, crypto/hmac, and crypto/x509 cover almost all primitives."
+
+[[packages.go]]
+pkg = "golang.org/x/crypto/chacha20poly1305"
+module = "golang.org/x/crypto"
+stdlib = false
+when = "When you need ChaCha20-Poly1305, Argon2, scrypt, or NaCl boxes."
+
+[[packages.differences]]
+note = "Go stdlib has no built-in Fernet token format; use AES-GCM or ChaCha20-Poly1305 for new data, or implement the small Fernet wire format if reading existing tokens."
+evidence = "unverified"
+
+# --- Databases & ORMs ---
+
+[[packages]]
+name = "psycopg2"
+aliases = ["psycopg2-binary"]
+category = "database"
+summary = "PostgreSQL adapter for Python"
+
+[[packages.go]]
+pkg = "database/sql"
+stdlib = true
+when = "Standard SQL pooling and query interface."
+
+[[packages.go]]
+pkg = "github.com/jackc/pgx/v5"
+stdlib = false
+when = "Recommended PostgreSQL driver and pool (pgxpool) with native Postgres types and COPY."
+
+[[packages.differences]]
+note = "database/sql cannot scan SQL NULL into plain string or int variables; use sql.Null[T] or pointers."
+evidence = "run"
+test = "TestBehaviorSQLNullStringScan"
+
+[[packages.differences]]
+note = "pgx uses $1, $2 positional placeholders instead of psycopg2's %s placeholders."
+evidence = "unverified"
+
+[[packages]]
+name = "psycopg"
+category = "database"
+summary = "PostgreSQL adapter v3 (sync and async) for Python"
+
+[[packages.go]]
+pkg = "database/sql"
+stdlib = true
+when = "Standard database/sql interface with pgx/v5/stdlib."
+
+[[packages.go]]
+pkg = "github.com/jackc/pgx/v5"
+stdlib = false
+when = "Direct high-performance PostgreSQL driver with pgxpool and context cancellation."
+
+[[packages.differences]]
+note = "database/sql requires nullable wrapper types (sql.NullString, sql.Null[T]) or pointers for NULL columns."
+evidence = "run"
+test = "TestBehaviorSQLNullStringScan"
+
+[[packages]]
+name = "pymysql"
+aliases = ["mysqlclient"]
+category = "database"
+summary = "Pure-Python MySQL client"
+
+[[packages.go]]
+pkg = "database/sql"
+stdlib = true
+when = "Standard connection pooling and query API."
+
+[[packages.go]]
+pkg = "github.com/go-sql-driver/mysql"
+stdlib = false
+when = "Pure-Go MySQL driver for database/sql."
+
+[[packages.differences]]
+note = "Pass parseTime=true in the go-sql-driver/mysql DSN so DATETIME/TIMESTAMP columns scan into time.Time instead of []byte."
+evidence = "unverified"
+
+[[packages.differences]]
+note = "database/sql refuses to scan SQL NULL into plain scalar Go types."
+evidence = "run"
+test = "TestBehaviorSQLNullStringScan"
+
+[[packages]]
+name = "sqlalchemy"
+category = "database"
+summary = "SQL toolkit and ORM for Python"
+
+[[packages.go]]
+pkg = "database/sql"
+stdlib = true
+when = "For explicit SQL with minimal magic."
+
+[[packages.go]]
+pkg = "github.com/sqlc-dev/sqlc"
+stdlib = false
+when = "Type-safe generated Go query methods directly from SQL schemas and queries."
+
+[[packages.go]]
+pkg = "gorm.io/gorm"
+stdlib = false
+when = "When you want struct-based ORM CRUD, associations, and transactions."
+
+[[packages.go]]
+pkg = "github.com/jmoiron/sqlx"
+stdlib = false
+when = "When you write SQL directly and want struct scanning and named parameters."
+
+[[packages.differences]]
+note = "Go ORMs do not implement SQLAlchemy's Unit-of-Work identity map or implicit lazy loading on attribute access; load relations explicitly."
+evidence = "unverified"
+
+[[packages.differences]]
+note = "database/sql requires sql.Null[T] or pointer fields to scan SQL NULL values."
+evidence = "run"
+test = "TestBehaviorSQLNullStringScan"
+
+[[packages]]
+name = "pymongo"
+aliases = ["motor"]
+category = "database"
+summary = "Official MongoDB driver for Python"
+
+[[packages.go]]
+pkg = "go.mongodb.org/mongo-driver/v2"
+stdlib = false
+when = "Official MongoDB Go driver v2 with context-based APIs and BSON struct tags."
+
+[[packages.differences]]
+note = "Go's mongo-driver maps documents to typed structs (or bson.D for ordered documents / bson.M for unordered maps) rather than Python dicts."
+evidence = "unverified"
+
+[[packages]]
+name = "alembic"
+category = "database"
+summary = "Database migration tool for SQLAlchemy"
+
+[[packages.go]]
+pkg = "github.com/pressly/goose/v3"
+stdlib = false
+when = "SQL and Go database migrations runnable as a CLI or embedded into the Go binary."
+
+[[packages.go]]
+pkg = "github.com/golang-migrate/migrate/v4"
+stdlib = false
+when = "SQL file migrations supporting many database engines."
+
+[[packages.differences]]
+note = "Neither goose nor golang-migrate autogenerates schema diffs from Go structs the way alembic --autogenerate inspects SQLAlchemy metadata."
+evidence = "unverified"
+
+# --- Redis & caching ---
+
+[[packages]]
+name = "redis"
+category = "redis"
+summary = "Official redis-py client"
+
+[[packages.go]]
+pkg = "github.com/redis/go-redis/v9"
+stdlib = false
+when = "Standard Go Redis client supporting pipelines, Pub/Sub, Streams, Cluster, and Sentinel."
+
+[[packages.differences]]
+note = "go-redis returns errors.Is(err, redis.Nil) on missing keys instead of returning None."
+evidence = "unverified"
+
+[[packages]]
+name = "cachetools"
+category = "cache"
+summary = "In-memory LRU, LFU, and TTL caches"
+
+[[packages.go]]
+pkg = "github.com/hashicorp/golang-lru/v2"
+stdlib = false
+when = "Generic, goroutine-safe LRU cache (with expirable TTL subpackage)."
+
+[[packages.differences]]
+note = "Go has no function decorators like @cached; wrap lookups explicitly and protect plain maps with sync.Mutex or sync.RWMutex."
+evidence = "unverified"
+
+# --- Queues & scheduling ---
+
+[[packages]]
+name = "celery"
+category = "queues"
+summary = "Distributed task queue for Python"
+
+[[packages.go]]
+pkg = "github.com/hibiken/asynq"
+stdlib = false
+when = "Redis-backed Go task queue with retries, scheduled tasks, periodic tasks, and concurrency limits."
+
+[[packages.go]]
+pkg = "github.com/riverqueue/river"
+stdlib = false
+when = "PostgreSQL-backed Go job queue when you want transactional job insertion."
+
+[[packages.differences]]
+note = "Celery's wire protocol and broker payload format are not compatible with asynq or river; migrate producers and workers together or bridge via HTTP/AMQP."
+evidence = "unverified"
+
+[[packages]]
+name = "rq"
+category = "queues"
+summary = "Simple Redis job queue for Python"
+
+[[packages.go]]
+pkg = "github.com/hibiken/asynq"
+stdlib = false
+when = "Redis-backed Go job queue with retries, queues, and scheduling."
+
+[[packages.differences]]
+note = "RQ pickles Python callables into Redis; Go job queues serialize explicit JSON/protobuf task payloads and dispatch by task type name."
+evidence = "unverified"
+
+[[packages]]
+name = "pika"
+category = "queues"
+summary = "AMQP 0-9-1 client for RabbitMQ"
+
+[[packages.go]]
+pkg = "github.com/rabbitmq/amqp091-go"
+stdlib = false
+when = "Official RabbitMQ Go client for AMQP 0-9-1."
+
+[[packages.differences]]
+note = "amqp091-go requires explicit reconnect handling on NotifyClose and safe channel usage per goroutine."
+evidence = "unverified"
+
+[[packages]]
+name = "apscheduler"
+category = "scheduling"
+summary = "In-process job scheduler (cron, interval, date)"
+
+[[packages.go]]
+pkg = "time"
+stdlib = true
+when = "Use time.NewTicker and context cancellation for simple interval loops."
+
+[[packages.go]]
+pkg = "github.com/robfig/cron/v3"
+stdlib = false
+when = "For cron expressions and timezone-aware scheduled jobs."
+
+[[packages.differences]]
+note = "robfig/cron runs jobs in-memory without a persistent job store; use asynq or river if scheduled jobs must survive restarts."
+evidence = "unverified"
+
+# --- Data formats: CSV, XLSX, YAML, XML, Markdown, HTML ---
+
+[[packages]]
+name = "openpyxl"
+aliases = ["xlsxwriter"]
+category = "formats"
+summary = "Excel .xlsx reader and writer"
+
+[[packages.go]]
+pkg = "github.com/xuri/excelize/v2"
+stdlib = false
+when = "Direct Go equivalent for reading, writing, styling, and streaming .xlsx spreadsheets."
+
+[[packages.differences]]
+note = "excelize returns cell values as strings by default and requires explicit parsing to numbers or dates."
+evidence = "unverified"
+
+[[packages]]
+name = "pyyaml"
+aliases = ["yaml", "ruamel-yaml"]
+category = "formats"
+summary = "YAML parser and emitter for Python"
+
+[[packages.go]]
+pkg = "gopkg.in/yaml.v3"
+stdlib = false
+when = "Standard Go YAML v3 library with struct decoding and Node AST support."
+
+[[packages.go]]
+pkg = "github.com/goccy/go-yaml"
+stdlib = false
+when = "YAML library with clear line/column error diagnostics."
+
+[[packages.differences]]
+note = "PyYAML implements YAML 1.1 (where 'yes'/'no'/'on'/'off' are booleans), while yaml.v3 follows YAML 1.2 (strings unless true/false)."
+evidence = "unverified"
+
+[[packages.differences]]
+note = "Go maps have randomized iteration order, whereas Python dicts preserve insertion order."
+evidence = "run"
+test = "TestBehaviorJSONMapKeyOrderSorted"
+
+[[packages]]
+name = "lxml"
+aliases = ["xmltodict"]
+category = "formats"
+summary = "XML/HTML processing library with XPath and XSLT"
+
+[[packages.go]]
+pkg = "encoding/xml"
+stdlib = true
+when = "Standard library XML decoding into structs and streaming xml.Decoder."
+
+[[packages.go]]
+pkg = "golang.org/x/net/html"
+module = "golang.org/x/net"
+stdlib = false
+when = "Standards-compliant HTML5 parsing."
+
+[[packages.differences]]
+note = "encoding/xml requires explicit struct tags (',attr', ',chardata') and has no built-in XPath or XSLT engine."
+evidence = "run"
+test = "TestBehaviorXMLElementTags"
+
+[[packages]]
+name = "beautifulsoup4"
+aliases = ["bs4"]
+category = "formats"
+summary = "Lenient HTML/XML parser and navigator"
+
+[[packages.go]]
+pkg = "golang.org/x/net/html"
+module = "golang.org/x/net"
+stdlib = false
+when = "Low-level HTML5 DOM parser."
+
+[[packages.go]]
+pkg = "github.com/PuerkitoBio/goquery"
+stdlib = false
+when = "CSS selector querying over parsed HTML documents."
+
+[[packages.differences]]
+note = "goquery uses CSS selectors rather than BeautifulSoup's find/find_all keyword filters, and Go strings index by byte rather than character."
+evidence = "run"
+test = "TestBehaviorStringLenBytesNotChars"
+
+[[packages]]
+name = "markdown"
+aliases = ["mistune", "markdown-it-py"]
+category = "formats"
+summary = "Markdown to HTML converter"
+
+[[packages.go]]
+pkg = "github.com/yuin/goldmark"
+stdlib = false
+when = "CommonMark-compliant Go Markdown parser with GFM extensions."
+
+[[packages.differences]]
+note = "goldmark strips raw HTML by default unless html.WithUnsafe() is passed; Python-Markdown passes raw HTML through."
+evidence = "unverified"
+
+[[packages]]
+name = "jinja2"
+category = "formats"
+summary = "Template engine for HTML and text"
+
+[[packages.go]]
+pkg = "html/template"
+stdlib = true
+when = "Context-aware auto-escaping HTML templates with zero dependencies."
+
+[[packages.go]]
+pkg = "text/template"
+stdlib = true
+when = "Plain text or code templates where HTML escaping is unwanted."
+
+[[packages.go]]
+pkg = "github.com/flosch/pongo2/v6"
+stdlib = false
+when = "When porting large existing Jinja2/Django template trees with minimal syntax rewrite."
+
+[[packages.differences]]
+note = "html/template auto-escapes HTML, JS, and URL contexts automatically while text/template performs no escaping."
+evidence = "run"
+test = "TestBehaviorHTMLTemplateAutoEscape"
+
+# --- Logging ---
+
+[[packages]]
+name = "structlog"
+category = "logging"
+summary = "Structured logging for Python"
+
+[[packages.go]]
+pkg = "log/slog"
+stdlib = true
+when = "Built-in structured JSON/text logger (Go 1.21+) supporting contextual fields via Logger.With."
+
+[[packages.go]]
+pkg = "go.uber.org/zap"
+stdlib = false
+when = "High-throughput structured logging."
+
+[[packages.differences]]
+note = "log/slog defaults to LevelInfo (dropping Debug logs) and writes to os.Stderr."
+evidence = "run"
+test = "TestBehaviorSlogDefaultLevelInfo"
+
+[[packages]]
+name = "loguru"
+category = "logging"
+summary = "Ergonomic Python logging with sinks and formatting"
+
+[[packages.go]]
+pkg = "log/slog"
+stdlib = true
+when = "Standard structured logger with custom Handler support."
+
+[[packages.go]]
+pkg = "github.com/rs/zerolog"
+stdlib = false
+when = "Fast structured logging with console pretty-printing option."
+
+[[packages.differences]]
+note = "log/slog defaults to LevelInfo (Loguru defaults to DEBUG) and does not provide built-in log file rotation."
+evidence = "run"
+test = "TestBehaviorSlogDefaultLevelInfo"
+
+# --- CLI & terminal ---
+
+[[packages]]
+name = "click"
+category = "cli"
+summary = "Composable command-line interface toolkit"
+
+[[packages.go]]
+pkg = "flag"
+stdlib = true
+when = "Simple single-command CLIs with no dependencies."
+
+[[packages.go]]
+pkg = "github.com/spf13/cobra"
+stdlib = false
+when = "Direct Go equivalent for nested subcommands, POSIX flags, help output, and shell completions."
+
+[[packages.differences]]
+note = "stdlib flag.FlagSet stops parsing flags at the first positional argument (unlike click/cobra which accept intermixed flags and arguments)."
+evidence = "run"
+test = "TestBehaviorFlagStopsAtFirstNonFlag"
+
+[[packages]]
+name = "typer"
+category = "cli"
+summary = "Type-hint driven CLI builder on top of Click"
+
+[[packages.go]]
+pkg = "flag"
+stdlib = true
+when = "Single-command CLIs with a small set of flags."
+
+[[packages.go]]
+pkg = "github.com/spf13/cobra"
+stdlib = false
+when = "Subcommand CLIs with typed flags and generated help."
+
+[[packages.go]]
+pkg = "github.com/urfave/cli/v3"
+stdlib = false
+when = "When you want struct/slice flag definitions with built-in env-var fallback."
+
+[[packages.differences]]
+note = "stdlib flag.FlagSet stops parsing at the first non-flag argument and has no automatic --no-flag boolean negation."
+evidence = "run"
+test = "TestBehaviorFlagStopsAtFirstNonFlag"
+
+[[packages]]
+name = "rich"
+category = "cli"
+summary = "Terminal formatting, colors, tables, and progress bars"
+
+[[packages.go]]
+pkg = "github.com/charmbracelet/lipgloss"
+stdlib = false
+when = "Styled terminal blocks, borders, colors, and tables."
+
+[[packages.go]]
+pkg = "github.com/fatih/color"
+stdlib = false
+when = "Lightweight ANSI color output."
+
+[[packages.differences]]
+note = "Go len() measures UTF-8 bytes including ANSI escape codes, not terminal cell width."
+evidence = "run"
+test = "TestBehaviorStringLenBytesNotChars"
+
+# --- Testing ---
+
+[[packages]]
+name = "pytest"
+category = "testing"
+summary = "Python test runner with fixtures and parametrize"
+
+[[packages.go]]
+pkg = "testing"
+stdlib = true
+when = "Built-in go test with table-driven subtests (t.Run), t.TempDir(), t.Setenv(), and t.Cleanup()."
+
+[[packages.go]]
+pkg = "github.com/google/go-cmp/cmp"
+module = "github.com/google/go-cmp"
+stdlib = false
+when = "Readable structural diffs similar to pytest's assertion introspection."
+
+[[packages.go]]
+pkg = "github.com/stretchr/testify"
+stdlib = false
+when = "When you want assert/require helpers."
+
+[[packages.differences]]
+note = "Go has no monkeypatch fixture for arbitrary module globals; inject interfaces or function values instead."
+evidence = "unverified"
+
+[[packages]]
+name = "responses"
+aliases = ["respx", "requests-mock"]
+category = "testing"
+summary = "HTTP request mocking for Python tests"
+
+[[packages.go]]
+pkg = "net/http/httptest"
+stdlib = true
+when = "Start an in-process httptest.NewServer and inject its URL or a custom http.RoundTripper into your client."
+
+[[packages.differences]]
+note = "Go does not globally patch outbound HTTP calls; pass the httptest server URL or a test http.Client into code under test."
+evidence = "run"
+test = "TestBehaviorHTTPNon2xxNotError"
+
+# --- Env, glob, semver, retries ---
+
+[[packages]]
+name = "python-dotenv"
+aliases = ["dotenv"]
+category = "env"
+summary = "Reads key-value pairs from .env into environment"
+
+[[packages.go]]
+pkg = "os"
+stdlib = true
+when = "Read process environment directly via os.Getenv and os.LookupEnv."
+
+[[packages.go]]
+pkg = "github.com/joho/godotenv"
+stdlib = false
+when = "Direct equivalent for loading .env files in development."
+
+[[packages.differences]]
+note = "os.Getenv returns '' for both unset and empty env vars; use os.LookupEnv to distinguish unset from empty."
+evidence = "run"
+test = "TestBehaviorOSLookupEnvEmptyVsUnset"
+
+[[packages]]
+name = "pydantic-settings"
+category = "env"
+summary = "Typed settings loaded from environment variables and .env files"
+
+[[packages.go]]
+pkg = "os"
+stdlib = true
+when = "Small configs read explicitly via os.LookupEnv and strconv."
+
+[[packages.go]]
+pkg = "github.com/caarlos0/env/v11"
+stdlib = false
+when = "Parses environment variables into typed Go structs with defaults and required tags."
+
+[[packages.go]]
+pkg = "github.com/joho/godotenv"
+stdlib = false
+when = "Pair with caarlos0/env when you also need .env file loading."
+
+[[packages.differences]]
+note = "os.Getenv cannot distinguish an unset variable from an empty one; use os.LookupEnv."
+evidence = "run"
+test = "TestBehaviorOSLookupEnvEmptyVsUnset"
+
+[[packages]]
+name = "packaging"
+category = "semver"
+summary = "PEP 440 version parsing and specifier matching"
+
+[[packages.go]]
+pkg = "golang.org/x/mod/semver"
+module = "golang.org/x/mod"
+stdlib = false
+when = "For strict v-prefixed SemVer comparisons."
+
+[[packages.go]]
+pkg = "github.com/Masterminds/semver/v3"
+stdlib = false
+when = "For SemVer parsing and constraint ranges."
+
+[[packages.differences]]
+note = "Python PEP 440 versions (epochs like 1!2.0, post/dev releases like 1.0.post1, 1.0rc1) are not valid SemVer; port PEP 440 parsing explicitly if Python package versions are inputs."
+evidence = "unverified"
+
+[[packages]]
+name = "tenacity"
+aliases = ["backoff"]
+category = "utilities"
+summary = "Retry decorator with exponential backoff and jitter"
+
+[[packages.go]]
+pkg = "github.com/cenkalti/backoff/v5"
+stdlib = false
+when = "Context-aware exponential backoff and retry loop for Go."
+
+[[packages.differences]]
+note = "Go has no function decorators; wrap the fallible operation in a closure passed to backoff.Retry with a context.Context."
+evidence = "unverified"
+
+# --- Scientific / Data (honestly no direct equivalent) ---
+
+[[packages]]
+name = "numpy"
+category = "scientific"
+summary = "N-dimensional array computing and linear algebra"
+no_direct_equivalent = true
+advice = "No full Go equivalent for NumPy's broadcasting, ufuncs, and C/BLAS ecosystem. For small 2D linear algebra or statistics, gonum.org/v1/gonum covers a subset; for heavy numerical pipelines, keep NumPy in Python or call it over an RPC/subprocess seam."
+pitfalls = [
+  "docs/pitfalls.md#floats-do-not-print-like-the-source",
+  "docs/pitfalls.md#a-multiply-and-an-add-can-be-fused",
+]
+
+[[packages.differences]]
+note = "Go math.Round rounds half away from zero (math.Round(2.5) == 3), whereas NumPy/Python round half to even (2.0); use math.RoundToEven when matching NumPy."
+evidence = "run"
+test = "TestBehaviorMathRoundHalfAwayFromZero"
+
+[[packages.differences]]
+note = "Go has no operator overloading or broadcasting on slices; vectorized operations become explicit loops or gonum calls."
+evidence = "unverified"
+
+[[packages]]
+name = "pandas"
+category = "scientific"
+summary = "Tabular DataFrame analysis and I/O"
+no_direct_equivalent = true
+advice = "No direct Go equivalent for pandas DataFrames, indexing, groupby, and rolling windows. For ETL/CSV/SQL pipelines, port to typed Go structs + encoding/csv + SQL (DuckDB/SQLite/Postgres); for analytical notebooks or heavy DataFrame logic, keep pandas in Python."
+pitfalls = ["docs/pitfalls.md#maps-iterate-in-random-order"]
+
+[[packages.differences]]
+note = "encoding/csv.Reader enforces uniform column counts per row by default and returns raw strings without type inference or NaN handling."
+evidence = "run"
+test = "TestBehaviorCSVQuotingAndCRLF"
+
+[[packages.differences]]
+note = "sort.Slice is not guaranteed stable; use sort.SliceStable when reproducing pandas stable mergesort/kind='mergesort' ordering."
+evidence = "run"
+test = "TestBehaviorSortSliceNotStable"
+
+[[packages]]
+name = "scipy"
+category = "scientific"
+summary = "Scientific optimization, integration, signal processing, and stats"
+no_direct_equivalent = true
+advice = "No direct Go equivalent. gonum.org/v1/gonum covers basic statistics, optimization, and linear algebra; keep specialized SciPy routines (signal, sparse, special functions) in Python behind a narrow boundary."
+
+[[packages.differences]]
+note = "Go math.Round rounds half away from zero rather than Python's round-half-to-even (use math.RoundToEven)."
+evidence = "run"
+test = "TestBehaviorMathRoundHalfAwayFromZero"
+
+[[packages]]
+name = "scikit-learn"
+aliases = ["sklearn"]
+category = "scientific"
+summary = "Machine learning algorithms and preprocessing pipelines"
+no_direct_equivalent = true
+advice = "No direct Go equivalent for scikit-learn's estimators and pipelines. Train models in Python and export to ONNX for Go inference, or keep the ML service in Python and port surrounding API/orchestration code to Go."
+
+[[packages.differences]]
+note = "Floating-point formatting and fused multiply-add in Go can produce slight ULP differences compared to Python/C extensions."
+evidence = "unverified"
+
+# --- AI & cloud SDKs ---
+
+[[packages]]
+name = "openai"
+category = "ai-sdk"
+summary = "Official OpenAI API client"
+
+[[packages.go]]
+pkg = "github.com/openai/openai-go/v3"
+stdlib = false
+when = "Official OpenAI Go SDK with typed requests, tool calling, and streaming."
+
+[[packages.differences]]
+note = "Optional request parameters use explicit wrapper helpers (openai.String, openai.Int) rather than Python's None/Omit sentinels."
+evidence = "unverified"
+
+[[packages]]
+name = "anthropic"
+category = "ai-sdk"
+summary = "Official Anthropic Claude API client"
+
+[[packages.go]]
+pkg = "github.com/anthropics/anthropic-sdk-go"
+stdlib = false
+when = "Official Anthropic Go SDK for Messages, tool use, and SSE streaming."
+
+[[packages.differences]]
+note = "Streaming uses explicit Next()/Err()/Close() loops rather than Python context-managed iterators."
+evidence = "unverified"
+
+[[packages]]
+name = "boto3"
+aliases = ["botocore"]
+category = "cloud-sdk"
+summary = "AWS SDK for Python"
+
+[[packages.go]]
+pkg = "github.com/aws/aws-sdk-go-v2/config"
+stdlib = false
+when = "Loads shared AWS config, credentials, and region via config.LoadDefaultConfig."
+
+[[packages.go]]
+pkg = "github.com/aws/aws-sdk-go-v2/service/s3"
+stdlib = false
+when = "Each AWS service is its own Go module (service/s3, service/sqs, service/dynamodb, etc.)."
+
+[[packages.differences]]
+note = "AWS SDK for Go v2 splits every AWS service into a separate Go module and requires explicit context.Context and pointer helpers (aws.String) instead of dynamic dict arguments."
+evidence = "unverified"
+
+[[packages]]
+name = "stripe"
+category = "cloud-sdk"
+summary = "Official Stripe API client"
+
+[[packages.go]]
+pkg = "github.com/stripe/stripe-go/v84"
+stdlib = false
+when = "Official Stripe Go SDK with typed params, pagination iterators, and webhook verification."
+
+[[packages.differences]]
+note = "stripe-go uses typed Params structs with pointer helpers (stripe.String, stripe.Int64) instead of dynamic keyword arguments."
+evidence = "unverified"
+
+# --- Additional common PyPI packages ---
+
+[[packages]]
+name = "regex"
+category = "utilities"
+summary = "Alternative Python regex engine with Unicode and lookbehind"
+pitfalls = ["docs/pitfalls.md#regular-expressions-d-w-b-are-ascii-in-go"]
+
+[[packages.go]]
+pkg = "regexp"
+stdlib = true
+when = "Standard RE2 regular expressions when patterns do not use lookarounds, backreferences, or fuzzy matching."
+
+[[packages.differences]]
+note = "Go's regexp (RE2) rejects lookahead, lookbehind, atomic groups, and backreferences at compile time."
+evidence = "run"
+test = "TestBehaviorRegexpNoLookbehindOrBackref"
+
+[[packages.differences]]
+note = "Go's regexp treats \\d, \\w, and \\b as ASCII-only, whereas Python matches Unicode digits and word characters by default."
+evidence = "run"
+test = "TestBehaviorRegexpASCIIWordDigits"
+
+[[packages]]
+name = "pathspec"
+category = "glob"
+summary = "Gitignore-style wildcard path matching"
+
+[[packages.go]]
+pkg = "path/filepath"
+stdlib = true
+when = "For simple single-segment wildcard matching without '**'."
+
+[[packages.go]]
+pkg = "github.com/bmatcuk/doublestar/v4"
+stdlib = false
+when = "For '**' recursive glob matching across paths."
+
+[[packages.differences]]
+note = "stdlib filepath.Glob does not support '**' recursive globs or brace expansion."
+evidence = "run"
+test = "TestBehaviorFilepathGlobNoDoublestar"
+
+[[packages]]
+name = "orjson"
+aliases = ["ujson", "simplejson"]
+category = "formats"
+summary = "Fast JSON serializer/deserializer for Python"
+pitfalls = [
+  "docs/pitfalls.md#maps-iterate-in-random-order",
+  "docs/pitfalls.md#a-go-float64-cannot-tell-an-int-from-a-float",
+]
+
+[[packages.go]]
+pkg = "encoding/json"
+stdlib = true
+when = "Standard library JSON encoder and decoder."
+
+[[packages.differences]]
+note = "encoding/json sorts map keys alphabetically and escapes '<', '>', and '&' by default (set Encoder.SetEscapeHTML(false) to match orjson)."
+evidence = "run"
+test = "TestBehaviorJSONHTMLEscaping"
+
+[[packages.differences]]
+note = "encoding/json into any decodes all numbers as float64, losing precision on 64-bit integers above 2^53 unless Decoder.UseNumber is used."
+evidence = "run"
+test = "TestBehaviorJSONLargeIntAsFloat64"
+
+[[packages]]
+name = "websockets"
+aliases = ["websocket-client"]
+category = "http-server"
+summary = "WebSocket client and server library for Python"
+
+[[packages.go]]
+pkg = "github.com/coder/websocket"
+stdlib = false
+when = "Context-aware Go WebSocket client and server."
+
+[[packages.go]]
+pkg = "github.com/gorilla/websocket"
+stdlib = false
+when = "Mature low-level WebSocket library for Go."
+
+[[packages.differences]]
+note = "Concurrent writes on a single Go WebSocket connection are not safe by default; serialize writes through a single goroutine or mutex."
+evidence = "unverified"
+
+[[packages]]
+name = "urllib3"
+category = "http-client"
+summary = "Low-level HTTP connection pooling library for Python"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "Go's http.Transport provides connection pooling, keep-alive, proxy support, and HTTP/2 out of the box."
+
+[[packages.differences]]
+note = "net/http does not return an error for HTTP 4xx/5xx status codes and requires draining and closing resp.Body to reuse pooled connections."
+evidence = "run"
+test = "TestBehaviorHTTPNon2xxNotError"
+
+[[packages.differences]]
+note = "url.Values.Encode sorts query keys and encodes spaces as '+' rather than '%20'."
+evidence = "run"
+test = "TestBehaviorURLValuesOrderAndSpace"
