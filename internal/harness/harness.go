@@ -819,7 +819,9 @@ func compare(m *core.Manifest, cases []core.Case, results []outcome, o mismatch.
 	var located []mismatch.Located
 	for i, c := range cases {
 		expected, actual := expectedOf(c), actualOf(c, results[i])
-		if _, missing := actual.Get("missing"); missing && results[i].Left == "" {
+		_, missing := actual.Get("missing")
+		missingExport := missing && results[i].Left == ""
+		if missingExport {
 			found := false
 			for _, n := range out.Missing {
 				found = found || n == c.Name()
@@ -866,7 +868,9 @@ func compare(m *core.Manifest, cases []core.Case, results []outcome, o mismatch.
 		shown := Shown{Index: i, Fn: c.Name(), Args: shownArgs(c), Expected: expected, Actual: actual, At: at}
 		explained := false
 		for k, e := range known {
-			if explains(e, shown) {
+			// A missing export always fails, even for an input a known difference lists
+			// (upstream #1773 family: a port that dropped a function must not pass).
+			if !missingExport && explains(e, shown) {
 				used[k], explained = true, true
 			}
 		}

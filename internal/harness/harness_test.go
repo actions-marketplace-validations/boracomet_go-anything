@@ -85,3 +85,16 @@ func TestTheHarnessIsInstalled(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// Upstream 5.3.0 (#1773 family): a missing export fails the diff even when a known-diffs entry lists
+// the same input.
+func TestGapAMissingExportIsNeverExplainedByAKnownDiff(t *testing.T) {
+	ok := j(t, "1")
+	c := core.Case{Fn: "f", Args: []jsonv.Value{j(t, "5")}, OK: &ok, Post: true}
+	got := outcome{Result: j(t, `{"missing":true}`)}
+	entry := j(t, `{"fn":"f","args":[5],"actual":{"missing":true,"why":"f is not ported"},"reason":"x"}`)
+	out := compare(&core.Manifest{Language: core.LangPython}, []core.Case{c}, []outcome{got}, mismatch.Options{}, []jsonv.Value{entry})
+	if out.Failed != 1 || out.Accepted != 0 {
+		t.Fatalf("a missing export was accepted: %+v", out)
+	}
+}
