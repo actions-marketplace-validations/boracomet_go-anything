@@ -231,6 +231,9 @@ Runs the original's code or commands.
 | `module` | string |  | Folder of the port module (holds go-anything.json). Omit when using `compare`. |
 | `min_ms` | integer |  | Minimum measured time per function and side, in milliseconds (default 200). |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+| `baseline` | boolean |  | Time the original alone, before there is a port (TS/JS; nothing is built, no bench result is saved). Returns one row per function in `rows`, with `original_ns` only. Not with explain or batch_sweep. |
+| `batch_sweep` | string |  | TS/JS: for one function with a batch (`bridge --batch function:param`), time the recorded calls across batch sizes: the original once per item against the port's batch class, in paired trials. Returns `rows` per size and `smallest_win`, the smallest size from which the batch keeps winning (null when none). Separate from the ordinary bench options. |
+| `batch_sizes` | string |  | Up to 16 comma-separated sizes for batch_sweep, such as 1,2,5,10. Default steps through 1/2/5 multiples to the recording size. |
 | `explain` | boolean |  | Say per function what the numbers allow to conclude and what to do about it; `rows` stays, and `explain` lists the lines. |
 | `compare` | string[] |  | Two saved bench --json files ([before, after]) to compare offline without running either program. |
 | `resolve_from` | string |  | TS/JS: resolve npm packages the original imports from this folder's node_modules when its own tree has none installed. |

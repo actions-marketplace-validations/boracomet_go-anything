@@ -811,7 +811,8 @@ func benchCmd() *cobra.Command {
 	var asJSON bool
 	var resolveFrom string
 	var compare []string
-	var explain bool
+	var explain, baseline bool
+	var sweep, sweepSizes string
 	cmd := &cobra.Command{
 		Use:   "bench [module]",
 		Short: "Time the recorded cases on the original and on the Go port, bridge included",
@@ -821,11 +822,17 @@ its recorded arguments until --min-ms has passed on each side; per class, whole 
 function whose recorded cases do not all match is timed but left out of the verdict.
 
 With --compare before.json after.json, compares two saved bench --json reports offline without
-running either program.`,
+running either program.
+
+--baseline times the original alone, before there is a port (TS/JS; nothing is built and no bench
+result is saved). --batch-sweep <function> times a batched function over batch sizes
+(--batch-sizes 1,2,5,10, up to 16; by default 1, 2, 5 and their tens up to the recording): the
+original called once per item against the port's batch class, in paired trials, and the smallest
+batch size that keeps winning (TS/JS).`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if cmd.Flags().Changed("compare") {
-				for _, conflict := range []string{"min-ms", "node-arg", "resolve-from", "explain"} {
+				for _, conflict := range []string{"min-ms", "node-arg", "resolve-from", "explain", "baseline", "batch-sweep", "batch-sizes"} {
 					if cmd.Flags().Changed(conflict) {
 						return fmt.Errorf("--compare cannot be used with --%s", conflict)
 					}
@@ -859,6 +866,12 @@ running either program.`,
 			ctx, err := withResolveFrom(cmd.Context(), resolveFrom)
 			if err != nil {
 				return err
+			}
+			if baseline {
+				return benchBaseline(cmd, ctx, dir, opts, asJSON)
+			}
+			if sweep != "" {
+				return benchSweep(cmd, ctx, dir, sweep, sweepSizes, opts, asJSON)
 			}
 			rows, err := harness.Bench(ctx, dir, opts)
 			if err != nil {
@@ -913,6 +926,12 @@ running either program.`,
 	f.BoolVar(&asJSON, "json", false, "print the rows as JSON")
 	f.StringArrayVar(&opts.NodeArgs, "node-arg", nil, "an extra argument for node, e.g. --node-arg=--import=tsx (repeatable)")
 	f.BoolVar(&explain, "explain", false, "say per function what the numbers allow to conclude and what to do about it")
+	f.BoolVar(&baseline, "baseline", false, "time the original alone, before there is a port (TS/JS; nothing is built)")
+	f.StringVar(&sweep, "batch-sweep", "", "time this batched function over batch sizes and find the smallest batch that keeps beating the original's loop (TS/JS)")
+	f.StringVar(&sweepSizes, "batch-sizes", "", "up to 16 comma-separated sizes for --batch-sweep, e.g. 1,2,5,10 (default: 1, 2, 5 and their tens up to the recording)")
+	cmd.MarkFlagsMutuallyExclusive("baseline", "explain")
+	cmd.MarkFlagsMutuallyExclusive("baseline", "batch-sweep")
+	cmd.MarkFlagsMutuallyExclusive("batch-sweep", "explain")
 	f.StringArrayVar(&compare, "compare", nil, "compare two saved bench --json reports without running either program (--compare before.json after.json)")
 	resolveFromFlag(f, &resolveFrom)
 	return cmd
@@ -930,4 +949,49 @@ func withResolveFrom(ctx context.Context, dir string) (context.Context, error) {
 		return ctx, nil
 	}
 	return harness.ResolveFrom(ctx, dir)
+}
+
+// benchBaseline is `bench --baseline`.
+func benchBaseline(cmd *cobra.Command, ctx context.Context, dir string, opts core.BenchOptions, asJSON bool) error {
+	rows, err := harness.Baseline(ctx, dir, opts)
+	if err != nil {
+		return err
+	}
+	w := cmd.OutOrStdout()
+	if asJSON {
+		if rows == nil {
+			rows = []harness.BaselineRow{}
+		}
+		data, err := json.MarshalIndent(rows, "", "  ")
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(w, "%s\n", data)
+		return err
+	}
+	for _, line := range harness.BaselineLines(rows, dir) {
+		fmt.Fprintln(w, line)
+	}
+	return nil
+}
+
+// benchSweep is `bench --batch-sweep`.
+func benchSweep(cmd *cobra.Command, ctx context.Context, dir, function, sizes string, opts core.BenchOptions, asJSON bool) error {
+	res, err := harness.BatchSweep(ctx, dir, function, sizes, opts)
+	if err != nil {
+		return err
+	}
+	w := cmd.OutOrStdout()
+	if asJSON {
+		data, err := json.MarshalIndent(res, "", "  ")
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(w, "%s\n", data)
+		return err
+	}
+	for _, line := range harness.SweepLines(res) {
+		fmt.Fprintln(w, line)
+	}
+	return nil
 }

@@ -55,7 +55,7 @@ func Bench(ctx context.Context, moduleDir string, opts core.BenchOptions) ([]cor
 	if err := os.Remove(saved); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	rows, err := timeCases(ctx, moduleDir, m, cases, opts)
+	rows, err := timeCases(ctx, moduleDir, m, cases, opts, "bench")
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +101,7 @@ const BenchFile = WorkDir + "/bench.json"
 
 // timeCases runs the driver in its bench mode: one process with the original and the port
 // loaded, one row per function and class.
-func timeCases(ctx context.Context, moduleDir string, m *core.Manifest, cases []core.Case, opts core.BenchOptions) ([]core.BenchRow, error) {
+func timeCases(ctx context.Context, moduleDir string, m *core.Manifest, cases []core.Case, opts core.BenchOptions, mode string) ([]core.BenchRow, error) {
 	root, err := m.OriginalRoot(moduleDir)
 	if err != nil {
 		return nil, err
@@ -132,7 +132,24 @@ func timeCases(ctx context.Context, moduleDir string, m *core.Manifest, cases []
 	if err != nil {
 		return nil, err
 	}
-	inputsFile, err := writeInputs(work, "bench", payload)
+	line, err := runTimingDriver(ctx, moduleDir, m, root, mode, payload, opts)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Rows []core.BenchRow `json:"rows"`
+	}
+	if err := json.Unmarshal(line, &out); err != nil {
+		return nil, fmt.Errorf("the bench driver wrote no timings: %v", err)
+	}
+	return out.Rows, nil
+}
+
+// runTimingDriver runs the language's driver in a timing mode (`bench`, `baseline`, `sweep`) on
+// the payload and returns the one line of timings it writes to file descriptor 3.
+func runTimingDriver(ctx context.Context, moduleDir string, m *core.Manifest, root, mode string, payload []byte, opts core.BenchOptions) ([]byte, error) {
+	work := filepath.Join(moduleDir, WorkDir)
+	inputsFile, err := writeInputs(work, mode, payload)
 	if err != nil {
 		return nil, err
 	}
@@ -142,7 +159,7 @@ func timeCases(ctx context.Context, moduleDir string, m *core.Manifest, cases []
 	if err != nil {
 		return nil, err
 	}
-	name, args := drv.Command(Run{Mode: "bench", Script: driver, Inputs: inputsFile, ModuleDir: moduleDir, Manifest: m,
+	name, args := drv.Command(Run{Mode: mode, Script: driver, Inputs: inputsFile, ModuleDir: moduleDir, Manifest: m,
 		RuntimeArgs: opts.NodeArgs, MinMs: minMs})
 	r, w, err := os.Pipe()
 	if err != nil {
@@ -178,13 +195,10 @@ func timeCases(ctx context.Context, moduleDir string, m *core.Manifest, cases []
 	if err := cmd.Wait(); err != nil {
 		return nil, fmt.Errorf("%s %s failed: %v\n%s", name, driverName(args), err, lastLines(stderr.String(), 25))
 	}
-	var out struct {
-		Rows []core.BenchRow `json:"rows"`
+	if len(line) == 0 {
+		return nil, fmt.Errorf("the %s driver wrote no timings\n%s", mode, lastLines(stderr.String(), 25))
 	}
-	if err := json.Unmarshal(line, &out); err != nil {
-		return nil, fmt.Errorf("the bench driver wrote no timings: %v\n%s", err, lastLines(stderr.String(), 25))
-	}
-	return out.Rows, nil
+	return line, nil
 }
 
 // Verdict is what `bench` concludes: the geometric-mean speedup of the rows that match, and

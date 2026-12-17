@@ -4,6 +4,8 @@
 //   node driver.mjs <inputs.json> original
 //   node driver.mjs <inputs.json> port <index.cjs>
 //   node driver.mjs <inputs.json> bench <index.cjs> <min_ms>
+//   node driver.mjs <inputs.json> baseline <index.cjs> <min_ms>   (the original alone)
+//   node driver.mjs <inputs.json> sweep <index.cjs> <min_ms>      (batch sizes: see sweep below)
 //
 // inputs.json is {"cases": [{"fn", "module", "args"} or {"class", "module", "ctor", "calls"}]}.
 // Before a call it writes {"start": i}; after it {"i": i, "ok" | "error" + "error_type",
@@ -163,7 +165,7 @@ const encodeArgs = (args) => args.map(a => enc(a))
 const emit = line => writeSync(3, JSON.stringify(line) + '\n')
 
 const [inputsPath, side, wrapper, minMs] = process.argv.slice(2)
-const { cases, async: asyncList } = JSON.parse(readFileSync(inputsPath, 'utf8'))
+const { cases, async: asyncList, sweep: sweepPlan } = JSON.parse(readFileSync(inputsPath, 'utf8'))
 const asyncNames = asyncList ?? []
 const modules = new Map()
 const load = async (path) => {
@@ -239,8 +241,10 @@ const runScenario = async (Class, c) => {
 // Bench: time whole passes over each function's recorded arguments (decoded once) and each
 // class's scenarios, on the original and on the port, until minMs has passed on each side;
 // errors count as calls. One line: {"rows": [{"fn", "cases", "original_ns", "go_ns", "speedup"}]}.
-const bench = async () => {
-  const port = await load(wrapper)
+const bench = async (originalOnly) => {
+  // `bench --baseline` (originalOnly) times the original alone, before there is a port: the port
+  // is not loaded and its rows carry no `go_ns` or `speedup`.
+  const port = originalOnly ? null : await load(wrapper)
   const byFn = new Map()
   const scenarios = new Map()
   for (const c of cases) {
@@ -261,13 +265,14 @@ const bench = async () => {
   try {
     for (const [name, list] of byFn) {
       const original = (await load(list[0].module))[name]
-      const go = port[name]
-      if (typeof original !== 'function' || typeof go !== 'function') continue
+      const go = port?.[name]
+      if (typeof original !== 'function' || (!originalOnly && typeof go !== 'function')) continue
       const argsList = list.map(c => c.args.map(dec))
       const pass = asyncNames.includes(name)
         ? fn => async () => { for (const args of argsList) { try { await fn(...args) } catch {} } }
         : fn => () => { for (const args of argsList) { try { fn(...args) } catch {} } }
       const originalNs = await timeAll(pass(original), argsList.length)
+      if (originalOnly) { rows.push({ fn: name, cases: argsList.length, original_ns: originalNs }); continue }
       const goNs = await timeAll(pass(go), argsList.length)
       rows.push({ fn: name, cases: argsList.length, original_ns: originalNs, go_ns: goNs, speedup: originalNs / goNs })
     }
@@ -284,9 +289,10 @@ const bench = async () => {
     }
     for (const [name, list] of scenarios) {
       const original = (await load(list[0].module))[name]
-      const go = port[name]
-      if (typeof original !== 'function' || typeof go !== 'function') continue
+      const go = port?.[name]
+      if (typeof original !== 'function' || (!originalOnly && typeof go !== 'function')) continue
       const originalNs = await timeAll(play(original, list), list.length)
+      if (originalOnly) { rows.push({ fn: `class ${name}`, cases: list.length, original_ns: originalNs }); continue }
       const goNs = await timeAll(play(go, list), list.length)
       rows.push({ fn: `class ${name}`, cases: list.length, original_ns: originalNs, go_ns: goNs, speedup: originalNs / goNs })
     }
@@ -296,8 +302,53 @@ const bench = async () => {
   emit({ rows })
 }
 
-if (side === 'bench') {
-  await bench()
+// Sweep (`bench --batch-sweep`): for each batch size, paired trials of the original called once
+// per item against the port's batch class built over the same items and run once. `cases` are
+// the calls of one function that share their other arguments; the sweep plan says which argument
+// is the item, the batch class, the sizes and how long each timing runs. Items repeat when a size
+// is larger than the recording. The batch is built inside the timing: a one-shot caller pays for
+// handing the items over. One line: {"rows": [{"size", "original_ns": [..], "batch_ns": [..]}]}.
+const sweep = async (plan) => {
+  const port = await load(wrapper)
+  const Batch = port[plan.class]
+  const original = (await load(cases[0].module))[plan.fn]
+  if (typeof Batch !== 'function') throw new Error(`the port module has no ${plan.class}: run \`refresh\` and build it`)
+  if (typeof original !== 'function') throw new Error(`the original has no function ${plan.fn}`)
+  const first = cases[0].args.map(dec)
+  const others = first.filter((_, i) => i !== plan.item)
+  const pool = cases.map(c => dec(c.args[plan.item]))
+  const withItem = (item) => { const a = others.slice(); a.splice(plan.item, 0, item); return a }
+  const timeAll = (once, n) => {
+    once()
+    let passes = 0
+    const start = performance.now()
+    do { once(); passes++ } while (performance.now() - start < plan.trial_ms)
+    return (performance.now() - start) * 1e6 / (passes * n)
+  }
+  const rows = []
+  const quiet = captureStdout()
+  try {
+    for (const size of plan.sizes) {
+      const items = Array.from({ length: size }, (_, i) => pool[i % pool.length])
+      const row = { size, original_ns: [], batch_ns: [] }
+      for (let t = 0; t < plan.trials; t++) {
+        row.original_ns.push(timeAll(() => { for (const item of items) { try { original(...withItem(item)) } catch {} } }, size))
+        row.batch_ns.push(timeAll(() => { try { new Batch(items).run(...others) } catch {} }, size))
+      }
+      rows.push(row)
+    }
+  } finally {
+    quiet()
+  }
+  emit({ rows })
+}
+
+if (side === 'bench' || side === 'baseline') {
+  await bench(side === 'baseline')
+  process.exit(0)
+}
+if (side === 'sweep') {
+  await sweep(sweepPlan)
   process.exit(0)
 }
 
