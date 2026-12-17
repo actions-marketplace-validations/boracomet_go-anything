@@ -613,7 +613,7 @@ func Tools() []Tool {
 		{
 			Name: "gate", Title: "Check definition of done", Command: []string{"gate"}, JSON: true,
 			Hints:   Hints{Idempotent: true, OpenWorld: true},
-			CLIOnly: []string{"json_events"},
+			CLIOnly: []string{"json_events", "junit_from"},
 			Description: "Definition of done: gofmt, go vet (and staticcheck when installed), go test, no unsafe/cgo/linkname/" +
 				"plugin in the port, no unported function left, a recorded failing case for every error path, no panic or " +
 				"dropped error where the original returns one, build, API present, recorded behavior matches, held-out " +
@@ -635,6 +635,8 @@ func Tools() []Tool {
 					Description: "Fresh inputs per function (and as many perturbed recorded ones) the held-out check runs after behavior passes (default 50); 0 turns it off."},
 				{Name: "held_out_seed", Kind: Integer, Flag: "held-out-seed",
 					Description: "Draw the held-out inputs from this seed to replay a failing run (the failure prints it); the clock otherwise, on every run."},
+				{Name: "junit", Kind: String, Flag: "junit",
+					Description: "Write JUnit XML (check names and outcomes only, no raw inputs) to this file."},
 			},
 		},
 		{

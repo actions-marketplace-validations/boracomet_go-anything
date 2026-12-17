@@ -379,6 +379,7 @@ Runs the original's code or commands.
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
 | `held_out_cases` | integer |  | Fresh inputs per function (and as many perturbed recorded ones) the held-out check runs after behavior passes (default 50); 0 turns it off. |
 | `held_out_seed` | integer |  | Draw the held-out inputs from this seed to replay a failing run (the failure prints it); the clock otherwise, on every run. |
+| `junit` | string |  | Write JUnit XML (check names and outcomes only, no raw inputs) to this file. |
 
 ## Check that diff and gate catch planted bugs
 
