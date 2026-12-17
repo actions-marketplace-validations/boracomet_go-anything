@@ -118,6 +118,9 @@ type Mismatch struct {
 	// read as one line.
 	ID     string
 	Detail string // expected and actual, already cut to a readable length
+	// Case is the hash `diff --redact` prints for the case's arguments: with Fn it keys the case
+	// in known-failures.txt. Empty when the port lacks the function (never listable).
+	Case string
 }
 
 // DiffReport is what `diff` found.

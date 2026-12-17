@@ -36,6 +36,10 @@ type Baseline struct {
 	// DroppedAccepted is how many dropped cases the last passing gate accepted
 	// (`--accept-dropped`), so `map` trusts the recording that gate passed on.
 	DroppedAccepted *uint64 `json:"dropped_accepted,omitempty"`
+	// KnownFailures are the entries of known-failures.txt (`<function> <case>`) the last passing
+	// gate counted, empty when it counted none; nil in a baseline saved before. An entry that is
+	// not here was added since and needs `--accept-known-failures`.
+	KnownFailures []string `json:"known_failures"`
 }
 
 func readBaseline(moduleDir string) *Baseline {

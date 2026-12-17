@@ -66,11 +66,17 @@ type Outcome struct {
 	Version string `json:"version"`
 	Module  string `json:"module"`
 	Passed  bool   `json:"passed"`
+	// Result is `failed`, `passed`, or `passed with N known failures`: that last one is not a
+	// clean pass (Passed is false), and `enable` and `app lift` refuse it.
+	Result string `json:"result"`
 	// Failed names the checks that failed.
 	Failed []string `json:"failed"`
 	// Behavior is the recorded cases the behavior check matched.
 	Behavior *audit.Count `json:"behavior,omitempty"`
 	Checks   []Check      `json:"checks"`
+	// KnownFailures is what known-failures.txt counted, when `--accept-known-failures` was given
+	// and the list names cases.
+	KnownFailures *KnownFailures `json:"known_failures,omitempty"`
 	// Coverage is how much of the original the recorded cases ran, file by file, when the
 	// harness could measure it.
 	Coverage *core.Coverage `json:"coverage,omitempty"`
@@ -91,12 +97,14 @@ type Comparison struct {
 	// UncheckedMessages counts recorded errors matched on their class only.
 	UncheckedMessages int `json:"unchecked_messages,omitempty"`
 	KnownDiffs        int `json:"known_diffs,omitempty"`
-	Dropped           int `json:"dropped,omitempty"`
+	// KnownFailures counts listed cases that fail: not matches.
+	KnownFailures int `json:"known_failures,omitempty"`
+	Dropped       int `json:"dropped,omitempty"`
 }
 
 // IsExact reports whether nothing was loosened.
 func (c Comparison) IsExact() bool {
-	return c.FloatTolerance == nil && !c.IgnoreKeyOrder && c.KnownDiffs == 0 && c.Dropped == 0
+	return c.FloatTolerance == nil && !c.IgnoreKeyOrder && c.KnownDiffs == 0 && c.KnownFailures == 0 && c.Dropped == 0
 }
 
 // Line is `comparison: exact`, or what was loosened.
@@ -113,6 +121,9 @@ func (c Comparison) Line() string {
 	}
 	if c.KnownDiffs > 0 {
 		parts = append(parts, count(c.KnownDiffs, "known difference")+" in known-diffs.jsonl")
+	}
+	if c.KnownFailures > 0 {
+		parts = append(parts, count(c.KnownFailures, "known failure")+" in known-failures.txt that still fail")
 	}
 	if c.Dropped > 0 {
 		parts = append(parts, count(c.Dropped, "input")+" left out of the recording")
@@ -163,6 +174,8 @@ func Text(o *Outcome) string {
 	}
 	if o.Passed {
 		fmt.Fprintln(&b, "Gate passed.")
+	} else if o.KnownFailures != nil && o.Result != "failed" {
+		fmt.Fprintf(&b, "Gate %s: not a clean pass, the port is not done and `enable` and `app lift` refuse it until the list is empty.\n", o.Result)
 	} else {
 		fmt.Fprintln(&b, "Gate failed.")
 	}

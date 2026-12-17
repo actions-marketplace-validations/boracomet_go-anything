@@ -27,6 +27,7 @@ import (
 	"github.com/boracomet/go-anything/internal/gate"
 	"github.com/boracomet/go-anything/internal/harness"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/knownfail"
 	"github.com/boracomet/go-anything/internal/lang"
 	"github.com/boracomet/go-anything/internal/mismatch"
 	"github.com/boracomet/go-anything/internal/pin"
@@ -497,6 +498,7 @@ func diffCmd() *cobra.Command {
 	var asJSON, redact, all bool
 	var tolerance float64
 	var allowLarge bool
+	var writeKnown, pruneKnown bool
 	var group string
 	var show int
 	cmd := &cobra.Command{
@@ -538,8 +540,20 @@ func diffCmd() *cobra.Command {
 				defer dev.Close()
 				ctx = harness.OnDevice(ctx, dev)
 			}
+			update := harness.KnownFailuresRead
+			switch {
+			case writeKnown && group != "":
+				return errors.New("`--write-known-failures` compares every case: leave out `--group`")
+			case writeKnown:
+				update = harness.KnownFailuresWrite
+			case pruneKnown:
+				update = harness.KnownFailuresPrune
+			}
 			d, err := harness.Diff(ctx, dir, o)
 			if err != nil {
+				return err
+			}
+			if err := harness.ApplyKnownFailures(dir, d, update); err != nil {
 				return err
 			}
 			w := cmd.OutOrStdout()
@@ -583,6 +597,10 @@ func diffCmd() *cobra.Command {
 	f.StringVar(&group, "group", "", "print the mismatches of one distinct difference, by the id the grouped output shows; the verdict stays the whole diff's")
 	f.IntVar(&show, "show", 5, "how many mismatches of --group to print")
 	cmd.MarkFlagsMutuallyExclusive("group", "all")
+	f.BoolVar(&writeKnown, "write-known-failures", false, "list every case that fails now in known-failures.txt, replacing it, while the port is under way. A listed case is reported as a known failure, never as a match: gate still fails on it unless run with --accept-known-failures N")
+	f.BoolVar(&pruneKnown, "prune-known-failures", false, "delete the entries of known-failures.txt that no longer fail")
+	cmd.MarkFlagsMutuallyExclusive("write-known-failures", "prune-known-failures")
+	cmd.MarkFlagsMutuallyExclusive("prune-known-failures", "group")
 	f.BoolVar(&redact, "redact", false, "print mismatches as shapes only: types, lengths and unsalted FNV-64 hashes, no values (a hash of a short or guessable value can be found by trying candidates)")
 	f.Bool("ignore-key-order", false, "compare objects regardless of key order for this run")
 	f.Bool("no-ignore-key-order", false, "compare key order for this run, whatever record saved")
@@ -635,6 +653,19 @@ func printDiffMore(w io.Writer, d *harness.Outcome, redact bool, limit int, more
 		fmt.Fprintf(w, "%d/%d cases match exactly, %d more accepted as known differences (%s)\n", d.Passed-d.Accepted, d.Total, d.Accepted, core.KnownDiffsFile)
 	} else {
 		fmt.Fprintf(w, "%d/%d cases match\n", d.Passed, d.Total)
+	}
+	if k := d.KnownFailures; k != nil {
+		if k.Said != "" {
+			fmt.Fprintf(w, "known failures: %s\n", k.Said)
+		}
+		fmt.Fprintf(w, "known failures (%s, %d listed): passing %d, known-failing %d, failing %d of %d cases; a listed case that fails still counts as a difference here\n",
+			knownfail.File, k.Listed, d.Passed, k.KnownFailing, k.Failing, d.Total)
+		for _, f := range k.Fixed {
+			if redact {
+				f = f.Redacted()
+			}
+			fmt.Fprintf(w, "Known failure no longer fails: %s\n", f.Message())
+		}
 	}
 	for _, b := range d.Batches {
 		fmt.Fprintln(w, b.Line())
@@ -790,6 +821,24 @@ func printDiffJSON(w io.Writer, d *harness.Outcome, redact bool, limit int) erro
 		)},
 		jsonv.Member{Key: "recording", Value: jsonv.ObjectValue(jsonv.Member{Key: "problems", Value: jsonv.ArrayValue(problems...)})},
 	)
+	if k := d.KnownFailures; k != nil {
+		view := *k
+		if redact {
+			view.Fixed = nil
+			for _, f := range k.Fixed {
+				view.Fixed = append(view.Fixed, f.Redacted())
+			}
+		}
+		data, err := json.Marshal(view)
+		if err != nil {
+			return err
+		}
+		v, err := jsonv.Parse(data)
+		if err != nil {
+			return err
+		}
+		out = jsonv.ObjectValue(append(out.Members(), jsonv.Member{Key: "known_failures", Value: v})...)
+	}
 	if len(d.Batches) > 0 {
 		batches := make([]jsonv.Value, len(d.Batches))
 		for i, b := range d.Batches {

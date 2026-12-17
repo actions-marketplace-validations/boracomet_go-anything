@@ -634,6 +634,11 @@ func verdictFailed(name string, value jsonv.Value) (failed, has bool) {
 	}
 	switch name {
 	case "gate", "selftest", "mutate":
+		// A gate that passed only with known failures reports `passed: false` so nothing reads
+		// it as done, but it is not a failed gate: `result` says what it is.
+		if r, ok := value.Get("result"); ok && strings.HasPrefix(r.Str(), "passed with ") {
+			return false, true
+		}
 		return boolean("passed", false), true
 	case "diff":
 		recording, _ := value.Get("recording")
@@ -675,6 +680,9 @@ func withVerdict(name string, value jsonv.Value, exitedNonZero bool) jsonv.Value
 	}
 	failed = failed || exitedNonZero
 	verdict := "pass"
+	if r, ok := value.Get("result"); ok && name == "gate" && strings.HasPrefix(r.Str(), "passed with ") && !failed {
+		verdict = r.Str() // not "pass": the port still has known failures
+	}
 	if failed {
 		verdict = "fail"
 	} else if stage, _ := value.Get("stage"); name == "go" && stage.Str() == "waiting_for_port" {

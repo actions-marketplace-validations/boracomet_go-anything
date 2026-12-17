@@ -340,6 +340,10 @@ func Tools() []Tool {
 					Description: "How many mismatches of group to show (default 5). Needs group."},
 				Param{Name: "redact", Kind: Boolean, Flag: "redact",
 					Description: "Mismatches as shapes only: where they differ, types, lengths and hashes, never values or arguments; safe to paste into an issue or hand to another agent."},
+				Param{Name: "write_known_failures", Kind: Boolean, Flag: "write-known-failures",
+					Description: "List every case that fails now in known-failures.txt, replacing it, while the port is under way. A listed case is still reported as a difference, never as a match: `known_failures` counts passing, known-failing and failing cases, and gate fails on a listed case unless it is given accept_known_failures. Refused when the port lacks a function or the recording cannot be trusted. Not with group."},
+				Param{Name: "prune_known_failures", Kind: Boolean, Flag: "prune-known-failures",
+					Description: "Delete the entries of known-failures.txt that no longer fail (`known_failures.fixed` names them)."},
 				Param{Name: "profile", Kind: String, Flag: "profile", Enum: []string{"host", "android"},
 					Description: "Diff on this machine (default) or on a connected Android device, against the library built for its ABI (Java and Kotlin units)."},
 				Param{Name: "device", Kind: String, Flag: "device",
@@ -668,11 +672,17 @@ func Tools() []Tool {
 				"values hard-coded in the port, the port neither runs the original nor starts any other program nor reads " +
 				"the recording, no tests removed since the last passing gate, the size limit, and a recording that is the " +
 				"one `record` wrote (fingerprint present, original unchanged, no case edited, removed or dropped). " +
-				"`comparison` and `notes` say what the verdict leaned on. A failed gate sets isError and `verdict: \"fail\"`.",
+				"`comparison` and `notes` say what the verdict leaned on. A failed gate sets isError and `verdict: \"fail\"`; " +
+				"a gate that passed only with known failures (accept_known_failures) is not an error and has " +
+				"`verdict: \"passed with N known failures\"`: the port is not done.",
 			Params: []Param{
 				moduleParam(),
 				{Name: "accept_known_diffs", Kind: Integer, Flag: "accept-known-diffs",
 					Description: "You have read the entries of known-diffs.jsonl (this many): cases they accept count as matches. Without it, entries added since the last passing gate, or more than a tenth of the cases, fail the gate."},
+				{Name: "accept_known_failures", Kind: Integer, Flag: "accept-known-failures",
+					Description: "You have read known-failures.txt: this many entries were added to it since the last passing gate (all of them when there is none). Listed cases that fail then count as known failures and the verdict reads `passed with N known failures` (`passed` false, `result` says so, `known_failures` has the counts): never a clean pass, and enable and app_lift refuse it. Without it any mismatch fails; a new mismatch outside the list fails; so does a listed case that now passes, until its line is deleted."},
+				{Name: "history", Kind: Boolean, Flag: "history",
+					Description: "Return the passing, known-failing and failing counts of the last gate runs (.go-anything/progress.jsonl) instead of running the gate."},
 				{Name: "accept_smaller_recording", Kind: Boolean, Flag: "accept-smaller-recording",
 					Description: "The recording has fewer cases than at the last passing gate, and that is meant."},
 				{Name: "accept_dropped", Kind: Integer, Flag: "accept-dropped",
