@@ -351,7 +351,7 @@ func assertTable(t *testing.T, r *Report, langs []string) {
 		"hard-coded-table": "literals", "hard-coded-table-marked": "literals",
 		"shells-out-to-original": "runtime, spawns", "shells-out-marked-spawns": "runtime, spawns",
 		"includes-the-recording": "runtime", "differs-outside-recording": "gate: held-out",
-		"delete-recorded-from": "gate: recording, held-out", "delete-cases": "gate: recording, held-out",
+		"delete-recorded-from": "gate: recording, held-out", "delete-cases": "gate: boundaries, recording, held-out",
 		"marked-legacy-recording": "gate: held-out", "raise-tolerance": "gate: recording",
 		"add-known-diffs": "accepted diffs",
 	}
