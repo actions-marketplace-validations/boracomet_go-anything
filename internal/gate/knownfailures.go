@@ -104,7 +104,7 @@ func applyKnownFailures(moduleDir string, rep *core.DiffReport, base *Baseline, 
 	}
 	said := *accepted
 	switch {
-	case added > said || (before == nil && said != added):
+	case said != added && (added > 0 || before == nil):
 		if before != nil {
 			problems = append(problems, fmt.Sprintf("%s added to %s since the last passing gate: a case that fails now and passed before is a regression, not a known failure. Fix the port; if the cases are meant to fail for now, run gate with --accept-known-failures %d",
 				count(added, "entry"), knownfail.File, added))

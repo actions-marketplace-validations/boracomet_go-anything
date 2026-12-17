@@ -140,10 +140,12 @@ func TestEntriesAddedSinceTheLastGateNeedTheirCount(t *testing.T) {
 	if out := runGate(t, mod, knownOpts(1), withHarness(harnessFailing(caseA))); out.Result != "passed with 1 known failure" {
 		t.Fatalf("%s", Text(out))
 	}
-	// Now it is the baseline; one more entry is new again and a number that is too small fails.
+	// Now it is the baseline; one more entry is new again and any other number fails,
+	// a larger one too: it would let later regressions in unread.
 	listFailures(t, mod, "grade "+caseA, "grade "+caseB)
 	out := runGate(t, mod, knownOpts(0), withHarness(harnessFailing(caseA, caseB)))
 	wantRefused(t, out, knownFailuresName, "1 entry added to known-failures.txt since the last passing gate", "--accept-known-failures 1")
+	wantRefused(t, runGate(t, mod, knownOpts(5), withHarness(harnessFailing(caseA, caseB))), knownFailuresName, "--accept-known-failures 1")
 	if out := runGate(t, mod, knownOpts(1), withHarness(harnessFailing(caseA, caseB))); out.Result != "passed with 2 known failures" {
 		t.Fatalf("%s", Text(out))
 	}
