@@ -215,7 +215,7 @@ func Discover(root string) (*lang.Workspace, error) {
 		switch {
 		case name == "pom.xml" || name == "build.gradle" || name == "build.gradle.kts":
 			data, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
-			text := string(data)
+			text := strings.TrimPrefix(string(data), "\ufeff")
 			deps, dev := Dependencies(text)
 			pkg := lang.Package{Dir: dir, SrcRoot: dir, Deps: deps, DevDeps: dev}
 			if name, ok := PomArtifact(text); ok {

@@ -103,7 +103,7 @@ func readPackage(root, dir string) lang.Package {
 	name := ""
 	var deps []string
 	if data, err := os.ReadFile(filepath.Join(root, join("pyproject.toml"))); err == nil {
-		doc := parseTOML(string(data))
+		doc := parseTOML(strings.TrimPrefix(string(data), "\ufeff"))
 		if v, ok := doc.value("project", "name"); ok {
 			if s, ok := tomlString(v); ok {
 				name = normalizedName(s)
@@ -123,10 +123,10 @@ func readPackage(root, dir string) lang.Package {
 		}
 	}
 	if data, err := os.ReadFile(filepath.Join(root, join("setup.cfg"))); err == nil {
-		deps = append(deps, setupCfgRequirements(string(data))...)
+		deps = append(deps, setupCfgRequirements(strings.TrimPrefix(string(data), "\ufeff"))...)
 	}
 	if data, err := os.ReadFile(filepath.Join(root, join("setup.py"))); err == nil {
-		deps = append(deps, setupPyRequirements(string(data))...)
+		deps = append(deps, setupPyRequirements(strings.TrimPrefix(string(data), "\ufeff"))...)
 	}
 	rootCanon := canon(root)
 	deps = requirementsFrom(rootCanon, filepath.Join(root, join("requirements.txt")), deps, map[string]bool{})
