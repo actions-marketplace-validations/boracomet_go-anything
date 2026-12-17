@@ -421,6 +421,7 @@ func saveBaseline(moduleDir string, files []*goFile, cases []core.Case, accepted
 	}
 	k := len(entries)
 	b.KnownDiffs = &k
+	b.KnownDiffEntries = knownDiffFingerprints(entries)
 	n := len(cases)
 	b.RecordedCases = &n
 	if accepted > 0 {
