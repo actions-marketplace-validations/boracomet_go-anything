@@ -120,7 +120,7 @@ koffi), which keeps the original's names, parameters, defaults and exception cla
 	f.StringArrayVar(&opts.Keep, "keep", nil, "keep an export in the original: `name` or `name: reason` (repeatable)")
 	f.StringArrayVar(&opts.Batch, "batch", nil, "add a batch class: `function:param` runs function over many param values kept in Go, on all cores (repeatable)")
 	f.StringVar(&endState, "end-state", "", "what the bindings are for once the port is done: `replace` (the original is deleted after cut-over), `bindings` (callers keep importing it: public API) or `scaffold` (the bindings are deleted at cut-over); kept in go-anything.json")
-	f.StringArrayVar(&opts.AsJSON, "as-json", nil, "bridge a type parameter as JSON values (`T`) when the app only fills it with data, instead of keeping the generic export in the original (repeatable)")
+	f.StringArrayVar(&opts.AsJSON, "as-json", nil, "TypeScript/JavaScript only: bridge a type parameter as JSON values (`T`) when the app only fills it with data, instead of keeping the generic export in the original (repeatable)")
 	return cmd
 }
 

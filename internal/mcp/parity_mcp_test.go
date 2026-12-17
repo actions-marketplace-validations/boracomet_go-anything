@@ -1032,3 +1032,23 @@ func TestParityRecordReadsDeviceBeforeItRunsTheTestCommand(t *testing.T) {
 		t.Fatal("the test command ran before the refusal")
 	}
 }
+
+// 5.2.0 (#1329, #1426): the `port_unit` prompt takes `"language": "ts"`, the name `analyze --json`
+// reports, and the error lists it; `typescript` still works.
+func TestParity62PostPortUnitPromptTakesTs(t *testing.T) {
+	dir := t.TempDir()
+	var texts []string
+	for _, lang := range []string{"ts", "typescript"} {
+		got, err := promptGet("port_unit", json.RawMessage(`{"path":`+q(dir)+`,"language":"`+lang+`"}`))
+		if err != nil {
+			t.Fatalf("%s: %v", lang, err)
+		}
+		texts = append(texts, string(mustJSON(got)))
+	}
+	if texts[0] != texts[1] {
+		t.Error("ts and typescript give different prompts")
+	}
+	if _, err := promptGet("port_unit", json.RawMessage(`{"path":`+q(dir)+`,"language":"cobol"}`)); err == nil || !strings.Contains(err.Error(), "ts") {
+		t.Errorf("the error lists no ts: %v", err)
+	}
+}

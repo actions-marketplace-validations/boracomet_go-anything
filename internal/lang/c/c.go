@@ -752,6 +752,13 @@ func Prototypes(root, path string, src []byte) []Proto {
 				cType, pname := pb, ""
 				if d := prm.ChildByFieldName("declarator"); d != nil {
 					cType, pname = declared(d, pb, tree)
+					// `const char text[]` is a `const char *`: an unsized array parameter decays.
+					if d.Kind() == "array_declarator" && d.ChildByFieldName("size") == nil && pb != "" &&
+						(pb == "const char" || pb == "char const" || pb == "char") {
+						if inner := d.ChildByFieldName("declarator"); inner != nil && inner.Kind() == "identifier" {
+							cType = pb + "*"
+						}
+					}
 				}
 				if cType == "void" && pname == "" {
 					continue

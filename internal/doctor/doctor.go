@@ -168,7 +168,9 @@ func Run(r Runner, goos string) Report {
 	}, append(languageChecks(r, goos),
 		append(androidChecks(r),
 			optionalTool(r, "staticcheck", "honnef.co/go/tools/cmd/staticcheck@latest"),
-			optionalTool(r, "govulncheck", "golang.org/x/vuln/cmd/govulncheck@latest"))...)...)}
+			optionalTool(r, "govulncheck", "golang.org/x/vuln/cmd/govulncheck@latest"),
+			agentCLI(r, "claude CLI", "claude", "npm install -g @anthropic-ai/claude-code"),
+			agentCLI(r, "codex CLI", "codex", "npm install -g @openai/codex"))...)...)}
 }
 
 // languageChecks check the runtime of every registered language, in the order of their names.
@@ -449,6 +451,22 @@ func optionalTool(r Runner, name, module string) Check {
 		check.Status = Missing
 		check.Detail = "not found on PATH"
 		check.Fix = "go install " + module + "\n(its binary goes to $(go env GOPATH)/bin: put that folder on PATH)"
+		return check
+	}
+	check.Status = OK
+	check.Detail = path
+	return check
+}
+
+// agentCLI is a coding agent's command line, optional: `go --agent claude` starts it, so without
+// it the agent's settings folder alone is not enough.
+func agentCLI(r Runner, name, program, install string) Check {
+	check := Check{Name: name, Required: false}
+	path, err := r.LookPath(program)
+	if err != nil {
+		check.Status = Missing
+		check.Detail = "`" + program + "` not found on PATH: `go --agent " + program + "` cannot start it"
+		check.Fix = install
 		return check
 	}
 	check.Status = OK

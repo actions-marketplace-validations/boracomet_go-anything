@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 
 	"github.com/boracomet/go-anything/internal/core"
@@ -182,5 +183,21 @@ func TestParityManifestsDeclareDependenciesInEveryLanguage(t *testing.T) {
 		if !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %v, want %v", c.lang, got, c.want)
 		}
+	}
+}
+
+// 5.2.0 (#1206, #1229): `analyze --lang` for a language the folder lacks says so once and ends with
+// the fix, with the `--lang` value of the language it found; the mixed-folder warning, whose advice
+// was to pass `--lang`, is not repeated.
+func TestParity62PostAWrongLangEndsWithTheFix(t *testing.T) {
+	dir := t.TempDir()
+	parityFiles(t, dir, map[string]string{"a.py": "def f(x):\n    return x\n"})
+	_, err := Run(dir, Options{Lang: core.LangTS})
+	if err == nil {
+		t.Fatal("no error")
+	}
+	msg := err.Error()
+	if !strings.HasSuffix(msg, "Drop --lang, or pass --lang python") || strings.Count(msg, "--lang") != 2 {
+		t.Errorf("%q", msg)
 	}
 }

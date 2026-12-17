@@ -424,7 +424,7 @@ var otherProfilers = map[core.Lang]string{
 	core.LangKotlin: "`%s` does not run Kotlin workloads yet; use JFR (`jfr print --stack-depth 256`) and port the hot loops it shows",
 	core.LangRuby:   "`%s` does not run Ruby workloads yet; use `stackprof` or `ruby-prof` and port the hot loops it shows",
 	core.LangRust:   "`%s` does not run Rust workloads yet; use `cargo flamegraph` (or `perf record -g`) and port the hot functions it shows",
-	core.LangC:      "`%s` runs TS/JS and Python workloads; for C, use `perf record -g` and port the hot loops it shows",
+	core.LangC:      "`%s` does not run C workloads yet; use Instruments' Time Profiler on macOS (or `perf record -g` on Linux) and port the hot loops it shows",
 	core.LangPHP:    "`%s` does not run PHP workloads yet; use SPX or Xdebug's profiler and port the hot loops it shows",
 	core.LangCSharp: "`%s` does not run C# workloads yet; use `dotnet-trace` or your IDE's profiler and port the hot loops it shows",
 	core.LangPowerShell: "`%s` does not run PowerShell workloads yet. Time one `pwsh` start first " +

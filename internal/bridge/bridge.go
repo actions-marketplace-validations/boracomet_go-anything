@@ -434,6 +434,10 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 	if err := checkDefined(opts.Unit, opts.Keep, ux); err != nil {
 		return nil, err
 	}
+	if len(opts.AsJSON) > 0 && lang != core.LangTS {
+		return nil, fmt.Errorf("--as-json is for the generic exports of a TypeScript/JavaScript unit (`function first<T>(xs: T[])`), and `%s` is %s: "+
+			"drop --as-json; another language's generics are kept in the original, with the reason in the bridge's notes", opts.Unit, lang.DisplayName())
+	}
 	if err := checkAsJSON(opts.AsJSON, declaredTypeParams(root, ux), opts.Unit); err != nil {
 		return nil, err
 	}

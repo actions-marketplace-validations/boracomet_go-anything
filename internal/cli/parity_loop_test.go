@@ -1176,3 +1176,40 @@ func TestParityMCPAppRecordWithNoHTTPNamesReadyInItsRefusal(t *testing.T) {
 		t.Errorf("%v %s", isError, text)
 	}
 }
+
+// Upstream post-6.2 tests/known_failures.rs: with --redact neither the report nor the standard
+// error shows a case's arguments, for a known failure that now passes and one that still fails.
+func TestParity62PostRedactedDiffHidesKnownFailureArguments(t *testing.T) {
+	pcliNeed(t, "node")
+	dir := ploopBridged(t, "redact-known")
+	inputs := filepath.Join(t.TempDir(), "inputs.jsonl")
+	pcliWrite(t, inputs, `{"fn":"count","args":["private-fixed-case a"]}`+"\n"+`{"fn":"count","args":["private-failing-case a b"]}`+"\n")
+	if out, errText, err := pcliCLI(t, "record", dir, "--inputs", inputs); err != nil {
+		t.Fatalf("record: %v\n%s%s", err, out, errText)
+	}
+	ploopStandIn(t, dir, false)
+	override := func(js string) {
+		old, err := os.ReadFile(filepath.Join(dir, "index.cjs"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		pcliWrite(t, filepath.Join(dir, "index.cjs"), string(old)+js)
+	}
+	override("exports.count = text => 99\n")
+	if _, _, err := pcliCLI(t, "diff", dir, "--write-known-failures"); err != nil {
+		t.Logf("write: %v", err) // the verdict of a failing diff is an error
+	}
+	ploopStandIn(t, dir, false)
+	override("const real = exports.count\nexports.count = text => text.includes('failing') ? 99 : real(text)\n")
+	for _, args := range [][]string{{"diff", dir, "--redact"}, {"diff", dir, "--redact", "--json"}} {
+		out, stderr, _ := pcliCLI(t, args...)
+		for _, secret := range []string{"private-fixed-case", "private-failing-case"} {
+			if strings.Contains(out, secret) || strings.Contains(stderr, secret) {
+				t.Errorf("%v shows %s:\n%s%s", args, secret, out, stderr)
+			}
+		}
+		if !strings.Contains(out, "known") {
+			t.Errorf("%v reports no known failures:\n%s", args, out)
+		}
+	}
+}
