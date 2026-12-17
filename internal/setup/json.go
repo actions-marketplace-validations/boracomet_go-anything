@@ -1,6 +1,7 @@
 package setup
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"strings"
@@ -11,21 +12,100 @@ import (
 // readJSONObject reads a settings file as an ordered JSON object: a missing or empty file is an
 // empty object, a file that does not parse or is not an object is an error naming it.
 func readJSONObject(path string) (jsonv.Value, error) {
-	data, err := os.ReadFile(path)
-	if err != nil && !os.IsNotExist(err) {
-		return jsonv.Value{}, fmt.Errorf("reading %s: %w", path, err)
+	doc, _, err := readJSONCObject(path, false)
+	return doc, err
+}
+
+// readJSONCObject is readJSONObject for a file that may hold comments and trailing commas (Gemini
+// CLI and OpenCode settings). commented says the file has comments, which writing it back would
+// lose; trailing commas alone are read and written out as plain JSON.
+func readJSONCObject(path string, tolerant bool) (doc jsonv.Value, commented bool, err error) {
+	data, rerr := os.ReadFile(path)
+	if rerr != nil && !os.IsNotExist(rerr) {
+		return jsonv.Value{}, false, fmt.Errorf("reading %s: %w", path, rerr)
 	}
 	if strings.TrimSpace(string(data)) == "" {
-		return jsonv.ObjectValue(), nil
+		return jsonv.ObjectValue(), false, nil
 	}
 	doc, perr := jsonv.Parse(data)
+	if perr != nil && tolerant {
+		if clean, hadComments := stripJSONC(data); !bytes.Equal(clean, data) {
+			if d, cerr := jsonv.Parse(clean); cerr == nil {
+				doc, perr, commented = d, nil, hadComments
+			}
+		}
+	}
 	if perr != nil {
-		return jsonv.Value{}, fmt.Errorf("%s is not valid JSON; fix it or add the server by hand", path)
+		return jsonv.Value{}, false, fmt.Errorf("%s is not valid JSON; fix it or add the server by hand", path)
 	}
 	if doc.Kind() != jsonv.Object {
-		return jsonv.Value{}, fmt.Errorf("%s is not a JSON object; add the server by hand", path)
+		return jsonv.Value{}, false, fmt.Errorf("%s is not a JSON object; add the server by hand", path)
 	}
-	return doc, nil
+	return doc, commented, nil
+}
+
+// stripJSONC removes comments, then trailing commas, outside strings. hadComments says a comment
+// was there.
+func stripJSONC(data []byte) (out []byte, hadComments bool) {
+	out, hadComments = dropOutsideStrings(data, func(data []byte, i int) (skip int, comment bool) {
+		switch {
+		case data[i] == '/' && i+1 < len(data) && data[i+1] == '/':
+			j := i
+			for j < len(data) && data[j] != '\n' {
+				j++
+			}
+			return j - i, true
+		case data[i] == '/' && i+1 < len(data) && data[i+1] == '*':
+			j := i + 2
+			for j+1 < len(data) && !(data[j] == '*' && data[j+1] == '/') {
+				j++
+			}
+			return min(j+2, len(data)) - i, true
+		}
+		return 0, false
+	})
+	out, _ = dropOutsideStrings(out, func(data []byte, i int) (skip int, comment bool) {
+		if data[i] != ',' {
+			return 0, false
+		}
+		j := i + 1
+		for j < len(data) && (data[j] == ' ' || data[j] == '\t' || data[j] == '\r' || data[j] == '\n') {
+			j++
+		}
+		if j < len(data) && (data[j] == '}' || data[j] == ']') {
+			return 1, false
+		}
+		return 0, false
+	})
+	return out, hadComments
+}
+
+// dropOutsideStrings copies data, leaving out what drop says to skip at each position outside a
+// JSON string. comment says a skipped run was a comment.
+func dropOutsideStrings(data []byte, drop func(data []byte, i int) (skip int, comment bool)) (out []byte, hadComments bool) {
+	out = make([]byte, 0, len(data))
+	for i := 0; i < len(data); i++ {
+		if data[i] == '"' {
+			out = append(out, data[i])
+			for i++; i < len(data); i++ {
+				out = append(out, data[i])
+				if data[i] == '\\' && i+1 < len(data) {
+					i++
+					out = append(out, data[i])
+				} else if data[i] == '"' {
+					break
+				}
+			}
+			continue
+		}
+		if skip, comment := drop(data, i); skip > 0 {
+			hadComments = hadComments || comment
+			i += skip - 1
+			continue
+		}
+		out = append(out, data[i])
+	}
+	return out, hadComments
 }
 
 // objectOf is the object under key, created empty (at the end) when absent; an error when the
@@ -190,7 +270,7 @@ func objectMembers(existing jsonv.Value, had bool) jsonv.Value {
 
 // jsonServer is the `mcpServers` entry of a JSON settings file (Claude Code, Cursor, Gemini CLI).
 func jsonServer(a Agent, path string, run Launcher, opts Options, stdioType bool) (Change, error) {
-	doc, err := readJSONObject(path)
+	doc, commented, err := readJSONCObject(path, a == Gemini)
 	if err != nil {
 		return Change{}, err
 	}
@@ -211,6 +291,9 @@ func jsonServer(a Agent, path string, run Launcher, opts Options, stdioType bool
 		entry, _ = without(entry, "url")
 		return entry
 	})
+	if commented {
+		return pasteEntry(a, path, action, servers, opts), nil
+	}
 	return finish(a, path, action, pretty(set(doc, "mcpServers", servers)), opts)
 }
 
@@ -233,7 +316,7 @@ func opencodeServers(mcp jsonv.Value, path string) (jsonv.Value, func(jsonv.Valu
 // opencodeServer is `mcp.servers.go-anything` in OpenCode's opencode.json: a local server whose
 // `command` is the whole argv, so the executable and `mcp` go in one array.
 func opencodeServer(a Agent, path string, run Launcher, opts Options) (Change, error) {
-	doc, err := readJSONObject(path)
+	doc, commented, err := readJSONCObject(path, true)
 	if err != nil {
 		return Change{}, err
 	}
@@ -256,5 +339,19 @@ func opencodeServer(a Agent, path string, run Launcher, opts Options) (Change, e
 		}
 		return entry
 	})
+	if commented {
+		return pasteEntry(a, path, action, servers, opts), nil
+	}
 	return finish(a, path, action, pretty(set(doc, "mcp", put(servers))), opts)
+}
+
+// pasteEntry is the change for a file with comments: it is left as it is, and the entry to add
+// by hand is given (a removal has nothing to paste).
+func pasteEntry(a Agent, path, action string, servers jsonv.Value, opts Options) Change {
+	c := Change{Agent: a, File: path, Action: "skipped"}
+	if entry, ok := servers.Get(Name); ok && action != "removed" && action != "absent" {
+		c.Paste = pretty(jsonv.ObjectValue(jsonv.Member{Key: Name, Value: entry}))
+	}
+	_ = opts
+	return c
 }

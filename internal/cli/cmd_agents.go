@@ -103,17 +103,22 @@ the entries out.`,
 			report, err := setup.Setup(setup.Options{
 				Home: home, Agents: agents, Command: exe, Remove: remove, DryRun: dryRun, Backup: !noBackup, Version: Version, Dir: wd,
 			})
-			if err != nil {
+			out := cmd.OutOrStdout()
+			if report == nil {
 				return err
 			}
-			out := cmd.OutOrStdout()
+			// A failing agent does not stop the others: the report is printed, then the failure
+			// is the exit status (upstream #2226).
 			if asJSON {
 				enc := json.NewEncoder(out)
 				enc.SetIndent("", "  ")
-				return enc.Encode(report)
+				if encErr := enc.Encode(report); encErr != nil {
+					return encErr
+				}
+				return err
 			}
 			fmt.Fprint(out, setup.Text(report))
-			return nil
+			return err
 		},
 	}
 	f := cmd.Flags()

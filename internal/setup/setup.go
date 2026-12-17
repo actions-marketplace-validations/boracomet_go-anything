@@ -7,6 +7,7 @@
 package setup
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -149,6 +150,9 @@ type Change struct {
 	Action string `json:"action"`
 	// Backup is the copy of the file as it was, when an existing file was changed.
 	Backup string `json:"backup,omitempty"`
+	// Paste is the entry to add by hand, set when the file has comments that rewriting would lose:
+	// the file is left as it is (action `skipped`).
+	Paste string `json:"paste,omitempty"`
 }
 
 // Report is what Setup did.
@@ -225,6 +229,7 @@ func Setup(opts Options) (*Report, error) {
 	}
 	run := LauncherFor(opts.Command, opts.Version)
 	var changes []Change
+	var failed []error
 	for _, a := range agents {
 		config := a.ConfigFile(opts.Home)
 		var c Change
@@ -238,13 +243,20 @@ func Setup(opts Options) (*Report, error) {
 			c, err = jsonServer(a, config, run, opts, a == Claude)
 		}
 		if err != nil {
-			return nil, err
+			// Go on with the other agents: one unreadable file must not leave the rest unset up
+			// (upstream #2226); the failures are returned at the end.
+			failed = append(failed, err)
+			continue
 		}
 		changes = append(changes, c)
+		if c.Action == "skipped" {
+			failed = append(failed, fmt.Errorf("%s has comments, so it was left as it is: add the server by hand", c.File))
+		}
 		if dir, ok := a.SkillDir(opts.Home); ok {
 			c, err := installSkill(a, dir, opts)
 			if err != nil {
-				return nil, err
+				failed = append(failed, err)
+				continue
 			}
 			changes = append(changes, c)
 		}
@@ -253,6 +265,9 @@ func Setup(opts Options) (*Report, error) {
 		Remove: opts.Remove, DryRun: opts.DryRun}
 	if !opts.Remove && opts.Dir != "" && laravel.Detect(opts.Dir) != nil {
 		report.LaravelGoSkills = LaravelGoSkills
+	}
+	if len(failed) > 0 {
+		return report, errors.Join(failed...)
 	}
 	return report, nil
 }
@@ -281,13 +296,35 @@ func Text(r *Report) string {
 		already = already && c.Action == "unchanged"
 		width = max(width, len(c.Agent.DisplayName()))
 	}
+	absent := r.Remove && len(r.Changes) > 0
+	for _, c := range r.Changes {
+		absent = absent && c.Action == "absent"
+	}
 	if already {
 		fmt.Fprintf(&out, "%s is already set up for %s\n", Name, strings.Join(names, ", "))
+	} else if absent {
+		// Nothing was there to take out (upstream #1659), a dry run included.
+		fmt.Fprintf(&out, "%s is not set up for %s\n", Name, strings.Join(names, ", "))
 	} else {
 		fmt.Fprintf(&out, "%s %s %s %s\n", verb, Name, prep, strings.Join(names, ", "))
 	}
 	for _, c := range r.Changes {
-		fmt.Fprintf(&out, "  %-*s %-9s %s\n", width, c.Agent.DisplayName(), c.Action, c.File)
+		action := c.Action
+		if r.DryRun {
+			// A dry run writes nothing: `would add`, not `added` (upstream #1371).
+			switch action {
+			case "added":
+				action = "would add"
+			case "updated":
+				action = "would update"
+			case "removed":
+				action = "would remove"
+			}
+		}
+		fmt.Fprintf(&out, "  %-*s %-9s %s\n", width, c.Agent.DisplayName(), action, c.File)
+		if c.Paste != "" {
+			fmt.Fprintf(&out, "  %-*s the file has comments and was left as it is; add this entry by hand:\n%s\n", width, "", c.Paste)
+		}
 		if c.Backup != "" {
 			fmt.Fprintf(&out, "  %-*s %-9s %s\n", width, "", "backup", c.Backup)
 		}

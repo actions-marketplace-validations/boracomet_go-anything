@@ -261,3 +261,66 @@ func TestParityOpenCodeGetsALocalServerAndTheSkill(t *testing.T) {
 		t.Fatal("a file that does not parse was changed")
 	}
 }
+
+// Upstream 6.0.0 #2226: Gemini CLI and OpenCode settings may hold comments and trailing commas.
+// A file with trailing commas only is read and written as JSON; a file with comments is left as
+// it is and the entry to paste is printed; one failing agent does not stop the others, and the
+// failure is returned at the end.
+func TestGapSetupReadsCommentsAndTrailingCommasAndGoesOn(t *testing.T) {
+	home := t.TempDir()
+	write := func(rel, text string) string {
+		p := filepath.Join(home, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	gemini := write(".gemini/settings.json", "{\n  \"theme\": \"x\", // keep\n}\n")
+	opencode := write(".config/opencode/opencode.json", "{\n  \"a\": 1,\n}\n")
+	cursor := write(".cursor/mcp.json", "{ not json")
+	o := opts(home, Gemini)
+	o.Agents = []Agent{Cursor, Gemini, OpenCode}
+	report, err := Setup(o)
+	if err == nil || !strings.Contains(err.Error(), "not valid JSON") || report == nil {
+		t.Fatalf("report %v, err %v", report, err)
+	}
+	if data, _ := os.ReadFile(gemini); !strings.Contains(string(data), "// keep") || strings.Contains(string(data), "go-anything") {
+		t.Errorf("a file with comments must stay as it is:\n%s", data)
+	}
+	if data, _ := os.ReadFile(opencode); !strings.Contains(string(data), "go-anything") || !strings.Contains(string(data), "\"a\": 1") {
+		t.Errorf("opencode went unset up after an earlier agent failed:\n%s", data)
+	}
+	if data, _ := os.ReadFile(cursor); string(data) != "{ not json" {
+		t.Errorf("%s", data)
+	}
+	text := Text(report)
+	if !strings.Contains(text, "skipped") || !strings.Contains(text, "add this entry by hand") || !strings.Contains(text, `"go-anything"`) {
+		t.Errorf("%s", text)
+	}
+}
+
+// Upstream 5.3.0 #1371 and #1659: a dry run says `would add`, and a removal that finds nothing
+// says go-anything is not set up, as a dry run does too.
+func TestGapSetupDryRunWordsAndNothingToRemove(t *testing.T) {
+	home := t.TempDir()
+	o := opts(home, Cursor)
+	o.DryRun = true
+	report, err := Setup(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := Text(report); !strings.Contains(text, "would add") || strings.Contains(text, " added ") {
+		t.Errorf("%s", text)
+	}
+	o.Remove = true
+	report, err = Setup(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := Text(report); !strings.Contains(text, "go-anything is not set up for Cursor") || strings.Contains(text, "Would remove") {
+		t.Errorf("%s", text)
+	}
+}

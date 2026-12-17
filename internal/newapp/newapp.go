@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -95,11 +96,18 @@ func New(dir, name string) (*NewOutcome, error) {
 			return nil, fmt.Errorf("%s has files; `%s new` only starts an app in an empty or new folder", dir, core.Name)
 		}
 	}
-	if name == "" {
+	given := name != ""
+	if !given {
 		name = filepath.Base(filepath.Clean(dir))
 	}
+	raw := name
 	name, err := checkName(name)
 	if err != nil {
+		if given {
+			// The user passed --name: do not tell them to pass it (upstream #1612).
+			msg := strings.TrimSuffix(err.Error(), " (pass --name)")
+			return nil, errors.New(strings.Replace(msg, "`"+raw+"`", "`--name "+raw+"`", 1))
+		}
 		return nil, err
 	}
 	config, err := json.MarshalIndent(app.NewConfig(name), "", "  ")
