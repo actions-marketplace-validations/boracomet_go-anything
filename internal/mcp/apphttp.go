@@ -15,6 +15,9 @@ func verdictFailedAppHTTP(name string, value jsonv.Value) (failed, has bool) {
 	case "app_shadow":
 		mismatches, _ := value.Get("mismatches")
 		return number("compared") == 0 || len(mismatches.Items()) > 0, true
+	case "app_shadow_replay":
+		failures, _ := value.Get("failures")
+		return len(failures.Items()) > 0, true
 	}
 	return false, false
 }

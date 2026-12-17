@@ -1,16 +1,20 @@
 package cli
 
 import (
+	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"sort"
 	"strconv"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/boracomet/go-anything/internal/app"
 	"github.com/boracomet/go-anything/internal/apphttp"
+	"github.com/boracomet/go-anything/internal/appshadow"
 	"github.com/boracomet/go-anything/internal/core"
 )
 
@@ -19,7 +23,7 @@ func init() {
 	Register(func(root *cobra.Command) {
 		for _, c := range root.Commands() {
 			if c.Name() == "app" {
-				c.AddCommand(appCaptureCmd(), appInspectCmd())
+				c.AddCommand(appCaptureCmd(), appInspectCmd(), appShadowReplayCmd())
 				return
 			}
 		}
@@ -198,5 +202,70 @@ func appInspectCmd() *cobra.Command {
 	cmd.MarkFlagsMutuallyExclusive("show-case", "status")
 	cmd.MarkFlagsMutuallyExclusive("show-case", "min-ms")
 	cmd.MarkFlagsMutuallyExclusive("show-case", "limit")
+	return cmd
+}
+
+func appShadowReplayCmd() *cobra.Command {
+	var (
+		build, inputs              string
+		expected                   int
+		timeout                    uint64
+		externallyIsolated, asJSON bool
+	)
+	cmd := &cobra.Command{
+		Use:   "shadow-replay",
+		Short: "Replay sampled JSONL requests with recorded dependency replies (reads stdin by default)",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if timeout < 1 || timeout > 3600 {
+				return fmt.Errorf("--timeout must be between 1 and 3600 seconds")
+			}
+			var r io.Reader = cmd.InOrStdin()
+			if inputs != "" {
+				f, err := os.Open(inputs)
+				if err != nil {
+					return err
+				}
+				defer f.Close()
+				r = f
+			}
+			opts := appshadow.ShadowReplayOptions{
+				Build:              build,
+				Timeout:            time.Duration(timeout) * time.Second,
+				ExternallyIsolated: externallyIsolated,
+			}
+			if cmd.Flags().Changed("expected") {
+				opts.Expected = &expected
+			}
+			report, err := appshadow.ShadowReplay(r, opts)
+			if err != nil {
+				return err
+			}
+			w := cmd.OutOrStdout()
+			if asJSON {
+				if err := printJSON(w, report); err != nil {
+					return err
+				}
+			} else {
+				data, err := json.Marshal(report)
+				if err != nil {
+					return err
+				}
+				fmt.Fprintln(w, string(data))
+			}
+			if len(report.Failures) > 0 {
+				return Verdict("%d shadow-replay failure(s)", len(report.Failures))
+			}
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&build, "build", "", "adapter command; the default sandbox blocks network access")
+	f.StringVar(&inputs, "inputs", "", "JSONL file of sampled traces (reads stdin when omitted)")
+	f.IntVar(&expected, "expected", 0, "require exactly this many completed requests")
+	f.Uint64Var(&timeout, "timeout", 10, "deadline per adapter in seconds (1..3600)")
+	f.BoolVar(&externallyIsolated, "externally-isolated", false, "disable the built-in sandbox only when the adapter is already isolated")
+	f.BoolVar(&asJSON, "json", false, "print the machine-readable report as JSON")
+	cmd.MarkFlagRequired("build")
 	return cmd
 }

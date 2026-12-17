@@ -70,5 +70,24 @@ func appHTTPTools() []Tool {
 					Description: "Append each mismatching request (credentials stripped) to go/app-cases/shadow/inputs.jsonl."},
 			},
 		},
+		{
+			Name: "app_shadow_replay", Title: "Replay sampled dependency traces", Command: []string{"app", "shadow-replay"}, JSON: true,
+			Hints: Hints{OpenWorld: true},
+			Description: "Replay sampled JSONL dependency traces through an isolated line-oriented adapter. " +
+				"Checks each checkpoint and dependency request produced by the port before sending the recorded " +
+				"dependency reply, stopping on the first divergence or error without disclosing recorded values.",
+			Params: []Param{
+				{Name: "build", Kind: String, Required: true, Flag: "build",
+					Description: "Adapter command line; the default sandbox blocks network access."},
+				{Name: "inputs", Kind: String, Required: true, Flag: "inputs",
+					Description: "Path to the JSONL trace file."},
+				{Name: "expected", Kind: Integer, Flag: "expected", Min: 1,
+					Description: "Require exactly this many completed requests."},
+				{Name: "timeout", Kind: Integer, Flag: "timeout", Min: 1, Unit: "second",
+					Description: "Deadline per adapter process in seconds (1..3600, default 10)."},
+				{Name: "externally_isolated", Kind: Boolean, Flag: "externally-isolated",
+					Description: "Disable the built-in sandbox only when the adapter is already isolated."},
+			},
+		},
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -147,5 +148,39 @@ func TestAppInspectCLI(t *testing.T) {
 	}
 	if !strings.Contains(out3.String(), `"response_body": "pong"`) {
 		t.Fatalf("expected saved response body in payload, got %s", out3.String())
+	}
+}
+
+func TestAppShadowReplayCLI(t *testing.T) {
+	dir := t.TempDir()
+	tracePath := filepath.Join(dir, "traces.jsonl")
+	line := `{"input":"hi","events":[{"call":"svc","request":"hi","reply":"ok"}],"output":"ok"}` + "\n"
+	if err := os.WriteFile(tracePath, []byte(line), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	scriptPath := filepath.Join(dir, "adapter.sh")
+	script := "#!/bin/sh\nread -r _\nprintf '%s\\n' '{\"call\":\"svc\",\"request\":\"hi\"}'\nread -r _\nprintf '%s\\n' '{\"output\":\"ok\"}'\n"
+	if err := os.WriteFile(scriptPath, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	root := NewRoot()
+	var stdout bytes.Buffer
+	root.SetOut(&stdout)
+	root.SetArgs([]string{"app", "shadow-replay", "--inputs", tracePath, "--expected", "1", "--externally-isolated", "--build", "/bin/sh " + scriptPath, "--json"})
+	if err := root.Execute(); err != nil {
+		t.Fatalf("app shadow-replay failed: %v", err)
+	}
+	var report struct {
+		Cases       int   `json:"cases"`
+		Matched     int   `json:"matched"`
+		RepliesSent int   `json:"replies_sent"`
+		Failures    []any `json:"failures"`
+	}
+	if err := json.Unmarshal(stdout.Bytes(), &report); err != nil {
+		t.Fatalf("invalid json %q: %v", stdout.String(), err)
+	}
+	if report.Cases != 1 || report.Matched != 1 || report.RepliesSent != 1 || len(report.Failures) != 0 {
+		t.Fatalf("unexpected report: %+v", report)
 	}
 }

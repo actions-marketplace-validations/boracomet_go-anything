@@ -587,6 +587,22 @@ Runs the original's code or commands.
 | `timeout` | integer |  | Seconds to wait for each answer (default: saved timeout_secs, 30 unless changed). |
 | `keep` | boolean |  | Append each mismatching request (credentials stripped) to go/app-cases/shadow/inputs.jsonl. |
 
+## Replay sampled dependency traces
+
+Tool `app_shadow_replay` · CLI `go-anything app shadow-replay`
+
+Replay sampled JSONL dependency traces through an isolated line-oriented adapter. Checks each checkpoint and dependency request produced by the port before sending the recorded dependency reply, stopping on the first divergence or error without disclosing recorded values.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `build` | string | yes | Adapter command line; the default sandbox blocks network access. |
+| `inputs` | string | yes | Path to the JSONL trace file. |
+| `expected` | integer |  | Require exactly this many completed requests. |
+| `timeout` | integer |  | Deadline per adapter process in seconds (1..3600, default 10). |
+| `externally_isolated` | boolean |  | Disable the built-in sandbox only when the adapter is already isolated. |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.
