@@ -423,12 +423,17 @@ func Tools() []Tool {
 			Name: "bench", Title: "Benchmark port", Command: []string{"bench"}, JSON: true,
 			Hints: Hints{Idempotent: true, OpenWorld: true},
 			Description: "Time the recorded cases on the original and on the built Go module, crossing the bridge included; " +
-				"speedup below 1 means the port is slower as its callers call it. Returns one row per function in `rows`.",
+				"speedup below 1 means the port is slower as its callers call it. With `compare` ([before, after]), " +
+				"compares two saved bench --json reports offline by function without running either program. " +
+				"Returns one row per function in `rows`.",
 			Params: []Param{
-				moduleParam(),
+				{Name: "module", Kind: String, Pos: 1,
+					Description: "Folder of the port module (holds go-anything.json). Omit when using `compare`."},
 				{Name: "min_ms", Kind: Integer, Flag: "min-ms",
 					Description: "Minimum measured time per function and side, in milliseconds (default 200)."},
 				nodeArgs(),
+				{Name: "compare", Kind: Strings, Flag: "compare",
+					Description: "Two saved bench --json files ([before, after]) to compare offline without running either program."},
 				resolveFrom(),
 			},
 		},

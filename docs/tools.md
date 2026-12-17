@@ -210,15 +210,16 @@ Runs the original's code or commands.
 
 Tool `bench` · CLI `go-anything bench`
 
-Time the recorded cases on the original and on the built Go module, crossing the bridge included; speedup below 1 means the port is slower as its callers call it. Returns one row per function in `rows`.
+Time the recorded cases on the original and on the built Go module, crossing the bridge included; speedup below 1 means the port is slower as its callers call it. With `compare` ([before, after]), compares two saved bench --json reports offline by function without running either program. Returns one row per function in `rows`.
 
 Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `module` | string |  | Folder of the port module (holds go-anything.json). Omit when using `compare`. |
 | `min_ms` | integer |  | Minimum measured time per function and side, in milliseconds (default 200). |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+| `compare` | string[] |  | Two saved bench --json files ([before, after]) to compare offline without running either program. |
 | `resolve_from` | string |  | TS/JS: resolve npm packages the original imports from this folder's node_modules when its own tree has none installed. |
 
 ## Fuzz port against original
