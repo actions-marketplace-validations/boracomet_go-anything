@@ -127,8 +127,10 @@ byte what they were, and appends a line to go/audit.jsonl.`,
 }
 
 func newShadowCmd() *cobra.Command {
-	var out string
+	var out, until string
 	var asJSON bool
+	var sample float64
+	var sideEffects []string
 	cmd := &cobra.Command{
 		Use:   "shadow <module>",
 		Short: "4. Write a drop-in module that runs the original and the Go port side by side",
@@ -139,10 +141,22 @@ default; on_mismatch / onMismatch replaces the reporter, stats / shadowStats cou
 
 ` + core.EnvMode + `=old runs the original only, shadow (the default) returns the original's result and
 compares Go, new runs Go only. ` + core.EnvUnitPrefix + `<NAME>=original sends the module back to the
-original on its own.`,
+original on its own.
+
+For TS/JS and Python, --sample compares a share of the calls, --until stops comparing after a UTC
+day, and --side-effects names exports or classes the port is never called for. With
+GO_ANYTHING_SHADOW_JOURNAL=<file> set, the module appends each mismatching function call to that
+file in record --inputs format, for fuzz --journal; the file holds real inputs.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			o, err := shadow.Shadow(args[0], out)
+			limits := shadow.Limits{Until: until, SideEffects: sideEffects}
+			if cmd.Flags().Changed("sample") {
+				if sample <= 0 || sample > 1 || sample != sample {
+					return fmt.Errorf("`--sample` is a share above 0 and at most 1, not %v", sample)
+				}
+				limits.Sample = sample
+			}
+			o, err := shadow.ShadowWith(args[0], out, limits)
 			if err != nil {
 				return err
 			}
@@ -155,6 +169,9 @@ original on its own.`,
 		},
 	}
 	cmd.Flags().StringVar(&out, "out", "", "write the shadow module here instead of <module>/shadow/")
+	cmd.Flags().Float64Var(&sample, "sample", 0, "TS/JS and Python: compare this share of calls (above 0, at most 1); the rest run the original alone")
+	cmd.Flags().StringVar(&until, "until", "", "TS/JS and Python: compare until the end of this UTC day (YYYY-MM-DD); after it the original runs alone")
+	cmd.Flags().StringSliceVar(&sideEffects, "side-effects", nil, "TS/JS and Python: exports or classes with side effects, comma-separated or repeated; the original runs alone for them and the port is never called")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print what was written as JSON")
 	return cmd
 }

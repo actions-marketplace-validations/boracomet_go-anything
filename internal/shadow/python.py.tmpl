@@ -2,6 +2,8 @@
 
 GO_ANYTHING_MODE=old: original only. shadow (default): original result, Go compared.
 new: Go only. Report mismatches with `on_mismatch`; counts are in `stats`.
+GO_ANYTHING_SHADOW_JOURNAL=<file>: append each mismatching function call there, in the
+`record --inputs` format, for `fuzz --journal`.
 """
 import contextlib
 import copy
@@ -11,13 +13,21 @@ import json
 import math
 import os
 import pathlib
+import random
 import sys
 import threading
+import time
 
 _MODE = {{MODE}}
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _SOURCES = [{{SOURCES}}]
 _PACKAGE_DIR = os.path.join(_HERE, {{PACKAGE_DIR}})
+# `shadow --sample`, `--until` (end of that UTC day, epoch seconds) and `--side-effects`: what the
+# comparison leaves to the original alone. They only bound the comparison in shadow mode.
+_SAMPLE = {{SAMPLE}}
+_UNTIL = {{UNTIL}}
+_SIDE_EFFECTS = {{SIDE_EFFECTS}}
+_JOURNAL = os.environ.get("GO_ANYTHING_SHADOW_JOURNAL")
 
 {{CODEC}}
 
@@ -74,6 +84,35 @@ def _default_report(m):
 _report = _default_report
 
 
+def _compared(*names):
+    """Whether this call is compared: not a side-effect export or class, not after --until, and
+    inside the --sample share. When it is not, the original runs alone and Go is never called."""
+    if _SIDE_EFFECTS.intersection(names):
+        return False
+    if _UNTIL is not None and time.time() >= _UNTIL:
+        return False
+    return _SAMPLE is None or random.random() < _SAMPLE
+
+
+def _journal(name, args, snapshot):
+    """Append a mismatching function call to the journal. It never fails the caller's call: a
+    value that cannot be encoded or a file that cannot be written is skipped."""
+    if not _JOURNAL or "." in name or " " in name:
+        return
+    try:
+        line = {"fn": name, "args": [_encoded(a) for a in args]}
+        if snapshot:
+            line["kwargs"] = snapshot
+        text = json.dumps(line, ensure_ascii=False, separators=(",", ":")) + "\n"
+        with _lock:
+            with open(_JOURNAL, "a", encoding="utf-8") as f:
+                f.write(text)
+    except (KeyboardInterrupt, SystemExit):
+        raise
+    except BaseException:  # noqa: BLE001
+        pass
+
+
 def on_mismatch(handler):
     """Replace the default reporter (stderr for the first 10 mismatches)."""
     global _report
@@ -120,6 +159,7 @@ def _check(name, args, snapshot, expected, run, raised=None):
     if canon(want, False) != canon(actual, False):
         stats["mismatches"] += 1
         _report(_entry(name, args, snapshot, want, actual))
+        _journal(name, args, snapshot)
 
 
 _EFFECTFUL = {{EFFECTFUL}}
@@ -204,6 +244,7 @@ def _call_effectful(module, name, args, kwargs):
         if canon(want, False) != canon(got, False):
             stats["mismatches"] += 1
             _report(_entry(name, list(args), _snapshot(kwargs), want, got))
+            _journal(name, theirs[0], _snapshot(theirs[1]))
     if raised is not None:
         raise raised
     return expected
@@ -215,6 +256,8 @@ def _call(module, name, args, kwargs):
         return legacy(*args, **kwargs)
     if _MODE == "new":
         return getattr(_native, name)(*args, **kwargs)
+    if not _compared(name):
+        return legacy(*args, **kwargs)
     if name in _EFFECTFUL:
         return _call_effectful(module, name, args, kwargs)
     snapshot = _snapshot(kwargs)

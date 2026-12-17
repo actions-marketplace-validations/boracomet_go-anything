@@ -481,6 +481,8 @@ func Tools() []Tool {
 					Description: "Append the mismatching fresh cases, or all of them, to cases.jsonl."},
 				{Name: "generator", Kind: String, Flag: "generator",
 					Description: `Command that prints each round's inputs in record's --inputs format ({"fn": .., "args": [..]}), in place of the built-in generator; it runs with GO_ANYTHING_SEED and GO_ANYTHING_CASES set, so a seed replays it. A non-zero exit or a bad line fails the run.`},
+				{Name: "journal", Kind: String, Flag: "journal",
+					Description: "A shadow module's mismatch journal (the file GO_ANYTHING_SHADOW_JOURNAL named): replay its calls in place of generated inputs (no generator, seed or time with it). Each call runs twice through the original and is compared only when both answers agree; `keep` appends the ones the port still gets wrong. The result's `journal` counts the lines, the new calls, and those not compared because the original answered differently twice."},
 				{Name: "explore_states", Kind: Integer, Flag: "explore-states",
 					Description: "TS/JS and Python classes: in every round, explore up to this many distinct states of each class as record does, with argument values drawn from the round's seed (default 100; 0 explores nothing). Every transition is run followed by the calls that tell the state it reaches from every other state. The result's `explored` counts the fresh cases that came from it."},
 				{Name: "explore_depth", Kind: Integer, Flag: "explore-depth",
@@ -499,6 +501,12 @@ func Tools() []Tool {
 			Params: []Param{
 				moduleParam(),
 				{Name: "out", Kind: String, Flag: "out", Description: "Where to write the module; defaults to `<module>/shadow/`."},
+				{Name: "sample", Kind: Number, Flag: "sample",
+					Description: "TS/JS and Python: compare this share of calls (above 0, at most 1); the rest run the original alone. Every call when omitted."},
+				{Name: "until", Kind: String, Flag: "until",
+					Description: "TS/JS and Python: compare until the end of this UTC day (YYYY-MM-DD); after it the original runs alone, so a forgotten shadow stops costing calls."},
+				{Name: "side_effects", Kind: Strings, Flag: "side-effects",
+					Description: "TS/JS and Python: exports or classes with side effects (writes, sends, charges). The original runs alone for them and the port is never called, so nothing happens twice. A name that is no export or class is refused."},
 			},
 		},
 		{

@@ -51,6 +51,7 @@ func newFuzzCmd() *cobra.Command {
 		secs      float64
 		keep      string
 		generator string
+		journal   string
 		asJSON    bool
 		sandbox   bool
 		nodeArgs  []string
@@ -67,6 +68,9 @@ fresh case differs.
 
 --keep appends the mismatching cases to cases.jsonl, --keep=all every fresh case; the recorded
 lines stay as they are, so gate accepts the file and the next diff and gate check what was kept.
+--journal <file> replays the calls a shadow module journaled instead of generating inputs
+(GO_ANYTHING_SHADOW_JOURNAL; see shadow). The journal holds real inputs: keep it where such data
+may be kept.
 --generator runs your command once per round (GO_ANYTHING_SEED and GO_ANYTHING_CASES set) and
 reads what it prints as record --inputs reads a file. Every round also explores the states of each
 TS/JS and Python class again, as record does, with argument values drawn from the round's seed
@@ -76,7 +80,7 @@ TS/JS and Python class again, as record does, with argument values drawn from th
 			if explored.States < 0 || explored.Depth < 0 {
 				return errors.New("`--explore-states` and `--explore-depth` must be 0 or more")
 			}
-			opts := fuzz.Options{ModuleDir: measureArg(args), Cases: cases, Generator: generator, Explore: &explored, NodeArgs: nodeArgs}
+			opts := fuzz.Options{ModuleDir: measureArg(args), Cases: cases, Generator: generator, Explore: &explored, NodeArgs: nodeArgs, Journal: journal}
 			if cmd.Flags().Changed("seed") {
 				opts.Seed = &seed
 			}
@@ -140,6 +144,10 @@ TS/JS and Python class again, as record does, with argument values drawn from th
 	f.StringVar(&keep, "keep", "", "append the mismatching cases (--keep) or every fresh case (--keep=all) to cases.jsonl")
 	f.Lookup("keep").NoOptDefVal = "mismatches"
 	f.StringVar(&generator, "generator", "", "command that prints each round's inputs in `record --inputs` format, in place of the built-in generator")
+	f.StringVar(&journal, "journal", "", "a shadow module's mismatch journal (the file GO_ANYTHING_SHADOW_JOURNAL named): replay its calls in place of generated inputs; each runs twice through the original and counts only when both answers agree; --keep appends the ones the port still gets wrong")
+	cmd.MarkFlagsMutuallyExclusive("journal", "generator")
+	cmd.MarkFlagsMutuallyExclusive("journal", "seed")
+	cmd.MarkFlagsMutuallyExclusive("journal", "time")
 	f.IntVar(&explored.States, "explore-states", 100, "explore the states of each TS/JS and Python class in every round, as record does, with argument values drawn from the round's seed, up to N distinct states a class; every transition is run followed by the calls that tell the state it reaches from the others; 0 explores nothing")
 	f.IntVar(&explored.Depth, "explore-depth", 8, "the longest call sequence state exploration follows")
 	f.BoolVar(&sandbox, "sandbox", false, "run the original with no network, its repository read-only and a CPU limit, as record --sandbox does; fails when the sandbox tool is missing")

@@ -251,6 +251,7 @@ Runs the original's code or commands.
 | `time` | number |  | Keep running new rounds until this many seconds have passed; one round when omitted. |
 | `keep` | string |  | Append the mismatching fresh cases, or all of them, to cases.jsonl. |
 | `generator` | string |  | Command that prints each round's inputs in record's --inputs format ({"fn": .., "args": [..]}), in place of the built-in generator; it runs with GO_ANYTHING_SEED and GO_ANYTHING_CASES set, so a seed replays it. A non-zero exit or a bad line fails the run. |
+| `journal` | string |  | A shadow module's mismatch journal (the file GO_ANYTHING_SHADOW_JOURNAL named): replay its calls in place of generated inputs (no generator, seed or time with it). Each call runs twice through the original and is compared only when both answers agree; `keep` appends the ones the port still gets wrong. The result's `journal` counts the lines, the new calls, and those not compared because the original answered differently twice. |
 | `explore_states` | integer |  | TS/JS and Python classes: in every round, explore up to this many distinct states of each class as record does, with argument values drawn from the round's seed (default 100; 0 explores nothing). Every transition is run followed by the calls that tell the state it reaches from every other state. The result's `explored` counts the fresh cases that came from it. |
 | `explore_depth` | integer |  | The longest call sequence state exploration follows (default 8). |
 | `sandbox` | boolean |  | Run the original with no network, its repository read-only and a CPU limit, as record's sandbox does; fails when the sandbox tool is missing. The port's side is not sandboxed. |
@@ -269,6 +270,9 @@ Runs the original's code or commands.
 | --- | --- | --- | --- |
 | `module` | string | yes | Folder of the port module (holds go-anything.json). |
 | `out` | string |  | Where to write the module; defaults to `<module>/shadow/`. |
+| `sample` | number |  | TS/JS and Python: compare this share of calls (above 0, at most 1); the rest run the original alone. Every call when omitted. |
+| `until` | string |  | TS/JS and Python: compare until the end of this UTC day (YYYY-MM-DD); after it the original runs alone, so a forgotten shadow stops costing calls. |
+| `side_effects` | string[] |  | TS/JS and Python: exports or classes with side effects (writes, sends, charges). The original runs alone for them and the port is never called, so nothing happens twice. A name that is no export or class is refused. |
 
 ## Map the port
 
