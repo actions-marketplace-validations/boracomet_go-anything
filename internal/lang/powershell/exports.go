@@ -29,12 +29,16 @@ func ToTS(t string) (string, bool) {
 	lower := strings.ToLower(t)
 	lower = strings.TrimPrefix(lower, "system.")
 	switch lower {
-	case "string", "char":
+	case "char", "decimal", "uint64", "ulong":
+		// A `[char]` does not bind from a JSON string (#1342); a `[decimal]` or `[uint64]` does not
+		// fit the dialect's f64 and i64 (#1341).
+		return "", false
+	case "string":
 		return "string", true
 	case "int", "int32", "long", "int64", "int16", "short", "byte", "sbyte", "uint16", "ushort",
-		"uint32", "uint", "uint64", "ulong":
+		"uint32", "uint":
 		return "int", true
-	case "double", "single", "float", "decimal":
+	case "double", "single", "float":
 		return "number", true
 	case "bool", "boolean", "switch", "management.automation.switchparameter":
 		return "boolean", true
@@ -184,8 +188,9 @@ func functionList(arguments string) []string {
 	param := "-function"
 	var list []string
 	continues := false
+	depth := 0 // inside `@( ... )`, which may span lines
 	for _, word := range strings.Fields(arguments) {
-		if strings.HasPrefix(word, "-") && !continues {
+		if strings.HasPrefix(word, "-") && !continues && depth <= 0 {
 			param = strings.ToLower(word)
 			continue
 		}
@@ -197,7 +202,8 @@ func functionList(arguments string) []string {
 				}
 			}
 		}
-		if !continues {
+		depth += strings.Count(word, "(") - strings.Count(word, ")")
+		if !continues && depth <= 0 {
 			param = "-cmdlet"
 		}
 	}
