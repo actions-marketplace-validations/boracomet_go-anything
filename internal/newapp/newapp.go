@@ -239,6 +239,7 @@ type Shown struct {
 
 // ApproveOutcome is what `spec approve` did.
 type ApproveOutcome struct {
+	Schema    string   `json:"schema"`
 	File      string   `json:"file"`
 	Approved  []Shown  `json:"approved"`
 	Unchanged []string `json:"unchanged"`
@@ -285,7 +286,7 @@ func Approve(dir string, cases []string) (*ApproveOutcome, error) {
 		return nil, err
 	}
 	a.Schema = state.Schema("spec-approved")
-	out := &ApproveOutcome{File: filepath.Join(dir, filepath.FromSlash(Approved)), Approved: []Shown{}, Unchanged: []string{}, Forgotten: []string{}}
+	out := &ApproveOutcome{Schema: state.Schema("spec-approve"), File: filepath.Join(dir, filepath.FromSlash(Approved)), Approved: []Shown{}, Unchanged: []string{}, Forgotten: []string{}}
 	if len(cases) == 0 {
 		for _, k := range sortedKeys(a.Cases) {
 			if !slices.Contains(names, k) {

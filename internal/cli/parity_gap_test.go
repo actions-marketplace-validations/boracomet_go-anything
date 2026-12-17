@@ -36,3 +36,16 @@ func TestGapVersionJSONListsTheReportSchemasAndResultErrorsAreEnvelopes(t *testi
 		t.Errorf("%+v", env)
 	}
 }
+
+// Upstream 5.3.0 #1358: `new` ends with a `spec approve` command that names the app's folder,
+// quoted when it needs to be, so it works from where `new` was run.
+func TestGapNewNamesTheFolderInItsSpecApproveCommand(t *testing.T) {
+	dir := t.TempDir() + "/my app"
+	out, stderr, status := pcliExecute(t, "new", "--name", "hello", dir)
+	if status != 0 {
+		t.Fatalf("status %d: %s", status, stderr)
+	}
+	if !strings.Contains(out, "spec approve '"+dir+"'`") || !strings.Contains(out, dir+"/spec/SPEC.md") || !strings.Contains(out, dir+"/spec/cases") {
+		t.Errorf("%s", out)
+	}
+}

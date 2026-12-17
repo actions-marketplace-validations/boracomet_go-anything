@@ -21,7 +21,7 @@ import (
 
 // outputSchemas are the commands whose `--json` output carries a schema (rust-anything's
 // `state::SCHEMAS`).
-var outputSchemas = []string{"map", "gate", "diff", "report", "enable", "disable", "selftest", "error", "spec-check", "spec-approved", "explore",
+var outputSchemas = []string{"map", "gate", "diff", "report", "enable", "disable", "selftest", "error", "spec-check", "spec-approve", "spec-approved", "explore",
 	"confidence", "next", "mutate", "contract", "analyze", "profile", "obligations", "evidence", "standing", "fallbacks"}
 
 func init() {
