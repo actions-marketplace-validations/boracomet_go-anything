@@ -30,7 +30,8 @@ import (
 var referenceTools = []string{"analyze", "bridge", "refresh", "record", "explore", "build", "diff", "profile", "go", "enable",
 	"disable", "report", "bench", "fuzz", "shadow", "map", "log", "rules", "package", "gate", "selftest",
 	"app_record", "app_replay", "app_front_door", "app_wire", "obligations", "obligations_check",
-	"obligations_fallbacks", "app_lift", "app_drift", "new", "spec_check", "result"}
+	"obligations_fallbacks", "app_lift", "app_drift", "new", "spec_check", "result",
+	"app_capture", "app_inspect", "app_shadow", "app_shadow_replay", "app_client_check"}
 
 func repoRoot(t *testing.T) string {
 	t.Helper()

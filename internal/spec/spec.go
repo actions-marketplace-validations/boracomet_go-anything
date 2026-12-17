@@ -177,6 +177,7 @@ func toleranceParams() []Param {
 // order, without the tools of [NotOffered]).
 func Tools() []Tool {
 	tools := []Tool{
+	return append([]Tool{
 		{
 			Name: "analyze", Title: "Analyze repository", Command: []string{"analyze"}, JSON: true,
 			Hints:   Hints{ReadOnly: true, Idempotent: true},
@@ -865,6 +866,7 @@ func Tools() []Tool {
 	tools = append(tools, depsTools()...)
 	return tools
 	return append(tools, securityTools()...)
+	}, appHTTPTools()...)
 }
 
 func withTolerance(description string) []Param {
