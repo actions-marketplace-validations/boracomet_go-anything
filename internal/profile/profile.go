@@ -144,10 +144,11 @@ type Compiled struct {
 
 // Report is what `profile` found.
 type Report struct {
-	Schema   string    `json:"schema"`
-	Language core.Lang `json:"language"`
-	Command  []string  `json:"command"`
-	TotalMs  Float     `json:"total_ms"`
+	Pprof    *PprofInfo `json:"pprof,omitempty"`
+	Schema   string     `json:"schema"`
+	Language core.Lang  `json:"language"`
+	Command  []string   `json:"command"`
+	TotalMs  Float      `json:"total_ms"`
 	// RepoPct is the share of the run spent in the repository's own code (the rest: runtime,
 	// libraries).
 	RepoPct Float `json:"repo_pct"`
@@ -225,14 +226,18 @@ func (r *Report) JSON() ([]byte, error) {
 // the time that is spent waiting.
 func (r *Report) Notes() []string {
 	var notes []string
-	if float64(r.TotalMs) < ShortRunMs {
+	if r.Pprof != nil {
+		notes = append(notes, r.Pprof.Warnings...)
+	} else if float64(r.TotalMs) < ShortRunMs {
 		notes = append(notes, fmt.Sprintf(
 			"The run took %.0f ms, start-up included: shares of a run this short move by tens of points "+
 				"between runs. Loop the workload or give it a bigger input before acting on a share.",
 			float64(r.TotalMs)))
 	}
-	if p, ok := Profilers.Lookup(r.Language); ok && p.Note() != "" {
-		notes = append(notes, p.Note())
+	if r.Pprof == nil {
+		if p, ok := Profilers.Lookup(r.Language); ok && p.Note() != "" {
+			notes = append(notes, p.Note())
+		}
 	}
 	var mapped []string
 	for _, m := range r.SourceMaps {

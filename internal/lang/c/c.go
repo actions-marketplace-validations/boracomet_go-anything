@@ -707,10 +707,12 @@ func Prototypes(root, path string, src []byte) []Proto {
 		defs[k] = v
 	}
 	var out []Proto
-	for _, n := range syntax.NamedChildren(tree.Root()) {
-		if n.Kind() != "function_definition" {
-			continue
-		}
+	defs2 := topFunctions(tree.Root(), tree)
+	badPrints := helperEffects(defs2, tree, prints)
+	badEnv := helperEffects(defs2, tree, envReads)
+	badClock := helperEffects(defs2, tree, clockReads)
+	for _, top := range defs2 {
+		n := top.node
 		static := false
 		for _, c := range syntax.NamedChildren(n) {
 			static = static || c.Kind() == "storage_class_specifier" && tree.Text(c) == "static"
@@ -779,17 +781,29 @@ func Prototypes(root, path string, src []byte) []Proto {
 				_ = s
 			}
 		}
+		if p.Blocker == "" && top.conditional {
+			p.Blocker = "is under `#if`/`#ifdef`, so the recorded library may not compile it"
+		}
 		if p.Blocker == "" && printsOutput(n, tree) {
 			p.Blocker = "prints to standard output, which the C bridge does not record (C records its `out` and `buffer` arguments, not printed text)"
 		}
 		if p.Blocker == "" {
+			if h := firstCallIn(n, tree, badPrints); h != "" {
+				p.Blocker = fmt.Sprintf("prints to standard output through `%s`, which the C bridge does not record", h)
+			}
+		}
+		if p.Blocker == "" {
 			if what := firstCall(n, tree, envReads); what != "" {
 				p.Blocker = fmt.Sprintf("reads the environment (`%s`): the recording would hold this machine's value", what)
+			} else if h := firstCallIn(n, tree, badEnv); h != "" {
+				p.Blocker = fmt.Sprintf("reads the environment through `%s`: the recording would hold this machine's value", h)
 			}
 		}
 		if p.Blocker == "" && len(p.Params) == 0 {
 			if what := firstCall(n, tree, clockReads); what != "" {
 				p.Blocker = fmt.Sprintf("takes nothing and reads the clock or randomness (`%s`): one recorded case is one moment", what)
+			} else if h := firstCallIn(n, tree, badClock); h != "" {
+				p.Blocker = fmt.Sprintf("takes nothing and reads the clock or randomness through `%s`: one recorded case is one moment", h)
 			}
 		}
 		// A void function is seen through the `out` and `buffer` arguments it writes; without
@@ -800,6 +814,98 @@ func Prototypes(root, path string, src []byte) []Proto {
 		out = append(out, p)
 	}
 	return out
+}
+
+// topFn is a function definition of the file; conditional when it sits under an `#if` that is not
+// an include guard or `#if 1` (the recorded library may not compile it).
+type topFn struct {
+	node        *sitter.Node
+	conditional bool
+}
+
+// topFunctions lists the function definitions at the top of a file, and those inside include
+// guards, `#if`/`#ifdef` blocks and `extern "C"` (upstream #1957).
+func topFunctions(root *sitter.Node, tree *syntax.Tree) []topFn {
+	var out []topFn
+	var walk func(n *sitter.Node, cond bool)
+	walk = func(n *sitter.Node, cond bool) {
+		for _, c := range syntax.NamedChildren(n) {
+			switch c.Kind() {
+			case "function_definition":
+				out = append(out, topFn{c, cond})
+			case "linkage_specification":
+				walk(c, cond)
+			case "preproc_ifdef", "preproc_if":
+				inner := cond
+				if c.Kind() == "preproc_if" {
+					if cd := c.ChildByFieldName("condition"); cd == nil || strings.TrimSpace(tree.Text(cd)) != "1" {
+						inner = true
+					}
+				} else if !isIncludeGuard(c, tree) {
+					inner = true
+				}
+				walk(c, inner)
+			case "declaration_list", "compound_statement":
+				walk(c, cond)
+			}
+		}
+	}
+	walk(root, false)
+	return out
+}
+
+// isIncludeGuard is an `#ifndef NAME` whose first line inside is `#define NAME`.
+func isIncludeGuard(n *sitter.Node, tree *syntax.Tree) bool {
+	if !strings.HasPrefix(strings.TrimSpace(tree.Text(n)), "#ifndef") {
+		return false
+	}
+	name := n.ChildByFieldName("name")
+	for _, c := range syntax.NamedChildren(n) {
+		if c.Kind() == "preproc_def" {
+			d := c.ChildByFieldName("name")
+			return name != nil && d != nil && tree.Text(d) == tree.Text(name)
+		}
+	}
+	return false
+}
+
+// helperEffects are the functions of the file (static or not) that reach one of names directly or
+// through another function of the file: an export calling one has the effect too (upstream #1640).
+func helperEffects(fns []topFn, tree *syntax.Tree, names map[string]bool) map[string]bool {
+	byName := map[string]*sitter.Node{}
+	for _, f := range fns {
+		d := f.node.ChildByFieldName("declarator")
+		for d != nil && d.Kind() != "function_declarator" {
+			d = d.ChildByFieldName("declarator")
+		}
+		if d != nil {
+			if id := d.ChildByFieldName("declarator"); id != nil {
+				byName[tree.Text(id)] = f.node
+			}
+		}
+	}
+	bad := map[string]bool{}
+	for changed := true; changed; {
+		changed = false
+		for name, n := range byName {
+			if bad[name] {
+				continue
+			}
+			if firstCall(n, tree, names) != "" || firstCallIn(n, tree, bad) != "" {
+				bad[name] = true
+				changed = true
+			}
+		}
+	}
+	return bad
+}
+
+// firstCallIn is firstCall for a set of helper names.
+func firstCallIn(n *sitter.Node, tree *syntax.Tree, names map[string]bool) string {
+	if len(names) == 0 {
+		return ""
+	}
+	return firstCall(n, tree, names)
 }
 
 // writesBack reports a parameter the C bridge records back after the call.
@@ -825,7 +931,8 @@ var prints = map[string]bool{
 // envReads are the calls that read this machine's environment: variables, host, process and user.
 var envReads = map[string]bool{
 	"getenv": true, "secure_getenv": true, "gethostname": true, "getpid": true, "getppid": true,
-	"getlogin": true, "getlogin_r": true, "getuid": true, "geteuid": true, "getcwd": true, "uname": true,
+	"getlogin": true, "getlogin_r": true, "getuid": true, "geteuid": true, "getgid": true, "getegid": true, "getcwd": true, "uname": true,
+	"realpath": true, "sysconf": true,
 }
 
 // clockReads are the calls that read the clock or a random source (rust-anything's effects.rs
@@ -835,7 +942,8 @@ var clockReads = map[string]bool{
 	"time": true, "rand": true, "clock": true, "clock_gettime": true, "gettimeofday": true,
 	"timespec_get": true, "random": true, "arc4random": true, "arc4random_uniform": true,
 	"arc4random_buf": true, "drand48": true, "erand48": true, "lrand48": true, "nrand48": true,
-	"mrand48": true, "jrand48": true, "rand_r": true,
+	"mrand48": true, "jrand48": true, "rand_r": true, "getentropy": true, "getrandom": true,
+	"mkstemp": true, "mkdtemp": true,
 }
 
 // printsOutput reports a body that writes to standard output.

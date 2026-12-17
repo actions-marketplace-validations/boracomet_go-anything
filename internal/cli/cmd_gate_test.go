@@ -193,7 +193,7 @@ func TestSelftestPlantsAndPrintsEachBug(t *testing.T) {
 	if status != 0 {
 		t.Fatalf("status %d:\n%s\n%s", status, out, stderr)
 	}
-	for _, want := range []string{"hard-coded table of the recorded results", "caught", "literals", "gate: recording", "Selftest passed."} {
+	for _, want := range []string{"hard-coded table of the recorded results", "caught", "literals", "gate: boundaries, recording", "Selftest passed."} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the table lacks %q:\n%s", want, out)
 		}
@@ -218,5 +218,85 @@ func TestSelftestPlantsAndPrintsEachBug(t *testing.T) {
 	}
 	if _, stderr, status := run(t, "selftest", "--only", "no-such-bug"); status == 0 || !strings.Contains(stderr, "no planted bug named `no-such-bug`") {
 		t.Errorf("%d %q", status, stderr)
+	}
+}
+
+func TestGateJUnitAndJUnitFrom(t *testing.T) {
+	withoutHarness(t)
+	repo := copyFixture(t)
+	mod := filepath.Join(repo, "go", "textkit-go")
+	dir := t.TempDir()
+	junitFile := filepath.Join(dir, "gate.xml")
+	jsonFile := filepath.Join(dir, "gate.json")
+
+	// Run gate with --json and --junit simultaneously; harness is missing so gate fails (exit 1)
+	// but still writes both JSON output and JUnit XML.
+	out, stderr, status := run(t, "gate", "--json", "--junit", junitFile, mod)
+	if status != 1 {
+		t.Fatalf("expected exit 1 without harness, got %d (stderr=%q)", status, stderr)
+	}
+	if err := os.WriteFile(jsonFile, []byte(out), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	xmlFromRun, err := os.ReadFile(junitFile)
+	if err != nil {
+		t.Fatalf("reading --junit output: %v", err)
+	}
+	if !strings.Contains(string(xmlFromRun), `<testsuite name="go-anything gate"`) {
+		t.Fatalf("unexpected JUnit XML:\n%s", xmlFromRun)
+	}
+	if !strings.Contains(string(xmlFromRun), `<testcase classname="go-anything.gate" name="build"><failure message="Gate check failed"/></testcase>`) {
+		t.Fatalf("expected failing build testcase:\n%s", xmlFromRun)
+	}
+	if strings.Contains(string(xmlFromRun), repo) || strings.Contains(string(xmlFromRun), "harness is missing") {
+		t.Fatalf("JUnit XML must not contain diagnostics or paths:\n%s", xmlFromRun)
+	}
+
+	// Convert the saved gate.json with --junit-from without rerunning the gate.
+	outXML, stderr, status := run(t, "gate", "--junit-from", jsonFile)
+	if status != 0 {
+		t.Fatalf("gate --junit-from failed (%d): %s", status, stderr)
+	}
+	if outXML != string(xmlFromRun) {
+		t.Fatalf("--junit-from XML differs from --junit XML:\ngot:\n%s\nwant:\n%s", outXML, xmlFromRun)
+	}
+
+	// Conflicting flags with --junit-from are refused.
+	if _, stderr, status := run(t, "gate", "--junit-from", jsonFile, "--json"); status == 0 || !strings.Contains(stderr, "--junit-from cannot be used with --json") {
+		t.Fatalf("expected conflict error, got status=%d stderr=%q", status, stderr)
+	}
+	if _, stderr, status := run(t, "gate", "--junit-from", jsonFile, mod); status == 0 || !strings.Contains(stderr, "--junit-from cannot be used with a module path") {
+		t.Fatalf("expected module conflict error, got status=%d stderr=%q", status, stderr)
+	}
+}
+
+// `gate --history` prints the counts of earlier runs and runs no gate; `--accept-known-failures`
+// is refused with it, since nothing would read it.
+func TestGateHistoryPrintsEarlierRunsAndRunsNothing(t *testing.T) {
+	mod := filepath.Join(copyFixture(t), "go", "textkit-go")
+	out, _, status := run(t, "gate", mod, "--history")
+	if status != 0 || !strings.Contains(out, "no gate run is recorded") {
+		t.Fatalf("status %d:\n%s", status, out)
+	}
+	line := `{"at":"2026-01-02T03:04:05Z","passing":80,"known_failing":15,"failing":5,"total":100,"result":"failed"}` + "\n"
+	if err := os.MkdirAll(filepath.Join(mod, ".go-anything"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(mod, ".go-anything", "progress.jsonl"), []byte(line), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, _, _ = run(t, "gate", mod, "--history")
+	if !strings.Contains(out, "passing 80, known-failing 15, failing 5 of 100 cases") || !strings.Contains(out, "(failed)") {
+		t.Errorf("%s", out)
+	}
+	out, _, _ = run(t, "gate", mod, "--history", "--json")
+	if !strings.Contains(out, `"known_failing": 15`) {
+		t.Errorf("%s", out)
+	}
+	if _, errText, _ := run(t, "gate", mod, "--history", "--accept-known-failures", "1"); !strings.Contains(errText, "cannot be used with --accept-known-failures") {
+		t.Errorf("%s", errText)
+	}
+	if _, err := os.Stat(filepath.Join(mod, ".go-anything", "last-gate.json")); err == nil {
+		t.Error("--history ran the gate")
 	}
 }

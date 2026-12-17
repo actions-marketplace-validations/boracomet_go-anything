@@ -75,6 +75,9 @@ type GateResult struct {
 	Checks       int  `json:"checks"`
 	// Failed names the checks that failed.
 	Failed []string `json:"failed,omitempty"`
+	// KnownFailures counts listed cases that still fail when every check passed: a gate that
+	// passed with them is not a clean pass (Passed is false).
+	KnownFailures int `json:"known_failures,omitempty"`
 }
 
 // Log is the whole file as read.
@@ -327,6 +330,8 @@ func Summary(e Entry) string {
 			out = "gate"
 		case g.Passed:
 			out = fmt.Sprintf("gate passed, %d/%d checks", g.ChecksPassed, g.Checks)
+		case g.KnownFailures > 0:
+			out = fmt.Sprintf("gate passed with %s, %d/%d checks (not a clean pass)", counted(g.KnownFailures, "known failure"), g.ChecksPassed, g.Checks)
 		default:
 			out = fmt.Sprintf("gate FAILED (%s), %d/%d checks", strings.Join(g.Failed, ", "), g.ChecksPassed, g.Checks)
 		}

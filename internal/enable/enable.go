@@ -14,6 +14,7 @@ package enable
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"os"
@@ -22,6 +23,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/core"
@@ -175,7 +177,7 @@ func IsEnabled(moduleDir string) (bool, error) {
 	}
 	for _, f := range files(r.m) {
 		data, err := os.ReadFile(filepath.Join(r.root, filepath.FromSlash(f)))
-		if err == nil && block.Has(string(data), r.m.ModuleName) {
+		if err == nil && block.Has(decodeText(data).text, r.m.ModuleName) {
 			return true, nil
 		}
 	}
@@ -252,7 +254,8 @@ func Enable(moduleDir string, opts Options) (*Switched, error) {
 		if err != nil {
 			return nil, fmt.Errorf("reading %s: %w", path, err)
 		}
-		text := string(data)
+		file0 := decodeText(data)
+		text := file0.text
 		base := text
 		if restored, ok := block.Remove(text, m.ModuleName); ok {
 			base = restored
@@ -270,7 +273,7 @@ func Enable(moduleDir string, opts Options) (*Switched, error) {
 		}
 		if len(swap) == 0 {
 			if base != text {
-				edits = append(edits, edit{path, text, base})
+				edits = append(edits, edit{path, string(data), file0.encode(base)})
 				out.Files = append(out.Files, path)
 			}
 			continue
@@ -287,7 +290,7 @@ func Enable(moduleDir string, opts Options) (*Switched, error) {
 			edited = block.Insert(base, blk, lang)
 		}
 		if edited != text {
-			edits = append(edits, edit{path, text, edited})
+			edits = append(edits, edit{path, string(data), file0.encode(edited)})
 			out.Files = append(out.Files, path)
 		}
 		out.Functions = append(out.Functions, swap...)
@@ -345,7 +348,8 @@ func Disable(moduleDir string) (*Switched, error) {
 		if err != nil {
 			continue
 		}
-		text := string(data)
+		file0 := decodeText(data)
+		text := file0.text
 		restored, ok := block.Remove(text, r.m.ModuleName)
 		if !ok {
 			continue
@@ -355,7 +359,7 @@ func Disable(moduleDir string) (*Switched, error) {
 				out.Functions = append(out.Functions, name)
 			}
 		}
-		edits = append(edits, edit{path, text, restored})
+		edits = append(edits, edit{path, string(data), file0.encode(restored)})
 		out.Files = append(out.Files, path)
 	}
 	return commit(r, "disable", out, edits)
@@ -529,4 +533,51 @@ func withoutMode(env []string) []string {
 		}
 	}
 	return out
+}
+
+// fileText is a source file's text and the encoding it has on disk, so a file saved as UTF-16 (Windows
+// PowerShell's `>`, Notepad) or UTF-8 with a byte order mark is switched without corrupting it.
+type fileText struct {
+	text string
+	enc  string // "", "utf8bom", "utf16le", "utf16be"
+}
+
+func decodeText(data []byte) fileText {
+	switch {
+	case len(data) >= 2 && data[0] == 0xFF && data[1] == 0xFE:
+		return fileText{string(utf16.Decode(units(data[2:], binary.LittleEndian))), "utf16le"}
+	case len(data) >= 2 && data[0] == 0xFE && data[1] == 0xFF:
+		return fileText{string(utf16.Decode(units(data[2:], binary.BigEndian))), "utf16be"}
+	case len(data) >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF:
+		return fileText{string(data[3:]), "utf8bom"}
+	}
+	return fileText{string(data), ""}
+}
+
+func units(b []byte, order binary.ByteOrder) []uint16 {
+	out := make([]uint16, len(b)/2)
+	for i := range out {
+		out[i] = order.Uint16(b[2*i:])
+	}
+	return out
+}
+
+func (f fileText) encode(text string) string {
+	put := func(order binary.AppendByteOrder, bom []byte) string {
+		u := utf16.Encode([]rune(text))
+		b := append([]byte(nil), bom...)
+		for _, c := range u {
+			b = order.AppendUint16(b, c)
+		}
+		return string(b)
+	}
+	switch f.enc {
+	case "utf16le":
+		return put(binary.LittleEndian, []byte{0xFF, 0xFE})
+	case "utf16be":
+		return put(binary.BigEndian, []byte{0xFE, 0xFF})
+	case "utf8bom":
+		return "\xEF\xBB\xBF" + text
+	}
+	return text
 }

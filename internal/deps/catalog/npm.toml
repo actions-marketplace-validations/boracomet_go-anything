@@ -1,0 +1,1553 @@
+# Go package equivalents and porting behavior differences for npm packages.
+# Standard library entries must appear before third-party modules.
+# evidence = "run" requires a matching test in internal/deps/behavior_test.go.
+
+ecosystem = "npm"
+
+# --- HTTP clients ---
+
+[[packages]]
+name = "axios"
+category = "http-client"
+summary = "Promise-based HTTP client"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "Default choice for HTTP requests, timeouts, streaming, and custom RoundTripper middleware."
+
+[[packages.go]]
+pkg = "github.com/go-resty/resty/v2"
+stdlib = false
+when = "When you want fluent request builders, automatic JSON decoding, retries, and request/response hooks."
+
+[[packages.differences]]
+note = "net/http returns err == nil for 4xx and 5xx responses; check resp.StatusCode explicitly instead of catching an error as in axios."
+evidence = "run"
+test = "TestBehaviorHTTPNon2xxNotError"
+
+[[packages.differences]]
+note = "http.DefaultClient has Timeout == 0 (no timeout); set http.Client.Timeout or pass a context deadline on every call."
+evidence = "run"
+test = "TestBehaviorHTTPClientZeroTimeout"
+
+[[packages.differences]]
+note = "net/http strips Authorization and Cookie headers on cross-domain redirects and stops after 10 redirects."
+evidence = "run"
+test = "TestBehaviorHTTPRedirectHeaders"
+
+[[packages.differences]]
+note = "url.Values.Encode sorts query keys alphabetically and encodes spaces as '+' rather than '%20'."
+evidence = "run"
+test = "TestBehaviorURLValuesOrderAndSpace"
+
+[[packages]]
+name = "node-fetch"
+aliases = ["cross-fetch", "isomorphic-fetch"]
+category = "http-client"
+summary = "Fetch API client for Node.js"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "Direct standard-library replacement; use http.NewRequestWithContext and close resp.Body."
+
+[[packages.differences]]
+note = "Like fetch, net/http does not return an error for HTTP 4xx/5xx responses; unlike fetch, callers must drain and close resp.Body to reuse TCP connections."
+evidence = "run"
+test = "TestBehaviorHTTPNon2xxNotError"
+
+[[packages.differences]]
+note = "http.Client has no default timeout; pass context.WithTimeout or set Client.Timeout."
+evidence = "run"
+test = "TestBehaviorHTTPClientZeroTimeout"
+
+[[packages.differences]]
+note = "http.Client does not store cookies unless Client.Jar is configured."
+evidence = "run"
+test = "TestBehaviorHTTPCookiesDisabledByDefault"
+
+[[packages]]
+name = "got"
+category = "http-client"
+summary = "HTTP client with retries, pagination, and hooks"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "Simple requests or when implementing custom retry RoundTrippers with stdlib only."
+
+[[packages.go]]
+pkg = "github.com/go-resty/resty/v2"
+stdlib = false
+when = "When you need built-in retries, JSON helpers, and hooks similar to got."
+
+[[packages.differences]]
+note = "net/http does not fail on HTTP 4xx/5xx status codes and does not retry automatically."
+evidence = "run"
+test = "TestBehaviorHTTPNon2xxNotError"
+
+[[packages.differences]]
+note = "net/http strips Authorization and Cookie headers when redirected across domains."
+evidence = "run"
+test = "TestBehaviorHTTPRedirectHeaders"
+
+[[packages]]
+name = "ky"
+category = "http-client"
+summary = "Small Fetch-based HTTP client with retries and timeouts"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "Default choice; wrap with a small helper for base URL, timeout, and status checks."
+
+[[packages.go]]
+pkg = "github.com/go-resty/resty/v2"
+stdlib = false
+when = "When you want built-in retries and JSON decoding without writing a wrapper."
+
+[[packages.differences]]
+note = "net/http does not treat non-2xx responses as errors (ky throws HTTPError by default)."
+evidence = "run"
+test = "TestBehaviorHTTPNon2xxNotError"
+
+[[packages.differences]]
+note = "http.Client has no default timeout (ky defaults to 10 seconds)."
+evidence = "run"
+test = "TestBehaviorHTTPClientZeroTimeout"
+
+[[packages]]
+name = "undici"
+category = "http-client"
+summary = "High-performance HTTP/1.1 and HTTP/2 client for Node.js"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "Go's http.Transport already pools keep-alive connections and negotiates HTTP/2 automatically over TLS."
+
+[[packages.differences]]
+note = "net/http returns err == nil for 4xx/5xx status codes and requires reading and closing resp.Body to return connections to the pool."
+evidence = "run"
+test = "TestBehaviorHTTPNon2xxNotError"
+
+[[packages.differences]]
+note = "http.DefaultClient has no timeout; configure Transport dial/TLS/header timeouts and Client.Timeout explicitly."
+evidence = "run"
+test = "TestBehaviorHTTPClientZeroTimeout"
+
+# --- HTTP servers & middleware ---
+
+[[packages]]
+name = "express"
+category = "http-server"
+summary = "Minimalist Node.js HTTP web framework"
+pitfalls = ["docs/pitfalls.md#maps-iterate-in-random-order"]
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "Go 1.22+ http.ServeMux supports method routing and {param} path wildcards with zero dependencies."
+
+[[packages.go]]
+pkg = "github.com/go-chi/chi/v5"
+stdlib = false
+when = "When you want route groups, URL parameter middleware, and idiomatic net/http compatibility."
+
+[[packages.go]]
+pkg = "github.com/gin-gonic/gin"
+stdlib = false
+when = "When you want batteries-included JSON binding, validation hooks, and a context-based handler signature."
+
+[[packages.differences]]
+note = "Go 1.22+ http.ServeMux matches by specificity and panics on ambiguous overlapping patterns instead of picking the first registered Express route."
+evidence = "run"
+test = "TestBehaviorHTTPMuxMethodAndPath"
+
+[[packages.differences]]
+note = "encoding/json escapes '<', '>', and '&' as Unicode escapes by default, whereas Express res.json emits them literally."
+evidence = "run"
+test = "TestBehaviorJSONHTMLEscaping"
+
+[[packages.differences]]
+note = "encoding/json marshals a nil Go slice as 'null' and an empty slice as '[]', whereas JS arrays always serialize as '[]'."
+evidence = "run"
+test = "TestBehaviorJSONNilSliceVsEmptySlice"
+
+[[packages]]
+name = "fastify"
+category = "http-server"
+summary = "Schema-driven, high-throughput Node.js HTTP framework"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "When stdlib routing plus struct JSON decoding covers your endpoints."
+
+[[packages.go]]
+pkg = "github.com/go-chi/chi/v5"
+stdlib = false
+when = "When you want lightweight composable middleware and subrouters on top of net/http."
+
+[[packages.go]]
+pkg = "github.com/labstack/echo/v4"
+stdlib = false
+when = "When you want structured handler errors, request binding, and middleware out of the box."
+
+[[packages.differences]]
+note = "encoding/json ignores unknown JSON fields by default (unlike Fastify's schema stripping/validation); use Decoder.DisallowUnknownFields to reject extras."
+evidence = "run"
+test = "TestBehaviorJSONUnknownFieldsIgnored"
+
+[[packages.differences]]
+note = "encoding/json sorts map keys lexicographically when encoding objects, whereas Fastify preserves JS property order."
+evidence = "run"
+test = "TestBehaviorJSONMapKeyOrderSorted"
+
+[[packages]]
+name = "koa"
+category = "http-server"
+summary = "Async middleware HTTP framework"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "Standard http.Handler middleware wrapping func(http.Handler) http.Handler mirrors Koa's onion model."
+
+[[packages.go]]
+pkg = "github.com/go-chi/chi/v5"
+stdlib = false
+when = "When you want scoped middleware stacks per route group."
+
+[[packages.differences]]
+note = "net/http writes headers on the first ResponseWriter.Write call; middleware that inspects or modifies status codes or headers after downstream handlers must wrap http.ResponseWriter."
+evidence = "unverified"
+
+[[packages.differences]]
+note = "Go 1.22+ http.ServeMux rejects ambiguous route patterns at registration time with a panic."
+evidence = "run"
+test = "TestBehaviorHTTPMuxMethodAndPath"
+
+[[packages]]
+name = "hono"
+category = "http-server"
+summary = "Lightweight Web Standards router and framework"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "Go 1.22+ http.ServeMux covers method + {param} routing with no dependencies."
+
+[[packages.go]]
+pkg = "github.com/go-chi/chi/v5"
+stdlib = false
+when = "When you need subrouters and middleware chaining while staying on standard http.Handler."
+
+[[packages.differences]]
+note = "http.ServeMux uses {name} path parameters and panics on conflicting patterns, unlike Hono's :name syntax and registration-order fallback."
+evidence = "run"
+test = "TestBehaviorHTTPMuxMethodAndPath"
+
+[[packages]]
+name = "cors"
+category = "http-server"
+summary = "CORS middleware for Express/Connect"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "For a small fixed set of allowed origins and methods, a 15-line http.Handler middleware suffices."
+
+[[packages.go]]
+pkg = "github.com/rs/cors"
+stdlib = false
+when = "When you need full preflight handling, wildcard origin matching, Vary headers, and credentials support."
+
+[[packages.differences]]
+note = "net/http does not handle OPTIONS preflight requests automatically; you must register or intercept OPTIONS before method-specific ServeMux handlers."
+evidence = "run"
+test = "TestBehaviorHTTPMuxMethodAndPath"
+
+[[packages]]
+name = "helmet"
+category = "http-server"
+summary = "Security HTTP response headers middleware"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "Write a small middleware setting Content-Security-Policy, X-Content-Type-Options, Strict-Transport-Security, and Referrer-Policy."
+
+[[packages.differences]]
+note = "Go net/http sets no security headers by default, and sets Content-Type via http.DetectContentType if unset; always set headers before WriteHeader or Write."
+evidence = "unverified"
+
+[[packages]]
+name = "multer"
+category = "http-server"
+summary = "Multipart/form-data file upload middleware"
+
+[[packages.go]]
+pkg = "net/http"
+stdlib = true
+when = "Use http.MaxBytesReader with r.ParseMultipartForm and r.FormFile (or r.MultipartReader for streaming large uploads)."
+
+[[packages.differences]]
+note = "r.ParseMultipartForm does not cap total request body size by itself; wrap r.Body with http.MaxBytesReader to enforce an upload limit."
+evidence = "run"
+test = "TestBehaviorHTTPMaxBytesAndMultipart"
+
+[[packages]]
+name = "ws"
+category = "http-server"
+summary = "WebSocket client and server library"
+
+[[packages.go]]
+pkg = "github.com/coder/websocket"
+stdlib = false
+when = "Modern context-aware WebSocket client and server with clean concurrency semantics."
+
+[[packages.go]]
+pkg = "github.com/gorilla/websocket"
+stdlib = false
+when = "Widely used low-level WebSocket library when you need fine-grained control over frames and buffers."
+
+[[packages.differences]]
+note = "Go WebSocket libraries do not serialize concurrent writes on a single connection; funnel writes through one goroutine or a mutex."
+evidence = "unverified"
+
+# --- Validation & schemas ---
+
+[[packages]]
+name = "zod"
+category = "validation"
+summary = "TypeScript-first schema validation and parsing"
+pitfalls = ["docs/pitfalls.md#a-go-float64-cannot-tell-an-int-from-a-float"]
+
+[[packages.go]]
+pkg = "encoding/json"
+stdlib = true
+when = "Go structs with explicit types and a Validate() error method handle most request decoding cleanly."
+
+[[packages.go]]
+pkg = "github.com/go-playground/validator/v10"
+stdlib = false
+when = "When you want struct-tag constraints (required, email, min, max, oneof) across many DTOs."
+
+[[packages.differences]]
+note = "encoding/json ignores unknown fields by default instead of stripping or rejecting them; call Decoder.DisallowUnknownFields for strict mode."
+evidence = "run"
+test = "TestBehaviorJSONUnknownFieldsIgnored"
+
+[[packages.differences]]
+note = "Unmarshaling into any/map[string]any turns all JSON numbers into float64, losing precision on integers above 2^53 unless Decoder.UseNumber is set."
+evidence = "run"
+test = "TestBehaviorJSONLargeIntAsFloat64"
+
+[[packages.differences]]
+note = "Missing JSON fields become Go zero values (0, '', false) unless modeled as pointers, whereas Zod distinguishes undefined from falsy values."
+evidence = "unverified"
+
+[[packages]]
+name = "joi"
+category = "validation"
+summary = "Object schema description and validation"
+
+[[packages.go]]
+pkg = "encoding/json"
+stdlib = true
+when = "Typed structs plus explicit Validate() methods cover simple schemas with zero dependencies."
+
+[[packages.go]]
+pkg = "github.com/go-playground/validator/v10"
+stdlib = false
+when = "For declarative tag-based field and cross-field validation."
+
+[[packages.differences]]
+note = "encoding/json ignores extra fields by default unless Decoder.DisallowUnknownFields is enabled (Joi rejects unknown keys by default)."
+evidence = "run"
+test = "TestBehaviorJSONUnknownFieldsIgnored"
+
+[[packages.differences]]
+note = "Go does not coerce string inputs like '42' into int fields during JSON decoding unless the struct tag specifies ',string' or a custom UnmarshalJSON is written."
+evidence = "unverified"
+
+[[packages]]
+name = "yup"
+category = "validation"
+summary = "Schema builder for runtime value parsing and validation"
+
+[[packages.go]]
+pkg = "encoding/json"
+stdlib = true
+when = "Typed structs and custom UnmarshalJSON/Validate methods."
+
+[[packages.go]]
+pkg = "github.com/go-playground/validator/v10"
+stdlib = false
+when = "When you want reusable struct-tag validation rules."
+
+[[packages.differences]]
+note = "encoding/json does not coerce types or apply default values automatically; missing fields decode to Go zero values."
+evidence = "run"
+test = "TestBehaviorJSONUnknownFieldsIgnored"
+
+[[packages]]
+name = "ajv"
+category = "validation"
+summary = "JSON Schema validator"
+
+[[packages.go]]
+pkg = "github.com/santhosh-tekuri/jsonschema/v6"
+stdlib = false
+when = "Direct equivalent when you already have JSON Schema Draft 4/6/7/2019-09/2020-12 documents."
+
+[[packages.differences]]
+note = "Go's encoding/json decodes arbitrary JSON into float64 for numbers unless UseNumber is used, which affects integer vs float schema checks on large integers."
+evidence = "run"
+test = "TestBehaviorJSONLargeIntAsFloat64"
+
+[[packages.differences]]
+note = "JSON Schema regex patterns in Go use RE2 by default, which rejects lookarounds and backreferences allowed by JS RegExp."
+evidence = "run"
+test = "TestBehaviorRegexpNoLookbehindOrBackref"
+
+# --- Dates & time ---
+
+[[packages]]
+name = "dayjs"
+category = "dates"
+summary = "Immutable date parsing, manipulation, and formatting library"
+
+[[packages.go]]
+pkg = "time"
+stdlib = true
+when = "Go's time.Time is already an immutable value type with nanosecond precision and IANA timezone support."
+
+[[packages.differences]]
+note = "time.Parse and time.Format use the reference date '2006-01-02 15:04:05' instead of 'YYYY-MM-DD HH:mm:ss' tokens."
+evidence = "run"
+test = "TestBehaviorTimeReferenceLayout"
+
+[[packages.differences]]
+note = "time.Time.AddDate(0, 1, 0) on Jan 31 normalizes to Mar 3 instead of clamping to Feb 28/29 as dayjs.add(1, 'month') does."
+evidence = "run"
+test = "TestBehaviorTimeAddDateOverflow"
+
+[[packages]]
+name = "date-fns"
+category = "dates"
+summary = "Modular date utility functions"
+
+[[packages.go]]
+pkg = "time"
+stdlib = true
+when = "Standard library time.Time and time.Duration cover parsing, formatting, arithmetic, and timezones."
+
+[[packages.differences]]
+note = "time.Format uses Go's reference-time layout ('2006-01-02') rather than Unicode/date-fns format tokens ('yyyy-MM-dd')."
+evidence = "run"
+test = "TestBehaviorTimeReferenceLayout"
+
+[[packages.differences]]
+note = "time.Time.AddDate(0, 1, 0) overflows Jan 31 into March instead of clamping to the last day of February as date-fns addMonths does."
+evidence = "run"
+test = "TestBehaviorTimeAddDateOverflow"
+
+[[packages]]
+name = "luxon"
+category = "dates"
+summary = "DateTime library with IANA time zones and durations"
+
+[[packages.go]]
+pkg = "time"
+stdlib = true
+when = "Use time.Time with time.LoadLocation (and import _ \"time/tzdata\" to embed the IANA database in standalone binaries)."
+
+[[packages.differences]]
+note = "time.Parse requires Go's reference-time layout instead of Luxon format tokens."
+evidence = "run"
+test = "TestBehaviorTimeReferenceLayout"
+
+[[packages.differences]]
+note = "time.Time.AddDate normalizes calendar overflow (Jan 31 + 1 month = Mar 3) instead of clamping to end of month."
+evidence = "run"
+test = "TestBehaviorTimeAddDateOverflow"
+
+[[packages]]
+name = "moment"
+aliases = ["moment-timezone"]
+category = "dates"
+summary = "Legacy mutable date/time library"
+
+[[packages.go]]
+pkg = "time"
+stdlib = true
+when = "Go's time.Time replaces Moment directly and is immutable by value."
+
+[[packages.differences]]
+note = "time.Parse and time.Format use Go's 2006-01-02 reference layout instead of Moment tokens."
+evidence = "run"
+test = "TestBehaviorTimeReferenceLayout"
+
+[[packages.differences]]
+note = "time.Time.AddDate(0, 1, 0) on Jan 31 rolls into March instead of clamping to Feb 28/29."
+evidence = "run"
+test = "TestBehaviorTimeAddDateOverflow"
+
+# --- IDs ---
+
+[[packages]]
+name = "uuid"
+category = "ids"
+summary = "RFC 4122/9562 UUID generation and parsing"
+
+[[packages.go]]
+pkg = "github.com/google/uuid"
+stdlib = false
+when = "Standard Go package for UUID v1/v3/v4/v5/v6/v7 generation, parsing, and SQL/JSON scanning."
+
+[[packages.differences]]
+note = "google/uuid.New() panics only if crypto/rand fails; use uuid.NewRandom() or uuid.NewV7() to handle errors explicitly."
+evidence = "unverified"
+
+[[packages]]
+name = "nanoid"
+category = "ids"
+summary = "URL-friendly unique string ID generator"
+
+[[packages.go]]
+pkg = "crypto/rand"
+stdlib = true
+when = "A 10-line helper over crypto/rand.Read (or rand.Text in Go 1.24+) avoids an extra dependency when custom alphabets are not needed."
+
+[[packages.go]]
+pkg = "github.com/matoous/go-nanoid/v2"
+stdlib = false
+when = "When you need exact NanoID default alphabet and length compatibility."
+
+[[packages.differences]]
+note = "Go's len(id) counts bytes rather than characters; for ASCII NanoID alphabets both match, but custom Unicode alphabets differ."
+evidence = "run"
+test = "TestBehaviorStringLenBytesNotChars"
+
+[[packages]]
+name = "ulid"
+category = "ids"
+summary = "Universally Unique Lexicographically Sortable Identifier"
+
+[[packages.go]]
+pkg = "github.com/oklog/ulid/v2"
+stdlib = false
+when = "Direct Go ULID implementation with monotonic entropy support and SQL/JSON encoding."
+
+[[packages.differences]]
+note = "oklog/ulid's default Monotonic entropy source is not safe for concurrent use by multiple goroutines without a mutex."
+evidence = "unverified"
+
+# --- Auth, JWT & crypto ---
+
+[[packages]]
+name = "jsonwebtoken"
+category = "auth"
+summary = "JSON Web Token signing and verification"
+
+[[packages.go]]
+pkg = "github.com/golang-jwt/jwt/v5"
+stdlib = false
+when = "Widely used Go JWT library for HS256/RS256/ES256/EdDSA signing and typed claims."
+
+[[packages.differences]]
+note = "jwt/v5 expects you to pin allowed signing algorithms via jwt.WithValidMethods; always check token.Method to avoid algorithm-confusion bugs."
+evidence = "unverified"
+
+[[packages.differences]]
+note = "Unstructured jwt.MapClaims decodes numeric claims as float64 via encoding/json unless custom struct claims or Decoder.UseNumber are used."
+evidence = "run"
+test = "TestBehaviorJSONLargeIntAsFloat64"
+
+[[packages]]
+name = "jose"
+category = "auth"
+summary = "JWS, JWE, JWT, and JWK implementation"
+
+[[packages.go]]
+pkg = "github.com/go-jose/go-jose/v4"
+stdlib = false
+when = "When you need full JWE encryption, JWK sets, and multi-algorithm JOSE operations."
+
+[[packages.go]]
+pkg = "github.com/golang-jwt/jwt/v5"
+stdlib = false
+when = "When you only sign and verify JWS JWTs."
+
+[[packages.differences]]
+note = "go-jose/v4 requires passing the list of accepted signature/encryption algorithms when parsing tokens."
+evidence = "unverified"
+
+[[packages]]
+name = "bcrypt"
+aliases = ["bcryptjs"]
+category = "auth"
+summary = "Password hashing with bcrypt"
+
+[[packages.go]]
+pkg = "golang.org/x/crypto/bcrypt"
+module = "golang.org/x/crypto"
+stdlib = false
+when = "Direct pure-Go bcrypt implementation compatible with $2a$/$2b$ hashes."
+
+[[packages.differences]]
+note = "golang.org/x/crypto/bcrypt returns bcrypt.ErrPasswordTooLong for passwords longer than 72 bytes instead of silently truncating them as some Node bindings do."
+evidence = "unverified"
+
+[[packages.differences]]
+note = "Go measures password length in UTF-8 bytes (len(s)), so multi-byte characters hit the 72-byte bcrypt limit sooner than 72 JS characters."
+evidence = "run"
+test = "TestBehaviorStringLenBytesNotChars"
+
+[[packages]]
+name = "argon2"
+category = "auth"
+summary = "Argon2 password hashing"
+
+[[packages.go]]
+pkg = "golang.org/x/crypto/argon2"
+module = "golang.org/x/crypto"
+stdlib = false
+when = "Pure-Go Argon2id/Argon2i primitives; encode/parse PHC strings ($argon2id$v=19$...) explicitly or wrap in a small helper."
+
+[[packages.differences]]
+note = "golang.org/x/crypto/argon2 returns raw derived key bytes rather than a formatted PHC string, and you must generate a random salt and compare hashes with crypto/subtle.ConstantTimeCompare."
+evidence = "unverified"
+
+# --- Databases & ORMs ---
+
+[[packages]]
+name = "pg"
+category = "database"
+summary = "PostgreSQL client for Node.js"
+
+[[packages.go]]
+pkg = "database/sql"
+stdlib = true
+when = "Standard SQL interface paired with a PostgreSQL driver (pgx stdlib adapter or lib/pq)."
+
+[[packages.go]]
+pkg = "github.com/jackc/pgx/v5"
+stdlib = false
+when = "Recommended PostgreSQL driver and connection pool (pgxpool) with native Postgres types, LISTEN/NOTIFY, and COPY."
+
+[[packages.differences]]
+note = "database/sql cannot scan SQL NULL into a plain string or int; use sql.NullString/sql.Null[T] or pointers."
+evidence = "run"
+test = "TestBehaviorSQLNullStringScan"
+
+[[packages.differences]]
+note = "Go rows.Close() must always be deferred and rows.Err() checked after iteration, or connections leak from the pool."
+evidence = "unverified"
+
+[[packages]]
+name = "mysql2"
+category = "database"
+summary = "MySQL client for Node.js"
+
+[[packages.go]]
+pkg = "database/sql"
+stdlib = true
+when = "Standard library connection pool and query interface."
+
+[[packages.go]]
+pkg = "github.com/go-sql-driver/mysql"
+stdlib = false
+when = "Standard pure-Go MySQL driver for database/sql."
+
+[[packages.differences]]
+note = "go-sql-driver/mysql returns DATE/DATETIME columns as []byte unless parseTime=true is added to the DSN."
+evidence = "unverified"
+
+[[packages.differences]]
+note = "database/sql fails when scanning SQL NULL into non-nullable Go scalar types; use sql.NullString or pointers."
+evidence = "run"
+test = "TestBehaviorSQLNullStringScan"
+
+[[packages]]
+name = "better-sqlite3"
+aliases = ["sqlite3"]
+category = "database"
+summary = "Synchronous SQLite3 binding for Node.js"
+
+[[packages.go]]
+pkg = "database/sql"
+stdlib = true
+when = "Standard SQL interface paired with a SQLite driver."
+
+[[packages.go]]
+pkg = "modernc.org/sqlite"
+stdlib = false
+when = "Pure-Go SQLite driver (no cgo required, easy cross-compilation)."
+
+[[packages.go]]
+pkg = "github.com/mattn/go-sqlite3"
+stdlib = false
+when = "Cgo-backed SQLite driver when you need C SQLite extensions or maximum raw throughput."
+
+[[packages.differences]]
+note = "database/sql opens a pool of connections by default; for SQLite write workloads, set SetMaxOpenConns(1) or enable WAL mode and busy_timeout to avoid SQLITE_BUSY."
+evidence = "unverified"
+
+[[packages.differences]]
+note = "Scanning SQL NULL into a plain string or int fails in database/sql; use sql.Null[T] or pointer fields."
+evidence = "run"
+test = "TestBehaviorSQLNullStringScan"
+
+[[packages]]
+name = "mongodb"
+aliases = ["mongoose"]
+category = "database"
+summary = "Official MongoDB driver (and ODM) for Node.js"
+
+[[packages.go]]
+pkg = "go.mongodb.org/mongo-driver/v2"
+stdlib = false
+when = "Official MongoDB Go driver v2 with typed BSON struct mapping and context-based operations."
+
+[[packages.differences]]
+note = "BSON struct decoding maps exported Go fields via `bson:\"name\"` tags and does not enforce Mongoose-style schema middleware, defaults, or virtuals."
+evidence = "unverified"
+
+[[packages]]
+name = "prisma"
+category = "database"
+summary = "Type-safe ORM and schema migration toolkit"
+
+[[packages.go]]
+pkg = "database/sql"
+stdlib = true
+when = "For small apps where hand-written SQL and explicit scanning are clearer than an ORM."
+
+[[packages.go]]
+pkg = "github.com/sqlc-dev/sqlc"
+stdlib = false
+when = "Closest match for compile-time type-safe queries: generates Go structs and methods directly from SQL."
+
+[[packages.go]]
+pkg = "gorm.io/gorm"
+stdlib = false
+when = "When you want struct-driven CRUD, associations, and AutoMigrate."
+
+[[packages.differences]]
+note = "database/sql requires explicit nullable types (sql.Null[T] or pointers) for nullable columns and has no implicit relation loading."
+evidence = "run"
+test = "TestBehaviorSQLNullStringScan"
+
+[[packages]]
+name = "drizzle-orm"
+category = "database"
+summary = "TypeScript SQL query builder and lightweight ORM"
+
+[[packages.go]]
+pkg = "database/sql"
+stdlib = true
+when = "Direct parameterized queries with zero abstraction overhead."
+
+[[packages.go]]
+pkg = "github.com/sqlc-dev/sqlc"
+stdlib = false
+when = "Compile-time checked SQL queries generating idiomatic Go code."
+
+[[packages.go]]
+pkg = "github.com/Masterminds/squirrel"
+stdlib = false
+when = "When you need dynamic programmatic SQL query composition."
+
+[[packages.differences]]
+note = "SQL placeholder syntax is driver-dependent ($1 for Postgres vs ? for MySQL/SQLite) in database/sql and must be configured in query builders."
+evidence = "unverified"
+
+[[packages.differences]]
+note = "Nullable columns cannot scan into plain value types in database/sql."
+evidence = "run"
+test = "TestBehaviorSQLNullStringScan"
+
+[[packages]]
+name = "knex"
+category = "database"
+summary = "SQL query builder and migration runner"
+
+[[packages.go]]
+pkg = "database/sql"
+stdlib = true
+when = "For fixed queries where parameterized SQL strings suffice."
+
+[[packages.go]]
+pkg = "github.com/Masterminds/squirrel"
+stdlib = false
+when = "For dynamically constructed SQL queries with conditional WHERE/JOIN clauses."
+
+[[packages.go]]
+pkg = "github.com/pressly/goose/v3"
+stdlib = false
+when = "For SQL and Go database migrations replacing knex migrate."
+
+[[packages.differences]]
+note = "database/sql does not scan SQL NULL into plain scalar Go types; use sql.Null[T] or pointers."
+evidence = "run"
+test = "TestBehaviorSQLNullStringScan"
+
+[[packages]]
+name = "typeorm"
+category = "database"
+summary = "Decorator-based ORM for TypeScript"
+
+[[packages.go]]
+pkg = "gorm.io/gorm"
+stdlib = false
+when = "Closest ORM model (struct tags, hooks, preloaded associations, migrations)."
+
+[[packages.go]]
+pkg = "github.com/jmoiron/sqlx"
+stdlib = false
+when = "When you prefer explicit SQL with automatic struct scanning instead of full ORM magic."
+
+[[packages.differences]]
+note = "Go has no runtime decorators or lazy-loading proxies; associations must be queried or preloaded explicitly."
+evidence = "unverified"
+
+# --- Redis & caching ---
+
+[[packages]]
+name = "ioredis"
+category = "redis"
+summary = "Feature-rich Redis client for Node.js"
+
+[[packages.go]]
+pkg = "github.com/redis/go-redis/v9"
+stdlib = false
+when = "Standard Go Redis client supporting pipelines, Pub/Sub, Streams, Cluster, Sentinel, and contexts."
+
+[[packages.differences]]
+note = "go-redis returns redis.Nil as an error when a key does not exist instead of returning null/undefined; check errors.Is(err, redis.Nil)."
+evidence = "unverified"
+
+[[packages]]
+name = "redis"
+category = "redis"
+summary = "Official node-redis client"
+
+[[packages.go]]
+pkg = "github.com/redis/go-redis/v9"
+stdlib = false
+when = "Official/de-facto Go Redis client with full RESP3 and cluster support."
+
+[[packages.differences]]
+note = "go-redis signals a missing key via errors.Is(err, redis.Nil) rather than a nil value without error."
+evidence = "unverified"
+
+[[packages]]
+name = "lru-cache"
+category = "cache"
+summary = "In-memory least-recently-used cache"
+
+[[packages.go]]
+pkg = "github.com/hashicorp/golang-lru/v2"
+stdlib = false
+when = "Generic, thread-safe in-memory LRU cache (includes expirable TTL subpackage)."
+
+[[packages.differences]]
+note = "Go maps are not safe for concurrent reads and writes (a concurrent map write crashes the process), so custom caches require sync.Mutex or a thread-safe LRU package."
+evidence = "unverified"
+
+# --- Queues & scheduling ---
+
+[[packages]]
+name = "bullmq"
+aliases = ["bull"]
+category = "queues"
+summary = "Redis-backed job and message queue"
+
+[[packages.go]]
+pkg = "github.com/hibiken/asynq"
+stdlib = false
+when = "Closest Go equivalent: Redis-backed distributed task queue with retries, delays, cron, and priority queues."
+
+[[packages.go]]
+pkg = "github.com/riverqueue/river"
+stdlib = false
+when = "When you already run PostgreSQL and want transactional job enqueueing without Redis."
+
+[[packages.differences]]
+note = "BullMQ and Asynq use different Redis key schemas and serialization formats; Go workers cannot consume existing BullMQ jobs directly without a custom bridge."
+evidence = "unverified"
+
+[[packages]]
+name = "amqplib"
+category = "queues"
+summary = "AMQP 0-9-1 client for RabbitMQ"
+
+[[packages.go]]
+pkg = "github.com/rabbitmq/amqp091-go"
+stdlib = false
+when = "Official RabbitMQ Go client for AMQP 0-9-1."
+
+[[packages.differences]]
+note = "amqp091-go does not automatically reconnect on broker disconnect; handle NotifyClose and re-open channels and consumers in a loop."
+evidence = "unverified"
+
+[[packages]]
+name = "node-cron"
+aliases = ["cron"]
+category = "scheduling"
+summary = "In-process cron job scheduler"
+
+[[packages.go]]
+pkg = "time"
+stdlib = true
+when = "For simple fixed-interval work, time.NewTicker in a goroutine needs no dependency."
+
+[[packages.go]]
+pkg = "github.com/robfig/cron/v3"
+stdlib = false
+when = "When you need cron expression parsing, timezone-aware schedules, and overlap-prevention wrappers."
+
+[[packages.differences]]
+note = "robfig/cron/v3 uses standard 5-field cron expressions by default; pass cron.WithSeconds() if porting 6-field node-cron schedules."
+evidence = "unverified"
+
+# --- Data formats: CSV, XLSX, YAML, XML, Markdown, HTML ---
+
+[[packages]]
+name = "csv-parse"
+aliases = ["csv-stringify"]
+category = "formats"
+summary = "Streaming CSV parser and serializer"
+
+[[packages.go]]
+pkg = "encoding/csv"
+stdlib = true
+when = "Standard library streaming CSV reader and writer."
+
+[[packages.differences]]
+note = "encoding/csv.Writer uses LF ('\\n') line endings by default (set UseCRLF = true for CRLF), and csv.Reader rejects rows whose column count differs from the first row unless FieldsPerRecord = -1."
+evidence = "run"
+test = "TestBehaviorCSVQuotingAndCRLF"
+
+[[packages.differences]]
+note = "encoding/csv returns []string rows rather than keyed objects; map header columns to indices explicitly."
+evidence = "unverified"
+
+[[packages]]
+name = "papaparse"
+category = "formats"
+summary = "CSV parser with header mapping and dynamic typing"
+
+[[packages.go]]
+pkg = "encoding/csv"
+stdlib = true
+when = "Standard library CSV parser; read the header row first and convert numeric/boolean fields explicitly."
+
+[[packages.differences]]
+note = "encoding/csv.Reader enforces uniform field counts per row by default and does not infer numbers/booleans or auto-detect delimiters."
+evidence = "run"
+test = "TestBehaviorCSVQuotingAndCRLF"
+
+[[packages]]
+name = "xlsx"
+aliases = ["exceljs"]
+category = "formats"
+summary = "Excel spreadsheet reader and writer"
+
+[[packages.go]]
+pkg = "github.com/xuri/excelize/v2"
+stdlib = false
+when = "Full-featured Go library for reading, writing, styling, and streaming .xlsx files."
+
+[[packages.differences]]
+note = "excelize reads cell values as strings by default and does not support legacy binary .xls workbooks."
+evidence = "unverified"
+
+[[packages]]
+name = "js-yaml"
+aliases = ["yaml"]
+category = "formats"
+summary = "YAML 1.2 parser and serializer"
+
+[[packages.go]]
+pkg = "gopkg.in/yaml.v3"
+stdlib = false
+when = "Widely used Go YAML v3 parser/encoder with Node AST access."
+
+[[packages.go]]
+pkg = "github.com/goccy/go-yaml"
+stdlib = false
+when = "Actively maintained Go YAML library with detailed syntax error messages and YAMLPath support."
+
+[[packages.differences]]
+note = "Unmarshaling YAML into map[string]any produces Go maps whose iteration order is randomized."
+evidence = "run"
+test = "TestBehaviorJSONMapKeyOrderSorted"
+
+[[packages]]
+name = "fast-xml-parser"
+aliases = ["xml2js"]
+category = "formats"
+summary = "XML to JS object parser and builder"
+
+[[packages.go]]
+pkg = "encoding/xml"
+stdlib = true
+when = "Standard library XML encoder/decoder using Go structs and streaming xml.Decoder."
+
+[[packages.differences]]
+note = "encoding/xml requires explicit struct tags (',attr', ',chardata') to distinguish attributes from child elements rather than prefixing keys with '@_'."
+evidence = "run"
+test = "TestBehaviorXMLElementTags"
+
+[[packages]]
+name = "marked"
+aliases = ["markdown-it"]
+category = "formats"
+summary = "Markdown to HTML compiler"
+
+[[packages.go]]
+pkg = "github.com/yuin/goldmark"
+stdlib = false
+when = "CommonMark-compliant, extensible Markdown parser and renderer (supports GFM tables, strikethrough, task lists)."
+
+[[packages.differences]]
+note = "goldmark omits raw HTML inside Markdown by default for safety unless html.WithUnsafe() is enabled, whereas marked renders raw HTML by default."
+evidence = "unverified"
+
+[[packages]]
+name = "cheerio"
+category = "formats"
+summary = "jQuery-like HTML parser and CSS selector engine"
+
+[[packages.go]]
+pkg = "golang.org/x/net/html"
+module = "golang.org/x/net"
+stdlib = false
+when = "Low-level HTML5 tokenizer and DOM tree parser."
+
+[[packages.go]]
+pkg = "github.com/PuerkitoBio/goquery"
+stdlib = false
+when = "Direct jQuery-style CSS selector API built on golang.org/x/net/html."
+
+[[packages.differences]]
+note = "Go's html/template auto-escapes interpolated values by context, whereas DOM builders serialize nodes directly; choose html/template when generating HTML from untrusted strings."
+evidence = "run"
+test = "TestBehaviorHTMLTemplateAutoEscape"
+
+# --- Logging ---
+
+[[packages]]
+name = "pino"
+category = "logging"
+summary = "Low-overhead structured JSON logger"
+
+[[packages.go]]
+pkg = "log/slog"
+stdlib = true
+when = "Built-in structured JSON/text logger (Go 1.21+) that covers most services without third-party dependencies."
+
+[[packages.go]]
+pkg = "github.com/rs/zerolog"
+stdlib = false
+when = "When you want zero-allocation JSON logging with chained field builders similar to pino."
+
+[[packages.go]]
+pkg = "go.uber.org/zap"
+stdlib = false
+when = "High-throughput structured logging with configurable sampling and encoders."
+
+[[packages.differences]]
+note = "log/slog defaults to LevelInfo (dropping Debug messages) and writes to os.Stderr, whereas pino defaults to stdout."
+evidence = "run"
+test = "TestBehaviorSlogDefaultLevelInfo"
+
+[[packages]]
+name = "winston"
+category = "logging"
+summary = "Multi-transport structured logger"
+
+[[packages.go]]
+pkg = "log/slog"
+stdlib = true
+when = "Standard structured logging; implement slog.Handler to fan out to multiple outputs."
+
+[[packages.go]]
+pkg = "go.uber.org/zap"
+stdlib = false
+when = "When you need multiple cores/transports, log levels per sink, and high throughput."
+
+[[packages.differences]]
+note = "log/slog defaults to LevelInfo and writes to os.Stderr with no built-in file rotation (use external rotation or a writer)."
+evidence = "run"
+test = "TestBehaviorSlogDefaultLevelInfo"
+
+# --- CLI & terminal ---
+
+[[packages]]
+name = "commander"
+category = "cli"
+summary = "Command-line subcommand and flag parser"
+
+[[packages.go]]
+pkg = "flag"
+stdlib = true
+when = "For single-command tools with simple flags and zero dependencies."
+
+[[packages.go]]
+pkg = "github.com/spf13/cobra"
+stdlib = false
+when = "For nested subcommands, POSIX/GNU flags, help generation, and shell completions."
+
+[[packages.differences]]
+note = "stdlib flag.FlagSet stops parsing flags at the first non-flag positional argument (unlike commander/pflag which allow flags after positional args)."
+evidence = "run"
+test = "TestBehaviorFlagStopsAtFirstNonFlag"
+
+[[packages]]
+name = "yargs"
+category = "cli"
+summary = "CLI argument parser with commands, types, and env binding"
+
+[[packages.go]]
+pkg = "flag"
+stdlib = true
+when = "Simple CLI tools without nested subcommands."
+
+[[packages.go]]
+pkg = "github.com/spf13/cobra"
+stdlib = false
+when = "Complex subcommand trees and POSIX flag parsing."
+
+[[packages.go]]
+pkg = "github.com/urfave/cli/v3"
+stdlib = false
+when = "When you want built-in flag-to-env-var fallback similar to yargs.env()."
+
+[[packages.differences]]
+note = "stdlib flag.FlagSet stops at the first non-flag argument and does not read environment variables or negate booleans with --no-flag."
+evidence = "run"
+test = "TestBehaviorFlagStopsAtFirstNonFlag"
+
+[[packages]]
+name = "chalk"
+aliases = ["picocolors", "kleur"]
+category = "cli"
+summary = "ANSI terminal string styling"
+
+[[packages.go]]
+pkg = "github.com/fatih/color"
+stdlib = false
+when = "Simple ANSI coloring with automatic non-TTY and NO_COLOR detection."
+
+[[packages.go]]
+pkg = "github.com/charmbracelet/lipgloss"
+stdlib = false
+when = "When building styled terminal layouts, borders, and tables."
+
+[[packages.differences]]
+note = "Go string len() counts UTF-8 bytes including ANSI escape bytes; strip ANSI codes or measure display width separately when aligning columns."
+evidence = "run"
+test = "TestBehaviorStringLenBytesNotChars"
+
+[[packages]]
+name = "ora"
+category = "cli"
+summary = "Terminal spinner"
+
+[[packages.go]]
+pkg = "fmt"
+stdlib = true
+when = "For non-interactive CLIs and CI logs, printing plain status lines to os.Stderr avoids terminal control issues."
+
+[[packages.go]]
+pkg = "github.com/charmbracelet/lipgloss"
+stdlib = false
+when = "Pair with a small ticker goroutine writing to os.Stderr when stdout must stay machine-readable."
+
+[[packages.differences]]
+note = "Interactive spinners should write to os.Stderr and check TTY status so piped stdout (--json) stays clean."
+evidence = "unverified"
+
+# --- Testing & mocking ---
+
+[[packages]]
+name = "jest"
+category = "testing"
+summary = "JavaScript testing framework with assertions and mocking"
+
+[[packages.go]]
+pkg = "testing"
+stdlib = true
+when = "Built-in test runner, subtests (t.Run), benchmarks, fuzzing, and table-driven tests."
+
+[[packages.go]]
+pkg = "github.com/google/go-cmp/cmp"
+module = "github.com/google/go-cmp"
+stdlib = false
+when = "Rich structural diffs replacing expect(got).toEqual(want)."
+
+[[packages.go]]
+pkg = "github.com/stretchr/testify"
+stdlib = false
+when = "When you want assert/require helpers and mock stubs."
+
+[[packages.differences]]
+note = "Go has no runtime module monkey-patching (jest.mock); inject dependencies via interfaces or function fields."
+evidence = "unverified"
+
+[[packages]]
+name = "vitest"
+category = "testing"
+summary = "Fast Vite-native unit test runner"
+
+[[packages.go]]
+pkg = "testing"
+stdlib = true
+when = "go test runs packages in parallel, caches passing results, and supports t.Parallel()."
+
+[[packages.go]]
+pkg = "github.com/google/go-cmp/cmp"
+module = "github.com/google/go-cmp"
+stdlib = false
+when = "For deep equality comparisons with readable diffs."
+
+[[packages.differences]]
+note = "Go tests run per package with explicit interface injection instead of module-level vi.mock interception."
+evidence = "unverified"
+
+[[packages]]
+name = "nock"
+category = "testing"
+summary = "HTTP server mocking and expectations library"
+
+[[packages.go]]
+pkg = "net/http/httptest"
+stdlib = true
+when = "Spin up a real local httptest.NewServer and pass its URL (or inject a custom http.RoundTripper) into your HTTP client."
+
+[[packages.differences]]
+note = "net/http does not globally intercept outbound hosts; inject the base URL or http.Client.Transport so tests point at httptest.Server."
+evidence = "run"
+test = "TestBehaviorHTTPNon2xxNotError"
+
+# --- Env, glob, semver, utils ---
+
+[[packages]]
+name = "dotenv"
+category = "env"
+summary = "Loads environment variables from a .env file"
+
+[[packages.go]]
+pkg = "os"
+stdlib = true
+when = "In production, read process environment directly with os.Getenv / os.LookupEnv."
+
+[[packages.go]]
+pkg = "github.com/joho/godotenv"
+stdlib = false
+when = "Direct equivalent for loading .env files during local development."
+
+[[packages.go]]
+pkg = "github.com/caarlos0/env/v11"
+stdlib = false
+when = "When you want typed struct parsing of environment variables with defaults and required checks."
+
+[[packages.differences]]
+note = "os.Getenv returns '' for both unset and empty variables; use os.LookupEnv when an empty string is distinct from missing."
+evidence = "run"
+test = "TestBehaviorOSLookupEnvEmptyVsUnset"
+
+[[packages]]
+name = "glob"
+category = "glob"
+summary = "File path globbing with ** recursive wildcards"
+
+[[packages.go]]
+pkg = "path/filepath"
+stdlib = true
+when = "When you only need single-directory '*' and '?' matching (filepath.Glob) or directory walking (filepath.WalkDir)."
+
+[[packages.go]]
+pkg = "github.com/bmatcuk/doublestar/v4"
+stdlib = false
+when = "Direct equivalent supporting '**' recursive patterns, brace expansion '{a,b}', and io/fs.FS."
+
+[[packages.differences]]
+note = "filepath.Glob does not support '**' recursive matching or '{a,b}' brace expansion."
+evidence = "run"
+test = "TestBehaviorFilepathGlobNoDoublestar"
+
+[[packages]]
+name = "fast-glob"
+aliases = ["globby"]
+category = "glob"
+summary = "Fast file globbing with ** and negation patterns"
+
+[[packages.go]]
+pkg = "io/fs"
+stdlib = true
+when = "Use fs.WalkDir with explicit filters when you want maximum speed and zero dependencies."
+
+[[packages.go]]
+pkg = "github.com/bmatcuk/doublestar/v4"
+stdlib = false
+when = "When you need '**' globbing and brace expansion over os.DirFS."
+
+[[packages.differences]]
+note = "stdlib filepath.Glob lacks '**' and brace expansion; use doublestar/v4 or fs.WalkDir."
+evidence = "run"
+test = "TestBehaviorFilepathGlobNoDoublestar"
+
+[[packages]]
+name = "semver"
+category = "semver"
+summary = "Semantic version parsing, comparison, and range matching"
+
+[[packages.go]]
+pkg = "golang.org/x/mod/semver"
+module = "golang.org/x/mod"
+stdlib = false
+when = "Lightweight comparison and canonicalization of v-prefixed SemVer strings."
+
+[[packages.go]]
+pkg = "github.com/Masterminds/semver/v3"
+stdlib = false
+when = "When you need npm-style constraint ranges (^1.2.3, ~1.2, >=1.0 <2.0)."
+
+[[packages.differences]]
+note = "golang.org/x/mod/semver requires a leading 'v' ('v1.2.3') and treats '1.2.3' as invalid; Masterminds/semver/v3 accepts both."
+evidence = "unverified"
+
+[[packages]]
+name = "lodash"
+aliases = ["lodash-es", "underscore"]
+category = "utilities"
+summary = "General-purpose array, object, string, and math utilities"
+pitfalls = [
+  "docs/pitfalls.md#maps-iterate-in-random-order",
+  "docs/pitfalls.md#strings-are-bytes",
+  "docs/pitfalls.md#strconv-rounds-a-tie-to-even-javascripts-tofixed-rounds-it-up",
+]
+
+[[packages.go]]
+pkg = "slices"
+stdlib = true
+when = "Go 1.21+ standard library covers Contains, Index, SortFunc, SortStableFunc, Compact, Clone, Chunk, and Delete."
+
+[[packages.go]]
+pkg = "maps"
+stdlib = true
+when = "Standard library covers Clone, Copy, Equal, Keys, and Values."
+
+[[packages.go]]
+pkg = "github.com/samber/lo"
+stdlib = false
+when = "When you want generic Map, Filter, Reduce, Uniq, GroupBy, and Partition helpers."
+
+[[packages.differences]]
+note = "sort.Slice and slices.SortFunc are not guaranteed stable; use sort.SliceStable or slices.SortStableFunc to match lodash _.sortBy stability."
+evidence = "run"
+test = "TestBehaviorSortSliceNotStable"
+
+[[packages.differences]]
+note = "len(s) counts UTF-8 bytes rather than UTF-16 code units or Unicode characters; use utf8.RuneCountInString or []rune when slicing text."
+evidence = "run"
+test = "TestBehaviorStringLenBytesNotChars"
+
+[[packages.differences]]
+note = "math.Round rounds half away from zero (math.Round(-2.5) == -3), whereas JS Math.round rounds half toward +Infinity (Math.round(-2.5) == -2)."
+evidence = "run"
+test = "TestBehaviorMathRoundHalfAwayFromZero"
+
+[[packages.differences]]
+note = "strconv.FormatFloat rounds ties to even (banker's rounding), whereas JS Number.prototype.toFixed rounds ties away from zero."
+evidence = "run"
+test = "TestBehaviorStrconvFormatFloatTieToEven"
+
+[[packages]]
+name = "ms"
+category = "dates"
+summary = "Human-readable duration string parser ('2d', '1h', '500ms')"
+
+[[packages.go]]
+pkg = "time"
+stdlib = true
+when = "time.ParseDuration parses 'ns', 'us', 'ms', 's', 'm', 'h' natively."
+
+[[packages.differences]]
+note = "time.ParseDuration rejects 'd' (days) and 'w' (weeks) because day lengths vary across DST transitions; convert days explicitly if fixed 24h units are intended."
+evidence = "unverified"
+
+# --- AI & cloud SDKs ---
+
+[[packages]]
+name = "openai"
+category = "ai-sdk"
+summary = "Official OpenAI API client"
+
+[[packages.go]]
+pkg = "github.com/openai/openai-go/v3"
+stdlib = false
+when = "Official OpenAI Go SDK with typed requests, streaming, and structured outputs."
+
+[[packages.differences]]
+note = "Optional fields in openai-go use explicit param wrapper helpers (openai.String, openai.Int) rather than undefined/null."
+evidence = "unverified"
+
+[[packages]]
+name = "@anthropic-ai/sdk"
+category = "ai-sdk"
+summary = "Official Anthropic Claude API client"
+
+[[packages.go]]
+pkg = "github.com/anthropics/anthropic-sdk-go"
+stdlib = false
+when = "Official Anthropic Go SDK with Messages API, tool use, and SSE streaming."
+
+[[packages.differences]]
+note = "Streaming responses use an explicit iterator (stream.Next() / stream.Err() / stream.Close()) rather than JS async iterators."
+evidence = "unverified"
+
+[[packages]]
+name = "@aws-sdk/client-s3"
+aliases = ["aws-sdk"]
+category = "cloud-sdk"
+summary = "AWS SDK v3 S3 client"
+
+[[packages.go]]
+pkg = "github.com/aws/aws-sdk-go-v2/config"
+stdlib = false
+when = "Load AWS credentials, region, and shared config via config.LoadDefaultConfig."
+
+[[packages.go]]
+pkg = "github.com/aws/aws-sdk-go-v2/service/s3"
+stdlib = false
+when = "Official modular AWS SDK for Go v2 S3 client."
+
+[[packages.differences]]
+note = "Every AWS SDK v2 operation takes context.Context as its first argument and uses aws.String/aws.Int32 pointers for optional input fields."
+evidence = "unverified"
+
+[[packages]]
+name = "stripe"
+category = "cloud-sdk"
+summary = "Official Stripe API client"
+
+[[packages.go]]
+pkg = "github.com/stripe/stripe-go/v84"
+stdlib = false
+when = "Official Stripe Go SDK with typed params, pagination iterators, and webhook signature verification."
+
+[[packages.differences]]
+note = "stripe-go passes stripe.String/stripe.Int64 pointers in params structs and iterates paginated lists with iter.Next() / iter.Err()."
+evidence = "unverified"
+
+# --- Additional common npm packages ---
+
+[[packages]]
+name = "qs"
+aliases = ["query-string"]
+category = "http-client"
+summary = "Query string parser and serializer with nested objects"
+
+[[packages.go]]
+pkg = "net/url"
+stdlib = true
+when = "Standard url.ParseQuery and url.Values.Encode cover flat and repeated key=value query strings."
+
+[[packages.differences]]
+note = "url.Values.Encode sorts keys alphabetically and encodes spaces as '+' rather than '%20', and does not support bracket-nested objects like a[b]=c."
+evidence = "run"
+test = "TestBehaviorURLValuesOrderAndSpace"
+
+[[packages]]
+name = "fs-extra"
+aliases = ["rimraf", "mkdirp"]
+category = "utilities"
+summary = "Filesystem helpers (recursive mkdir, rm, copy)"
+
+[[packages.go]]
+pkg = "os"
+stdlib = true
+when = "Go stdlib provides os.MkdirAll, os.RemoveAll, os.CopyFS (Go 1.23+), and os.ReadFile/os.WriteFile."
+
+[[packages.differences]]
+note = "os.RemoveAll returns nil if the path does not exist, while os.Remove returns os.ErrNotExist; check errors with errors.Is(err, os.ErrNotExist)."
+evidence = "unverified"
+
+[[packages]]
+name = "p-retry"
+category = "utilities"
+summary = "Retry failed async operations with exponential backoff"
+
+[[packages.go]]
+pkg = "github.com/cenkalti/backoff/v5"
+stdlib = false
+when = "Context-aware exponential backoff with jitter and permanent-error short-circuiting."
+
+[[packages.differences]]
+note = "Always tie retries to context.Context so caller cancellation stops sleeping between attempts immediately."
+evidence = "unverified"
+
+[[packages]]
+name = "handlebars"
+aliases = ["ejs", "mustache", "nunjucks"]
+category = "formats"
+summary = "HTML and text templating engine"
+
+[[packages.go]]
+pkg = "html/template"
+stdlib = true
+when = "For generating HTML: contextually auto-escapes HTML, CSS, JS, and URLs."
+
+[[packages.go]]
+pkg = "text/template"
+stdlib = true
+when = "For non-HTML text generation where escaping would corrupt output."
+
+[[packages.differences]]
+note = "html/template escapes HTML/JS/URL contexts automatically while text/template performs no escaping at all."
+evidence = "run"
+test = "TestBehaviorHTMLTemplateAutoEscape"
+
+[[packages]]
+name = "xregexp"
+category = "utilities"
+summary = "Extended regular expressions with lookbehind and Unicode"
+pitfalls = ["docs/pitfalls.md#regular-expressions-d-w-b-are-ascii-in-go"]
+
+[[packages.go]]
+pkg = "regexp"
+stdlib = true
+when = "Standard RE2 regular expressions when patterns do not rely on lookarounds or backreferences."
+
+[[packages.differences]]
+note = "Go's regexp (RE2) rejects lookahead (?=...), lookbehind (?<=...), and backreferences (\\1) at compile time."
+evidence = "run"
+test = "TestBehaviorRegexpNoLookbehindOrBackref"
+
+[[packages.differences]]
+note = "Go's regexp treats \\d, \\w, and \\b as ASCII-only; use Unicode character classes like \\p{Nd} or \\p{L} for Unicode text."
+evidence = "run"
+test = "TestBehaviorRegexpASCIIWordDigits"
+
+[[packages]]
+name = "readline"
+category = "utilities"
+summary = "Line-by-line stream reader"
+
+[[packages.go]]
+pkg = "bufio"
+stdlib = true
+when = "Use bufio.Scanner for bounded lines (call Buffer to raise the limit) or bufio.Reader.ReadString for unbounded lines."
+
+[[packages.differences]]
+note = "bufio.Scanner fails with bufio.ErrTooLong on lines longer than 64 KiB by default unless Scanner.Buffer is called with a larger max token size."
+evidence = "run"
+test = "TestBehaviorBufioScanner64KLimit"

@@ -24,9 +24,10 @@ import (
 
 // Where the results are saved, relative to the port module.
 const (
-	LastGate = ".go-anything/last-gate.json"
-	LastDiff = ".go-anything/last-diff.json"
-	LastGo   = ".go-anything/last-go.json"
+	LastGate   = ".go-anything/last-gate.json"
+	LastDiff   = ".go-anything/last-diff.json"
+	LastGo     = ".go-anything/last-go.json"
+	LastMutate = ".go-anything/last-mutate.json"
 )
 
 // Schema is the version of the JSON a command prints: `go-anything/<command>@1`. It goes up

@@ -101,7 +101,7 @@ func importsUI(path string) bool {
 	if err != nil {
 		return false
 	}
-	for _, l := range strings.Split(string(data), "\n") {
+	for _, l := range strings.Split(strings.TrimPrefix(string(data), "\ufeff"), "\n") {
 		l = strings.TrimSpace(l)
 		m, ok := strings.CutPrefix(l, "import ")
 		if !ok {
@@ -142,7 +142,7 @@ func discover(root string) (*lang.Workspace, error) {
 		switch {
 		case name == "Package.swift":
 			data, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
-			pkg := lang.Package{Name: dir, Dir: dir, SrcRoot: dir, Deps: PackageDependencies(string(data))}
+			pkg := lang.Package{Name: dir, Dir: dir, SrcRoot: dir, Deps: PackageDependencies(strings.TrimPrefix(string(data), "\ufeff"))}
 			if dir == "" {
 				pkg.Name = rootName
 			}

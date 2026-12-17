@@ -30,7 +30,7 @@ func ToTSType(hint string) string {
 		return "unknown"
 	}
 	switch head {
-	case "str":
+	case "str", "Text":
 		return "string"
 	case "int":
 		return "int"

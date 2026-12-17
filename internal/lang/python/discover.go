@@ -103,7 +103,7 @@ func readPackage(root, dir string) lang.Package {
 	name := ""
 	var deps []string
 	if data, err := os.ReadFile(filepath.Join(root, join("pyproject.toml"))); err == nil {
-		doc := parseTOML(string(data))
+		doc := parseTOML(strings.TrimPrefix(string(data), "\ufeff"))
 		if v, ok := doc.value("project", "name"); ok {
 			if s, ok := tomlString(v); ok {
 				name = normalizedName(s)
@@ -123,10 +123,10 @@ func readPackage(root, dir string) lang.Package {
 		}
 	}
 	if data, err := os.ReadFile(filepath.Join(root, join("setup.cfg"))); err == nil {
-		deps = append(deps, setupCfgRequirements(string(data))...)
+		deps = append(deps, setupCfgRequirements(strings.TrimPrefix(string(data), "\ufeff"))...)
 	}
 	if data, err := os.ReadFile(filepath.Join(root, join("setup.py"))); err == nil {
-		deps = append(deps, setupPyRequirements(string(data))...)
+		deps = append(deps, setupPyRequirements(strings.TrimPrefix(string(data), "\ufeff"))...)
 	}
 	rootCanon := canon(root)
 	deps = requirementsFrom(rootCanon, filepath.Join(root, join("requirements.txt")), deps, map[string]bool{})
@@ -199,6 +199,7 @@ func normalizedName(name string) string {
 // lines inside the block do not end it; `[options.extras_require]` and other sections are
 // ignored.
 func setupCfgRequirements(text string) []string {
+	text = strings.TrimPrefix(text, "\ufeff")
 	var out []string
 	inOptions, inInstall := false, false
 	for _, raw := range strings.Split(text, "\n") {
@@ -312,7 +313,8 @@ func requirementsFrom(rootCanon, file string, out []string, seen map[string]bool
 		return out
 	}
 	dir := filepath.Dir(key)
-	for _, line := range strings.Split(string(data), "\n") {
+	text := strings.TrimPrefix(string(data), "\ufeff")
+	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(line)
 		rest, ok := strings.CutPrefix(line, "--requirement")
 		if !ok {

@@ -144,6 +144,10 @@ func ParseType(t string, inParam bool) (Type, error) {
 		return Type{Head: head, Args: []Type{k, v}}, nil
 	case "ByteArray", "ShortArray", "FloatArray":
 		return Type{}, fmt.Errorf("uses `%s`, which the Java wire cannot carry yet", head)
+	case "CharArray":
+		return Type{}, fmt.Errorf("uses `CharArray`, UTF-16 code units")
+	case "UInt", "ULong", "UShort", "UByte":
+		return Type{}, fmt.Errorf("uses `%s`, an unsigned type the Java wire cannot carry", head)
 	case "Char":
 		return Type{}, fmt.Errorf("uses `Char`, a UTF-16 code unit")
 	case "Any":

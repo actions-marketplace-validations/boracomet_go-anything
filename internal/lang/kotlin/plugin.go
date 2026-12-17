@@ -266,7 +266,8 @@ func Scan(source string) *lang.FileFacts {
 				add(risks.Reflection, node)
 			case strings.HasPrefix(spec, "java.util.regex") || strings.HasPrefix(spec, "kotlin.text.Regex"):
 				add(risks.RegexSyntax, node)
-			case strings.Contains(spec, "HashMap") || strings.Contains(spec, "HashSet"):
+			case spec == "java.util.HashMap" || spec == "java.util.HashSet" ||
+				spec == "kotlin.collections.HashMap" || spec == "kotlin.collections.HashSet":
 				add(risks.UnorderedIteration, node)
 			}
 			facts.Imports = append(facts.Imports, lang.Import{Specifier: spec})
@@ -312,6 +313,12 @@ func Scan(source string) *lang.FileFacts {
 			} {
 				if strings.Contains(callee, nr.needle) {
 					add(nr.risk, node)
+				}
+			}
+			for _, h := range []string{"HashMap(", "HashMap<", "HashSet(", "HashSet<", "hashMapOf(", "hashMapOf<", "hashSetOf(", "hashSetOf<"} {
+				if hasAny(callee, h) {
+					add(risks.UnorderedIteration, node)
+					break
 				}
 			}
 			if kids := syntax.NamedChildren(node); len(kids) > 0 {

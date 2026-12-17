@@ -31,11 +31,14 @@ type Normalizers struct {
 	tolerance  *float64
 	floatFiles map[string]int
 	unordered  map[string][]string
+	// stderrStatusOnly: a case that fails with the original's exit code only needs some error
+	// text where the original printed some (`app record --stderr status-only`).
+	stderrStatusOnly bool
 }
 
 // NewNormalizers reads the normalizers of a configuration.
 func NewNormalizers(c *Config) (*Normalizers, error) {
-	n := &Normalizers{floatFiles: map[string]int{}, unordered: c.Unordered}
+	n := &Normalizers{floatFiles: map[string]int{}, unordered: c.Unordered, stderrStatusOnly: c.StderrStatusOnly()}
 	type source struct{ name, pattern string }
 	var sources []source
 	for _, name := range c.Normalize {
@@ -197,7 +200,7 @@ func (n *Normalizers) canonical(text string) string {
 func sortJSONText(text string) string {
 	trimmed := strings.TrimSpace(text)
 	if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
-		if v, err := jsonv.Parse([]byte(trimmed)); err == nil {
+		if v, err := jsonv.ParseUnique([]byte(trimmed)); err == nil {
 			var out bytes.Buffer
 			if err := json.Indent(&out, []byte(sortValue(v).String()), "", "  "); err == nil {
 				return out.String() + "\n"
@@ -208,7 +211,7 @@ func sortJSONText(text string) string {
 	for i, l := range ls {
 		t := strings.TrimSpace(l)
 		if strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[") {
-			if v, err := jsonv.Parse([]byte(t)); err == nil {
+			if v, err := jsonv.ParseUnique([]byte(t)); err == nil {
 				ls[i] = sortValue(v).String()
 			}
 		}
@@ -404,8 +407,8 @@ func locateInText(n *Normalizers, expected, actual []byte, binaryCase, unordered
 	}
 	structured := func(v jsonv.Value) bool { return v.Kind() == jsonv.Object || v.Kind() == jsonv.Array }
 	if !unordered {
-		ej, err1 := jsonv.Parse([]byte(e))
-		aj, err2 := jsonv.Parse([]byte(a))
+		ej, err1 := jsonv.ParseUnique([]byte(e))
+		aj, err2 := jsonv.ParseUnique([]byte(a))
 		if err1 == nil && err2 == nil && structured(ej) && structured(aj) {
 			at := mismatch.LocateIn(ej, aj, mismatch.Options{})
 			at.Channel = ""

@@ -96,16 +96,36 @@ func (g Group) Label() string {
 	return out + " (" + g.Kind + ")"
 }
 
+// ReplaySelection records the scope of a filtered replay (`--case`), keeping it
+// separate from the number of passing comparisons.
+type ReplaySelection struct {
+	Kind      string `json:"kind"`
+	Selected  int    `json:"selected"`
+	Available int    `json:"available"`
+}
+
+func (s ReplaySelection) String() string {
+	noun := "case"
+	if s.Kind == "units" {
+		noun = "library unit"
+	}
+	if s.Available == 1 {
+		return fmt.Sprintf("Selected %d of 1 %s", s.Selected, noun)
+	}
+	return fmt.Sprintf("Selected %d of %d %ss", s.Selected, s.Available, noun)
+}
+
 // ReplayOutcome is what `app replay` found.
 type ReplayOutcome struct {
-	Build    []string  `json:"build"`
-	Passed   int       `json:"passed"`
-	Total    int       `json:"total"`
-	Skipped  int       `json:"skipped"`
-	Failures []Failure `json:"failures"`
-	Fallback *Fallback `json:"fallback"`
-	Report   string    `json:"report"`
-	Groups   []Group   `json:"groups,omitempty"`
+	Build     []string         `json:"build"`
+	Passed    int              `json:"passed"`
+	Total     int              `json:"total"`
+	Skipped   int              `json:"skipped"`
+	Failures  []Failure        `json:"failures"`
+	Selection *ReplaySelection `json:"selection,omitempty"`
+	Fallback  *Fallback        `json:"fallback"`
+	Report    string           `json:"report"`
+	Groups    []Group          `json:"groups,omitempty"`
 	// Notes are said on standard error: a legacy recording, read the way it always was.
 	Notes []string `json:"notes,omitempty"`
 }
@@ -391,6 +411,11 @@ func check(n *Normalizers, command []string, repo string, sp *spec, timeout time
 		case EffectsExt:
 			actual = run.effects
 		}
+		// `--stderr status-only`: a case that failed with the original's (non-zero) exit code
+		// only needs error text where the original printed some, and none where it printed none.
+		if field == "stderr" && n.stderrStatusOnly && ok && failsOnPurpose(sp.status) && (len(expected) == 0) == (len(actual) == 0) {
+			continue
+		}
 		unordered := n.isUnordered(sp.name, field)
 		wild := wildIn(entry, field)
 		if detail := compareWith(n, expected, actual, sp.binary, unordered, wild); detail != "" {
@@ -453,6 +478,12 @@ func check(n *Normalizers, command []string, repo string, sp *spec, timeout time
 		}
 	}
 	return problems, run.fallback, nil
+}
+
+// failsOnPurpose is whether the original's run ended with a non-zero exit code: the case where
+// error text is what is compared.
+func failsOnPurpose(e expect) bool {
+	return e.kind == expectFailed || (e.kind == expectCode && e.code != 0)
 }
 
 // Replay runs a build against the recorded cases, writes the report, and says what differs.
@@ -586,7 +617,15 @@ func replayCases(opts ReplayOptions) (*ReplayOutcome, error) {
 	if err != nil {
 		return nil, err
 	}
+	var selection *ReplaySelection
 	if opts.Case != "" {
+		avail := map[string]struct{}{}
+		for _, s := range specs {
+			avail[s.name] = struct{}{}
+		}
+		for _, name := range config.Recorded {
+			avail[name] = struct{}{}
+		}
 		var names []string
 		var kept []*spec
 		for _, s := range specs {
@@ -599,6 +638,7 @@ func replayCases(opts ReplayOptions) (*ReplayOutcome, error) {
 			return nil, fmt.Errorf("no case named %s; the cases are: %s", opts.Case, strings.Join(names, ", "))
 		}
 		specs = kept
+		selection = &ReplaySelection{Kind: "cases", Selected: len(specs), Available: len(avail)}
 	}
 	base := ""
 	if len(config.Fresh) > 0 {
@@ -672,7 +712,7 @@ func replayCases(opts ReplayOptions) (*ReplayOutcome, error) {
 	} else {
 		results = parMap(specs, checkOne)
 	}
-	out := &ReplayOutcome{Build: command, Failures: []Failure{}, Report: filepath.Join(dir, ReportFile), Notes: notes}
+	out := &ReplayOutcome{Build: command, Failures: []Failure{}, Selection: selection, Report: filepath.Join(dir, ReportFile), Notes: notes}
 	reported := false
 	var fellBack []string
 	for i, s := range specs {
@@ -787,6 +827,9 @@ func ReportMarkdown(out *ReplayOutcome) string {
 	b.WriteString("# App replay\n\n")
 	fmt.Fprintf(&b, "Build: `%s`\n\n", shellLine(out.Build))
 	fmt.Fprintf(&b, "Passed: %d/%d\n\n", out.Passed, out.Total)
+	if out.Selection != nil {
+		fmt.Fprintf(&b, "%s (--case).\n\n", out.Selection)
+	}
 	if out.Skipped > 0 {
 		fmt.Fprintf(&b, "Skipped: %d\n\n", out.Skipped)
 	}
@@ -803,7 +846,11 @@ func ReportMarkdown(out *ReplayOutcome) string {
 		b.WriteString("Fallback rate: not reported by this build\n\n")
 	}
 	if len(out.Failures) == 0 {
-		b.WriteString("Every case matches.\n")
+		if out.Selection != nil {
+			b.WriteString("All selected comparisons match.\n")
+		} else {
+			b.WriteString("Every case matches.\n")
+		}
 		return stablePaths(b.String())
 	}
 	fence := func(s string) string { return strings.ReplaceAll(s, "```", "`\u200b``") }

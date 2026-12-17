@@ -26,7 +26,15 @@ func (tsShadower) Code(dir, root string, m *core.Manifest, shadowDir string) (st
 	return tsShadow(dir, root, m, shadowDir)
 }
 
+func (tsShadower) codeWith(dir, root string, m *core.Manifest, shadowDir string, r resolved) (string, error) {
+	return tsShadowWith(dir, root, m, shadowDir, r)
+}
+
 func tsShadow(dir, root string, m *core.Manifest, shadowDir string) (string, error) {
+	return tsShadowWith(dir, root, m, shadowDir, resolved{})
+}
+
+func tsShadowWith(dir, root string, m *core.Manifest, shadowDir string, limits resolved) (string, error) {
 	codec, err := harness.NodeCodec()
 	if err != nil {
 		return "", err
@@ -44,13 +52,17 @@ func tsShadow(dir, root string, m *core.Manifest, shadowDir string) (string, err
 	lib := codegen.LibName(m)
 	libs := fmt.Sprintf("['lib%s.dylib', 'lib%s.so', '%s.dll']", lib, lib, lib)
 	mode := "((globalThis as any).process?.env?." + block.KillSwitch(m.ModuleName) + " === 'original' ? 'old' : ((globalThis as any).process?.env?." + core.EnvMode + " ?? 'shadow'))"
+	sample, until, side := limits.ts()
 	code := fill(tsTemplate, map[string]string{
-		"IMPORTS":   strings.Join(imports, "\n"),
-		"MODE":      mode,
-		"NATIVE":    jsonString(native),
-		"LIBS":      libs,
-		"CODEC":     strings.TrimRight(codec, "\n"),
-		"EFFECTFUL": jsonList(effectful(m)),
+		"SAMPLE":       sample,
+		"UNTIL":        until,
+		"SIDE_EFFECTS": side,
+		"IMPORTS":      strings.Join(imports, "\n"),
+		"MODE":         mode,
+		"NATIVE":       jsonString(native),
+		"LIBS":         libs,
+		"CODEC":        strings.TrimRight(codec, "\n"),
+		"EFFECTFUL":    jsonList(effectful(m)),
 	})
 	var b strings.Builder
 	b.WriteString(code)
@@ -84,7 +96,7 @@ export class %[1]s {
       return
     }
     this.#legacy = new (legacy%[2]d as any).%[1]s(...args)
-    if (mode === 'old' || !native) return
+    if (mode === 'old' || !native || !compared('%[1]s')) return
     try {
       this.#native = new native.%[1]s(...args)
     }
@@ -99,7 +111,7 @@ export class %[1]s {
 	}
 	fmt.Fprintf(b, `  #call(method: string, args: unknown[]): any {
     if (!this.#legacy) return this.#native[method](...args)
-    if (!this.#native) return this.#legacy[method](...args)
+    if (!this.#native || !compared('%[1]s', `+"`%[1]s.${method}`"+`)) return this.#legacy[method](...args)
     let expected: unknown
     try {
       expected = this.#legacy[method](...args)

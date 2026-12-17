@@ -94,6 +94,7 @@ func bracketDepth(text string) int {
 }
 
 func parseTOML(text string) *tomlDoc {
+	text = strings.TrimPrefix(text, "\ufeff")
 	d := &tomlDoc{}
 	cur := d.section("")
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")

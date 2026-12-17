@@ -176,7 +176,7 @@ func (f *file) functionParams(fn *sitter.Node, doc *JsDoc) []core.Param {
 		// `namespaced = true`: the type comes from the default value.
 		case r.init != nil && (r.init.Kind() == "true" || r.init.Kind() == "false"):
 			ts = "boolean"
-		case r.init != nil && r.init.Kind() == "number":
+		case r.init != nil && isNumberInit(r.init, f):
 			ts = "number"
 		case r.init != nil && (r.init.Kind() == "string" || r.init.Kind() == "template_string"):
 			ts = "string"
@@ -190,6 +190,18 @@ func (f *file) functionParams(fn *sitter.Node, doc *JsDoc) []core.Param {
 		})
 	}
 	return out
+}
+
+func isNumberInit(n *sitter.Node, f *file) bool {
+	if n.Kind() == "number" {
+		return true
+	}
+	if n.Kind() == "unary_expression" {
+		op := n.ChildByFieldName("operator")
+		arg := n.ChildByFieldName("argument")
+		return op != nil && arg != nil && (f.text(op) == "-" || f.text(op) == "+") && arg.Kind() == "number"
+	}
+	return false
 }
 
 func itoa(n int) string {

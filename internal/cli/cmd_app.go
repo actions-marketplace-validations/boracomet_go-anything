@@ -63,6 +63,7 @@ func appRecordCmd() *cobra.Command {
 		port                                     int
 		pace, readyTimeout                       uint64
 		tolerance                                float64
+		stderrMode, errorBodies                  string
 	)
 	cmd := &cobra.Command{
 		Use:   "record [repo] -- <command that runs the original>",
@@ -121,6 +122,12 @@ the two runs becomes a ` + "`[..]`" + ` wildcard (or ` + "`...`" + ` for a diffe
 				return err
 			}
 			opts.Sandbox = sandbox
+			if f.Changed("stderr") {
+				opts.Stderr = &stderrMode
+			}
+			if f.Changed("error-bodies") {
+				opts.ErrorBodies = &errorBodies
+			}
 			out, err := app.Record(opts)
 			if err != nil {
 				return err
@@ -151,6 +158,9 @@ the two runs becomes a ` + "`[..]`" + ` wildcard (or ` + "`...`" + ` for a diffe
 				head += fmt.Sprintf(", %s dropped", counted(out.TrapsDropped, "trap"))
 			}
 			fmt.Fprintln(w, head+")")
+			for _, line := range out.Saved {
+				fmt.Fprintln(w, line)
+			}
 			if len(out.DuplicateInputs) > 0 {
 				fmt.Fprintf(w, "Duplicate inputs (the same arguments, stdin, environment and files as the case in parentheses; not recorded again): %s\n", strings.Join(out.DuplicateInputs, ", "))
 			}
@@ -216,6 +226,8 @@ the two runs becomes a ` + "`[..]`" + ` wildcard (or ` + "`...`" + ` for a diffe
 	f.StringVar(&dbReset, "db-reset", "", "a shell command that puts the database in a known state before each case (each server start), run where the case runs")
 	f.StringVar(&dbDump, "db-dump", "", "a shell command that prints the database's state after each case (each request, for servers), recorded with the effects, e.g. \"sqlite3 app.db .dump\"")
 	f.BoolVar(&sandbox, "sandbox", false, "run the original with no network, the repository read-only and a CPU limit and, on Linux only, a memory limit, as `record --sandbox` does; on macOS loopback stays open for --http and the effect sinks, on Linux they do not combine with it")
+	f.StringVar(&stderrMode, "stderr", "", "CLIs: how standard error is compared when a case fails with the exit code the original failed with: `exact` (the default) byte for byte, `status-only` only that the build prints some error text where the original did (and none where it did not); saved with the cases")
+	f.StringVar(&errorBodies, "error-bodies", "", "servers: how the body of an answer with status 400 or above is compared when the build answers with the same status: `exact` (the default) byte for byte, `status-only` only that there is a body where the original sent one; saved with the cases")
 	f.BoolVar(&asJSON, "json", false, "print the machine-readable outcome as JSON")
 	cmd.MarkFlagsMutuallyExclusive("http", "no-http")
 	cmd.MarkFlagsMutuallyExclusive("traps", "no-traps")
@@ -286,6 +298,9 @@ func appReplayCmd() *cobra.Command {
 
 func sayReplay(w io.Writer, out *app.ReplayOutcome) {
 	fmt.Fprintf(w, "%d/%d cases passed\n", out.Passed, out.Total)
+	if out.Selection != nil {
+		fmt.Fprintf(w, "%s (--case).\n", out.Selection)
+	}
 	if out.Fallback != nil {
 		fmt.Fprintf(w, "Fallback rate: %.1f%% (%d/%d)\n", out.Fallback.Rate*100, out.Fallback.Cases, out.Fallback.Total)
 		if routes := out.Fallback.Routes; len(routes) > 0 && out.Fallback.Cases > 0 {

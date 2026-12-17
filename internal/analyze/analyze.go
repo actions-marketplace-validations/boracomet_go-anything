@@ -49,6 +49,8 @@ type Options struct {
 	// AllowNoFiles plans a folder that holds no file of Lang without calling it the wrong
 	// language: `obligations` reads an entry named in its source file that discovery cannot see.
 	AllowNoFiles bool
+	// Scope plans only part of the repository; the zero value plans every file.
+	Scope Scope
 }
 
 // analyzers lists the registered languages that can be analyzed.
@@ -117,6 +119,12 @@ func Run(root string, opts Options) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
+	var scoped *ScopeReport
+	if opts.Scope.active() {
+		if scoped, err = opts.Scope.apply(ws); err != nil {
+			return nil, err
+		}
+	}
 	facts := make([]*lang.FileFacts, len(ws.Files))
 	var notUTF8 []string
 	for i, file := range ws.Files {
@@ -140,6 +148,7 @@ func Run(root string, opts Options) (*Report, error) {
 		facts[i] = f
 	}
 	report := build(root, an, ws, facts, opts.Lang != "")
+	report.Scope = scoped
 	if len(notUTF8) > 0 {
 		what, them := "1 source file is", "it"
 		if len(notUTF8) != 1 {

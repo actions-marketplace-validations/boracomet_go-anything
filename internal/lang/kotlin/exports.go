@@ -191,6 +191,9 @@ func (r *reader) collect(container *sitter.Node, owner, pathPrefix, object strin
 		if strings.Contains(mods, "JvmName") {
 			set("renames the JVM method with `@JvmName`")
 		}
+		if strings.Contains(mods, "JvmOverloads") {
+			set("generates overloaded JVM methods with `@JvmOverloads`")
+		}
 		kids := syntax.NamedChildren(fn)
 		for _, k := range kids {
 			if k.Kind() == "type_parameters" {
@@ -511,19 +514,61 @@ func propertyName(prop *sitter.Node, s []byte) string {
 
 func mutableState(root *sitter.Node, s []byte, pkg string) []mutVar {
 	var vars []mutVar
+	type valProp struct {
+		name string
+		body string
+		node *sitter.Node
+	}
+	var vals []valProp
 	for _, c := range syntax.NamedChildren(root) {
 		switch c.Kind() {
 		case "property_declaration":
+			n := propertyName(c, s)
+			if n == "" {
+				continue
+			}
 			if isVar(c, s) {
-				if n := propertyName(c, s); n != "" {
-					vars = append(vars, mutVar{name: n, qualified: n})
-					if pkg != "" {
-						vars = append(vars, mutVar{qualified: pkg + "." + n})
-					}
+				vars = append(vars, mutVar{name: n, qualified: n})
+				if pkg != "" {
+					vars = append(vars, mutVar{qualified: pkg + "." + n})
 				}
+			} else {
+				vals = append(vals, valProp{name: n, body: syntax.Text(c, s), node: c})
 			}
 		case "object_declaration", "class_declaration":
 			vars = objectState(c, s, pkg, "", vars)
+		}
+	}
+	// A `val` property whose getter or initializer reads the clock, environment, or another
+	// stateful property (transitively: `val a get() = b; val b get() = System.currentTimeMillis()`)
+	// holds machine/dynamic state too.
+	added := map[string]bool{}
+	for _, v := range vars {
+		if v.name != "" && v.owner == "" {
+			added[v.name] = true
+		}
+	}
+	for changed := true; changed; {
+		changed = false
+		for _, vp := range vals {
+			if added[vp.name] {
+				continue
+			}
+			effectful := functionReason(nil, vp.body) != ""
+			if !effectful {
+				// Check whether the property body references any already-known stateful property.
+				if touchedState(vars, vp.node, s, "") != "" {
+					effectful = true
+				}
+			}
+			if effectful {
+				added[vp.name] = true
+				vars = append(vars, mutVar{name: vp.name, qualified: vp.name})
+				if pkg != "" {
+					vars = append(vars, mutVar{qualified: pkg + "." + vp.name})
+				}
+				changed = true
+			}
 		}
 	}
 	return vars

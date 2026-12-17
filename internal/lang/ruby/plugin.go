@@ -112,7 +112,7 @@ func gems(root string) (deps, dev []string) {
 		if err != nil {
 			continue
 		}
-		d, v := gemNames(string(data))
+		d, v := gemNames(strings.TrimPrefix(string(data), "\ufeff"))
 		deps, dev = append(deps, d...), append(dev, v...)
 	}
 	return deps, dev

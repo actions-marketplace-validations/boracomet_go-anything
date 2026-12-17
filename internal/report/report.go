@@ -44,6 +44,12 @@ type Options struct {
 	ModuleDir string
 	// Out is the output folder; `<module>/report` when empty.
 	Out string
+	// MinMs, when above 0, times the port first (`bench` with this many milliseconds per
+	// function and side, its result saved as `bench` saves it) instead of reading the saved one.
+	MinMs int
+	// NodeArgs are extra arguments for node (`--node-arg`), for a TS/JS original: the diff the
+	// report runs, and the bench when MinMs asks for one.
+	NodeArgs []string
 }
 
 // Run builds the port, replays the recording, reads the bench result and writes the report.
@@ -63,7 +69,12 @@ func Run(ctx context.Context, opts Options) (*card.Card, error) {
 	if err := h.Build(ctx, moduleDir); err != nil {
 		return nil, err
 	}
-	diff, err := harness.Diff(ctx, moduleDir, core.DiffOptions{})
+	if opts.MinMs > 0 {
+		if _, err := harness.Bench(ctx, moduleDir, core.BenchOptions{MinMs: opts.MinMs, NodeArgs: opts.NodeArgs}); err != nil {
+			return nil, err
+		}
+	}
+	diff, err := harness.Diff(ctx, moduleDir, core.DiffOptions{NodeArgs: opts.NodeArgs})
 	if err != nil {
 		return nil, err
 	}

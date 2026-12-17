@@ -17,10 +17,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/boracomet/go-anything/internal/boundaries"
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/explore"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/knownfail"
 	"github.com/boracomet/go-anything/internal/mismatch"
 	"github.com/boracomet/go-anything/internal/pin"
 	"github.com/boracomet/go-anything/internal/recording"
@@ -143,6 +145,7 @@ type RecordOutcome struct {
 	Cases          int
 	Errors         int // cases that threw
 	Traps          int
+	Boundaries     int // cases at the constants the original compares with
 	FromFile       int
 	Generated      int
 	PerFunction    map[string]int
@@ -159,6 +162,10 @@ type RecordOutcome struct {
 	Explored []explore.Summary
 	// ExploreSkipped says why the unit's classes were not explored (another language).
 	ExploreSkipped string
+	// BoundariesMissed are the constants compared with a parameter that no recorded case hits,
+	// and BoundariesOver how many constants were left out because a function has too many.
+	BoundariesMissed []recording.Untested
+	BoundariesOver   int
 }
 
 // MostlyThrew warns when most cases threw: the generated inputs probably do not fit the
@@ -278,11 +285,12 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 		return nil, err
 	}
 	out := &RecordOutcome{
-		Path: filepath.Join(moduleDir, core.CasesFile), Traps: plan.Traps, FromFile: plan.FromFile,
+		Path: filepath.Join(moduleDir, core.CasesFile), Traps: plan.Traps, Boundaries: plan.Boundaries, FromFile: plan.FromFile,
 		Generated: len(plan.Inputs), PerFunction: map[string]int{}, RegexFunctions: plan.RegexFunctions, Decoded: plan.Decoded,
 		Pinned: pinned,
 	}
 	var buf bytes.Buffer
+	var recorded []core.Case
 	for i, in := range plan.Inputs {
 		r := results[i]
 		if r.Left != "" {
@@ -305,6 +313,7 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 		}
 		out.Cases++
 		out.PerFunction[in.Name()]++
+		recorded = append(recorded, c)
 		buf.Write(c.Line())
 		buf.WriteByte('\n')
 	}
@@ -328,6 +337,14 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 	from := recording.RecordedFrom{
 		Generated: len(plan.Inputs), Dropped: len(out.Dropped),
 		FileSHA256: snapshot.Digests, Runtime: recording.RuntimeOf(m.Language),
+	}
+	out.BoundariesMissed, _ = plan.Found.Untested(m, recorded)
+	out.BoundariesOver = plan.Found.Dropped()
+	from.Boundaries = &recording.BoundaryNote{Scan: boundaries.Version, Inputs: plan.Boundaries}
+	if opts.Cases > 0 { // with --cases 0 nothing tried them, and gate says so
+		for _, u := range out.BoundariesMissed {
+			from.Boundaries.LeftOut = append(from.Boundaries.LeftOut, u.Key)
+		}
 	}
 	if len(graphs) > 0 {
 		out.Explored = exploredSummaries(graphs, buf.Bytes())
@@ -464,6 +481,20 @@ type Outcome struct {
 	Trend *Trend
 	// Batches are the custom batch indexes checked on the recorded cases (`diff` only).
 	Batches []BatchDiff
+	// KnownFailures is how the failing cases stand against known-failures.txt; set by the `diff`
+	// command, never by Diff itself, so enable, gate and every other reader see plain failures.
+	KnownFailures *KnownFailuresView
+}
+
+// KnownFailuresView is what `diff` says about known-failures.txt. Failed stays the number of
+// cases that differ: a listed case is reported apart and never counts as a match.
+type KnownFailuresView struct {
+	Listed       int               `json:"listed"`
+	KnownFailing int               `json:"known_failing"`
+	Failing      int               `json:"failing"`
+	Fixed        []knownfail.Fixed `json:"fixed,omitempty"`
+	// Said is what a write or a prune did to the file.
+	Said string `json:"said,omitempty"`
 }
 
 // Report is the outcome as core.DiffReport.
@@ -471,7 +502,11 @@ func (o *Outcome) Report() *core.DiffReport {
 	r := &core.DiffReport{Total: o.Total, Matched: o.Passed - o.Accepted, Legacy: o.Legacy, Known: o.Accepted}
 	for _, s := range o.Mismatches {
 		p := mismatch.WithoutIndices(s.At.PathText())
-		r.Mismatches = append(r.Mismatches, core.Mismatch{
+		key := mismatch.Hash(s.Args)
+		if _, missing := s.Actual.Get("missing"); missing {
+			key = ""
+		}
+		r.Mismatches = append(r.Mismatches, core.Mismatch{Case: key,
 			Index: s.Index, Fn: s.Fn, Where: s.At.Channel, Path: s.At.PathText(), Kind: s.At.Kind,
 			ID: mismatch.GroupID(s.Fn, s.At, p), Detail: s.At.Describe(),
 		})

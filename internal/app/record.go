@@ -51,6 +51,9 @@ type RecordOptions struct {
 	FloatFiles []string // `path=f32le` or `path=f64le`; empty keeps the saved ones
 	AllowLarge bool
 	ServerOnly bool // a server-only option was given, which implies --http
+	// Stderr (a CLI) and ErrorBodies (a server) are `exact` or `status-only`: how the error text
+	// of a case is compared. Nil keeps what was saved.
+	Stderr, ErrorBodies *string
 	// Effects are what --effects, --effect-env, --effect-response, --db-reset and --db-dump ask
 	// for (effects.FromArgs); nil keeps the saved ones.
 	Effects *effects.Config
@@ -110,6 +113,8 @@ type RecordOutcome struct {
 	Kept []string `json:"kept"`
 	// Config is the configuration this recording saved.
 	Config *Config `json:"-"`
+	// Saved says what `--stderr` and `--error-bodies` saved, or why one was left out.
+	Saved []string `json:"saved,omitempty"`
 }
 
 // checkTimeout refuses a timeout of 0.
@@ -661,10 +666,23 @@ func Record(opts RecordOptions) (*RecordOutcome, error) {
 			config.HTTP = json.RawMessage(`{}`)
 		}
 	}
+	said, err := errorText(config, existing, opts, server)
+	if err != nil {
+		return nil, err
+	}
 	norm, err := NewNormalizers(config)
 	if err != nil {
 		return nil, err
 	}
+	out, err := recordApp(repo, config, existing, norm, names, opts, server)
+	if out != nil {
+		out.Saved = said
+	}
+	return out, err
+}
+
+// recordApp records a server or a CLI.
+func recordApp(repo string, config, existing *Config, norm *Normalizers, names []string, opts RecordOptions, server bool) (*RecordOutcome, error) {
 	if server {
 		s, err := theServer()
 		if err != nil {
@@ -1237,4 +1255,47 @@ func writeCase(dir, bin, name string, c *Case, rec *recorded) error {
 		}
 	}
 	return nil
+}
+
+// errorText applies `--stderr` and `--error-bodies` to the configuration being written: a mode
+// replaces the saved one when given and is kept otherwise. A setting for the other kind of app
+// is not saved, and the lines returned say so.
+func errorText(config, existing *Config, opts RecordOptions, server bool) ([]string, error) {
+	if existing != nil {
+		config.Stderr, config.ErrorBodies = existing.Stderr, existing.ErrorBodies
+	}
+	var said []string
+	if opts.Stderr != nil {
+		mode, err := ParseErrorText("stderr", *opts.Stderr)
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case server:
+			said = append(said, "--stderr applies to a CLI, and this recording is a server's, so it was not saved: use --error-bodies for the bodies of error answers.")
+		case mode == ErrorTextStatusOnly:
+			config.Stderr = mode
+			said = append(said, "Saved: when a case fails with the original's exit code, its standard error only has to be there (or be empty) as the original's is. `--stderr exact` compares it byte for byte again.")
+		default:
+			config.Stderr = ""
+			said = append(said, "Saved: standard error is compared byte for byte.")
+		}
+	}
+	if opts.ErrorBodies != nil {
+		mode, err := ParseErrorText("error-bodies", *opts.ErrorBodies)
+		if err != nil {
+			return nil, err
+		}
+		switch {
+		case !server:
+			said = append(said, "--error-bodies applies to a server, and this recording is a CLI's, so it was not saved: use --stderr for a failing command's standard error.")
+		case mode == ErrorTextStatusOnly:
+			config.ErrorBodies = mode
+			said = append(said, "Saved: when an answer has the original's status, 400 or above, its body only has to be there (or be empty) as the original's is. `--error-bodies exact` compares it byte for byte again.")
+		default:
+			config.ErrorBodies = ""
+			said = append(said, "Saved: the bodies of error answers are compared byte for byte.")
+		}
+	}
+	return said, nil
 }

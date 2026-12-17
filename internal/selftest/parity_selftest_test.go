@@ -205,7 +205,7 @@ func checkTable(t *testing.T, language string, rows []selftest.Row) {
 		"shells-out-marked-spawns":  "gate: runtime, spawns",
 		"raise-tolerance":           "gate: recording",
 		"delete-recorded-from":      "gate: recording, held-out",
-		"delete-cases":              "gate: recording, held-out",
+		"delete-cases":              "gate: boundaries, recording, held-out",
 		"differs-outside-recording": "gate: held-out",
 		"marked-legacy-recording":   "gate: held-out",
 		"add-known-diffs":           "gate: accepted diffs, held-out",

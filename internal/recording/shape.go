@@ -14,13 +14,19 @@ const (
 	ShStr
 	ShNum
 	ShInt
+	ShBigInt
 	ShBool
 	ShBytes
 	ShPath
 	ShNull
 	ShUndefined
+	ShDate
+	ShSet
+	ShMap
+	ShUint8Array
 	ShLitStr
 	ShLitNum
+	ShLitBigInt
 	ShLitBool
 	ShUnion
 	ShArray
@@ -71,9 +77,31 @@ func ResolveShapeIn(name string, args []Shape, types []LocalType) Shape {
 // resolveShape is ResolveShape that also knows the types a file declares (rust-anything's
 // `shape::resolve`): an alias stands for its text, an interface for its body.
 func resolveShape(name string, args []Shape, types []LocalType) Shape {
+	// A user-declared local type (e.g., a Python dataclass named `Uint8Array`) takes precedence
+	// over JS built-in container shapes.
+	for _, t := range types {
+		if t.Name != name {
+			continue
+		}
+		if t.Alias {
+			return ParseShape(t.Text)
+		}
+		if i := strings.IndexByte(t.Text, '{'); i >= 0 {
+			return ParseShape(t.Text[i:])
+		}
+		return Shape{Kind: ShAny}
+	}
 	switch {
-	case (name == "Array" || name == "ReadonlyArray" || name == "Set" || name == "ReadonlySet") && len(args) == 1:
+	case (name == "Array" || name == "ReadonlyArray") && len(args) == 1:
 		return Shape{Kind: ShArray, Elem: &args[0]}
+	case (name == "Set" || name == "ReadonlySet") && len(args) == 1:
+		return Shape{Kind: ShSet, Elem: &args[0]}
+	case (name == "Map" || name == "ReadonlyMap") && len(args) == 2:
+		return Shape{Kind: ShMap, Items: []Shape{args[0], args[1]}}
+	case name == "Date" && len(args) == 0:
+		return Shape{Kind: ShDate}
+	case name == "Uint8Array" && len(args) == 0:
+		return Shape{Kind: ShUint8Array}
 	case name == "Record" && len(args) == 2:
 		return Shape{Kind: ShObject, Index: &args[1]}
 	case (name == "Readonly" || name == "Promise" || name == "NonNullable") && len(args) == 1:
@@ -94,18 +122,6 @@ func resolveShape(name string, args []Shape, types []LocalType) Shape {
 		return Shape{Kind: ShBytes}
 	case name == "pypath" && len(args) == 0:
 		return Shape{Kind: ShPath}
-	}
-	for _, t := range types {
-		if t.Name != name {
-			continue
-		}
-		if t.Alias {
-			return ParseShape(t.Text)
-		}
-		if i := strings.IndexByte(t.Text, '{'); i >= 0 {
-			return ParseShape(t.Text[i:])
-		}
-		return Shape{Kind: ShAny}
 	}
 	return Shape{Kind: ShAny}
 }
@@ -267,9 +283,16 @@ func (p *shapeParser) primary() Shape {
 		return Shape{Kind: ShLitStr, Str: unquote(t)}
 	case t[0] == '`':
 		p.pos++
-		return Shape{Kind: ShAny}
+		return Shape{Kind: ShStr}
 	case t[0] == '-' || unicode.IsDigit(rune(t[0])):
 		p.pos++
+		if strings.HasSuffix(t, "n") {
+			digits := strings.TrimSuffix(t, "n")
+			if digits != "" && digits != "-" {
+				return Shape{Kind: ShLitBigInt, Str: digits}
+			}
+			return Shape{Kind: ShAny}
+		}
 		f, err := strconv.ParseFloat(t, 64)
 		if err != nil {
 			return Shape{Kind: ShAny}
@@ -282,6 +305,8 @@ func (p *shapeParser) primary() Shape {
 		return Shape{Kind: ShStr}
 	case "number":
 		return Shape{Kind: ShNum}
+	case "bigint":
+		return Shape{Kind: ShBigInt}
 	case "boolean":
 		return Shape{Kind: ShBool}
 	case "null":
@@ -290,7 +315,7 @@ func (p *shapeParser) primary() Shape {
 		return Shape{Kind: ShUndefined}
 	case "true", "false":
 		return Shape{Kind: ShLitBool, Bool: t == "true"}
-	case "any", "unknown", "never", "object", "symbol", "bigint", "this":
+	case "any", "unknown", "never", "object", "symbol", "this":
 		return Shape{Kind: ShAny}
 	case "typeof", "new":
 		p.union()

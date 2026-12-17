@@ -25,23 +25,40 @@ var mutators = set("push", "pop", "shift", "unshift", "splice", "sort", "reverse
 	"keep_if", "store", "write")
 
 // printCalls are print calls: output the recording does not capture.
-var printCalls = []string{"console.log(", "console.error(", "console.warn(", "console.info(",
-	"console.debug(", "console.table(", "process.stdout.write(", "process.stderr.write("}
+var printCalls = []string{
+	"console.log(", "console.error(", "console.warn(", "console.info(",
+	"console.debug(", "console.table(", "console.dir(", "console.dirxml(",
+	"console.count(", "console.group(", "console.groupCollapsed(",
+	"console.timeEnd(", "console.timeLog(", "console.trace(", "console.assert(",
+	"process.stdout.write(", "process.stderr.write(",
+}
 
 // stdoutPrinters are the calls whose text goes to standard output, which `record` captures.
-// Anything else that prints (standard error) is not seen and keeps the function in the original.
-var stdoutPrinters = []string{"console.log(", "console.info(", "console.debug(", "process.stdout.write("}
+// Anything else that prints (standard error, stateful counters/timers) keeps the function in the original.
+var stdoutPrinters = []string{
+	"console.log(", "console.info(", "console.debug(", "console.dir(", "console.dirxml(",
+	"process.stdout.write(",
+}
 
-// environmentReads are reads of the environment, working directory or home: the recording
-// would hold this machine's value.
-var environmentReads = []string{"process.env", "process.cwd(", "os.homedir(", "os.hostname(", "os.tmpdir(",
-	"os.userInfo(", "os.cpus(", "os.networkInterfaces(", "process.pid", "process.ppid", "process.uptime("}
+// environmentReads are reads of the environment, working directory, process or machine: the
+// recording would hold this machine's value.
+var environmentReads = []string{
+	"process.env", "process.argv", "process.argv0", "process.execPath", "process.execArgv",
+	"process.cwd(", "process.pid", "process.ppid",
+	"process.getuid(", "process.geteuid(", "process.getgid(", "process.getegid(", "process.getgroups(",
+	"os.homedir(", "os.hostname(", "os.tmpdir(", "os.userInfo(", "os.cpus(",
+	"os.availableParallelism(", "os.freemem(", "os.totalmem(", "os.loadavg(", "os.uptime(",
+	"os.networkInterfaces(",
+	"path.resolve(", "path.posix.resolve(", "path.win32.resolve(",
+}
 
 // clockAndRandom are clock and random calls: a function that takes nothing and reads one gives
 // a different answer each call, and the single recorded case is one moment.
-var clockAndRandom = []string{"Date.now(", "new Date(", "Math.random(", "performance.now(",
+var clockAndRandom = []string{
+	"Date.now(", "new Date(", "Date(", "Math.random(", "performance.now(", "process.uptime(",
 	"crypto.randomUUID(", "crypto.getRandomValues(", "crypto.randomBytes(", "process.hrtime(",
-	"process.hrtime.bigint(", "crypto.randomInt(", "crypto.randomFillSync(", "crypto.randomFill("}
+	"process.hrtime.bigint(", "crypto.randomInt(", "crypto.randomFillSync(", "crypto.randomFill(",
+}
 
 // spaceBeforeParen is a name followed by blanks and an opening parenthesis: `Date.now ()` is the
 // call `Date.now()`.
@@ -260,8 +277,15 @@ func findAll(hay, needle string) []int {
 		from = i + 1
 		before, ok := lastRune(hay[:i])
 		first, _ := utf8.DecodeRuneInString(needle)
-		// `xconsole.log(` is not `console.log(`, `x.print(` is not a global print.
+		last, _ := lastRune(needle)
+		// `xconsole.log(` is not `console.log(`, `x.print(` is not a global print, and
+		// `process.pidfd` is not `process.pid`.
 		continues := ok && ((isIdentRune(first) && isIdentRune(before)) || before == '.')
+		if !continues && isIdentRune(last) {
+			if after, size := utf8.DecodeRuneInString(hay[i+len(needle):]); size > 0 && isIdentRune(after) {
+				continues = true
+			}
+		}
 		if !continues || strings.HasPrefix(needle, "$") {
 			out = append(out, i)
 		}
@@ -387,7 +411,7 @@ func mutatedParam(params []string, code string) string {
 // changes in place, and whether it writes to standard output. Judged from the text; a miss is
 // caught by `diff`, which compares the arguments after the call whatever this says.
 func observed(params []string, code string) (mutates []string, prints bool) {
-	code = blank(code)
+	code = spaceBeforeParen.ReplaceAllString(blank(code), "$1(")
 	for _, p := range params {
 		if p != "" && mutatedParam([]string{p}, code) != "" {
 			mutates = append(mutates, p)

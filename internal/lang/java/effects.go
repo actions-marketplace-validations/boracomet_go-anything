@@ -14,15 +14,46 @@ import (
 // is bridged, while standard error, the environment and a clock read by a method that takes
 // nothing keep a method in Java.
 var (
-	printsJava  = []string{"System.out.", "System.err."}
-	stdoutJava  = []string{"System.out."}
-	environment = []string{"System.getenv(", "System.getProperty(", "System.getProperties(", "InetAddress.getLocalHost("}
+	printsJava  = []string{"System.out.", "System.out::", "System.err.", "System.err::", "Throwable::printStackTrace", ".printStackTrace()"}
+	stdoutJava  = []string{"System.out.", "System.out::"}
+	environment = []string{
+		"System.getenv(", "java.lang.System.getenv(",
+		"System.getProperty(", "java.lang.System.getProperty(",
+		"System.getProperties(", "java.lang.System.getProperties(",
+		"System.lineSeparator(", "java.lang.System.lineSeparator(",
+		"Runtime.getRuntime(", "java.lang.Runtime.getRuntime(",
+		"ProcessHandle.current(", "java.lang.ProcessHandle.current(",
+		"InetAddress.getLocalHost(", "java.net.InetAddress.getLocalHost(",
+		"File.createTempFile(", "java.io.File.createTempFile(",
+		"Files.createTempFile(", "java.nio.file.Files.createTempFile(",
+		"Files.createTempDirectory(", "java.nio.file.Files.createTempDirectory(",
+		".toAbsolutePath(", ".toRealPath(", ".getAbsolutePath(", ".getCanonicalPath(",
+		".getAbsoluteFile(", ".getCanonicalFile(",
+	}
 	// localeReads are read by readsEnvironment for a method; the file scan lists them with the
 	// environment.
-	localeReads = []string{"Locale.getDefault(", "TimeZone.getDefault(", "ZoneId.systemDefault(", "Charset.defaultCharset("}
-	clockRandom = []string{"System.currentTimeMillis(", "System.nanoTime(", ".now(", "new Random(", "Math.random(",
-		"UUID.randomUUID(", "Random.", ".shuffled(", ".random(", "Collections.shuffle(", "ThreadLocalRandom.",
-		"SecureRandom(", ".Random(", ".ThreadLocalRandom.", ".SecureRandom("}
+	localeReads = []string{
+		"Locale.getDefault(", "java.util.Locale.getDefault(",
+		"TimeZone.getDefault(", "java.util.TimeZone.getDefault(",
+		"ZoneId.systemDefault(", "java.time.ZoneId.systemDefault(",
+		"Charset.defaultCharset(", "java.nio.charset.Charset.defaultCharset(",
+	}
+	clockRandom = []string{
+		"System.currentTimeMillis(", "java.lang.System.currentTimeMillis(",
+		"System.nanoTime(", "java.lang.System.nanoTime(",
+		".now(", "new Date(", "new java.util.Date(",
+		"Clock.systemUTC(", "java.time.Clock.systemUTC(",
+		"Clock.systemDefaultZone(", "java.time.Clock.systemDefaultZone(",
+		"Clock.system(", "java.time.Clock.system(",
+		"new Random(", "new java.util.Random(",
+		"Math.random(", "java.lang.Math.random(",
+		"UUID.randomUUID(", "java.util.UUID.randomUUID(",
+		"Random.", "java.util.Random.",
+		".shuffled(", ".random(",
+		"Collections.shuffle(", "java.util.Collections.shuffle(",
+		"ThreadLocalRandom.", "java.util.concurrent.ThreadLocalRandom.",
+		"SecureRandom(", "java.security.SecureRandom(",
+	}
 	mutatorNames = map[string]bool{
 		"push": true, "pop": true, "shift": true, "unshift": true, "splice": true, "sort": true, "reverse": true,
 		"fill": true, "copywithin": true, "set": true, "add": true, "delete": true, "clear": true, "append": true,
@@ -32,9 +63,19 @@ var (
 		"poll": true, "addfirst": true, "addlast": true, "removefirst": true, "removelast": true, "addrange": true,
 		"removeat": true, "removerange": true, "setlength": true, "sortby": true, "sortwith": true, "shuffle": true,
 		"swap": true, "prepend": true, "delete_at": true, "delete_if": true, "keep_if": true, "store": true, "write": true,
+		"merge": true, "compute": true, "computeifabsent": true, "computeifpresent": true,
+		"replace": true, "replaceall": true, "pollfirst": true, "polllast": true, "offerfirst": true, "offerlast": true,
 	}
-	mutatingFunctions = []string{"Collections.sort(", "Collections.reverse(", "Collections.shuffle(", "Collections.swap(",
-		"Collections.fill(", "Arrays.sort(", "Arrays.fill(", "Arrays.setAll("}
+	mutatingFunctions = []string{
+		"Collections.sort(", "java.util.Collections.sort(",
+		"Collections.reverse(", "java.util.Collections.reverse(",
+		"Collections.shuffle(", "java.util.Collections.shuffle(",
+		"Collections.swap(", "java.util.Collections.swap(",
+		"Collections.fill(", "java.util.Collections.fill(",
+		"Arrays.sort(", "java.util.Arrays.sort(",
+		"Arrays.fill(", "java.util.Arrays.fill(",
+		"Arrays.setAll(", "java.util.Arrays.setAll(",
+	}
 	// collectionTypes change under the caller; a String, a boxed number and a primitive do not.
 	collectionTypes = map[string]bool{"List": true, "ArrayList": true, "LinkedList": true, "Map": true, "HashMap": true,
 		"TreeMap": true, "LinkedHashMap": true, "Set": true, "HashSet": true, "TreeSet": true, "LinkedHashSet": true,
@@ -105,7 +146,8 @@ func isIdent(c byte) bool {
 	return c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= 0x80
 }
 
-// indexes are the offsets of needle in hay where it starts a word (not `xs` inside `maxs`).
+// indexes are the offsets of needle in hay where it starts a word (not `xs` inside `maxs`,
+// and not `com.acme.Random` matching `Random.`).
 func indexes(hay, needle string) []int {
 	var out []int
 	for from := 0; ; {
@@ -114,10 +156,14 @@ func indexes(hay, needle string) []int {
 			return out
 		}
 		at := from + i
-		if at == 0 || !isIdent(hay[at-1]) || !isIdent(needle[0]) {
-			out = append(out, at)
-		}
 		from = at + 1
+		if at > 0 && isIdent(needle[0]) && (isIdent(hay[at-1]) || hay[at-1] == '.') {
+			continue
+		}
+		if end := at + len(needle); end < len(hay) && isIdent(needle[len(needle)-1]) && isIdent(hay[end]) {
+			continue
+		}
+		out = append(out, at)
 	}
 }
 
@@ -220,8 +266,16 @@ func reason(params []string, code string) string {
 			return fmt.Sprintf("takes nothing and reads the clock or randomness (`%s`): one recorded case is one moment", what)
 		}
 	}
+	isStdout := func(p string) bool {
+		for _, s := range stdoutJava {
+			if p == s {
+				return true
+			}
+		}
+		return false
+	}
 	for _, p := range printsJava {
-		if p == stdoutJava[0] {
+		if isStdout(p) {
 			continue // standard output is what `record` captures
 		}
 		if len(indexes(code, p)) > 0 {
@@ -234,18 +288,28 @@ func reason(params []string, code string) string {
 // observed is what the recording sees a method do: the parameters (of a collection or array
 // type) it changes in place, and whether it writes to standard output.
 func observed(params, nativeTypes []string, code string) (mutates []string, prints bool) {
-	code = Blank(code)
+	code = lang.JoinCallParens(Blank(code))
 	for i, p := range params {
 		t := nativeTypes[i]
 		head, _, _ := strings.Cut(t, "<")
-		if !strings.HasSuffix(t, "[]") && !collectionTypes[strings.TrimSpace(head)] {
+		head = strings.TrimSpace(head)
+		if strings.HasPrefix(head, "java.util.") {
+			head = head[len("java.util."):]
+		}
+		if !strings.HasSuffix(t, "[]") && !collectionTypes[head] {
 			continue
 		}
 		if mutatedParam(p, code) != "" {
 			mutates = append(mutates, p)
 		}
 	}
-	return mutates, len(indexes(code, stdoutJava[0])) > 0
+	for _, s := range stdoutJava {
+		if len(indexes(code, s)) > 0 {
+			prints = true
+			break
+		}
+	}
+	return mutates, prints
 }
 
 // scanEffects adds the environment, locale, clock and randomness risks by the names Java reads

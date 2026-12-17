@@ -93,3 +93,35 @@ func TestBridgeRecordFlagsThroughTheCommandLine(t *testing.T) {
 		t.Fatalf("--min-ms 0: %v", err)
 	}
 }
+
+func TestBenchCompareCLI(t *testing.T) {
+	dir := t.TempDir()
+	before := filepath.Join(dir, "before.json")
+	after := filepath.Join(dir, "after.json")
+	if err := os.WriteFile(before, []byte(`[{"fn":"f","cases":4,"original_ns":100,"go_ns":20,"speedup":5}]`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(after, []byte(`[{"fn":"f","cases":4,"original_ns":100,"go_ns":10,"speedup":10},{"fn":"g","cases":2,"original_ns":50,"go_ns":25,"speedup":2}]`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Positional second path form: `bench --compare before.json after.json`
+	out, err := runBridgeCLI(t, "bench", "--compare", before, after)
+	if err != nil {
+		t.Fatalf("bench --compare failed: %v", err)
+	}
+	if !strings.Contains(out, "f  -50.0% Go time") || !strings.Contains(out, "g  added") {
+		t.Fatalf("unexpected text output:\n%s", out)
+	}
+	// Repeated flag form + --json (as MCP invokes it).
+	outJSON, err := runBridgeCLI(t, "bench", "--compare", before, "--compare", after, "--json")
+	if err != nil {
+		t.Fatalf("bench --compare --json failed: %v", err)
+	}
+	if !strings.Contains(outJSON, `"status": "compared"`) || !strings.Contains(outJSON, `"change_pct": -50`) {
+		t.Fatalf("unexpected JSON output:\n%s", outJSON)
+	}
+	// Conflicting flags are refused.
+	if _, err := runBridgeCLI(t, "bench", "--compare", before, after, "--min-ms", "10"); err == nil || !strings.Contains(err.Error(), "--compare cannot be used with --min-ms") {
+		t.Fatalf("expected conflict error, got %v", err)
+	}
+}

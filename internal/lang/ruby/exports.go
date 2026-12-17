@@ -2,6 +2,7 @@ package ruby
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
@@ -32,8 +33,22 @@ func scanFile(source string) *lang.FileFacts {
 	}
 	// The environment and the clock, by the names Ruby reads them with (rust-anything's
 	// `effects::scan_risks`), outside comments.
+	inBlock := false
 	for i, l := range strings.Split(source, "\n") {
+		switch {
+		case strings.HasPrefix(l, "=begin"):
+			inBlock = true
+			continue
+		case inBlock && strings.HasPrefix(l, "=end"):
+			inBlock = false
+			continue
+		case inBlock:
+			continue
+		}
 		code := lang.JoinCallParens(codeBeforeComment(l))
+		if bareRand(code) {
+			facts.AddRisk(risks.ClockAndRandom, i+1)
+		}
 		for _, list := range []struct {
 			needles []string
 			risk    risks.Risk
@@ -194,7 +209,8 @@ func literalType(v string) string {
 	case v == "true" || v == "false":
 		return "boolean"
 	}
-	if _, err := strconv.ParseInt(v, 10, 64); err == nil {
+	v = strings.ReplaceAll(v, "_", "")
+	if _, err := strconv.ParseInt(v, 0, 64); err == nil {
 		return "int"
 	}
 	if _, err := strconv.ParseFloat(v, 64); err == nil {
@@ -203,19 +219,37 @@ func literalType(v string) string {
 	return ""
 }
 
+var (
+	rubyStringRe   = regexp.MustCompile(`"(\\.|[^"\\])*"|'(\\.|[^'\\])*'`)
+	rubyConstantRe = regexp.MustCompile(`(^|[^\w@$:.])(::)?[A-Z]\w*`)
+)
+
+var rubyPCallRe = regexp.MustCompile(`(?m)(^|[;{(]|\bdo\b|\bthen\b)\s*p(\(|\s+[^\s=.<>!+*/%&|^-])`)
+
+// constantIn is the first constant a default value names (`SEP`, `Core::SEP`, `DEFAULTS[:sep]`), or "".
+func constantIn(value string) string {
+	if m := rubyConstantRe.FindString(rubyStringRe.ReplaceAllString(value, `""`)); m != "" {
+		return strings.TrimLeft(m, " ,([{")
+	}
+	return ""
+}
+
 // printers and the reasons that keep a function in Ruby (rust-anything's `lang/effects.rs`).
 var (
-	printers = []string{"puts ", "puts(", "print ", "print(", "pp ", "pp(", "$stdout"}
+	printers = []string{"puts ", "puts(", "print ", "print(", "pp ", "pp(", "printf ", "printf(", "putc ", "putc(", "$stdout"}
 	unseen   = []string{"$stderr", "STDOUT", "STDERR", "warn ", "warn("}
-	clock    = []string{"Time.now", "Time.new", "Date.today", "rand(", "Random.", "SecureRandom", ".shuffle", ".sample"}
-	envReads = []string{"ENV[", "ENV.", "Dir.pwd", "Dir.home", "Etc.", "Dir.tmpdir", "Dir.mktmpdir", "Socket.gethostname",
-		"Process.pid", "Process.uid", "Gem.user_home"}
+	clock    = []string{"Time.now", "Time.new", "Date.today", "DateTime.now", "Time.current", "Process.clock_gettime",
+		"rand(", "Random.", "SecureRandom", ".shuffle", ".sample"}
+	envReads = []string{"ENV[", "ENV.", "ARGV", "$PROGRAM_NAME", "$0", "$$", "Dir.pwd", "Dir.getwd", "Dir.home", "Etc.", "Dir.tmpdir",
+		"Dir.mktmpdir", "Socket.gethostname", "Process.pid", "Process.ppid", "Process.uid", "Process.euid", "Process.gid",
+		"Process.egid", "Process.groups", "Gem.user_home", "File.realpath", "File.expand_path(", "File.absolute_path(",
+		"Pathname.pwd", "Pathname.getwd"}
 	mutations = []string{" << ", ".push(", ".push ", ".concat(", ".replace(", ".clear", ".insert(", ".unshift(", ".pop", ".shift", ".delete(", ".store(", "[", ".prepend("}
 )
 
 // reason is why a function body cannot be checked by its recording, or "".
 func reason(params []string, body string) string {
-	body = lang.JoinCallParens(body)
+	body = lang.JoinCallParens(stripBlockComments(body))
 	for _, p := range envReads {
 		if found(body, p) {
 			return "reads the environment (`" + strings.TrimRight(p, "[.") + "`): the recording would hold this machine's value"
@@ -229,11 +263,14 @@ func reason(params []string, body string) string {
 				return fmt.Sprintf("takes nothing and reads the clock or randomness (`%s`): one recorded case is one moment", strings.TrimRight(p, "( ."))
 			}
 		}
+		if bareRand(body) {
+			return "takes nothing and reads the clock or randomness (`rand`): one recorded case is one moment"
+		}
 	}
 	// Standard error and the `STDOUT` constant, which swapping `$stdout` does not reach: output
 	// the recording does not see (rust-anything's `prints` reason).
 	for _, p := range unseen {
-		if strings.Contains(body, p) {
+		if found(body, p) {
 			return fmt.Sprintf("prints (`%s`): the recording only compares return values, not output", strings.TrimRight(p, "( "))
 		}
 	}
@@ -241,6 +278,53 @@ func reason(params []string, body string) string {
 }
 
 func isRubyIdent(c rune) bool { return unicode.IsLetter(c) || unicode.IsDigit(c) || c == '_' }
+
+// stripBlockComments drops `=begin` ... `=end` blocks, which the effects scan must not read
+// (upstream #1970).
+func stripBlockComments(code string) string {
+	if !strings.Contains(code, "=begin") {
+		return code
+	}
+	var out []string
+	in := false
+	for _, line := range strings.Split(code, "\n") {
+		switch {
+		case strings.HasPrefix(line, "=begin"):
+			in = true
+		case in && strings.HasPrefix(line, "=end"):
+			in = false
+		case !in:
+			out = append(out, line)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// bareRand is a call of Kernel's `rand` written without parentheses (`rand 1..6`, `rand < 0.5`, a
+// bare `rand`), and not `brand`, `x.rand`, `rand:`, `:rand` or `def rand` (upstream #1722).
+func bareRand(code string) bool {
+	for from := 0; ; {
+		i := strings.Index(code[from:], "rand")
+		if i < 0 {
+			return false
+		}
+		at := from + i
+		from = at + 4
+		before, _ := utf8.DecodeLastRuneInString(code[:at])
+		if at > 0 && (isRubyIdent(before) || strings.ContainsRune(".:@$", before)) {
+			continue
+		}
+		if strings.HasSuffix(strings.TrimRight(code[:at], " \t"), "def") && at > 0 && before == ' ' {
+			continue
+		}
+		rest := code[at+4:]
+		next, _ := utf8.DecodeRuneInString(rest)
+		if rest != "" && (isRubyIdent(next) || next == ':' || next == '?' || next == '!' || next == '=' && !strings.HasPrefix(rest, "==")) {
+			continue
+		}
+		return true
+	}
+}
 
 // found reports needle in code where it does not continue a longer name: not after a letter or a
 // `.` (`MyTime.now`, `x.rand(`), and, for a method such as `.sample`, not followed by more of a
@@ -250,7 +334,7 @@ func isRubyIdent(c rune) bool { return unicode.IsLetter(c) || unicode.IsDigit(c)
 func found(code, needle string) bool {
 	first, _ := utf8.DecodeRuneInString(needle)
 	last, _ := utf8.DecodeLastRuneInString(needle)
-	method := first == '.' && isRubyIdent(last)
+	method := (first == '.' || isRubyIdent(last)) && isRubyIdent(last)
 	now := needle == "Time.new"
 	for from := 0; ; {
 		i := strings.Index(code[from:], needle)
@@ -261,13 +345,16 @@ func found(code, needle string) bool {
 		from = at + len(needle)
 		before, _ := utf8.DecodeLastRuneInString(code[:at])
 		continues := at > 0 && ((isRubyIdent(first) && isRubyIdent(before)) || (first != '.' && before == '.'))
+		if strings.HasSuffix(code[:at], "Kernel.") && isRubyIdent(first) {
+			continues = false
+		}
 		if head, ok := strings.CutSuffix(code[:at], "::"); ok {
 			owner := head[strings.LastIndexFunc(head, func(c rune) bool { return !isRubyIdent(c) })+1:]
 			continues = owner != "" && owner != "Kernel" && owner != "Random"
 		}
 		rest := code[at+len(needle):]
 		next, _ := utf8.DecodeRuneInString(rest)
-		longer := (method || now) && rest != "" && isRubyIdent(next)
+		longer := (method || now) && rest != "" && (isRubyIdent(next) || (method && first != '.' && (next == '?' || next == '!')))
 		if !continues && !longer && !(now && passesArguments(rest)) {
 			return true
 		}
@@ -401,6 +488,9 @@ func methodFn(path string, node *sitter.Node, src []byte, lines []string) (lang.
 	}
 	if list := syntax.Field(node, "parameters"); list != nil {
 		for _, p := range syntax.NamedChildren(list) {
+			if p.Kind() == "comment" {
+				continue
+			}
 			pname := text(p, src)
 			if n := syntax.Field(p, "name"); n != nil {
 				pname = text(n, src)
@@ -410,6 +500,11 @@ func methodFn(path string, node *sitter.Node, src []byte, lines []string) (lang.
 				value = text(v, src)
 			}
 			param := core.Param{Name: pname, Default: value}
+			// The wrapper and the shadow define the method outside the original's module, where a
+			// constant in a default raised NameError (upstream #1380).
+			if c := constantIn(value); c != "" {
+				block("has a default that names `" + c + "`, which the wrapper cannot see")
+			}
 			switch p.Kind() {
 			case "identifier":
 			case "optional_parameter":
@@ -470,7 +565,7 @@ func methodFn(path string, node *sitter.Node, src []byte, lines []string) (lang.
 			block("takes or returns a Symbol: the recording would use Strings")
 		}
 	}
-	code := text(node, src)
+	code := stripBlockComments(text(node, src))
 	names := make([]string, len(f.Params))
 	for i, p := range f.Params {
 		names[i] = p.Name
@@ -481,6 +576,8 @@ func methodFn(path string, node *sitter.Node, src []byte, lines []string) (lang.
 	for _, p := range printers {
 		f.Prints = f.Prints || strings.Contains(code, p)
 	}
+	// `p x` and `p(x)` print; a local named `p` (`p = 1`, `p.name`, `p == q`) does not (upstream #1568).
+	f.Prints = f.Prints || rubyPCallRe.MatchString(code)
 	f.Mutates = mutated(names, code)
 	return f, true
 }

@@ -41,7 +41,7 @@ code reads the end state).
 - `internal/cli/cmd_appshadow.go`: registers `app shadow` under `app`, as cmd_drift.go does.
   Flags: `--build` (required), `--listen PORT`, `--upstream HOST:PORT`, `--requests N`,
   `--timeout`, `--keep`, `--json`; positional `[repo]` (default `.`). Output as main.rs:
-  `Shadowing on http://ADDR: ...`, `- <case>: <places>` per mismatch, `M/N requests matched`,
+  `Shadowing on http://ADDR: ...`, `- <case>: <places>` per mismatch, `M/N responses matched (...)`,
   the group lines, `Log: ...`, `Kept: ... (`go-anything app record --inputs ...` makes them
   cases)`; exits 1 when any request mismatched.
 - Additive exports: `internal/apphttp/shadow_export.go` (`LoadConfig`, `Config.Ready`,
@@ -57,7 +57,7 @@ Differences from the reference:
 - `sweep_temp_dirs` has no Go counterpart in `internal/app`, so it is a private helper in
   appshadow (same rule: remove `go-anything-app-shadow-<pid>-*` folders whose pid is gone, using
   `ps -p`; skipped on Windows).
-- A failed command exits through `Verdict` and prints `go-anything: N of M requests differ` on
+- A failed command exits through `Verdict` and prints `go-anything: N mismatches across M compared responses` on
   stderr, as `app replay` does in Go. The reference returns exit code 1 without that line.
 
 ## 2. A port module older than the current `bridge`

@@ -200,6 +200,9 @@ func (s *Server) run(ctx context.Context, name string, args map[string]any) (jso
 	if err != nil {
 		return jsonv.Value{}, err
 	}
+	if err := validateToolArgs(name, args); err != nil {
+		return jsonv.Value{}, err
+	}
 	if name == "obligations_check" {
 		// An open registry is the normal answer, not an error (the command exits 1 for it), and the
 		// answer carries more than the command prints: read in-process.
@@ -210,6 +213,9 @@ func (s *Server) run(ctx context.Context, name string, args map[string]any) (jso
 		}
 		detail, _ := args["detail"].(string)
 		return delivery.Deliver(name, value, delivery.Detail(detail), delivery.BudgetFromEnv()), nil
+	}
+	if name == "skills" {
+		return skillsTool(args)
 	}
 	res, err := s.execute(ctx, argv)
 	if err != nil {
@@ -545,7 +551,7 @@ func shape(tool spec.Tool, res result) (jsonv.Value, error) {
 			return jsonv.Value{}, fmt.Errorf("`%s %s` printed something that is not JSON: %v",
 				core.Name, strings.Join(tool.Command, " "), err)
 		}
-		if value.Kind() == jsonv.Array && tool.Name == "bench" {
+		if value.Kind() == jsonv.Array && (tool.Name == "bench" || tool.Name == "app_client_check") {
 			value = jsonv.ObjectValue(jsonv.Member{Key: "rows", Value: value})
 		}
 		if value.Kind() != jsonv.Object {
@@ -627,7 +633,12 @@ func verdictFailed(name string, value jsonv.Value) (failed, has bool) {
 		return ok && v.Kind() == jsonv.Bool && v.Bool() == want
 	}
 	switch name {
-	case "gate", "selftest":
+	case "gate", "selftest", "mutate":
+		// A gate that passed only with known failures reports `passed: false` so nothing reads
+		// it as done, but it is not a failed gate: `result` says what it is.
+		if r, ok := value.Get("result"); ok && strings.HasPrefix(r.Str(), "passed with ") {
+			return false, true
+		}
 		return boolean("passed", false), true
 	case "diff":
 		recording, _ := value.Get("recording")
@@ -656,7 +667,7 @@ func verdictFailed(name string, value jsonv.Value) (failed, has bool) {
 		}
 		return false, true
 	}
-	return false, false
+	return verdictFailedAppHTTP(name, value)
 }
 
 // withVerdict adds `verdict` ("pass" or "fail") and `ok` to the answer of a tool that has a
@@ -669,6 +680,9 @@ func withVerdict(name string, value jsonv.Value, exitedNonZero bool) jsonv.Value
 	}
 	failed = failed || exitedNonZero
 	verdict := "pass"
+	if r, ok := value.Get("result"); ok && name == "gate" && strings.HasPrefix(r.Str(), "passed with ") && !failed {
+		verdict = r.Str() // not "pass": the port still has known failures
+	}
 	if failed {
 		verdict = "fail"
 	} else if stage, _ := value.Get("stage"); name == "go" && stage.Str() == "waiting_for_port" {

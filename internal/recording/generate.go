@@ -237,6 +237,56 @@ func value(t codegen.Type, rng *Rng) jsonv.Value {
 	return values[rng.Below(len(values))]
 }
 
+var bigintValues = []string{
+	"0", "1", "-1", "2", "42", "-100",
+	"9007199254740993", "-9007199254740993",
+	"18446744073709551616", "-18446744073709551616",
+}
+
+var dateValues = []string{
+	"1970-01-01T00:00:00.000Z",
+	"1969-07-20T20:17:40.000Z",
+	"2024-02-29T12:00:00.000Z",
+	"2024-06-15T08:30:45.123Z",
+	"Invalid",
+}
+
+// isHostBuiltInShape reports whether s is a Date, Set, Map, Uint8Array, or bigint shape (or a
+// union of them with null/undefined), which should not receive random JSON values.
+func isHostBuiltInShape(s Shape, types []LocalType) bool {
+	switch s.Kind {
+	case ShDate, ShSet, ShMap, ShUint8Array, ShBigInt, ShLitBigInt:
+		return true
+	case ShRef:
+		return isHostBuiltInShape(resolveShape(s.Str, s.Items, types), types)
+	case ShUnion:
+		has := false
+		for _, item := range s.Items {
+			if item.Kind == ShNull || item.Kind == ShUndefined {
+				continue
+			}
+			if !isHostBuiltInShape(item, types) {
+				return false
+			}
+			has = true
+		}
+		return has
+	}
+	return false
+}
+
+func isStringLiteralUnion(s Shape) bool {
+	if s.Kind != ShUnion || len(s.Items) == 0 {
+		return false
+	}
+	for _, it := range s.Items {
+		if it.Kind != ShLitStr && it.Kind != ShNull && it.Kind != ShUndefined {
+			return false
+		}
+	}
+	return true
+}
+
 // shaped is a value that fits a TS shape (rust-anything's `shaped`); recursion stops at a depth.
 func shaped(s Shape, types []LocalType, rng *Rng, depth int) jsonv.Value {
 	switch s.Kind {
@@ -246,12 +296,61 @@ func shaped(s Shape, types []LocalType, rng *Rng, depth int) jsonv.Value {
 		return value(codegen.Type{Kind: codegen.Float}, rng)
 	case ShInt:
 		return value(codegen.Type{Kind: codegen.Int}, rng)
+	case ShBigInt:
+		return marker("$bigint", jsonv.StringValue(bigintValues[rng.Below(len(bigintValues))]))
+	case ShLitBigInt:
+		return marker("$bigint", jsonv.StringValue(s.Str))
 	case ShBool:
 		return value(codegen.Type{Kind: codegen.Bool}, rng)
 	case ShBytes:
 		return value(codegen.Type{Kind: codegen.Bytes}, rng)
 	case ShPath:
 		return value(codegen.Type{Kind: codegen.Path}, rng)
+	case ShDate:
+		return marker("$date", jsonv.StringValue(dateValues[rng.Below(len(dateValues))]))
+	case ShUint8Array:
+		n := rng.Below(6)
+		items := make([]jsonv.Value, n)
+		for i := range items {
+			items[i] = jsonv.IntValue(int64(rng.Below(256)))
+		}
+		return marker("$typed", jsonv.ObjectValue(
+			jsonv.Member{Key: "kind", Value: jsonv.StringValue("Uint8Array")},
+			jsonv.Member{Key: "values", Value: jsonv.ArrayValue(items...)},
+		))
+	case ShSet:
+		if depth < 6 && s.Elem != nil {
+			n := rng.Below(4)
+			seen := map[string]bool{}
+			items := make([]jsonv.Value, 0, n)
+			for i := 0; i < n; i++ {
+				v := shaped(*s.Elem, types, rng, depth+1)
+				k := v.String()
+				if !seen[k] {
+					seen[k] = true
+					items = append(items, v)
+				}
+			}
+			return marker("$set", jsonv.ArrayValue(items...))
+		}
+		return marker("$set", jsonv.ArrayValue())
+	case ShMap:
+		if depth < 6 && len(s.Items) == 2 {
+			n := rng.Below(4)
+			seen := map[string]bool{}
+			pairs := make([]jsonv.Value, 0, n)
+			for i := 0; i < n; i++ {
+				kv := shaped(s.Items[0], types, rng, depth+1)
+				k := kv.String()
+				if !seen[k] {
+					seen[k] = true
+					vv := shaped(s.Items[1], types, rng, depth+1)
+					pairs = append(pairs, jsonv.ArrayValue(kv, vv))
+				}
+			}
+			return marker("$map", jsonv.ArrayValue(pairs...))
+		}
+		return marker("$map", jsonv.ArrayValue())
 	case ShNull:
 		return jsonv.NullValue()
 	case ShUndefined:
@@ -324,11 +423,12 @@ func argsFor(params []core.Param, types []LocalType, rng *Rng) []jsonv.Value {
 	required := 0
 	for _, p := range params {
 		t := paramType(p)
+		sh := ParseShape(p.TSType)
 		structured := func() jsonv.Value {
-			if rng.Below(100) < 15 {
+			if !isHostBuiltInShape(sh, types) && rng.Below(100) < 15 {
 				return value(codegen.Type{Kind: codegen.JSON}, rng)
 			}
-			return shaped(ParseShape(p.TSType), types, rng, 0)
+			return shaped(sh, types, rng, 0)
 		}
 		switch {
 		case p.Rest:
@@ -346,6 +446,12 @@ func argsFor(params []core.Param, types []LocalType, rng *Rng) []jsonv.Value {
 				v = undefinedValue()
 			}
 			args = append(args, v)
+		case (t.Kind == codegen.Str || (t.Kind == codegen.Opt && t.Elem != nil && t.Elem.Kind == codegen.Str)) && isStringLiteralUnion(sh):
+			if rng.Below(100) < 85 {
+				args = append(args, shaped(sh, types, rng, 0))
+			} else {
+				args = append(args, value(t, rng))
+			}
 		default:
 			args = append(args, value(t, rng))
 		}

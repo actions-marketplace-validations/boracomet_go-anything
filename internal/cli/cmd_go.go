@@ -22,7 +22,7 @@ func goCmd() *cobra.Command {
 	var (
 		rootFlag, agent, function, language string
 		count, rounds, minCases             int
-		asJSON                              bool
+		asJSON, stopOnRepeat                bool
 	)
 	cmd := &cobra.Command{
 		Use:   "go [root] -- <workload>",
@@ -70,7 +70,7 @@ command again; every finished step is kept.
 			}
 			opts := loop.Options{
 				Root: root, Command: command, Lang: core.Lang(language), Agent: strings.TrimSpace(agent),
-				Function: function, Count: count, MinCases: minCases, Progress: cmd.ErrOrStderr(), Version: Version,
+				Function: function, Count: count, MinCases: minCases, StopOnRepeat: stopOnRepeat, Progress: cmd.ErrOrStderr(), Version: Version,
 			}
 			if cmd.Flags().Changed("rounds") {
 				opts.Rounds = &rounds
@@ -107,6 +107,7 @@ command again; every finished step is kept.
 	f.StringVar(&language, "lang", "", "source language: ts, python or ruby; detected from the repository when omitted. Any other language stops with the profiler to use")
 	f.IntVar(&count, "count", 200, "generated cases per function, on top of the calls the workload makes")
 	f.IntVar(&rounds, "rounds", loop.DefaultRounds, "agent turns: the port, then one more per failing diff or gate")
+	f.BoolVar(&stopOnRepeat, "stop-on-repeat", false, "with --agent, stop at two consecutive complete failed comparisons with identical mismatches, port source and built library; the stage stays mismatch and the unit stays off")
 	f.IntVar(&minCases, "min-cases", loop.DefaultMinCases, "recorded cases that did not throw in the original, at least, before the port goes to an agent or is switched on; lower it for a function with few possible inputs")
 	f.BoolVar(&asJSON, "json", false, "print the machine-readable outcome as JSON")
 	return cmd

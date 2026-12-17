@@ -1,18 +1,21 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/gate"
+	"github.com/boracomet/go-anything/internal/knownfail"
 	"github.com/boracomet/go-anything/internal/selftest"
 )
 
@@ -38,9 +41,13 @@ func printJSON(w io.Writer, v any) error {
 func newGateCmd() *cobra.Command {
 	var (
 		asJSON, jsonEvents bool
+		junitPath          string
+		junitFrom          string
 		heldOutCases       int
 		heldOutSeed        uint64
 		acceptKnown        int
+		acceptFailures     int
+		history            bool
 		acceptSmaller      bool
 		acceptDropped      uint64
 		nodeArgs           []string
@@ -57,12 +64,53 @@ a recorded case, and how much of the original the cases ran), accepted diffs, ru
 and the cheat guard. A missing go.sum and govulncheck findings only warn.
 
 Every gate, passed or failed, appends a line to go/audit.jsonl in the original's repository.
-The exit status is 0 when every check passes and 1 when one fails.`,
+The exit status is 0 when every check passes and 1 when one fails.
+
+known-failures.txt (see ` + "`diff --write-known-failures`" + `) lists recorded cases the port does not match yet.
+Without --accept-known-failures it is left out and any mismatch fails. With it, listed cases
+that fail do not fail the gate, but the verdict then reads "passed with N known failures" (exit
+status 0, JSON passed false): it is never a clean pass, and ` + "`enable`" + ` and ` + "`app lift`" + ` refuse it.
+A new mismatch outside the list fails; so does a listed case that now passes, until its line
+is deleted. --history prints the counts of the last gate runs.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.Flags().Changed("junit-from") {
+				if len(args) > 0 {
+					return fmt.Errorf("--junit-from cannot be used with a module path")
+				}
+				for _, conflict := range []string{"json", "json-events", "held-out-cases", "held-out-seed", "accept-known-diffs", "accept-smaller-recording", "accept-dropped", "node-arg"} {
+					if cmd.Flags().Changed(conflict) {
+						return fmt.Errorf("--junit-from cannot be used with --%s", conflict)
+					}
+				}
+				if junitPath != "" {
+					var buf bytes.Buffer
+					if err := gate.WriteJUnitFromFile(&buf, junitFrom); err != nil {
+						return fmt.Errorf("converting %s: %w", junitFrom, err)
+					}
+					if dir := filepath.Dir(junitPath); dir != "" && dir != "." {
+						if err := os.MkdirAll(dir, 0o755); err != nil {
+							return err
+						}
+					}
+					return os.WriteFile(junitPath, buf.Bytes(), 0o644)
+				}
+				if err := gate.WriteJUnitFromFile(cmd.OutOrStdout(), junitFrom); err != nil {
+					return fmt.Errorf("converting %s: %w", junitFrom, err)
+				}
+				return nil
+			}
 			moduleDir := "."
 			if len(args) == 1 {
 				moduleDir = args[0]
+			}
+			if history {
+				for _, conflict := range []string{"json-events", "junit", "held-out-cases", "held-out-seed", "accept-known-diffs", "accept-known-failures", "accept-smaller-recording", "accept-dropped", "node-arg"} {
+					if cmd.Flags().Changed(conflict) {
+						return fmt.Errorf("--history only prints earlier runs and cannot be used with --%s", conflict)
+					}
+				}
+				return printHistory(cmd.OutOrStdout(), moduleDir, asJSON)
 			}
 			if asJSON && jsonEvents {
 				return fmt.Errorf("--json and --json-events cannot be used together")
@@ -78,6 +126,12 @@ The exit status is 0 when every check passes and 1 when one fails.`,
 			}
 			if cmd.Flags().Changed("accept-known-diffs") {
 				opts.AcceptKnownDiffs = &acceptKnown
+			}
+			if cmd.Flags().Changed("accept-known-failures") {
+				if acceptFailures < 0 {
+					return fmt.Errorf("--accept-known-failures takes the number of entries added to %s since the last passing gate", knownfail.File)
+				}
+				opts.AcceptKnownFailures = &acceptFailures
 			}
 			if cmd.Flags().Changed("accept-dropped") {
 				opts.AcceptDropped = &acceptDropped
@@ -114,7 +168,14 @@ The exit status is 0 when every check passes and 1 when one fails.`,
 			default:
 				fmt.Fprint(out, gate.Text(outcome))
 			}
-			if !outcome.Passed {
+			if junitPath != "" {
+				if err := gate.WriteJUnitFile(junitPath, outcome); err != nil {
+					return err
+				}
+			}
+			// A gate that passed with known failures is not a clean pass, but it is not a failed
+			// gate: the caller asked for it by name and the verdict says so.
+			if !outcome.Passed && !strings.HasPrefix(outcome.Result, "passed with ") {
 				exit(1)
 			}
 			return nil
@@ -123,9 +184,13 @@ The exit status is 0 when every check passes and 1 when one fails.`,
 	f := cmd.Flags()
 	f.BoolVar(&asJSON, "json", false, "print the machine-readable report as JSON")
 	f.BoolVar(&jsonEvents, "json-events", false, "print each check as a JSON line as soon as it is known, then a result line")
+	f.StringVar(&junitPath, "junit", "", "write JUnit XML (check names and outcomes only, no raw inputs) to this file")
+	f.StringVar(&junitFrom, "junit-from", "", "convert a saved `gate --json` file to JUnit XML without running the gate")
 	f.IntVar(&heldOutCases, "held-out-cases", gate.HeldOutCases, "fresh inputs per function (and as many perturbed recorded ones) the held-out check runs after behavior passes; 0 turns it off")
 	f.Uint64Var(&heldOutSeed, "held-out-seed", 0, "draw the held-out inputs from this seed, to replay a failing run")
 	f.IntVar(&acceptKnown, "accept-known-diffs", 0, "you have read the entries of known-diffs.jsonl (this many): cases they accept count as matches")
+	f.IntVar(&acceptFailures, "accept-known-failures", 0, "you have read known-failures.txt: this many entries were added to it since the last passing gate (all of them when there is none). Listed cases that fail then count as known failures and the verdict reads `passed with N known failures`, never a clean pass; without the flag any mismatch fails")
+	f.BoolVar(&history, "history", false, "print the passing, known-failing and failing counts of the last gate runs instead of running the gate")
 	f.Uint64Var(&acceptDropped, "accept-dropped", 0, "record could not record this many generated cases, and you have looked at them")
 	f.StringArrayVar(&nodeArgs, "node-arg", nil, "extra arguments for node, e.g. --node-arg=--import=tsx")
 	f.BoolVar(&acceptSmaller, "accept-smaller-recording", false, "the recording has fewer cases than at the last passing gate, and that is meant")
@@ -219,4 +284,30 @@ address or absolute path, so it can be committed with the port.`,
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "print the log as JSON")
 	return cmd
+}
+
+// printHistory prints the counts of the last gate runs of a port module, oldest first.
+func printHistory(w io.Writer, moduleDir string, asJSON bool) error {
+	runs, err := knownfail.ReadHistory(moduleDir)
+	if err != nil {
+		return err
+	}
+	if runs == nil {
+		runs = []knownfail.Run{}
+	}
+	if asJSON {
+		return printJSON(w, map[string]any{"schema": "go-anything/gate-history@1", "runs": runs})
+	}
+	if len(runs) == 0 {
+		fmt.Fprintf(w, "no gate run is recorded in %s yet\n", filepath.Join(moduleDir, filepath.FromSlash(knownfail.History)))
+		return nil
+	}
+	for _, r := range runs {
+		commit := ""
+		if r.Commit != "" {
+			commit = " " + r.Commit[:min(len(r.Commit), 8)]
+		}
+		fmt.Fprintf(w, "%s%s  %s  (%s)\n", r.At, commit, r.Line(), r.Result)
+	}
+	return nil
 }

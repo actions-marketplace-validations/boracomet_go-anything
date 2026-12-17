@@ -18,6 +18,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/boracomet/go-anything/internal/boundaries"
 	"github.com/boracomet/go-anything/internal/bridge"
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/core"
@@ -26,6 +27,7 @@ import (
 	"github.com/boracomet/go-anything/internal/gate"
 	"github.com/boracomet/go-anything/internal/harness"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/knownfail"
 	"github.com/boracomet/go-anything/internal/lang"
 	"github.com/boracomet/go-anything/internal/mismatch"
 	"github.com/boracomet/go-anything/internal/pin"
@@ -382,6 +384,18 @@ module sets arguments, fields to ignore and bounds per class.`,
 				fmt.Fprintf(w, "Not explored: %s\n", out.ExploreSkipped)
 			}
 			fmt.Fprintf(w, "%s from the semantic traps, %s from --inputs\n", plural(out.Traps, "case"), plural(out.FromFile, "case"))
+			if out.Boundaries > 0 {
+				fmt.Fprintf(w, "%s at the constants the original compares with (each one and its neighbours)\n", plural(out.Boundaries, "case"))
+			}
+			if out.BoundariesOver > 0 {
+				fmt.Fprintf(w, "%s more left out: at most %d per function are tried\n", plural(out.BoundariesOver, "compared constant"), boundaries.MaxPerFunction)
+			}
+			if len(out.BoundariesMissed) > 0 {
+				fmt.Fprintln(w, "No recorded case hits these constants the original compares with (add a call with --inputs):")
+				for _, u := range out.BoundariesMissed {
+					fmt.Fprintf(w, "  %s\n", u)
+				}
+			}
 			if warning := out.MostlyThrew(); warning != "" {
 				fmt.Fprintf(w, "Warning: %s.\n", warning)
 			}
@@ -481,9 +495,12 @@ func comparisonLine(o mismatch.Options, known int) string {
 func diffCmd() *cobra.Command {
 	var profile, device, jniLibs string
 	var nodeArgs []string
-	var asJSON, redact bool
+	var asJSON, redact, all bool
 	var tolerance float64
 	var allowLarge bool
+	var writeKnown, pruneKnown bool
+	var group string
+	var show int
 	cmd := &cobra.Command{
 		Use:   "diff [module]",
 		Short: "Replay every recorded case against the built port, called as the original's callers call it",
@@ -491,6 +508,12 @@ func diffCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := moduleArg(args)
 			var o core.DiffOptions
+			if cmd.Flags().Changed("show") && group == "" {
+				return errors.New("the argument '--show' requires '--group'")
+			}
+			if show < 1 {
+				return errors.New("`--show` must be at least 1")
+			}
 			if cmd.Flags().Changed("float-tolerance") {
 				if err := mismatch.CheckTolerance(tolerance); err != nil {
 					return err
@@ -517,17 +540,47 @@ func diffCmd() *cobra.Command {
 				defer dev.Close()
 				ctx = harness.OnDevice(ctx, dev)
 			}
+			update := harness.KnownFailuresRead
+			switch {
+			case writeKnown && group != "":
+				return errors.New("`--write-known-failures` compares every case: leave out `--group`")
+			case writeKnown:
+				update = harness.KnownFailuresWrite
+			case pruneKnown:
+				update = harness.KnownFailuresPrune
+			}
 			d, err := harness.Diff(ctx, dir, o)
 			if err != nil {
 				return err
 			}
+			if err := harness.ApplyKnownFailures(dir, d, update); err != nil {
+				return err
+			}
 			w := cmd.OutOrStdout()
+			limit := shownMismatches
+			shown := d
+			if group != "" {
+				if shown, err = onlyGroup(d, group); err != nil {
+					return err
+				}
+				limit = show
+			}
+			if all {
+				limit = len(d.Mismatches) // no case or batch mismatch is cut
+				for _, b := range d.Batches {
+					limit += len(b.Mismatches)
+				}
+			}
 			if asJSON {
-				if err := printDiffJSON(w, d, redact); err != nil {
+				if err := printDiffJSON(w, shown, redact, limit); err != nil {
 					return err
 				}
 			} else {
-				printDiff(w, d, redact)
+				more := "--all lists them"
+				if group != "" {
+					more = "--show N lists more"
+				}
+				printDiffMore(w, shown, redact, limit, more)
 			}
 			if d.Failed > 0 || len(d.Problems) > 0 {
 				return Verdict("%d of %d cases differ%s%s", d.Failed, d.Total, harness.BatchFailureSuffix(d.Batches), problemSuffix(d))
@@ -540,6 +593,14 @@ func diffCmd() *cobra.Command {
 	}
 	f := cmd.Flags()
 	f.BoolVar(&asJSON, "json", false, "print the outcome as JSON")
+	f.BoolVar(&all, "all", false, "list every mismatch, not only the first 20 (the distinct differences always count them all)")
+	f.StringVar(&group, "group", "", "print the mismatches of one distinct difference, by the id the grouped output shows; the verdict stays the whole diff's")
+	f.IntVar(&show, "show", 5, "how many mismatches of --group to print")
+	cmd.MarkFlagsMutuallyExclusive("group", "all")
+	f.BoolVar(&writeKnown, "write-known-failures", false, "list every case that fails now in known-failures.txt, replacing it, while the port is under way. A listed case is reported as a known failure, never as a match: gate still fails on it unless run with --accept-known-failures N")
+	f.BoolVar(&pruneKnown, "prune-known-failures", false, "delete the entries of known-failures.txt that no longer fail")
+	cmd.MarkFlagsMutuallyExclusive("write-known-failures", "prune-known-failures")
+	cmd.MarkFlagsMutuallyExclusive("prune-known-failures", "group")
 	f.BoolVar(&redact, "redact", false, "print mismatches as shapes only: types, lengths and unsalted FNV-64 hashes, no values (a hash of a short or guessable value can be found by trying candidates)")
 	f.Bool("ignore-key-order", false, "compare objects regardless of key order for this run")
 	f.Bool("no-ignore-key-order", false, "compare key order for this run, whatever record saved")
@@ -572,7 +633,12 @@ func problemSuffix(d *harness.Outcome) string {
 	return ", and the recording cannot be trusted"
 }
 
-func printDiff(w io.Writer, d *harness.Outcome, redact bool) {
+func printDiff(w io.Writer, d *harness.Outcome, redact bool, limit int) {
+	printDiffMore(w, d, redact, limit, "--all lists them")
+}
+
+// printDiffMore is printDiff with the words that say how to see the mismatches left out.
+func printDiffMore(w io.Writer, d *harness.Outcome, redact bool, limit int, more string) {
 	fmt.Fprintln(w, comparisonLine(d.Options, d.KnownEntries))
 	if d.UncheckedMessages > 0 {
 		fmt.Fprintf(w, "error messages not compared: %s checked by class only (`record --messages` compares the text too)\n", plural(d.UncheckedMessages, "recorded error"))
@@ -588,10 +654,23 @@ func printDiff(w io.Writer, d *harness.Outcome, redact bool) {
 	} else {
 		fmt.Fprintf(w, "%d/%d cases match\n", d.Passed, d.Total)
 	}
+	if k := d.KnownFailures; k != nil {
+		if k.Said != "" {
+			fmt.Fprintf(w, "known failures: %s\n", k.Said)
+		}
+		fmt.Fprintf(w, "known failures (%s, %d listed): passing %d, known-failing %d, failing %d of %d cases; a listed case that fails still counts as a difference here\n",
+			knownfail.File, k.Listed, d.Passed, k.KnownFailing, k.Failing, d.Total)
+		for _, f := range k.Fixed {
+			if redact {
+				f = f.Redacted()
+			}
+			fmt.Fprintf(w, "Known failure no longer fails: %s\n", f.Message())
+		}
+	}
 	for _, b := range d.Batches {
 		fmt.Fprintln(w, b.Line())
 		for i, m := range b.Mismatches {
-			if i == shownMismatches {
+			if i == limit {
 				break
 			}
 			if redact {
@@ -625,8 +704,8 @@ func printDiff(w io.Writer, d *harness.Outcome, redact bool) {
 		}
 	}
 	for i, m := range d.Mismatches {
-		if i == shownMismatches {
-			fmt.Fprintf(w, "- ... and %d more\n", len(d.Mismatches)-shownMismatches)
+		if i == limit {
+			fmt.Fprintf(w, "- ... and %d more (%s)\n", len(d.Mismatches)-limit, more)
 			break
 		}
 		if redact {
@@ -649,10 +728,10 @@ func printDiff(w io.Writer, d *harness.Outcome, redact bool) {
 	}
 }
 
-func printDiffJSON(w io.Writer, d *harness.Outcome, redact bool) error {
+func printDiffJSON(w io.Writer, d *harness.Outcome, redact bool, limit int) error {
 	var mismatches, groups, stale []jsonv.Value
 	for i, m := range d.Mismatches {
-		if i == shownMismatches {
+		if i == limit {
 			break
 		}
 		if redact {
@@ -742,6 +821,24 @@ func printDiffJSON(w io.Writer, d *harness.Outcome, redact bool) error {
 		)},
 		jsonv.Member{Key: "recording", Value: jsonv.ObjectValue(jsonv.Member{Key: "problems", Value: jsonv.ArrayValue(problems...)})},
 	)
+	if k := d.KnownFailures; k != nil {
+		view := *k
+		if redact {
+			view.Fixed = nil
+			for _, f := range k.Fixed {
+				view.Fixed = append(view.Fixed, f.Redacted())
+			}
+		}
+		data, err := json.Marshal(view)
+		if err != nil {
+			return err
+		}
+		v, err := jsonv.Parse(data)
+		if err != nil {
+			return err
+		}
+		out = jsonv.ObjectValue(append(out.Members(), jsonv.Member{Key: "known_failures", Value: v})...)
+	}
 	if len(d.Batches) > 0 {
 		batches := make([]jsonv.Value, len(d.Batches))
 		for i, b := range d.Batches {
@@ -762,30 +859,91 @@ func benchCmd() *cobra.Command {
 	var opts core.BenchOptions
 	var asJSON bool
 	var resolveFrom string
+	var compare []string
+	var explain, baseline bool
+	var sweep, sweepSizes string
 	cmd := &cobra.Command{
 		Use:   "bench [module]",
 		Short: "Time the recorded cases on the original and on the Go port, bridge included",
 		Long: `bench times every recorded case on the original and on the Go port, called the way the
 original's callers call it, so the crossing is part of the time: per function, whole passes over
 its recorded arguments until --min-ms has passed on each side; per class, whole scenarios. A
-function whose recorded cases do not all match is timed but left out of the verdict.`,
+function whose recorded cases do not all match is timed but left out of the verdict.
+
+With --compare before.json after.json, compares two saved bench --json reports offline without
+running either program.
+
+--baseline times the original alone, before there is a port (TS/JS; nothing is built and no bench
+result is saved). --batch-sweep <function> times a batched function over batch sizes
+(--batch-sizes 1,2,5,10, up to 16; by default 1, 2, 5 and their tens up to the recording): the
+original called once per item against the port's batch class, in paired trials, and the smallest
+batch size that keeps winning (TS/JS).`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if cmd.Flags().Changed("compare") {
+				for _, conflict := range []string{"min-ms", "node-arg", "resolve-from", "explain", "baseline", "batch-sweep", "batch-sizes"} {
+					if cmd.Flags().Changed(conflict) {
+						return fmt.Errorf("--compare cannot be used with --%s", conflict)
+					}
+				}
+				paths := append(append([]string(nil), compare...), args...)
+				if len(paths) != 2 {
+					return fmt.Errorf("--compare takes two bench --json files (before.json after.json), got %d", len(paths))
+				}
+				rows, err := harness.CompareBenchFiles(paths[0], paths[1])
+				if err != nil {
+					return err
+				}
+				w := cmd.OutOrStdout()
+				if asJSON {
+					if rows == nil {
+						rows = []harness.BenchComparison{}
+					}
+					data, err := json.MarshalIndent(rows, "", "  ")
+					if err != nil {
+						return err
+					}
+					_, err = fmt.Fprintf(w, "%s\n", data)
+					return err
+				}
+				for _, r := range rows {
+					fmt.Fprintln(w, r.Line())
+				}
+				return nil
+			}
 			dir := moduleArg(args)
 			ctx, err := withResolveFrom(cmd.Context(), resolveFrom)
 			if err != nil {
 				return err
+			}
+			if baseline {
+				return benchBaseline(cmd, ctx, dir, opts, asJSON)
+			}
+			if sweep != "" {
+				return benchSweep(cmd, ctx, dir, sweep, sweepSizes, opts, asJSON)
 			}
 			rows, err := harness.Bench(ctx, dir, opts)
 			if err != nil {
 				return err
 			}
 			w := cmd.OutOrStdout()
+			var lang core.Lang
+			if m, err := core.ReadManifest(dir); err == nil {
+				lang = m.Language
+			}
 			if asJSON {
 				if rows == nil {
 					rows = []core.BenchRow{}
 				}
-				data, err := json.MarshalIndent(rows, "", "  ")
+				var out any = rows
+				if explain {
+					// An object only when asked: the plain output stays the array of rows.
+					out = struct {
+						Rows    []core.BenchRow `json:"rows"`
+						Explain []string        `json:"explain"`
+					}{rows, append([]string{}, harness.ExplainLines(rows, lang)...)}
+				}
+				data, err := json.MarshalIndent(out, "", "  ")
 				if err != nil {
 					return err
 				}
@@ -800,12 +958,14 @@ function whose recorded cases do not all match is timed but left out of the verd
 				}
 				fmt.Fprintf(w, "%-24s %6d %12.0f %12.0f %12s%s\n", r.Fn, r.Cases, r.OriginalNs, r.GoNs, harness.SpeedPhrase(r.Speedup), mark)
 			}
-			var lang core.Lang
-			if m, err := core.ReadManifest(dir); err == nil {
-				lang = m.Language
-			}
 			for _, line := range harness.BenchSummary(rows, harness.VerdictOf(rows, lang)) {
 				fmt.Fprintln(w, line)
+			}
+			if explain {
+				fmt.Fprintln(w)
+				for _, line := range harness.ExplainLines(rows, lang) {
+					fmt.Fprintln(w, line)
+				}
 			}
 			return nil
 		},
@@ -814,6 +974,14 @@ function whose recorded cases do not all match is timed but left out of the verd
 	f.IntVar(&opts.MinMs, "min-ms", 200, "minimum measured time per function and side, in milliseconds")
 	f.BoolVar(&asJSON, "json", false, "print the rows as JSON")
 	f.StringArrayVar(&opts.NodeArgs, "node-arg", nil, "an extra argument for node, e.g. --node-arg=--import=tsx (repeatable)")
+	f.BoolVar(&explain, "explain", false, "say per function what the numbers allow to conclude and what to do about it")
+	f.BoolVar(&baseline, "baseline", false, "time the original alone, before there is a port (TS/JS; nothing is built)")
+	f.StringVar(&sweep, "batch-sweep", "", "time this batched function over batch sizes and find the smallest batch that keeps beating the original's loop (TS/JS)")
+	f.StringVar(&sweepSizes, "batch-sizes", "", "up to 16 comma-separated sizes for --batch-sweep, e.g. 1,2,5,10 (default: 1, 2, 5 and their tens up to the recording)")
+	cmd.MarkFlagsMutuallyExclusive("baseline", "explain")
+	cmd.MarkFlagsMutuallyExclusive("baseline", "batch-sweep")
+	cmd.MarkFlagsMutuallyExclusive("batch-sweep", "explain")
+	f.StringArrayVar(&compare, "compare", nil, "compare two saved bench --json reports without running either program (--compare before.json after.json)")
 	resolveFromFlag(f, &resolveFrom)
 	return cmd
 }
@@ -830,4 +998,49 @@ func withResolveFrom(ctx context.Context, dir string) (context.Context, error) {
 		return ctx, nil
 	}
 	return harness.ResolveFrom(ctx, dir)
+}
+
+// benchBaseline is `bench --baseline`.
+func benchBaseline(cmd *cobra.Command, ctx context.Context, dir string, opts core.BenchOptions, asJSON bool) error {
+	rows, err := harness.Baseline(ctx, dir, opts)
+	if err != nil {
+		return err
+	}
+	w := cmd.OutOrStdout()
+	if asJSON {
+		if rows == nil {
+			rows = []harness.BaselineRow{}
+		}
+		data, err := json.MarshalIndent(rows, "", "  ")
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(w, "%s\n", data)
+		return err
+	}
+	for _, line := range harness.BaselineLines(rows, dir) {
+		fmt.Fprintln(w, line)
+	}
+	return nil
+}
+
+// benchSweep is `bench --batch-sweep`.
+func benchSweep(cmd *cobra.Command, ctx context.Context, dir, function, sizes string, opts core.BenchOptions, asJSON bool) error {
+	res, err := harness.BatchSweep(ctx, dir, function, sizes, opts)
+	if err != nil {
+		return err
+	}
+	w := cmd.OutOrStdout()
+	if asJSON {
+		data, err := json.MarshalIndent(res, "", "  ")
+		if err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(w, "%s\n", data)
+		return err
+	}
+	for _, line := range harness.SweepLines(res) {
+		fmt.Fprintln(w, line)
+	}
+	return nil
 }

@@ -88,11 +88,15 @@ func toTS(t string, inParam bool) (string, string) {
 	args := SplitTop(argText)
 	qualified := strings.TrimSpace(head)
 	head = qualified[strings.LastIndex(qualified, ".")+1:]
+	isJDK := !strings.Contains(qualified, ".") || strings.HasPrefix(qualified, "java.")
 	arg := func(i int) (string, string) {
 		if i >= len(args) {
 			return "", "raw `" + head + "`"
 		}
 		return toTS(args[i], inParam)
+	}
+	if !isJDK {
+		return "", lang.UsesClass(qualified)
 	}
 	switch head {
 	case "String", "CharSequence":
@@ -151,7 +155,12 @@ func toTS(t string, inParam bool) (string, string) {
 		if jdkSet(qualified) {
 			return "", "uses `" + head + "`, an unordered collection"
 		}
-	case "Function", "BiFunction", "Supplier", "Consumer", "Predicate", "Runnable", "Callable", "Comparator":
+	case "BigDecimal", "BigInteger":
+		if qualified == head || qualified == "java.math."+head {
+			return "", "uses `" + head + "`, an immutable JDK value: add a `public static` seam taking and returning its `toString()` text"
+		}
+	case "Function", "BiFunction", "Supplier", "Consumer", "BiConsumer", "Predicate", "BiPredicate",
+		"UnaryOperator", "BinaryOperator", "Runnable", "Callable", "Comparator":
 		return "", "takes or returns a function"
 	case "Stream", "Iterator", "IntStream":
 		return "", "uses `" + head + "`, a lazy sequence"
