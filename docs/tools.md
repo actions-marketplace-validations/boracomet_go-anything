@@ -447,6 +447,8 @@ Runs the original's code or commands.
 | `db_dump` | string |  | Shell command that prints the database's state (e.g. `sqlite3 app.db .dump`), run after each case or request in the folder the case runs in, and recorded with the effects. |
 | `float_tolerance` | number |  | Numeric output: numbers match when they differ by at most this times the larger magnitude (absolute below 1), e.g. 1e-9. Saved with the cases; 0 removes it. Above 1e-6 needs allow_large_tolerance: it forgives differences that are not rounding. |
 | `allow_large_tolerance` | boolean |  | Allow a float_tolerance above 1e-6. |
+| `stderr` | string |  | CLIs: how standard error is compared when a case fails with the exit code the original failed with. `exact` (the default) compares it byte for byte; `status-only` only asks that the build prints some error text where the original did (and none where it did not). Replaces the saved mode when passed. The result's `saved` says what was saved. |
+| `error_bodies` | string |  | Servers: how the body of an answer with status 400 or above is compared when the build answers with the same status. `exact` (the default) compares it byte for byte; `status-only` only asks for a body where the original sent one. Replaces the saved mode when passed. |
 | `float_file` | string[] |  | Written files of raw floats, compared value by value within float_tolerance: `PATH=f32le` or `PATH=f64le`. Saved with the cases. |
 | `sandbox` | boolean |  | Run the original with no network, the repository read-only and a CPU limit and, on Linux only, a memory limit: bubblewrap on Linux, sandbox-exec on macOS. Fails when the tool is missing rather than recording unsandboxed. On macOS loopback stays open for http and effects; on Linux they do not combine with it. |
 

@@ -424,7 +424,11 @@ func compareResponse(n *app.Normalizers, config *app.Config, s *spec, got *resp)
 		}
 	}
 	unordered := n.IsUnordered(s.name, "body")
-	if s.hasBody {
+	// `--error-bodies status-only`: an answer with the original's status, 400 or above, only
+	// needs a body where the original sent one, and none where it sent none.
+	errorBodyOnlyThere := config.ErrorBodiesStatusOnly() && s.status >= 400 && got.status == s.status &&
+		(len(s.body) == 0) == (len(got.body) == 0)
+	if s.hasBody && !errorBodyOnlyThere {
 		if detail := app.Compare(n, s.body, got.body, s.binary, unordered); detail != "" {
 			problems = append(problems, app.NewProblem("body", detail, app.Locate(n, s.body, got.body, s.binary, unordered)))
 		}

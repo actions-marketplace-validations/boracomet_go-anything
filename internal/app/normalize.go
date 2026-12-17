@@ -31,11 +31,14 @@ type Normalizers struct {
 	tolerance  *float64
 	floatFiles map[string]int
 	unordered  map[string][]string
+	// stderrStatusOnly: a case that fails with the original's exit code only needs some error
+	// text where the original printed some (`app record --stderr status-only`).
+	stderrStatusOnly bool
 }
 
 // NewNormalizers reads the normalizers of a configuration.
 func NewNormalizers(c *Config) (*Normalizers, error) {
-	n := &Normalizers{floatFiles: map[string]int{}, unordered: c.Unordered}
+	n := &Normalizers{floatFiles: map[string]int{}, unordered: c.Unordered, stderrStatusOnly: c.StderrStatusOnly()}
 	type source struct{ name, pattern string }
 	var sources []source
 	for _, name := range c.Normalize {

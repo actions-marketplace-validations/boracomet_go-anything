@@ -411,6 +411,11 @@ func check(n *Normalizers, command []string, repo string, sp *spec, timeout time
 		case EffectsExt:
 			actual = run.effects
 		}
+		// `--stderr status-only`: a case that failed with the original's (non-zero) exit code
+		// only needs error text where the original printed some, and none where it printed none.
+		if field == "stderr" && n.stderrStatusOnly && ok && failsOnPurpose(sp.status) && (len(expected) == 0) == (len(actual) == 0) {
+			continue
+		}
 		unordered := n.isUnordered(sp.name, field)
 		wild := wildIn(entry, field)
 		if detail := compareWith(n, expected, actual, sp.binary, unordered, wild); detail != "" {
@@ -473,6 +478,12 @@ func check(n *Normalizers, command []string, repo string, sp *spec, timeout time
 		}
 	}
 	return problems, run.fallback, nil
+}
+
+// failsOnPurpose is whether the original's run ended with a non-zero exit code: the case where
+// error text is what is compared.
+func failsOnPurpose(e expect) bool {
+	return e.kind == expectFailed || (e.kind == expectCode && e.code != 0)
 }
 
 // Replay runs a build against the recorded cases, writes the report, and says what differs.

@@ -767,6 +767,10 @@ func Tools() []Tool {
 					"e.g. 1e-9. Saved with the cases; 0 removes it. Above 1e-6 needs allow_large_tolerance: it forgives "+
 					"differences that are not rounding.",
 			),
+				Param{Name: "stderr", Kind: String, Flag: "stderr", Enum: []string{"exact", "status-only"},
+					Description: "CLIs: how standard error is compared when a case fails with the exit code the original failed with. `exact` (the default) compares it byte for byte; `status-only` only asks that the build prints some error text where the original did (and none where it did not). Replaces the saved mode when passed. The result's `saved` says what was saved."},
+				Param{Name: "error_bodies", Kind: String, Flag: "error-bodies", Enum: []string{"exact", "status-only"},
+					Description: "Servers: how the body of an answer with status 400 or above is compared when the build answers with the same status. `exact` (the default) compares it byte for byte; `status-only` only asks for a body where the original sent one. Replaces the saved mode when passed."},
 				Param{Name: "float_file", Kind: Strings, Flag: "float-file",
 					Description: "Written files of raw floats, compared value by value within float_tolerance: `PATH=f32le` or `PATH=f64le`. Saved with the cases."},
 				Param{Name: "sandbox", Kind: Boolean, Flag: "sandbox",
