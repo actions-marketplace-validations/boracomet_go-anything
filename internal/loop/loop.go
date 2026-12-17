@@ -56,6 +56,9 @@ type Options struct {
 	// MinCases is the number of recorded cases that did not throw, at least, before the port goes
 	// to an agent or is switched on.
 	MinCases int
+	// StopOnRepeat ends an agent run at two consecutive complete failed comparisons with
+	// identical mismatches, port source and built library (`--stop-on-repeat`; needs Agent).
+	StopOnRepeat bool
 	// Progress receives each step as `go: <step>` (stderr on the command line); the agent's and
 	// the workload's output go there too.
 	Progress io.Writer
@@ -124,6 +127,9 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 	}
 	if opts.Rounds != nil && opts.Agent == "" {
 		return nil, errors.New("`--rounds` needs `--agent`: rounds are agent turns")
+	}
+	if opts.StopOnRepeat && opts.Agent == "" {
+		return nil, errors.New("`--stop-on-repeat` needs `--agent`")
 	}
 	if opts.Count <= 0 {
 		opts.Count = 200
@@ -282,6 +288,7 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 		}
 	}
 	round := 0
+	previousKey := ""
 	needPort := len(stubs(moduleDir)) > 0
 	portFile := filepath.Join(moduleDir, core.PortFile)
 	var cases, matched int
@@ -313,6 +320,7 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 			}
 			if left := stubs(moduleDir); len(left) > 0 {
 				say("the agent left stubs in " + core.PortFile)
+				previousKey = ""
 				prompt = task + "\n\n" + core.PortFile + " still has `panic(\"" + core.StubMarker + ": ...\")` stubs or functions that only panic (" +
 					strings.Join(left, ", ") + "). Finish them.\n"
 				continue
@@ -325,6 +333,16 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 		if len(checked.problems) == 0 {
 			cases, matched = checked.cases, checked.matched
 			break
+		}
+		repeated := opts.StopOnRepeat && checked.key != "" && checked.key == previousKey
+		previousKey = ""
+		if opts.StopOnRepeat {
+			previousKey = checked.key
+		}
+		if repeated && round < rounds {
+			say(fmt.Sprintf("stopped after %d agent turns: two consecutive checks found the same failure on the same port and library", round))
+			return outcome(Mismatch, intp(checked.cases), intp(checked.matched), checked.problems,
+				fmt.Sprintf("No progress. Inspect the mismatch in %s before retrying. The unit stays off.", shownPath(moduleDir))), nil
 		}
 		if round >= rounds {
 			stage := checked.stage
@@ -470,6 +488,8 @@ type checkResult struct {
 	cases, matched int
 	problems       []string
 	stage          Stage
+	// key identifies a complete failed comparison (retryKey); "" when there is none.
+	key string
 }
 
 // check builds, diffs and gates: the cases, how many match, and what still fails.
@@ -491,7 +511,11 @@ func check(ctx context.Context, moduleDir, version string, say func(string)) (*c
 	}
 	say(diffLine(d))
 	if d.Failed > 0 || len(d.Missing) > 0 || d.Total == 0 {
-		return &checkResult{cases: d.Total, matched: d.Passed, problems: []string{differences(d)}, stage: Mismatch}, nil
+		r := &checkResult{cases: d.Total, matched: d.Passed, problems: []string{differences(d)}, stage: Mismatch}
+		if m, err := core.ReadManifest(moduleDir); err == nil {
+			r.key = retryKey(moduleDir, m, d)
+		}
+		return r, nil
 	}
 	if d.Accepted > 0 {
 		// A difference somebody accepted is a decision for a person; the port is not switched on

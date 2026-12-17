@@ -71,7 +71,8 @@ func kotlinJava(r Run, jar string, port bool) []string {
 		lib, _ := filepath.Abs(build.Library(r.ModuleDir, r.Manifest))
 		args = append(args, "--enable-native-access=ALL-UNNAMED", "-Dgo-anything.lib."+codegen.LibName(r.Manifest)+"="+lib)
 	}
-	return append(args, "-cp", jar, "GoAnythingDriver")
+	cp := append([]string{jar}, UserClasspath()...)
+	return append(args, "-cp", strings.Join(cp, string(os.PathListSeparator)), "GoAnythingDriver")
 }
 
 // Env: the JVM writes `Picked up JAVA_TOOL_OPTIONS` to standard error when that is set; nothing
@@ -226,6 +227,10 @@ func kotlinCompile(r Run, port bool) (string, error) {
 		fmt.Fprintf(h, "\x00%s\x00%d\x00", name, len(data))
 		h.Write(data)
 	}
+	userCP := UserClasspath()
+	for _, p := range userCP {
+		fmt.Fprintf(h, "\x00cp\x00%s", p)
+	}
 	key := hex.EncodeToString(h.Sum(nil))
 	jar := filepath.Join(dir, "driver.jar")
 	keyFile := filepath.Join(dir, "driver.key")
@@ -251,7 +256,11 @@ func kotlinCompile(r Run, port bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	args := append([]string{"-include-runtime", "-nowarn", "-d", jar}, inputs...)
+	args := []string{"-include-runtime", "-nowarn", "-d", jar}
+	if len(userCP) > 0 {
+		args = append(args, "-cp", strings.Join(userCP, string(os.PathListSeparator)))
+	}
+	args = append(args, inputs...)
 	cmd := exec.Command(tool, append(args, mainFile)...)
 	cmd.Dir = dir
 	output, err := cmd.CombinedOutput()
@@ -260,7 +269,12 @@ func kotlinCompile(r Run, port bool) (string, error) {
 		if port {
 			what = "kotlinc (driver with the Go wrapper)"
 		}
-		return "", fmt.Errorf("%s failed (%v):\n%s", what, err, lastLines(string(output), 30))
+		text := lastLines(string(output), 30)
+		if strings.Contains(text, "unresolved reference") {
+			text += "\n\nThe sources use classes from outside their tree (a library or another module). Set CLASSPATH " +
+				"to its jars or class folders before running record/diff/bench."
+		}
+		return "", fmt.Errorf("%s failed (%v):\n%s", what, err, text)
 	}
 	if shared != "" {
 		if data, err := os.ReadFile(jar); err == nil && os.MkdirAll(filepath.Dir(shared), 0o755) == nil {

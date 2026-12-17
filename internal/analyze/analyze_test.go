@@ -756,3 +756,88 @@ func TestPluginsReturnSignaturesForEveryExport(t *testing.T) {
 		}
 	}
 }
+
+func unitIDs(r *analyze.Report) []string {
+	var ids []string
+	for _, u := range r.Units {
+		ids = append(ids, u.ID)
+	}
+	return ids
+}
+
+// --package plans one package of a monorepo, by name or by folder, and the plan says what it
+// left out; no flag plans everything and carries no scope.
+func TestScopePackagePlansOnePackageAndSaysWhatItLeftOut(t *testing.T) {
+	all, err := analyze.Run(fixture("monorepo"), analyze.Options{})
+	if err != nil || all.Scope != nil || len(all.Units) != 2 {
+		t.Fatalf("%v: scope %v, %d units", err, all.Scope, len(all.Units))
+	}
+	for _, name := range []string{"@m/a", "packages/a", "packages/a/"} {
+		r, err := analyze.Run(fixture("monorepo"), analyze.Options{Scope: analyze.Scope{Packages: []string{name}}})
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := unitIDs(r); !reflect.DeepEqual(got, []string{"packages/a/src/index.ts"}) || r.Summary.Packages != 1 {
+			t.Errorf("%s: units %v, %d packages", name, got, r.Summary.Packages)
+		}
+		s := r.Scope
+		if s == nil || s.PlannedFiles != 1 || len(s.LeftOut) != 1 || s.LeftOut[0].Reason != analyze.LeftOutOtherPackage ||
+			s.LeftOut[0].Files != 1 || s.LeftOut[0].Samples[0] != "packages/b/src/titles.ts" {
+			t.Errorf("%s: scope %+v", name, s)
+		}
+		if md := r.Markdown("m"); !strings.Contains(md, "## Scope") || !strings.Contains(md, "packages/b/src/titles.ts") {
+			t.Errorf("the plan does not say what it left out:\n%s", md)
+		}
+	}
+	if _, err := analyze.Run(fixture("monorepo"), analyze.Options{Scope: analyze.Scope{Packages: []string{"nope"}}}); err == nil ||
+		!strings.Contains(err.Error(), "@m/a") {
+		t.Errorf("an unknown package must list the known ones: %v", err)
+	}
+}
+
+func TestScopeIncludeAndExcludeAreGitignoreStylePatterns(t *testing.T) {
+	root := scratch(t, map[string]string{
+		"package.json":       `{"name": "app"}`,
+		"src/a.ts":           "export function a(n: number): number { return n + 1 }\n",
+		"src/util/b.ts":      "export function b(n: number): number { return n + 2 }\n",
+		"examples/demo/c.ts": "export function c(n: number): number { return n + 3 }\n",
+		"src/legacy.test.ts": "import { a } from './a'\n",
+		"src/generated/d.ts": "export function d(n: number): number { return n + 4 }\n",
+		"src/generated/e.ts": "export function e(n: number): number { return n + 5 }\n",
+	})
+	files := func(r *analyze.Report) []string {
+		var out []string
+		for _, u := range r.Units {
+			out = append(out, u.Files...)
+		}
+		return out
+	}
+	r, err := analyze.Run(root, analyze.Options{Scope: analyze.Scope{Exclude: []string{"examples/", "generated/"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := files(r); !reflect.DeepEqual(got, []string{"src/a.ts", "src/util/b.ts"}) {
+		t.Errorf("exclude: %v", got)
+	}
+	if s := r.Scope; s == nil || len(s.LeftOut) != 1 || s.LeftOut[0].Reason != analyze.LeftOutExcluded || s.LeftOut[0].Files != 2 {
+		t.Errorf("exclude scope %+v", r.Scope)
+	}
+	r, err = analyze.Run(root, analyze.Options{Scope: analyze.Scope{Include: []string{"src/util/**"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := files(r); !reflect.DeepEqual(got, []string{"src/util/b.ts"}) || r.Scope.LeftOut[0].Reason != analyze.LeftOutNotIncluded {
+		t.Errorf("include: %v %+v", got, r.Scope)
+	}
+	// `**` plans everything, and an exclude still applies to it.
+	r, err = analyze.Run(root, analyze.Options{Scope: analyze.Scope{Include: []string{"**"}, Exclude: []string{"*.test.ts"}}})
+	if err != nil || len(r.Scope.LeftOut) != 1 || r.Scope.LeftOut[0].Files != 1 {
+		t.Errorf("%v: %+v", err, r.Scope)
+	}
+	// A scope that leaves nothing, a negation and an empty pattern are errors, not empty plans.
+	for _, s := range []analyze.Scope{{Include: []string{"nothing/here/**"}}, {Exclude: []string{"!src/a.ts"}}, {Include: []string{" "}}} {
+		if _, err := analyze.Run(root, analyze.Options{Scope: s}); err == nil {
+			t.Errorf("%+v planned", s)
+		}
+	}
+}

@@ -8,6 +8,10 @@ import (
 // Text is what `fuzz` prints without --json.
 func (o *Outcome) Text() string {
 	var b strings.Builder
+	if o.Journal != nil {
+		o.journalText(&b)
+		return o.finishText(&b)
+	}
 	fmt.Fprintf(&b, "Seed %d (replay with --seed %d)\n", o.Seed, o.Seed)
 	rounds := countOf(o.Rounds, "round")
 	if o.Cases == 0 {
@@ -19,11 +23,16 @@ func (o *Outcome) Text() string {
 			fmt.Fprintf(&b, "%d of them explore each class's states with values from the seed\n", o.Explored)
 		}
 	}
+	return o.finishText(&b)
+}
+
+// finishText is the part of the text the seeded and the journal runs share.
+func (o *Outcome) finishText(b *strings.Builder) string {
 	if o.Dropped > 0 {
-		fmt.Fprintf(&b, "%s not compared: the original timed out on it, ended the run, or its result could not be encoded\n", countOf(o.Dropped, "input"))
+		fmt.Fprintf(b, "%s not compared: the original timed out on it, ended the run, or its result could not be encoded\n", countOf(o.Dropped, "input"))
 	}
 	if len(o.Missing) > 0 {
-		fmt.Fprintf(&b, "Missing exports: %s\n", strings.Join(o.Missing, ", "))
+		fmt.Fprintf(b, "Missing exports: %s\n", strings.Join(o.Missing, ", "))
 	}
 	for _, m := range o.Mismatches {
 		fn, _ := m.Get("fn")
@@ -34,17 +43,17 @@ func (o *Outcome) Text() string {
 		for _, a := range args.Items() {
 			shown = append(shown, a.String())
 		}
-		fmt.Fprintf(&b, "- %s(%s): expected %s, got %s\n", fn.Str(), strings.Join(shown, ", "), expected, actual)
+		fmt.Fprintf(b, "- %s(%s): expected %s, got %s\n", fn.Str(), strings.Join(shown, ", "), expected, actual)
 	}
 	if o.Failed > len(o.Mismatches) {
-		fmt.Fprintf(&b, "- ... and %d more\n", o.Failed-len(o.Mismatches))
+		fmt.Fprintf(b, "- ... and %d more\n", o.Failed-len(o.Mismatches))
 	}
 	if o.Kept > 0 {
 		noun := "cases"
 		if o.Kept == 1 {
 			noun = "case"
 		}
-		fmt.Fprintf(&b, "Kept %d %s in %s: the next diff and gate check them\n", o.Kept, noun, o.Recording)
+		fmt.Fprintf(b, "Kept %d %s in %s: the next diff and gate check them\n", o.Kept, noun, o.Recording)
 	}
 	return b.String()
 }

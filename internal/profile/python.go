@@ -14,6 +14,55 @@ import (
 	"github.com/boracomet/go-anything/internal/risks"
 )
 
+// cprofileRunPy runs a Python script or `-m module` under cProfile while propagating SystemExit
+// codes that `python -m cProfile` otherwise swallows (#1681).
+const cprofileRunPy = `
+import cProfile, importlib.machinery, io, os, runpy, sys
+
+out = os.path.abspath(sys.argv[1])
+args = sys.argv[2:]
+if not args:
+    sys.exit(2)
+
+prof = cProfile.Profile()
+if args[0] == "-m":
+    if len(args) < 2:
+        sys.exit(2)
+    modname = args[1]
+    launch_dir = os.getcwd()
+    if sys.path:
+        sys.path[0] = launch_dir
+    else:
+        sys.path.insert(0, launch_dir)
+    sys.argv[:] = args[1:]
+    try:
+        prof.runcall(runpy.run_module, modname, run_name="__main__", alter_sys=True)
+    finally:
+        prof.dump_stats(out)
+else:
+    progname = args[0]
+    prog_dir = os.path.dirname(os.path.abspath(progname))
+    if sys.path:
+        sys.path[0] = prog_dir
+    else:
+        sys.path.insert(0, prog_dir)
+    sys.argv[:] = args
+    with io.open_code(progname) as fp:
+        code = compile(fp.read(), progname, "exec")
+    spec = importlib.machinery.ModuleSpec(name="__main__", loader=None, origin=progname)
+    globs = {
+        "__spec__": spec,
+        "__file__": spec.origin,
+        "__name__": spec.name,
+        "__package__": None,
+        "__cached__": None,
+    }
+    try:
+        prof.runctx(code, globs, None)
+    finally:
+        prof.dump_stats(out)
+`
+
 // pstatsPy turns cProfile's output into JSON: one entry per function, with its callers.
 const pstatsPy = `
 import json, os, pstats, sys, sysconfig
@@ -112,7 +161,11 @@ func runPython(ctx context.Context, root string, command []string, work string) 
 		return nil, 0, 0, fmt.Errorf("for Python, give the interpreter and script: `go-anything profile . -- python3 bench.py`")
 	}
 	stats := filepath.Join(work, "profile.pstats")
-	argv := append([]string{command[0], "-m", "cProfile", "-o", stats}, command[1:]...)
+	runner := filepath.Join(work, "cprofile_run.py")
+	if err := os.WriteFile(runner, []byte(cprofileRunPy), 0o600); err != nil {
+		return nil, 0, 0, err
+	}
+	argv := append([]string{command[0], runner, stats}, command[1:]...)
 	took, err := runWorkload(ctx, root, argv, os.Environ())
 	if err != nil {
 		return nil, 0, 0, err

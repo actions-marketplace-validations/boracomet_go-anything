@@ -49,15 +49,30 @@ namespace {
 
     function go_anything_args(string $target, array $c): array
     {
-        $args = $c['args'] ?? [];
+        $args = \array_values($c['args'] ?? []);
+        $params = null;
         while ($args && \is_array(\end($args)) && \array_key_exists('$undefined', \end($args))) {
+            $params ??= go_anything_params($target);
+            $idx = \count($args) - 1;
+            if (isset($params[$idx]) && !$params[$idx]->isOptional()) {
+                break;
+            }
             \array_pop($args);
         }
-        $params = null;
         $out = [];
         $named = false;
-        foreach (\array_values($args) as $i => $arg) {
+        foreach ($args as $i => $arg) {
             if (\is_array($arg) && \count($arg) === 1 && \array_key_exists('$undefined', $arg)) {
+                $params ??= go_anything_params($target);
+                if (isset($params[$i]) && !$params[$i]->isOptional()) {
+                    // Required nullable parameter (`?int $x`): pass null instead of omitting (#1729).
+                    if ($named) {
+                        $out[$params[$i]->getName()] = null;
+                    } else {
+                        $out[] = null;
+                    }
+                    continue;
+                }
                 $named = true;
                 continue;
             }

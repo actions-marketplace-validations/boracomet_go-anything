@@ -30,7 +30,11 @@ import (
 var referenceTools = []string{"analyze", "bridge", "refresh", "record", "explore", "build", "diff", "profile", "go", "enable",
 	"disable", "report", "bench", "fuzz", "shadow", "map", "log", "rules", "package", "gate", "selftest",
 	"app_record", "app_replay", "app_front_door", "app_wire", "obligations", "obligations_check",
-	"obligations_fallbacks", "app_lift", "app_drift", "new", "spec_check", "result"}
+	"obligations_fallbacks", "app_lift", "app_drift", "new", "spec_check", "result",
+	"app_capture", "app_inspect", "app_shadow", "app_shadow_replay", "app_client_check"}
+
+// ownTools are go-anything's own, which the reference's table above does not have.
+var ownTools = []string{"coverage", "mutate", "confidence", "next", "explain", "app_report", "deps", "security", "skills", "cases", "contract"}
 
 func repoRoot(t *testing.T) string {
 	t.Helper()
@@ -53,10 +57,10 @@ func TestEveryReferenceToolIsOfferedOrListedAsNotOfferedYet(t *testing.T) {
 		have = append(have, p.Tool)
 	}
 	sort.Strings(have)
-	want := append([]string(nil), referenceTools...)
+	want := append(append([]string(nil), referenceTools...), ownTools...)
 	sort.Strings(want)
 	if strings.Join(have, ",") != strings.Join(want, ",") {
-		t.Fatalf("spec.Tools and spec.NotOffered name\n%v\nbut rust-anything's server has\n%v", have, want)
+		t.Fatalf("spec.Tools and spec.NotOffered name\n%v\nbut referenceTools and ownTools are\n%v", have, want)
 	}
 }
 
@@ -95,7 +99,7 @@ func canonical(name string) string {
 		return "args"
 	case "crate", "crate_dir":
 		return "module"
-	case "command", "route": // app front-door and app wire: --command, --route; the tools' commands, routes
+	case "command", "route", "interval": // repeated options: --command, --route, --interval; the tools' commands, routes, intervals
 		return name + "s"
 	}
 	return name

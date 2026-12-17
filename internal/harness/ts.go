@@ -45,7 +45,7 @@ func (tsDriver) Command(r Run) (string, []string) {
 	switch r.Mode {
 	case "port":
 		args = append(args, filepath.Join(r.ModuleDir, "index.cjs"))
-	case "bench":
+	case "bench", "baseline", "sweep":
 		args = append(args, filepath.Join(r.ModuleDir, "index.cjs"), r.MinMs)
 	}
 	return "node", args
@@ -254,7 +254,9 @@ func nodeCoverage(dir, root string, files []string) *core.Coverage {
 		if err != nil {
 			continue
 		}
-		units := utf16.Encode([]rune(string(data)))
+		// Node strips a leading UTF-8 BOM before compiling; V8's UTF-16 offsets start after it.
+		source := strings.TrimPrefix(string(data), "\ufeff")
+		units := utf16.Encode([]rune(source))
 		ran := make([]bool, len(units))
 		seen := false
 		for _, r := range reports {
@@ -296,7 +298,7 @@ func nodeCoverage(dir, root string, files []string) *core.Coverage {
 		var lines []line
 		cur := line{n: 1}
 		at := 0
-		for _, ch := range string(data) {
+		for _, ch := range source {
 			if ch == '\n' {
 				lines = append(lines, cur)
 				cur = line{n: cur.n + 1}
@@ -313,7 +315,7 @@ func nodeCoverage(dir, root string, files []string) *core.Coverage {
 		lines = append(lines, cur)
 		fc := core.FileCoverage{File: relativeTo(root, path)}
 		var missed []int
-		inBlock := blockLines(string(data))
+		inBlock := blockLines(source)
 		for _, l := range lines {
 			if !l.code || inBlock[l.n] {
 				continue

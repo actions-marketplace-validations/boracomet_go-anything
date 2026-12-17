@@ -221,12 +221,12 @@ func TestExploreCommandBoundsSettingsAndDot(t *testing.T) {
 			t.Fatalf("state %d fields %v", s.ID, s.Fields)
 		}
 	}
-	// new Lru(1), then {a:1}, {b:2} and {a:...}: get and size never add a state.
+	// Lru(1), then {a:1}, {b:2} and {a:...}: get and size never add a state.
 	if len(g.States) != 3 {
 		t.Fatalf("%s", g.Report())
 	}
 	text, err := os.ReadFile(dot)
-	if err != nil || !strings.HasPrefix(string(text), "digraph \"Lru\" {\n  S0 [label=\"S0\\nnew Lru(1)\\n{\\\"_items\\\":{}}\",style=filled];") {
+	if err != nil || !strings.HasPrefix(string(text), "digraph \"Lru\" {\n  S0 [label=\"S0\\nLru(1)\\n{\\\"_items\\\":{}}\",style=filled];") {
 		t.Fatalf("%v\n%s", err, text)
 	}
 	if !strings.Contains(string(text), `S0 -> S1 [label="set(\"a\", 1)"];`) {

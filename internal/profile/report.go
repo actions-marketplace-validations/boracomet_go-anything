@@ -306,7 +306,21 @@ func buildReport(root string, l core.Lang, command []string, functions map[key]*
 		}
 		hot = append(hot, hotFunction(root, l, k, a, totalMs, unitOf(k.file), findExport(judged[k.file], k.name, k.line)))
 	}
-	sort.SliceStable(hot, func(i, j int) bool { return hot[i].TotalMs > hot[j].TotalMs })
+	sort.SliceStable(hot, func(i, j int) bool {
+		if hot[i].TotalMs != hot[j].TotalMs {
+			return hot[i].TotalMs > hot[j].TotalMs
+		}
+		if hot[i].SelfMs != hot[j].SelfMs {
+			return hot[i].SelfMs > hot[j].SelfMs
+		}
+		if hot[i].File != hot[j].File {
+			return hot[i].File < hot[j].File
+		}
+		if hot[i].Line != hot[j].Line {
+			return hot[i].Line < hot[j].Line
+		}
+		return hot[i].Name < hot[j].Name
+	})
 	compiled := compiledIn(root, l)
 	for i := range hot {
 		if advice, ok := compiledAdvice(root, &hot[i], compiled); ok {

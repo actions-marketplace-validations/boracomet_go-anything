@@ -1,6 +1,7 @@
 package swift
 
 import (
+	"regexp"
 	"strings"
 
 	sitter "github.com/tree-sitter/go-tree-sitter"
@@ -91,12 +92,18 @@ func functionExport(path string, fn *sitter.Node, s []byte) (lang.Fn, bool) {
 	if sig.Rethrows {
 		set("rethrows: takes a throwing closure")
 	}
+	if sig.TypedThrows {
+		set("typed throws (`" + sig.TypedThrowsText + "`): the wrapper throws its own error type")
+	}
 	if hasAttribute(fn, s, "@objc") {
 		set("is `@objc`: Objective-C callers bind it by selector")
 	}
 	var params []core.Param
 	var names []string
 	for _, p := range sig.Params {
+		if p.Default != "" && !swiftLiteral(p.Default) {
+			set("has a default (`" + p.Default + "`) that is not a literal, which the wrapper cannot copy")
+		}
 		if p.Variadic {
 			set("takes a variadic parameter `" + p.Name + "`")
 		}
@@ -198,4 +205,19 @@ func Prototypes(source []byte) map[string]string {
 		}
 	}
 	return out
+}
+
+var swiftNumberRe = regexp.MustCompile(`^-?(0x[0-9a-fA-F_]+|0b[01_]+|0o[0-7_]+|[0-9][0-9_]*(\.[0-9_]+)?([eE][+-]?[0-9]+)?)$`)
+
+// swiftLiteral is a default the wrapper can copy: a number, a string without interpolation,
+// `true`, `false`, `nil`, `[]` or `[:]`. Anything else may name a constant the wrapper cannot see.
+func swiftLiteral(v string) bool {
+	v = strings.TrimSpace(v)
+	switch {
+	case v == "true" || v == "false" || v == "nil" || v == "[]" || v == "[:]":
+		return true
+	case strings.HasPrefix(v, `"`) && strings.HasSuffix(v, `"`) && len(v) >= 2:
+		return !strings.Contains(v, `\(`)
+	}
+	return swiftNumberRe.MatchString(v)
 }

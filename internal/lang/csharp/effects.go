@@ -16,20 +16,37 @@ import (
 var (
 	// prints are calls whose output the recording does not see, but for Console.Write, which
 	// the driver captures: `Console.Error` is standard error, `Debug` and `Trace` go to listeners.
-	prints         = []string{"Console.Write", "Console.Error", "Debug.Write", "Trace.Write"}
-	stdoutPrinters = []string{"Console.Write"}
+	prints         = []string{"Console.Write", "Console.Out.Write", "Console.Error", "Console.OpenStandardOutput", "Debug.Write", "Trace.Write"}
+	stdoutPrinters = []string{"Console.Write", "Console.Out.Write"}
 	environment    = []string{
 		"Environment.GetEnvironmentVariable", "Environment.CurrentDirectory", "Environment.MachineName",
 		"Environment.UserName", "Environment.GetFolderPath", "Directory.GetCurrentDirectory(",
-		"Path.GetTempPath(", "Environment.ProcessId", "Environment.ProcessorCount", "Environment.OSVersion",
-		"Environment.UserDomainName", "Environment.GetCommandLineArgs", "AppContext.BaseDirectory",
+		"Path.GetTempPath(", "Path.GetFullPath(",
+		"Environment.ProcessId", "Environment.ProcessorCount", "Environment.OSVersion",
+		"Environment.UserDomainName", "Environment.GetCommandLineArgs",
+		"Environment.ExpandEnvironmentVariables", "Environment.CommandLine",
+		"Environment.SystemDirectory", "Environment.Is64BitProcess", "Environment.GetLogicalDrives",
+		"Environment.ProcessPath", "Environment.WorkingSet",
+		"AppContext.BaseDirectory", "AppDomain.CurrentDomain",
+		"Dns.GetHostName(", "Process.GetCurrentProcess(",
+		"TimeZoneInfo.Local", "CultureInfo.CurrentCulture", "CultureInfo.CurrentUICulture",
 	}
-	// Also `Environment.TickCount64`.
-	clockRandom = []string{"DateTime.Now", "DateTime.UtcNow", "DateTime.Today", "DateTimeOffset.Now",
-		"DateTimeOffset.UtcNow", "Random", "Guid.NewGuid", "Environment.TickCount", "Stopwatch.GetTimestamp(",
-		"Stopwatch.StartNew(", "Stopwatch.GetElapsedTime("}
+	// Explicit `Random(` / `Random.` / `RandomNumberGenerator.` so `RandomSeed` does not match (#1779).
+	clockRandom = []string{
+		"DateTime.Now", "DateTime.UtcNow", "DateTime.Today",
+		"DateTimeOffset.Now", "DateTimeOffset.UtcNow",
+		"Random(", "Random.", "RandomNumberGenerator.",
+		"Guid.NewGuid", "Guid.CreateVersion7(",
+		"Path.GetRandomFileName(", "Path.GetTempFileName(",
+		"Environment.TickCount64", "Environment.TickCount",
+		"Stopwatch.GetTimestamp(", "Stopwatch.StartNew(", "Stopwatch.GetElapsedTime(",
+		"TimeProvider.System",
+	}
 	// systemNamespaces are the .NET namespaces a name may be written under in full.
-	systemNamespaces = []string{"System.IO.", "System.Diagnostics.", "System."}
+	systemNamespaces = []string{
+		"System.IO.", "System.Diagnostics.", "System.Globalization.",
+		"System.Net.", "System.Security.Cryptography.", "System.",
+	}
 	// mutators are container methods, lower case, that change the object they are called on.
 	mutators = map[string]bool{
 		"push": true, "pop": true, "shift": true, "unshift": true, "splice": true, "sort": true,
@@ -42,6 +59,9 @@ var (
 		"removeat": true, "removerange": true, "setlength": true, "sortby": true, "sortwith": true,
 		"shuffle": true, "swap": true, "prepend": true, "delete_at": true, "delete_if": true,
 		"keep_if": true, "store": true, "write": true,
+		"unionwith": true, "intersectwith": true, "exceptwith": true, "symmetricexceptwith": true,
+		"removewhere": true, "tryadd": true, "insertrange": true, "trimexcess": true,
+		"enqueue": true, "dequeue": true,
 	}
 	// mutatingFunctions change the array passed first.
 	mutatingFunctions = []string{"Array.Sort(", "Array.Reverse(", "Array.Fill(", "Array.Copy("}
@@ -83,6 +103,8 @@ func blank(code string) string {
 			i = end
 		case b[i] == '"' || b[i] == '\'':
 			c := b[i]
+			verbatim := c == '"' && ((i >= 1 && b[i-1] == '@') ||
+				(i >= 2 && b[i-1] == '$' && b[i-2] == '@'))
 			formatted := c == '"' && ((i >= 1 && b[i-1] == '$') ||
 				(i >= 2 && b[i-1] == '@' && b[i-2] == '$') || (i >= 2 && b[i-1] == '$' && b[i-2] == '@'))
 			j := i + 1
@@ -94,6 +116,17 @@ func blank(code string) string {
 						j = end
 						continue
 					}
+				}
+				if verbatim {
+					if b[j] == '"' {
+						if j+1 < len(b) && b[j+1] == '"' {
+							j += 2
+							continue
+						}
+						break
+					}
+					j++
+					continue
 				}
 				if b[j] == '\n' || b[j] == c {
 					break
@@ -174,6 +207,13 @@ func afterSystemNamespace(before string) bool {
 func findAll(hay, needle string) []int {
 	var out []int
 	first, _ := utf8.DecodeRuneInString(needle)
+	last, _ := utf8.DecodeLastRuneInString(needle)
+	checkAfter := isIdent(last) && needle != "Console.Write" && needle != "Console.Out.Write" &&
+		needle != "Debug.Write" && needle != "Trace.Write" && needle != "Console.Error" &&
+		needle != "Console.OpenStandardOutput" && needle != "Environment.GetEnvironmentVariable" &&
+		needle != "Environment.GetFolderPath" && needle != "Environment.GetCommandLineArgs" &&
+		needle != "Environment.ExpandEnvironmentVariables" && needle != "Environment.GetLogicalDrives" &&
+		needle != "Guid.NewGuid"
 	for from := 0; ; {
 		i := strings.Index(hay[from:], needle)
 		if i < 0 {
@@ -182,6 +222,11 @@ func findAll(hay, needle string) []int {
 		at := from + i
 		before, _ := utf8.DecodeLastRuneInString(hay[:at])
 		continues := at > 0 && ((isIdent(first) && isIdent(before)) || before == '.') && !afterSystemNamespace(hay[:at])
+		if !continues && checkAfter {
+			if after, size := utf8.DecodeRuneInString(hay[at+len(needle):]); size > 0 && isIdent(after) {
+				continues = true
+			}
+		}
 		if !continues {
 			out = append(out, at)
 		}
@@ -311,7 +356,7 @@ func valueType(t string) bool {
 // Observed is what a method does that the recording sees: the parameters it changes in place
 // (judged from the text, collections only), and whether it writes to standard output.
 func Observed(params []Param, code string) (mutates []string, printsOut bool) {
-	code = blank(code)
+	code = lang.JoinCallParens(blank(code))
 	for _, p := range params {
 		if p.Name != "" && !valueType(p.Type) && mutatedParam(p.Name, code) != "" {
 			mutates = append(mutates, p.Name)
@@ -338,12 +383,16 @@ func firstFound(hay string, needles []string) string {
 // or "": C# observes what a call changes and prints to standard output, so only reading the
 // environment, the clock with nothing to vary, and printing elsewhere keep it in C#.
 func Reason(params []string, code string) string {
+	rawCode := code
 	code = lang.JoinCallParens(blank(code))
 	if what := firstFound(code, environment); what != "" {
 		return fmt.Sprintf("reads the environment (`%s`): the recording would hold this machine's value", what)
 	}
 	if len(params) == 0 {
 		if what := firstFound(code, clockRandom); what != "" {
+			return fmt.Sprintf("takes nothing and reads the clock or randomness (`%s`): one recorded case is one moment", what)
+		}
+		if what := timeOnlyDateTimeParse(rawCode); what != "" {
 			return fmt.Sprintf("takes nothing and reads the clock or randomness (`%s`): one recorded case is one moment", what)
 		}
 	}
@@ -361,6 +410,7 @@ func Reason(params []string, code string) string {
 // scanEffects adds the environment and clock risks to a file's facts, line by line.
 func scanEffects(source string, facts *lang.FileFacts) {
 	code := lang.JoinCallParens(blank(source))
+	rawLines := strings.Split(source, "\n")
 	for n, line := range strings.Split(code, "\n") {
 		for _, l := range []struct {
 			needles []string
@@ -373,5 +423,112 @@ func scanEffects(source string, facts *lang.FileFacts) {
 				}
 			}
 		}
+		if n < len(rawLines) && timeOnlyDateTimeParse(rawLines[n]) != "" {
+			facts.AddRisk(risks.ClockAndRandom, n+1)
+		}
 	}
+}
+
+// timeOnlyDateTimeParse reports `DateTime.Parse("09:00")` / `DateTimeOffset.Parse` / `ParseExact`
+// whose argument or format has a time and no date (and no `NoCurrentDateDefault`), since .NET
+// fills in today's date (#1560).
+func timeOnlyDateTimeParse(code string) string {
+	if strings.Contains(code, "NoCurrentDateDefault") {
+		return ""
+	}
+	joined := lang.JoinCallParens(code)
+	for _, fn := range []string{"DateTime.ParseExact(", "DateTimeOffset.ParseExact(", "DateTime.Parse(", "DateTimeOffset.Parse("} {
+		for _, at := range findAll(joined, fn) {
+			rest := joined[at+len(fn):]
+			end := callCloseIndex(rest)
+			args := rest[:end]
+			if strings.Contains(args, "NoCurrentDateDefault") {
+				continue
+			}
+			lits := stringLiteralsIn(args)
+			if strings.Contains(fn, "ParseExact") {
+				if len(lits) >= 2 && isTimeOnlyFormat(lits[1]) {
+					return strings.TrimSuffix(fn, "(")
+				}
+			} else if len(lits) >= 1 && isTimeOnlyString(lits[0]) {
+				return strings.TrimSuffix(fn, "(")
+			}
+		}
+	}
+	return ""
+}
+
+func callCloseIndex(s string) int {
+	depth := 1
+	var quote byte
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if quote != 0 {
+			if c == '\\' {
+				i++
+			} else if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		switch c {
+		case '"', '\'':
+			quote = c
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				return i
+			}
+		}
+	}
+	return len(s)
+}
+
+func stringLiteralsIn(s string) []string {
+	var out []string
+	for i := 0; i < len(s); i++ {
+		if s[i] != '"' {
+			continue
+		}
+		j := i + 1
+		for j < len(s) && s[j] != '"' {
+			if s[j] == '\\' {
+				j++
+			}
+			j++
+		}
+		if j < len(s) {
+			out = append(out, s[i+1:j])
+			i = j
+		}
+	}
+	return out
+}
+
+func isTimeOnlyString(v string) bool {
+	v = strings.TrimSpace(v)
+	if v == "" || strings.ContainsAny(v, "-/") {
+		return false
+	}
+	hasTime := strings.Contains(v, ":") || strings.Contains(strings.ToUpper(v), "AM") || strings.Contains(strings.ToUpper(v), "PM")
+	if !hasTime {
+		return false
+	}
+	for _, r := range v {
+		if unicode.IsLetter(r) && !strings.ContainsRune("AMPampTtZz", r) {
+			return false
+		}
+	}
+	return true
+}
+
+func isTimeOnlyFormat(f string) bool {
+	if f == "" {
+		return false
+	}
+	hasDate := strings.ContainsAny(f, "yMdDg")
+	hasTime := strings.ContainsAny(f, "hHmsftK")
+	return hasTime && !hasDate
 }

@@ -21,6 +21,21 @@ func Fresh(m *core.Manifest, count int, salt uint64) []Input {
 	return out
 }
 
+// FreshBoundaries are up to count more inputs per function for `fuzz`: the constants the original
+// compares with (found), put into recorded calls and into the fresh argument lists of salt.
+func FreshBoundaries(m *core.Manifest, found *Boundaries, recorded []core.Case, count int, salt uint64) []Input {
+	var out []Input
+	for _, f := range m.Exports {
+		if len(found.Functions[f.Name].Constants) == 0 {
+			continue
+		}
+		for _, args := range found.Fresh(f, recorded, Generate(f.Params, f.Name, count, salt), count) {
+			out = append(out, splitKeywordOnly(f, args))
+		}
+	}
+	return out
+}
+
 // RandomValue is a random value of type t, as the generators draw it.
 func RandomValue(t codegen.Type, rng *Rng) jsonv.Value { return value(t, rng) }
 

@@ -271,7 +271,7 @@ func cutWrapper(ts, prefix string) (string, bool) {
 
 func isStringLiteral(ts string) bool {
 	ts = strings.TrimSpace(ts)
-	return len(ts) >= 2 && ((ts[0] == '\'' && ts[len(ts)-1] == '\'') || (ts[0] == '"' && ts[len(ts)-1] == '"'))
+	return len(ts) >= 2 && ((ts[0] == '\'' && ts[len(ts)-1] == '\'') || (ts[0] == '"' && ts[len(ts)-1] == '"') || (ts[0] == '`' && ts[len(ts)-1] == '`'))
 }
 
 func isIdent(s string) bool {

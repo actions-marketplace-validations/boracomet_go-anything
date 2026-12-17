@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/boracomet/go-anything/internal/core"
 )
@@ -32,6 +33,11 @@ type Outcome struct {
 // `<module>/shadow/<name>_shadow.py` (Python) or `<module>/shadow/<name>.shadow.ts` (TS/JS). It
 // refuses to replace a file.
 func Shadow(moduleDir, out string) (*Outcome, error) {
+	return ShadowWith(moduleDir, out, Limits{})
+}
+
+// ShadowWith is Shadow with limits on what the shadow compares.
+func ShadowWith(moduleDir, out string, limits Limits) (*Outcome, error) {
 	dir, err := filepath.Abs(moduleDir)
 	if err != nil {
 		return nil, err
@@ -59,7 +65,15 @@ func Shadow(moduleDir, out string) (*Outcome, error) {
 	if out != "" {
 		path = out
 	}
-	code, err := sh.Code(dir, root, m, targetDir(path))
+	var code string
+	if ls, ok := sh.(limitedShadower); ok {
+		var r resolved
+		if r, err = limits.resolve(m, time.Now()); err == nil {
+			code, err = ls.codeWith(dir, root, m, targetDir(path), r)
+		}
+	} else if err = limits.refuse(m.Language); err == nil {
+		code, err = sh.Code(dir, root, m, targetDir(path))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -80,6 +94,12 @@ func Shadow(moduleDir, out string) (*Outcome, error) {
 		o.Exports = append(o.Exports, "class "+c.Name)
 	}
 	return o, nil
+}
+
+// limitedShadower is a Shadower whose module can leave calls to the original alone.
+type limitedShadower interface {
+	Shadower
+	codeWith(dir, root string, m *core.Manifest, shadowDir string, r resolved) (string, error)
 }
 
 // Shadower writes a language's shadow module: a drop-in for the original module that runs the

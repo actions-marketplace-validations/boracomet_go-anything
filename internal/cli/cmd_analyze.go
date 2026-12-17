@@ -24,6 +24,9 @@ func init() {
 			out      string
 			language string
 			detail   string
+			packages []string
+			include  []string
+			exclude  []string
 		)
 		cmd := &cobra.Command{
 			Use:   "analyze [root]",
@@ -47,7 +50,8 @@ func init() {
 				if err := checkDetail(detail, asJSON); err != nil {
 					return err
 				}
-				report, err := analyze.Run(dir, analyze.Options{Lang: core.Lang(language), WholeApp: wholeApp})
+				report, err := analyze.Run(dir, analyze.Options{Lang: core.Lang(language), WholeApp: wholeApp,
+					Scope: analyze.Scope{Packages: packages, Include: include, Exclude: exclude}})
 				if err != nil {
 					return fmt.Errorf("analyzing %s: %w", dir, err)
 				}
@@ -82,6 +86,9 @@ func init() {
 		cmd.Flags().StringVarP(&out, "out", "o", "", "Write to this file instead of stdout")
 		cmd.Flags().StringVar(&language, "lang", "", "Source language (python, ts); detected from the repository when omitted")
 		cmd.Flags().BoolVar(&wholeApp, "whole-app", false, "Plan a whole-app port: entry points and shape, every dependency (imported or declared) with its Go fit, pieces in port order, and decisions for the user")
+		cmd.Flags().StringArrayVar(&packages, "package", nil, "Plan only this package (its name or folder); repeat for more. The plan says what it left out")
+		cmd.Flags().StringArrayVar(&include, "include", nil, "Plan only files matching this gitignore-style pattern; repeat for more (`**` plans everything)")
+		cmd.Flags().StringArrayVar(&exclude, "exclude", nil, "Leave out files matching this gitignore-style pattern; repeat for more")
 		root.AddCommand(cmd)
 	})
 }

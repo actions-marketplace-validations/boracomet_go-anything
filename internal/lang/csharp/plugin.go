@@ -74,6 +74,7 @@ func IsBuildOnly(name string) bool {
 
 // WithoutXMLComments is a project file with its `<!-- -->` comments removed.
 func WithoutXMLComments(text string) string {
+	text = strings.TrimPrefix(text, "\ufeff")
 	var b strings.Builder
 	rest := text
 	for {
@@ -176,17 +177,17 @@ func PackageReferences(text string) []string {
 	return out
 }
 
-// IsTestProject: the project references a test framework or says `IsTestProject`.
+// IsTestProject: the project references a test framework or says `IsTestProject` (case-insensitive).
 func IsTestProject(text string) bool {
 	text = WithoutXMLComments(text)
 	for _, r := range allPackageReferences(text) {
 		for _, t := range testPackages {
-			if strings.HasPrefix(r.name, t) {
+			if len(r.name) >= len(t) && strings.EqualFold(r.name[:len(t)], t) {
 				return true
 			}
 		}
 	}
-	return element(text, "IsTestProject") == "true"
+	return strings.EqualFold(element(text, "IsTestProject"), "true")
 }
 
 // Detect scores a repository: a project or solution file (or Directory.Build.props) at the root,
@@ -236,7 +237,7 @@ func Discover(root string) (*lang.Workspace, error) {
 		switch {
 		case strings.HasSuffix(name, ".csproj"):
 			data, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
-			text := string(data)
+			text := strings.TrimPrefix(string(data), "\ufeff")
 			deps := PackageReferences(text)
 			isTest := IsTestProject(text)
 			p := lang.Package{Name: element(text, "AssemblyName"), Dir: dir, SrcRoot: dir}
@@ -288,12 +289,28 @@ func Discover(root string) (*lang.Workspace, error) {
 // CommentPrefixes start the lines of C# that are comments.
 var CommentPrefixes = []string{"//", "/*", "* ", "*/"}
 
+func stripCSGlobal(s string) string {
+	return strings.TrimPrefix(strings.TrimSpace(s), "global::")
+}
+
+func isRegexType(ty string) bool {
+	ty = stripCSGlobal(ty)
+	return ty == "Regex" || ty == "System.Text.RegularExpressions.Regex"
+}
+
+func isUnorderedCollectionType(ty string) bool {
+	ty = stripCSGlobal(ty)
+	ty = strings.TrimPrefix(ty, "System.Collections.Generic.")
+	return ty == "HashSet" || ty == "Dictionary" ||
+		strings.HasPrefix(ty, "HashSet<") || strings.HasPrefix(ty, "Dictionary<")
+}
+
 func regexCall(node *sitter.Node, s []byte) bool {
 	callee := ""
 	if f := syntax.Field(node, "function"); f != nil {
-		callee = syntax.Text(f, s)
+		callee = stripCSGlobal(syntax.Text(f, s))
 	}
-	if !strings.HasPrefix(callee, "Regex.") {
+	if !strings.HasPrefix(callee, "Regex.") && !strings.HasPrefix(callee, "System.Text.RegularExpressions.Regex.") {
 		return false
 	}
 	for _, m := range []string{"IsMatch", "Match", "Matches", "Replace", "Split"} {
@@ -429,13 +446,31 @@ func Scan(source string) *lang.FileFacts {
 				ty = text(t)
 			}
 			switch {
-			case ty == "Regex":
+			case isRegexType(ty):
 				pattern := nthNamed(nthNamed(syntax.Field(node, "arguments"), 0), 0)
 				if r, ok := patternRisk(pattern, b); ok {
 					add(r, node)
 				}
-			case ty == "HashSet" || ty == "Dictionary" || strings.HasPrefix(ty, "HashSet<") || strings.HasPrefix(ty, "Dictionary<"):
+			case isUnorderedCollectionType(ty):
 				add(risks.UnorderedIteration, node)
+			}
+		case "implicit_object_creation_expression":
+			// Target-typed `HashSet<string> seen = new();` or field `Dictionary<string, int> counts = new();` (#1562).
+			for p := node.Parent(); p != nil; p = p.Parent() {
+				if p.Kind() == "variable_declaration" {
+					if t := syntax.Field(p, "type"); t != nil {
+						ty := text(t)
+						if isUnorderedCollectionType(ty) {
+							add(risks.UnorderedIteration, node)
+						} else if isRegexType(ty) {
+							pattern := nthNamed(nthNamed(syntax.Field(node, "arguments"), 0), 0)
+							if r, ok := patternRisk(pattern, b); ok {
+								add(r, node)
+							}
+						}
+					}
+					break
+				}
 			}
 		case "invocation_expression":
 			if regexCall(node, b) {
@@ -486,13 +521,16 @@ func UsingDirectives(source []byte) []string {
 }
 
 // namespaceDir is the folder a namespace names, relative to a project: `Acme.Textkit.Text` in
-// the project `Acme.Textkit` is its `Text/` folder.
-func namespaceDir(namespace, project string) string {
-	rest := namespace
-	if r, ok := strings.CutPrefix(namespace, project); ok {
-		rest = strings.TrimLeft(r, ".")
+// the project `Acme.Textkit` is its `Text/` folder. Matches whole segments so `Acme` does not
+// claim `AcmeTools` (#1982).
+func namespaceDir(namespace, project string) (string, bool) {
+	if namespace == project {
+		return "", true
 	}
-	return strings.ReplaceAll(rest, ".", "/")
+	if r, ok := strings.CutPrefix(namespace, project+"."); ok {
+		return strings.ReplaceAll(r, ".", "/"), true
+	}
+	return "", false
 }
 
 // Resolve: `System.*` and most of `Microsoft.*` are the platform; a namespace whose folder holds
@@ -512,18 +550,30 @@ func (Plugin) Resolve(from, spec string, ix *lang.Index) lang.Resolution {
 	}
 	sort.Strings(paths)
 	for _, p := range ix.Workspace.Packages {
-		for _, dir := range []string{namespaceDir(spec, p.Name), strings.ReplaceAll(spec, ".", "/")} {
-			if dir == "" {
-				continue
-			}
+		if relDir, ok := namespaceDir(spec, p.Name); ok {
+			target := lang.Join(p.Dir, relDir)
 			for _, f := range paths {
 				folder := ""
 				if i := strings.LastIndex(f, "/"); i >= 0 {
 					folder = f[:i]
 				}
-				if (p.Dir == "" || strings.HasPrefix(folder, p.Dir+"/")) && (folder == dir || strings.HasSuffix(folder, "/"+dir)) {
+				if relDir == "" {
+					if folder == target {
+						return lang.Resolution{Kind: lang.ToFile, File: ix.Files[f]}
+					}
+				} else if (p.Dir == "" || strings.HasPrefix(folder, p.Dir+"/")) && (folder == target || strings.HasSuffix(folder, "/"+relDir)) {
 					return lang.Resolution{Kind: lang.ToFile, File: ix.Files[f]}
 				}
+			}
+		}
+		fullDir := strings.ReplaceAll(spec, ".", "/")
+		for _, f := range paths {
+			folder := ""
+			if i := strings.LastIndex(f, "/"); i >= 0 {
+				folder = f[:i]
+			}
+			if (p.Dir == "" || folder == p.Dir || strings.HasPrefix(folder, p.Dir+"/")) && (folder == fullDir || strings.HasSuffix(folder, "/"+fullDir)) {
+				return lang.Resolution{Kind: lang.ToFile, File: ix.Files[f]}
 			}
 		}
 	}

@@ -367,6 +367,15 @@ func plural(n int) string {
 // `Lru: 37 states, 370 transitions, reached by up to 2 calls; 1143 scenarios take every
 // transition and check the state each one reaches`.
 func SummaryLine(s Summary) string {
+	return summaryLineWith(s, "--explore-states", "--explore-depth")
+}
+
+// ExploreSummaryLine formats a summary using `explore`'s own flag names (`--states`, `--depth`).
+func ExploreSummaryLine(s Summary) string {
+	return summaryLineWith(s, "--states", "--depth")
+}
+
+func summaryLineWith(s Summary, statesFlag, depthFlag string) string {
 	var b strings.Builder
 	takes := ""
 	if s.Scenarios == 1 {
@@ -391,9 +400,9 @@ func SummaryLine(s Summary) string {
 	for _, bound := range s.StoppedBy {
 		switch bound {
 		case BoundStates:
-			fmt.Fprintf(&b, "; stopped at %d states (`--explore-states`): more states exist", s.Bounds.States)
+			fmt.Fprintf(&b, "; stopped at %d states (`%s`): more states exist", s.Bounds.States, statesFlag)
 		case BoundDepth:
-			fmt.Fprintf(&b, "; stopped at %d calls (`--explore-depth`): deeper states were not looked for", s.Bounds.Depth)
+			fmt.Fprintf(&b, "; stopped at %d calls (`%s`): deeper states were not looked for", s.Bounds.Depth, depthFlag)
 		case BoundRuns:
 			fmt.Fprintf(&b, "; stopped after %d runs of the original", MaxRuns)
 		}
@@ -427,22 +436,58 @@ func shorten(text string) string {
 	return string(r[:shownFields]) + "..."
 }
 
-func argText(v jsonv.Value) string {
+func argText(v jsonv.Value, python bool) string {
 	if v.Kind() == jsonv.Object && len(v.Members()) == 1 {
 		if _, ok := v.Get("$undefined"); ok {
+			if python {
+				return "None"
+			}
 			return "undefined"
 		}
 		if n, ok := v.Get("$num"); ok && n.Kind() == jsonv.String {
 			return n.Str()
 		}
+		if f, ok := v.Get("$float"); ok && f.Kind() == jsonv.String && python {
+			return f.Str()
+		}
+	}
+	if python {
+		return pyValueText(v)
 	}
 	return v.String()
 }
 
-func argsText(args []jsonv.Value) string {
+func pyValueText(v jsonv.Value) string {
+	switch v.Kind() {
+	case jsonv.Null:
+		return "None"
+	case jsonv.Bool:
+		if v.Bool() {
+			return "True"
+		}
+		return "False"
+	case jsonv.Array:
+		items := v.Items()
+		parts := make([]string, len(items))
+		for i, it := range items {
+			parts[i] = argText(it, true)
+		}
+		return "[" + strings.Join(parts, ", ") + "]"
+	case jsonv.Object:
+		members := v.Members()
+		parts := make([]string, len(members))
+		for i, m := range members {
+			parts[i] = jsonv.StringValue(m.Key).String() + ": " + argText(m.Value, true)
+		}
+		return "{" + strings.Join(parts, ", ") + "}"
+	}
+	return v.String()
+}
+
+func argsText(args []jsonv.Value, python bool) string {
 	parts := make([]string, len(args))
 	for i, a := range args {
-		parts[i] = argText(a)
+		parts[i] = argText(a, python)
 	}
 	return strings.Join(parts, ", ")
 }
@@ -450,13 +495,18 @@ func argsText(args []jsonv.Value) string {
 // CallText is a call as `explore` shows it: `get("a")`.
 func (g *Graph) CallText(call int) string {
 	c := g.Domain.Calls[call]
-	return fmt.Sprintf("%s(%s)", c.Method, argsText(c.Args))
+	return fmt.Sprintf("%s(%s)", c.Method, argsText(c.Args, g.Compare.Python))
 }
 
-// PathText is the shortest call sequence to a state: `new Lru(2).set("a", 1)`.
+// PathText is the shortest call sequence to a state: `new Lru(2).set("a", 1)` for JS/TS or
+// `Toggle(False).name(None)` for Python.
 func (g *Graph) PathText(s State) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "new %s(%s)", g.Class, argsText(g.Domain.Ctors[s.Ctor]))
+	if g.Compare.Python {
+		fmt.Fprintf(&b, "%s(%s)", g.Class, argsText(g.Domain.Ctors[s.Ctor], true))
+	} else {
+		fmt.Fprintf(&b, "new %s(%s)", g.Class, argsText(g.Domain.Ctors[s.Ctor], false))
+	}
 	for _, c := range s.Path {
 		b.WriteByte('.')
 		b.WriteString(g.CallText(c))
@@ -571,14 +621,14 @@ func (g *Graph) Alike() int { return g.getPlan().alike }
 // Report is what `explore` prints for a class.
 func (g *Graph) Report() string {
 	var b strings.Builder
-	b.WriteString(SummaryLine(g.Summary()) + "\n")
+	b.WriteString(ExploreSummaryLine(g.Summary()) + "\n")
 	var methods []string
 	for _, r := range g.Coverage() {
 		methods = append(methods, fmt.Sprintf("%s x%d", r.Method, r.Calls))
 	}
 	var ctors []string
 	for _, c := range g.Domain.Ctors {
-		ctors = append(ctors, "("+argsText(c)+")")
+		ctors = append(ctors, "("+argsText(c, g.Compare.Python)+")")
 	}
 	fmt.Fprintf(&b, "  calls tried from every state: %d (%s); constructors: %s\n", len(g.Domain.Calls), strings.Join(methods, ", "), strings.Join(ctors, " "))
 	b.WriteString("  coverage (transitions, new states found):\n")

@@ -58,6 +58,11 @@ type Options struct {
 	// with argument values drawn from the round's seed (`--explore-states`, `--explore-depth`);
 	// nil explores with explore.DefaultBounds, States 0 explores nothing.
 	Explore *explore.Bounds
+	// NodeArgs are extra arguments for node (`--node-arg`), for a TS/JS original.
+	NodeArgs []string
+	// Journal is a shadow module's mismatch journal (`--journal`): its calls stand in for the
+	// generated inputs. Not with Generator, Seed or Time.
+	Journal string
 }
 
 // Outcome is what a run found.
@@ -80,6 +85,8 @@ type Outcome struct {
 	Dropped int `json:"dropped,omitempty"`
 	// Explored counts the fresh cases that explore a class's states with values from the seed.
 	Explored int `json:"explored,omitempty"`
+	// Journal is set by `--journal`: what the journal held and how much of it was compared.
+	Journal *Journal `json:"journal,omitempty"`
 }
 
 // RandomSeed is a seed from the clock, below a billion, so it is short to read and to type.
@@ -124,6 +131,14 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 	for _, c := range recorded {
 		seen[caseID(c)] = true
 	}
+	if opts.Journal != "" {
+		return runJournal(ctx, opts, moduleDir, m, seen)
+	}
+	root, err := m.OriginalRoot(moduleDir)
+	if err != nil {
+		return nil, err
+	}
+	found := recording.FindBoundaries(m, root)
 	out := &Outcome{Seed: seed, Missing: []string{}, Mismatches: []jsonv.Value{}, Recording: filepath.Join(moduleDir, core.CasesFile)}
 	var keep strings.Builder
 	var budget time.Duration
@@ -152,6 +167,9 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 				for _, in := range recording.Fresh(m, opts.Cases, salt) {
 					generated = append(generated, core.Case{Fn: in.Fn, Args: in.Args, Kwargs: in.Kwargs})
 				}
+				for _, in := range recording.FreshBoundaries(m, found, recorded, opts.Cases, salt) {
+					generated = append(generated, core.Case{Fn: in.Fn, Args: in.Args, Kwargs: in.Kwargs})
+				}
 				generated = append(generated, variants(recorded, opts.Cases, salt)...)
 			}
 			var fresh []core.Case
@@ -163,7 +181,7 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 			}
 			// Each class explored again with values drawn from this round's seed (rust-anything's
 			// `add_explored`): a state only other values reach is checked too.
-			explored, err := harness.ExploredInputs(ctx, moduleDir, recording.SplitMix(roundSeed)|0x100, bounds, nil)
+			explored, err := harness.ExploredInputs(ctx, moduleDir, recording.SplitMix(roundSeed)|0x100, bounds, opts.NodeArgs)
 			if err != nil {
 				return fmt.Errorf("round %d (seed %d): %w", out.Rounds, roundSeed, err)
 			}
@@ -184,7 +202,7 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 				}
 				return nil
 			}
-			rep, err := harness.ReplayRecorded(ctx, moduleDir, fresh, core.DiffOptions{})
+			rep, err := harness.ReplayRecorded(ctx, moduleDir, fresh, core.DiffOptions{NodeArgs: opts.NodeArgs})
 			if err != nil {
 				return fmt.Errorf("round %d (seed %d): %w", out.Rounds, roundSeed, err)
 			}

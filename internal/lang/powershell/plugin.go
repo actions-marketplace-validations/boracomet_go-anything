@@ -165,7 +165,7 @@ func discover(root string) (*lang.Workspace, error) {
 		switch {
 		case strings.HasSuffix(lower, ".psd1"):
 			data, _ := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
-			text := string(data)
+			text := strings.TrimPrefix(string(data), "\ufeff")
 			if !strings.Contains(strings.ToLower(text), "moduleversion") {
 				continue
 			}

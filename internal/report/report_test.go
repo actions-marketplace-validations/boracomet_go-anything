@@ -270,3 +270,29 @@ func TestReportOnAWrongPortSaysHowManyCasesMatch(t *testing.T) {
 	}
 	wellFormed(t, svg)
 }
+
+// MinMs times the port as part of the report: a module nobody benched is measured, and a saved
+// result that is wrong for this port (planted here) is replaced by the fresh one.
+func TestReportWithMinMsRunsBenchFirst(t *testing.T) {
+	_, mod := demo(t)
+	c, err := report.Run(context.Background(), report.Options{ModuleDir: mod, Out: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Measured {
+		t.Fatal("measured without a bench result")
+	}
+	writeBench(t, mod, `[{"fn":"planted","cases":1,"original_ns":1,"go_ns":1,"speedup":1}]`, time.Now().Add(time.Hour))
+	c, err = report.Run(context.Background(), report.Options{ModuleDir: mod, Out: t.TempDir(), MinMs: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.Measured || len(c.Bench) == 0 {
+		t.Fatalf("not measured: %+v", c.Notes)
+	}
+	for _, r := range c.Bench {
+		if r.Fn == "planted" {
+			t.Fatal("the saved result was reported instead of a fresh one")
+		}
+	}
+}

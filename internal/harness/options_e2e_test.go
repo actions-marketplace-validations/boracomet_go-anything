@@ -237,7 +237,7 @@ def ping(port: int) -> str:
 
 
 def touch(name: str) -> str:
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), "w") as f:
+    with open(os.path.join(os.path.dirname(__file__), name), "w") as f:
         f.write("x")
     return "wrote"
 `
@@ -305,7 +305,7 @@ func TestASandboxedRecordingHasNoNetworkAndCannotWriteTheSource(t *testing.T) {
 func TestASandboxedReplayCannotWriteTheSource(t *testing.T) {
 	need(t, "python3", "go")
 	sandboxRuns(t)
-	touchPy := "import os\n\n\ndef touch(n: int) -> int:\n    try:\n        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), \"marker.txt\"), \"w\") as f:\n            f.write(\"x\")\n    except OSError:\n        pass\n    return n\n"
+	touchPy := "import os\n\n\ndef touch(n: int) -> int:\n    try:\n        with open(os.path.join(os.path.dirname(__file__), \"marker.txt\"), \"w\") as f:\n            f.write(\"x\")\n    except OSError:\n        pass\n    return n\n"
 	root, dir := bridged(t, map[string]string{"probe.py": touchPy}, "probe.py")
 	writePort(t, dir, "package port\n\nfunc Touch(n int64) (int64, error) { return n, nil }\n")
 	mustBuild(t, dir)

@@ -13,6 +13,7 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/explore"
 	"github.com/boracomet/go-anything/internal/fuzz"
+	"github.com/boracomet/go-anything/internal/knownfail"
 )
 
 // Options is what a caller says out loud to get past a check that fails closed. Each is printed
@@ -21,6 +22,12 @@ type Options struct {
 	// AcceptKnownDiffs (`--accept-known-diffs N`): the caller has read the entries of
 	// known-diffs.jsonl (N of them), so the cases they accept count as matches.
 	AcceptKnownDiffs *int
+	// AcceptKnownFailures (`--accept-known-failures N`): the caller has read known-failures.txt
+	// and N is how many entries were added since the last passing gate (all of them when there
+	// is none). Without it the list is not read into the verdict. With it the listed cases that
+	// fail count as known failures: the gate then says `passed with N known failures`, never a
+	// clean pass.
+	AcceptKnownFailures *int
 	// AcceptSmallerRecording: the recording has fewer cases than at the last passing gate, and
 	// that is meant.
 	AcceptSmallerRecording bool
@@ -164,6 +171,9 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 	add(testsCheck(files, base))
 	raised, raiseErr := deps.Original.RaiseSites(m, moduleDir)
 	add(errorCasesCheck(raised, raiseErr, m.Language, cases))
+	if haveCases && casesErr == nil {
+		add(boundariesCheck(moduleDir, m, repoRoot, cases))
+	}
 	add(panicsCheck(moduleDir, files, failingExports(m, raised, cases)))
 	if base == nil && passedBefore(moduleDir, m.ModuleName) {
 		out.Notes = append(out.Notes, "the tests baseline is missing although this module passed gate before: tests or assertions removed since then are not noticed")
@@ -173,6 +183,7 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 	}
 
 	acceptedKnown := 0
+	var replayed *core.DiffReport // what the harness replayed, listed failures included
 	if app := liftedInto(moduleDir); app != "" {
 		// `app lift` folded the unit into the app and removed its bindings: what it does is the
 		// app's replay to check. The checks that read the source and the recording still run.
@@ -236,7 +247,22 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 		default:
 			var derr error
 			rep, derr = h.Diff(ctx, moduleDir, core.DiffOptions{NodeArgs: opts.NodeArgs})
-			b := behaviorCheck(moduleDir, rep, derr)
+			judged := rep
+			if derr == nil {
+				replayed = rep
+			}
+			var knownCheck *Check
+			if derr == nil {
+				judged, out.KnownFailures, knownCheck = applyKnownFailures(moduleDir, rep, base, opts, &out.Notes)
+			}
+			b := behaviorCheck(moduleDir, judged, derr)
+			if kf := out.KnownFailures; kf != nil && derr == nil {
+				if b.Passed() {
+					b.Detail = fmt.Sprintf("%s; %d more fail as listed in %s (known failures, not matches)", b.Detail, kf.KnownFailing, knownfail.File)
+				} else {
+					b.Detail += fmt.Sprintf("\n(%d more fail as listed in %s)", kf.KnownFailing, knownfail.File)
+				}
+			}
 			add(b)
 			addIf(batchCheck(ctx, moduleDir, m, cases, opts))
 			if derr == nil {
@@ -253,11 +279,18 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 				}
 				stale := rep.StaleKnown
 				if b.Passed() {
-					c, used := heldOutCheck(ctx, h, nil, moduleDir, m, cases, opts, &out.Notes)
+					var c Check
+					var used []string
+					if out.KnownFailures != nil && out.KnownFailures.KnownFailing > 0 {
+						c = heldOutKnownFailuresCheck(out.KnownFailures, opts)
+					} else {
+						c, used = heldOutCheck(ctx, h, nil, moduleDir, m, cases, opts, &out.Notes)
+					}
 					add(c)
 					stale = withoutLabels(stale, used)
 				}
 				addIf(staleKnownCheck(stale))
+				addIf(knownCheck)
 			}
 		}
 	}
@@ -276,12 +309,34 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 			out.Failed = append(out.Failed, c.Name)
 		}
 	}
+	// Every check passed, yet a listed case still fails: that is progress, not done. Passed stays
+	// false so every reader of the verdict (enable, app lift, map, the audit log) refuses it.
+	clean := out.Passed
+	out.Result = "failed"
+	switch kf := out.KnownFailures; {
+	case clean && kf != nil && kf.KnownFailing > 0:
+		out.Passed = false
+		out.Result = "passed with " + count(kf.KnownFailing, "known failure")
+		out.Comparison.KnownFailures = kf.KnownFailing
+		out.Notes = append(out.Notes, fmt.Sprintf("%s counted with --accept-known-failures %d: they still fail, so this is not a clean pass", count(kf.KnownFailing, "known failure"), *opts.AcceptKnownFailures))
+	case clean:
+		out.Result = "passed"
+	}
 	for i := range out.Notes {
 		out.Notes[i] = rel(out.Notes[i])
 	}
 	if !opts.NoAudit {
-		if out.Passed {
-			if err := saveBaseline(moduleDir, files, cases, acceptedKnown, opts.AcceptDropped); err != nil {
+		if replayed != nil {
+			if err := recordProgress(moduleDir, replayed, out.KnownFailures, out); err != nil {
+				out.Notes = append(out.Notes, "warning: "+knownfail.History+" was not written: "+err.Error())
+			}
+		}
+		if clean {
+			var ids []string
+			if out.KnownFailures != nil {
+				ids = out.KnownFailures.ids
+			}
+			if err := saveBaseline(moduleDir, files, cases, acceptedKnown, opts.AcceptDropped, ids); err != nil {
 				out.Notes = append(out.Notes, "warning: the baseline was not saved: "+err.Error())
 			}
 		}
@@ -357,9 +412,9 @@ func markerCounts(files []*goFile) (n markers) {
 }
 
 // saveBaseline saves the counts the next gate compares with. Only a passing gate calls it.
-func saveBaseline(moduleDir string, files []*goFile, cases []core.Case, accepted int, acceptedDropped *uint64) error {
+func saveBaseline(moduleDir string, files []*goFile, cases []core.Case, accepted int, acceptedDropped *uint64, knownFailures []string) error {
 	tests, asserts, ignored := countTests(files)
-	b := Baseline{Tests: tests, Asserts: asserts, Ignored: ignored}
+	b := Baseline{Tests: tests, Asserts: asserts, Ignored: ignored, KnownFailures: append([]string{}, knownFailures...)}
 	entries, err := knownDiffs(moduleDir)
 	if err != nil {
 		return err
@@ -431,6 +486,9 @@ func record(moduleDir string, opts Options, o *Outcome) error {
 	entry.Notes = notes
 	entry.Cases = o.Behavior
 	entry.Gate = &audit.GateResult{Passed: o.Passed, ChecksPassed: passed, Checks: len(o.Checks), Failed: o.Failed}
+	if o.KnownFailures != nil && o.Result != "failed" {
+		entry.Gate.KnownFailures = o.KnownFailures.KnownFailing
+	}
 	return audit.Record(repo, opts.Version, entry)
 }
 

@@ -95,6 +95,26 @@ Every channel, what each needs and what has been checked: [docs/install.md](docs
 
 **Agents.** `go-anything setup` adds it to Claude Code, Codex, Cursor, Gemini CLI and OpenCode. Any other MCP client can run `go-anything mcp`. The workflow skill lives in [skills/go-anything](skills/go-anything/SKILL.md).
 
+## Free, all of it
+
+No paid tier, account, license key or hosted server. Everything below ships in the binary, runs on
+your machine and works offline.
+
+| What | Command | Guide |
+| --- | --- | --- |
+| **Untested boundaries.** A port that writes `>` for `>=` matches every recorded case when none sits on the threshold. `record` now tries the constants the original compares with, and one step either side. | `go-anything coverage <module>` | [evidence](docs/evidence.md) |
+| **Would the recording notice a mistake?** Plants small mistakes in a copy of the port and lists the ones no case catches. | `go-anything mutate <module>` | [evidence](docs/evidence.md) |
+| **What to use in Go for an npm or PyPI package,** and which differences bite. Each is marked `run` (a test here shows it) or `unverified`. | `go-anything deps axios`, `deps .` | [deps](docs/deps.md) |
+| **11 security checks** of the original against the port on loopback: access control, sessions, cookies, CORS, caches, deletion, replay, rate limits, log redaction, audit trail, release files. | `go-anything security demo` | [security checks](docs/security-checks.md) |
+| **16 migration skills** for your coding agent: HTTP services, partial updates, databases, queues, schedules, streams, concurrency and more. | `go-anything skills install` | [skills](docs/skills.md) |
+| **A printable report of the whole migration,** with what has no evidence listed as missing. | `go-anything app report .` | [evidence](docs/evidence.md) |
+| **What next, and how sure are we?** Reads the saved evidence; gives no invented score. | `go-anything next .`, `confidence <module>` | [evidence](docs/evidence.md) |
+| **Port a function at a time.** `diff --write-known-failures` lists the cases the port does not match yet; `gate --accept-known-failures N` then says `passed with N known failures`. That is progress, not done: `enable` and `app lift` still refuse it. | `go-anything diff <module> --write-known-failures` | [tools](docs/tools.md) |
+| **Shadow part of the traffic.** The shadow module compares a share of calls (`--sample`), stops on a date (`--until`), leaves side-effect exports alone (`--side-effects`), and can journal what differed for `fuzz --journal`. The journal holds real arguments, so it is created readable by its owner only. | `go-anything shadow <module> --sample 0.1`, `GO_ANYTHING_SHADOW_JOURNAL=<file>` | [rollout](docs/rollout.md), [privacy](docs/privacy.md) |
+| **HTTP tools:** trace a server, compare sampled reads, replay recorded dependency answers, check a client's retries, streams and cancellation. | `go-anything app capture`, `inspect`, `shadow`, `shadow-replay`, `client-check` | [app HTTP](docs/app-http.md) |
+
+A pass covers the cases that ran, not the whole app: read what the report lists as missing.
+
 ## Laravel → Laravel Go
 
 A Laravel (PHP) app moves to the official [Laravel Go](https://github.com/laravel/go) framework
@@ -179,18 +199,25 @@ machine, so they are lower bounds.
 | Command | What it does |
 | --- | --- |
 | `go-anything go -- <workload>` | Profile, bridge the hottest function, record it, hand the port to your agent, gate it, switch it on |
-| `go-anything analyze <repo>` | Ranked migration plan: units, readiness, risks, dependencies |
+| `go-anything analyze <repo>` | Ranked migration plan: units, readiness, risks, dependencies (`--package`, `--include`, `--exclude` plan only part of a repository) |
 | `go-anything profile <repo> -- <workload>` | What is hot under a real workload, and what to port or batch |
 | `go-anything bridge <repo> <unit>` | Go port module with bindings for one unit, stubs in `port/port.go` |
 | `go-anything record <module>` | Record what the original returns, throws and prints (`--inputs`, `--from-tests`, `--pin-clock`) |
-| `go-anything diff <module>` | Replay every recorded case against the Go port |
-| `go-anything bench <module>` | Time the original and Go on the recorded cases, bridge included |
-| `go-anything fuzz <module>` | Fresh inputs through both sides: what the recording did not cover |
-| `go-anything gate <module>` | The definition of done |
+| `go-anything diff <module>` | Replay every recorded case against the Go port (`--group`, `--show`; `--write-known-failures` / `--prune-known-failures` keep a list of cases not matched yet) |
+| `go-anything bench <module>` | Time the original and Go on the recorded cases, bridge included (`--explain`; `--baseline` times the original before there is a port, `--batch-sweep` over `--batch-sizes`, TS/JS) |
+| `go-anything fuzz <module>` | Fresh inputs through both sides: what the recording did not cover (`--journal` takes the inputs from a shadow journal) |
+| `go-anything gate <module>` | The definition of done. `--accept-known-failures N` counts listed failures and says `passed with N known failures`, never a clean pass; `--history` prints earlier counts |
 | `go-anything selftest` | Plant wrong ports in a scratch folder and check that `diff` and `gate` refuse each |
 | `go-anything enable` / `disable <module>` | Switch callers to Go, or back |
+| `go-anything coverage` / `mutate` / `confidence` / `next <module>` | What the recording does not try, whether it notices mistakes, the evidence so far, one next step |
+| `go-anything cases` / `contract <module>` | What was recorded, by kind and count; one SHA-256 two machines can check |
+| `go-anything explain <topic>` | Short offline guide to a Go mistake ports make, and what to test |
+| `go-anything deps <package or .>` | The Go side of an npm or PyPI package, and the differences |
+| `go-anything security list` / `init` / `run` / `demo` | Compare the original's and the port's security behavior on loopback |
+| `go-anything skills` / `skills install` | The migration skills, for your agent |
 | `go-anything report <module>` | `REPORT.md` and a card for a pull request |
 | `go-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Port a whole CLI or server |
+| `go-anything app report` / `capture` / `inspect` / `shadow` / `shadow-replay` / `client-check` | Report on the whole app, and look closer at its HTTP |
 | `go-anything rules <repo> --add "<rule>"` | Behavior you corrected, kept by every later port |
 | `go-anything map <repo>` | Every unit, its port module, cases and last diff |
 | `go-anything log <repo>` | Every switch on or off, wire, lift and gate result, from `go/audit.jsonl` |

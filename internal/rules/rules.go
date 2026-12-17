@@ -7,6 +7,7 @@
 package rules
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode"
+	"unicode/utf16"
 
 	"github.com/boracomet/go-anything/internal/app"
 	"github.com/boracomet/go-anything/internal/core"
@@ -110,7 +112,31 @@ func Load(root string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return Parse(string(data)), nil
+	text, _ := decode(data)
+	return Parse(text), nil
+}
+
+// decode is a rules file's text, read past a UTF-8 byte order mark or as UTF-16 with one (Notepad,
+// PowerShell 5's `>`), and the byte order of the UTF-16 when it was (upstream #2258).
+func decode(data []byte) (string, binary.AppendByteOrder) {
+	var order interface {
+		binary.ByteOrder
+		binary.AppendByteOrder
+	}
+	switch {
+	case len(data) >= 2 && data[0] == 0xFF && data[1] == 0xFE:
+		order = binary.LittleEndian
+	case len(data) >= 2 && data[0] == 0xFE && data[1] == 0xFF:
+		order = binary.BigEndian
+	default:
+		return strings.TrimPrefix(string(data), "\uFEFF"), nil
+	}
+	body := data[2 : len(data)-len(data)%2]
+	units := make([]uint16, len(body)/2)
+	for i := range units {
+		units[i] = order.Uint16(body[2*i:])
+	}
+	return string(utf16.Decode(units)), order
 }
 
 // Add appends each rule the file does not hold yet, and creates the file when it is missing. With
@@ -149,7 +175,7 @@ func Add(root string, rules []string) (Outcome, error) {
 	if err != nil {
 		return Outcome{}, fmt.Errorf("reading %s: %w", file, err)
 	}
-	text := string(data)
+	text, utf16Order := decode(data)
 	have := Parse(text)
 	var added, skipped []string
 	for _, rule := range cleaned {
@@ -174,7 +200,14 @@ func Add(root string, rules []string) (Outcome, error) {
 		if _, err := handle.Seek(0, io.SeekEnd); err != nil {
 			return Outcome{}, fmt.Errorf("writing %s: %w", file, err)
 		}
-		if _, err := handle.WriteString(tail.String()); err != nil {
+		out := []byte(tail.String())
+		if utf16Order != nil {
+			out = nil
+			for _, u := range utf16.Encode([]rune(tail.String())) {
+				out = utf16Order.AppendUint16(out, u)
+			}
+		}
+		if _, err := handle.Write(out); err != nil {
 			return Outcome{}, fmt.Errorf("writing %s: %w", file, err)
 		}
 	}

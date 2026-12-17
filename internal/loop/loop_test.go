@@ -359,3 +359,35 @@ func TestGoRefusesZeroRoundsAndRoundsWithoutAnAgent(t *testing.T) {
 		}
 	}
 }
+
+// --stop-on-repeat: an agent that hands in the same wrong port every turn is stopped on the
+// second identical failed check, well before the turn limit; without the flag it takes them all.
+func TestStopOnRepeatEndsAnAgentThatSendsTheSameWrongPort(t *testing.T) {
+	need(t, "python3")
+	five := 5
+	repo := app(t, "python")
+	agent, cmd := newAgent(t, "python", "wrong")
+	out, progress := run(t, Options{Root: repo, Command: []string{"python3", "app.py"}, Agent: cmd, Rounds: &five, StopOnRepeat: true})
+	if out.Stage != Mismatch || agent.turns() != 2 {
+		t.Fatalf("stage %s after %d turns, want mismatch after 2\n%s", out.Stage, agent.turns(), progress)
+	}
+	if !strings.Contains(progress, "same failure on the same port") || !strings.Contains(out.Next, "No progress") || !strings.Contains(out.Next, "The unit stays off.") {
+		t.Errorf("%s\n%s", progress, out.Next)
+	}
+	if switchedOnByGo(t, repo) {
+		t.Error("the unit was switched on")
+	}
+
+	repo = app(t, "python")
+	agent, cmd = newAgent(t, "python", "wrong")
+	out, progress = run(t, Options{Root: repo, Command: []string{"python3", "app.py"}, Agent: cmd, Rounds: &five})
+	if out.Stage != Mismatch || agent.turns() != 5 {
+		t.Fatalf("without the flag: stage %s after %d turns, want 5\n%s", out.Stage, agent.turns(), progress)
+	}
+}
+
+func TestStopOnRepeatNeedsAnAgent(t *testing.T) {
+	if _, err := Run(context.Background(), Options{Root: ".", StopOnRepeat: true}); err == nil || err.Error() != "`--stop-on-repeat` needs `--agent`" {
+		t.Errorf("%v", err)
+	}
+}

@@ -115,7 +115,61 @@ go-anything app wire . api --route 'GET /users/{id}' --route '*'
   report has the same table.
 - `app replay --http` says the recording is a server's: the build is started once and sent every
   request; `--port` fixes its port.
+- `app replay --case <name>` records the filtered scope in `selection` (`{"kind":"cases","selected":1,"available":N}`),
+  prints `Selected 1 of N cases (--case).` in the terminal and report, and writes `All selected comparisons match.`
+  rather than `Every case matches.` JSON key-order normalization and structural diffing preserve duplicate JSON
+  object members instead of silently collapsing repeated keys.
 - `--no-http` drops a saved server recording and records as a CLI again.
+
+### Capture HTTP traffic from one server
+
+You can start before you have a Go build. Point `app capture` at a running local HTTP/1.x server on
+loopback. Each request is forwarded once; writes execute on the original, so use a disposable
+environment.
+
+```sh
+go-anything app capture --upstream 127.0.0.1:3000 --listen 8080 --out trace-01
+go-anything app capture --upstream 127.0.0.1:3000 --listen 8080 --out sample-01 --requests 2 --save-cases
+```
+
+- By default `<out>/trace.jsonl` records only fixed metadata (index, method category, status, body
+  sizes, elapsed milliseconds, outcome) with no URLs, headers or bodies.
+- `--out` must be a new path; it gets owner-only permissions on Unix and a `.gitignore`.
+- `--save-cases` writes plaintext replay cases to `<out>/go/app-cases/http/` (synthetic data only;
+  requests containing credential markers, non-UTF-8/encoded/upgrade payloads, unsupported methods or
+  wildcard header text are skipped). Replay them with `go-anything app replay sample-01 --build '<cmd>'`.
+
+### Inspect a capture offline
+
+Inspect a capture directory locally without starting either server:
+
+```sh
+go-anything app inspect trace-01 --method GET --status 404 --min-ms 10 --limit 5 --json
+go-anything app inspect sample-01 --show-case 2 --json
+```
+
+Counts by status and outcome and `slowest_ms` cover the whole filtered selection even when `--limit`
+caps printed rows. `--show-case N` is required to read and display one saved plaintext fixture.
+
+### Shadow live traffic
+
+`app shadow` puts a proxy in front of the original server and a build, always answering the client
+from the original while comparing selected responses as shapes only:
+
+```sh
+go-anything app shadow . --build ./server-go --listen 8080
+go-anything app shadow . --build ./server-go --path-prefix /catalog --sample-every 20 --requests 1000 --json
+```
+
+- Either `--path-prefix` or `--sample-every` restricts build comparisons to read methods (`GET`,
+  `HEAD`, `OPTIONS`) and matches whole raw path segments (excluding query strings).
+- Separate counters (`requests`, `eligible`, `selected`, `compared`, `matched`, `original_errors`,
+  `build_errors`) distinguish total traffic from compared response pairs. A run with `compared == 0`
+  or any mismatch exits 1.
+- When a downstream dependency can return different answers across calls, use
+  [app shadow-replay](shadow-replay.md) to verify requests before replaying recorded replies, and
+  `app client-check` to test HTTP/SDK client ports offline. See [app-http.md](app-http.md) for the
+  full reference.
 
 ## Move the entry point to Go
 

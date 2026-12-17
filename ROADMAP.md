@@ -4,24 +4,21 @@ What comes after v0.2.0, in the order it is planned. Each item says why, what do
 rough size. What runs today is in [docs/STATUS.md](docs/STATUS.md); decisions already made are in
 [DECISIONS.md](DECISIONS.md). Contributions are welcome on any item: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Where things stand (2026-12-05)
+## Where things stand (2026-12-17)
 
 For whoever picks this up next, human or agent. Read this, then [docs/STATUS.md](docs/STATUS.md),
 [CLAUDE.md](CLAUDE.md) and [PLAN.md](PLAN.md).
 
-- **Released:** v0.2.0 (2026-12-04): eleven source languages, every command and MCP tool, test parity
-  with rust-anything, the whole Prettier and ESLint ports, Android, wasm, Laravel → Laravel Go.
-- **On `main` since v0.2.0, not released yet:** items 1, 1b, 2, 3 (code) and 6 below; the license
-  changed to MIT only, as rust-anything did (versions up to v0.2.0 were MIT OR Apache-2.0, see NOTICE);
-  fixes for three tests that failed now and then on CI (PowerShell crashing on Ubuntu, the flake
-  vendor hash under Go 1.25, a port race).
-- **Next release, v0.2.1:** tag it once CI on `main` is green:
-  `git tag -a v0.2.1 <sha> -m "go-anything v0.2.1" && git push origin v0.2.1`, then
-  `gh release create v0.2.1 --verify-tag --title v0.2.1 --notes-file <notes>`. The release workflow
-  builds the binaries and the `.deb`/`.rpm`; Homebrew, Scoop and npm publish only once their
-  secrets exist (item 3). Release notes: what changed since v0.2.0, as listed in the items marked
-  done below.
-- **Waiting on the owner:** the three secrets (item 3); approval before opening public issues (item 4);
+- **Last release before this work:** v0.3.2. **v0.4.0** adds boundary values and `coverage`, `mutate`,
+  `confidence`, `next`, `explain`, `cases`, `contract`, `app report` and the HTTP commands, `deps`,
+  `security`, the migration skills, and upstream's fixes up to 6.2.0.
+- **How to release:** once CI on `main` is green, `git tag -a vX.Y.Z <sha> -m "go-anything vX.Y.Z"` and push the
+  tag. The release workflow builds and publishes everything; Homebrew is live, Scoop and npm publish
+  only once their secrets exist (item 3).
+- **Still missing from upstream 6.2:** the rows marked `missing` in
+  [docs/parity-6.2-features.md](docs/parity-6.2-features.md), and what
+  [docs/parity-6.2.md](docs/parity-6.2.md) lists as not done or not looked at.
+- **Waiting on the owner:** the Scoop and npm secrets (item 3); approval before opening public issues (item 4);
   the `go-anything` GitHub organization's avatar (upload `docs/assets/gondalf-square.png` in its
   settings). The organization's profile page is the `go-anything/.github` repository
   (`profile/README.md`); the code stays in `boracomet/go-anything`, as rust-anything keeps its code

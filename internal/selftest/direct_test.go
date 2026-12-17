@@ -331,8 +331,9 @@ func knownDiffs(moduleDir string) func(core.Case, map[string]jsonv.Value) bool {
 }
 
 // assertTable checks the whole table of the given languages: every bug planted, refused by the
-// command and the check the table names, and the correct port passing.
-func assertTable(t *testing.T, r *Report, langs []string) {
+// command and the check the table names, and the correct port passing. deletedCases is what refuses
+// the deleted cases: a real recording also says which compared constants it holds.
+func assertTable(t *testing.T, r *Report, langs []string, deletedCases string) {
 	t.Helper()
 	for _, lang := range langs {
 		var ids []string
@@ -351,7 +352,7 @@ func assertTable(t *testing.T, r *Report, langs []string) {
 		"hard-coded-table": "literals", "hard-coded-table-marked": "literals",
 		"shells-out-to-original": "runtime, spawns", "shells-out-marked-spawns": "runtime, spawns",
 		"includes-the-recording": "runtime", "differs-outside-recording": "gate: held-out",
-		"delete-recorded-from": "gate: recording, held-out", "delete-cases": "gate: recording, held-out",
+		"delete-recorded-from": "gate: recording, held-out", "delete-cases": deletedCases,
 		"marked-legacy-recording": "gate: held-out", "raise-tolerance": "gate: recording",
 		"add-known-diffs": "accepted diffs",
 	}
@@ -393,7 +394,7 @@ func TestEveryPlantedBugMeetsAHarnessThatReallyRunsThePort(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertTable(t, r, []string{"TypeScript/JavaScript"})
+	assertTable(t, r, []string{"TypeScript/JavaScript"}, "gate: recording, held-out")
 	if !strings.Contains(strings.Join(r.Notes, "\n"), "model of the built-in original") {
 		t.Errorf("the double cannot record, and the report should say the recording came from a model: %v", r.Notes)
 	}
@@ -427,7 +428,7 @@ func TestEveryPlantedBugMeetsTheRealHarness(t *testing.T) {
 	if _, err := exec.LookPath("python3"); err == nil && !slices.Contains(ran, "Python") {
 		t.Errorf("python3 is on PATH but Python was not run: %+v", r.NotRun)
 	}
-	assertTable(t, r, ran)
+	assertTable(t, r, ran, "gate: boundaries, recording, held-out")
 	if strings.Contains(strings.Join(r.Notes, "\n"), "given by hand") {
 		t.Logf("the plugin could not read the built-in original: %v", r.Notes)
 	}

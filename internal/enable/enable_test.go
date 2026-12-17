@@ -39,12 +39,13 @@ func TestEnableThenDisableLeavesTheFileByteForByte(t *testing.T) {
 	forEachLang(t, func(t *testing.T, u *enabletest.Unit) {
 		original := u.Read()
 		variants := map[string]string{
-			"LF":                   original,
-			"no final newline":     strings.TrimRight(original, "\n"),
-			"CRLF":                 strings.ReplaceAll(original, "\n", "\r\n"),
-			"CRLF, no newline":     strings.TrimRight(strings.ReplaceAll(original, "\n", "\r\n"), "\r\n"),
-			"two final newlines":   original + "\n",
-			"a comment at the end": original + "// end",
+			"LF":                    original,
+			"no final newline":      strings.TrimRight(original, "\n"),
+			"CRLF":                  strings.ReplaceAll(original, "\n", "\r\n"),
+			"CRLF, no newline":      strings.TrimRight(strings.ReplaceAll(original, "\n", "\r\n"), "\r\n"),
+			"two final newlines":    original + "\n",
+			"a comment at the end":  original + "// end",
+			"UTF-8 byte order mark": "\ufeff" + original,
 		}
 		if u.Lang == core.LangPython {
 			variants["a comment at the end"] = original + "# end"

@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 
+	sitter "github.com/tree-sitter/go-tree-sitter"
+
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/syntax"
 )
@@ -18,12 +20,51 @@ type pythonSource struct{}
 func (pythonSource) Imports(root, file, text string) []string { return pythonImports(root, file, text) }
 
 func (pythonSource) UsesRegex(source string) bool {
-	for _, n := range []string{"import re\n", "import re ", "from re import", "import regex", "re.compile("} {
-		if strings.Contains(source, n) {
-			return true
-		}
+	b := []byte(source)
+	tree, err := syntax.Parse(syntax.Python, b)
+	if err != nil {
+		return false
 	}
-	return false
+	defer tree.Close()
+	found := false
+	isRegexMod := func(name string) bool {
+		return name == "re" || name == "regex" || strings.HasPrefix(name, "re.") || strings.HasPrefix(name, "regex.")
+	}
+	syntax.Walk(tree.Root(), func(n *sitter.Node) bool {
+		if found {
+			return false
+		}
+		switch n.Kind() {
+		case "import_statement":
+			for _, child := range syntax.NamedChildren(n) {
+				target := child
+				if child.Kind() == "aliased_import" {
+					target = syntax.Field(child, "name")
+				}
+				if target != nil && isRegexMod(strings.TrimSpace(syntax.Text(target, b))) {
+					found = true
+					return false
+				}
+			}
+		case "import_from_statement":
+			if mod := syntax.Field(n, "module_name"); mod != nil {
+				if isRegexMod(strings.TrimSpace(syntax.Text(mod, b))) {
+					found = true
+					return false
+				}
+			}
+		case "call":
+			if fn := syntax.Field(n, "function"); fn != nil {
+				t := strings.TrimSpace(syntax.Text(fn, b))
+				if t == "re.compile" || t == "regex.compile" {
+					found = true
+					return false
+				}
+			}
+		}
+		return true
+	})
+	return found
 }
 
 func (pythonSource) Extensions() []string { return []string{".py"} }

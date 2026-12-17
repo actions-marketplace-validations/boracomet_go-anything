@@ -82,10 +82,36 @@ type Config struct {
 	// Fresh are repository paths copied (from the snapshot in `files/`) into the working
 	// directory before every case; a path ending in `/` gives its contents.
 	Fresh []string `json:"fresh,omitempty"`
+	// Stderr is how a failing CLI case's standard error is compared: "" or "exact" byte for byte,
+	// "status-only" only that error text is there where the original printed some.
+	Stderr string `json:"stderr,omitempty"`
+	// ErrorBodies is the same for the body of a server's answer with status 400 or above.
+	ErrorBodies string `json:"error_bodies,omitempty"`
 	// Recorded are the cases the last `app record` wrote, so the next one removes those it no
 	// longer writes and leaves cases written by hand alone.
 	Recorded []string `json:"recorded,omitempty"`
 }
+
+// Error text comparison modes (`app record --stderr`, `--error-bodies`).
+const (
+	ErrorTextExact      = "exact"
+	ErrorTextStatusOnly = "status-only"
+)
+
+// ParseErrorText checks a mode; the flag it came from names it in the error.
+func ParseErrorText(flag, mode string) (string, error) {
+	switch mode {
+	case ErrorTextExact, ErrorTextStatusOnly:
+		return mode, nil
+	}
+	return "", fmt.Errorf("--%s is `exact` or `status-only`, not `%s`", flag, mode)
+}
+
+// StderrStatusOnly is whether a failing case's standard error only has to be there.
+func (c *Config) StderrStatusOnly() bool { return c.Stderr == ErrorTextStatusOnly }
+
+// ErrorBodiesStatusOnly is whether the body of an error answer only has to be there.
+func (c *Config) ErrorBodiesStatusOnly() bool { return c.ErrorBodies == ErrorTextStatusOnly }
 
 // NewConfig is an empty configuration for an app called name.
 func NewConfig(name string) *Config {

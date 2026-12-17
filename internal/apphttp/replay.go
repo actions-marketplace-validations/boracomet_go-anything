@@ -190,7 +190,15 @@ func (server) Replay(ctx context.Context, r app.ServerReplay) (*app.ReplayOutcom
 	if err != nil {
 		return nil, err
 	}
+	var selection *app.ReplaySelection
 	if r.Case != "" {
+		avail := map[string]struct{}{}
+		for _, s := range specs {
+			avail[s.name] = struct{}{}
+		}
+		for _, name := range r.Config.Recorded {
+			avail[name] = struct{}{}
+		}
 		var names []string
 		var kept []*spec
 		for _, s := range specs {
@@ -203,6 +211,7 @@ func (server) Replay(ctx context.Context, r app.ServerReplay) (*app.ReplayOutcom
 			return nil, fmt.Errorf("no case named %s; the cases are: %s", r.Case, strings.Join(names, ", "))
 		}
 		specs = kept
+		selection = &app.ReplaySelection{Kind: "cases", Selected: len(specs), Available: len(avail)}
 	}
 	hc, err := loadConfig(r.Config.HTTP)
 	if err != nil {
@@ -235,7 +244,7 @@ func (server) Replay(ctx context.Context, r app.ServerReplay) (*app.ReplayOutcom
 	if err != nil {
 		return nil, err
 	}
-	out := &app.ReplayOutcome{Build: r.Command, Failures: []app.Failure{}, Report: filepath.Join(cases, app.ReportFile)}
+	out := &app.ReplayOutcome{Build: r.Command, Failures: []app.Failure{}, Selection: selection, Report: filepath.Join(cases, app.ReportFile)}
 	reported := false
 	var fellBack []string
 	n := r.Normalizers
@@ -415,7 +424,11 @@ func compareResponse(n *app.Normalizers, config *app.Config, s *spec, got *resp)
 		}
 	}
 	unordered := n.IsUnordered(s.name, "body")
-	if s.hasBody {
+	// `--error-bodies status-only`: an answer with the original's status, 400 or above, only
+	// needs a body where the original sent one, and none where it sent none.
+	errorBodyOnlyThere := config.ErrorBodiesStatusOnly() && s.status >= 400 && got.status == s.status &&
+		(len(s.body) == 0) == (len(got.body) == 0)
+	if s.hasBody && !errorBodyOnlyThere {
 		if detail := app.Compare(n, s.body, got.body, s.binary, unordered); detail != "" {
 			problems = append(problems, app.NewProblem("body", detail, app.Locate(n, s.body, got.body, s.binary, unordered)))
 		}

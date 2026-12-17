@@ -7,6 +7,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/syntax"
+	sitter "github.com/tree-sitter/go-tree-sitter"
 )
 
 func init() { Sources.Register(core.LangRuby, rubySource{}) }
@@ -47,7 +48,20 @@ func (rubySource) UsesRegex(source string) bool {
 			return true
 		}
 	}
-	return false
+	// A literal anywhere (`s.gsub( /re/, " ")`, `when /\w/`, `s[/re/]`) is found in the parse, not by
+	// the shapes a file might use (upstream #1636).
+	b := []byte(source)
+	tree, err := syntax.Parse(syntax.Ruby, b)
+	if err != nil {
+		return false
+	}
+	defer tree.Close()
+	found := false
+	syntax.Walk(tree.Root(), func(n *sitter.Node) bool {
+		found = found || n.Kind() == "regex"
+		return !found
+	})
+	return found
 }
 
 func (rubySource) Extensions() []string { return []string{".rb"} }

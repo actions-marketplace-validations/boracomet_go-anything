@@ -192,8 +192,11 @@ type Sig struct {
 	Params   []Param
 	Throws   bool
 	Rethrows bool
-	Async    bool
-	Generic  bool
+	// TypedThrows is `throws(ParseError)`; `throws(any Error)` is an ordinary throwing function.
+	TypedThrows     bool
+	TypedThrowsText string
+	Async           bool
+	Generic         bool
 	// Ret is the result type as written; `Void` when there is none.
 	Ret string
 }
@@ -223,11 +226,17 @@ func readSignature(fn *sitter.Node, s []byte) (Sig, bool) {
 			sig.Generic = true
 		case child.Kind() == "async":
 			sig.Async = true
-		case child.Kind() == "throws":
-			if strings.HasPrefix(syntax.Text(child, s), "rethrows") {
+		case child.Kind() == "throws" || child.Kind() == "throws_clause":
+			text := strings.TrimSpace(syntax.Text(child, s))
+			if strings.HasPrefix(text, "rethrows") {
 				sig.Rethrows = true
 			} else {
 				sig.Throws = true
+				if rest, ok := strings.CutPrefix(text, "throws"); ok {
+					if inner := strings.TrimSpace(rest); strings.HasPrefix(inner, "(") && !strings.Contains(inner, "any Error") {
+						sig.TypedThrows, sig.TypedThrowsText = true, text
+					}
+				}
 			}
 		case child.Kind() == "->":
 			afterArrow = true

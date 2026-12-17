@@ -29,6 +29,46 @@ namespace GoAnything.Driver
         private static bool IsUndefined(JsonElement e) =>
             e.ValueKind == JsonValueKind.Object && e.TryGetProperty("$undefined", out _);
 
+        // Replace nested `{"$undefined": true}` markers (e.g. inside `List<int?>`) with JSON null
+        // so System.Text.Json deserializes left-out items as null instead of failing (#1733).
+        private static JsonElement NormalizeUndefined(JsonElement e)
+        {
+            if (IsUndefined(e))
+            {
+                using var doc = JsonDocument.Parse("null");
+                return doc.RootElement.Clone();
+            }
+            if (e.ValueKind == JsonValueKind.Array)
+            {
+                var changed = false;
+                var items = new List<JsonElement>();
+                foreach (var item in e.EnumerateArray())
+                {
+                    var norm = NormalizeUndefined(item);
+                    if (norm.ValueKind != item.ValueKind || item.GetRawText() != norm.GetRawText())
+                        changed = true;
+                    items.Add(norm);
+                }
+                if (!changed) return e;
+                return JsonSerializer.SerializeToElement(items);
+            }
+            if (e.ValueKind == JsonValueKind.Object)
+            {
+                var changed = false;
+                var map = new Dictionary<string, JsonElement>();
+                foreach (var prop in e.EnumerateObject())
+                {
+                    var norm = NormalizeUndefined(prop.Value);
+                    if (norm.ValueKind != prop.Value.ValueKind || prop.Value.GetRawText() != norm.GetRawText())
+                        changed = true;
+                    map[prop.Name] = norm;
+                }
+                if (!changed) return e;
+                return JsonSerializer.SerializeToElement(map);
+            }
+            return e;
+        }
+
         private static object? Missing(ParameterInfo p)
         {
             if (p.HasDefaultValue && p.DefaultValue != null && p.DefaultValue != DBNull.Value)
@@ -66,7 +106,7 @@ namespace GoAnything.Driver
                 }
                 try
                 {
-                    out_[i] = given[i].Deserialize(ps[i].ParameterType, DriverCodec.Options);
+                    out_[i] = NormalizeUndefined(given[i]).Deserialize(ps[i].ParameterType, DriverCodec.Options);
                 }
                 catch (Exception)
                 {

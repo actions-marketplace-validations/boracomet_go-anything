@@ -492,7 +492,11 @@ func runDriver(ctx context.Context, run driverRun, total int, put func(int, outc
 			}
 			idx, _ := v.Get("i")
 			n, _ := idx.Int()
-			put(int(n), outcome{Result: v})
+			if u, ok := v.Get("unencodable"); ok {
+				put(int(n), outcome{Left: "could not encode result: " + u.Str()})
+			} else {
+				put(int(n), outcome{Result: v})
+			}
 			settled = int(n) + 1
 		case <-timer.C:
 			cancel()
