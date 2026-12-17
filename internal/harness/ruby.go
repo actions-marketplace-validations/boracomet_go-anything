@@ -2,12 +2,16 @@ package harness
 
 import (
 	_ "embed"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/doctor"
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/mismatch"
 )
@@ -57,4 +61,24 @@ func (rubyDriver) ErrorsAgree(expected, actual jsonv.Value, o mismatch.Options) 
 		return false
 	}
 	return !o.Messages || eText.Str() == aText.Str()
+}
+
+// rubyVersionErr is the error of a `ruby` on PATH older than the 3.0 the drivers need (macOS's
+// system Ruby is 2.6, where keyword arguments are passed differently and every call came back as
+// an ArgumentError), with the fix `doctor` gives. A ruby that cannot run is left to the start
+// error. Checked once per process, before the existing recording is touched.
+var rubyVersionErr = sync.OnceValue(func() error { return checkRuby("ruby") })
+
+func checkRuby(program string) error {
+	out, err := exec.Command(program, "--version").Output()
+	if err != nil {
+		return nil
+	}
+	have, ok := doctor.ParseVersion(string(out))
+	need, known := doctor.Minimum("ruby")
+	if !ok || !known || !have.Less(need) {
+		return nil
+	}
+	fix := doctor.InstallCommand("ruby")
+	return fmt.Errorf("go-anything needs Ruby %d.%d+ but the `ruby` on PATH is %s; install a current Ruby:\n%s", need.Major, need.Minor, have, fix)
 }

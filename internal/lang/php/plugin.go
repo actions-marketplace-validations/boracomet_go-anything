@@ -81,9 +81,11 @@ type composerDoc struct {
 	RequireDev map[string]json.RawMessage `json:"require-dev"`
 	Autoload   struct {
 		PSR4 map[string]json.RawMessage `json:"psr-4"`
+		PSR0 map[string]json.RawMessage `json:"psr-0"`
 	} `json:"autoload"`
 	AutoloadDev struct {
 		PSR4 map[string]json.RawMessage `json:"psr-4"`
+		PSR0 map[string]json.RawMessage `json:"psr-0"`
 	} `json:"autoload-dev"`
 }
 
@@ -96,9 +98,11 @@ func namespaceKey(p lang.Package) string { return p.Name + "|" + p.Dir }
 
 func psr4Namespaces(doc composerDoc) []string {
 	var out []string
-	for _, m := range []map[string]json.RawMessage{doc.Autoload.PSR4, doc.AutoloadDev.PSR4} {
+	seen := map[string]bool{}
+	for _, m := range []map[string]json.RawMessage{doc.Autoload.PSR4, doc.Autoload.PSR0, doc.AutoloadDev.PSR4, doc.AutoloadDev.PSR0} {
 		for ns := range m {
-			if ns = strings.Trim(ns, "\\"); ns != "" {
+			if ns = strings.Trim(ns, "\\"); ns != "" && !seen[ns] {
+				seen[ns] = true
 				out = append(out, ns)
 			}
 		}
@@ -118,7 +122,7 @@ func names(m map[string]json.RawMessage) []string {
 	return out
 }
 
-// srcRoot is the first PSR-4 source folder.
+// srcRoot is the first non-empty source folder of one autoload standard (PSR-4, else PSR-0).
 func srcRoot(psr4 map[string]json.RawMessage) string {
 	keys := make([]string, 0, len(psr4))
 	for k := range psr4 {
@@ -129,10 +133,16 @@ func srcRoot(psr4 map[string]json.RawMessage) string {
 		var one string
 		var many []string
 		if json.Unmarshal(psr4[k], &one) == nil {
-			return strings.TrimRight(one, "/")
+			if d := strings.TrimRight(one, "/"); d != "" {
+				return d
+			}
 		}
-		if json.Unmarshal(psr4[k], &many) == nil && len(many) > 0 {
-			return strings.TrimRight(many[0], "/")
+		if json.Unmarshal(psr4[k], &many) == nil {
+			for _, m := range many {
+				if d := strings.TrimRight(m, "/"); d != "" {
+					return d
+				}
+			}
 		}
 	}
 	return ""
@@ -172,7 +182,11 @@ func discover(root string) (*lang.Workspace, error) {
 				}
 			}
 			src := dir
-			if s := srcRoot(doc.Autoload.PSR4); s != "" {
+			s := srcRoot(doc.Autoload.PSR4)
+			if s == "" {
+				s = srcRoot(doc.Autoload.PSR0)
+			}
+			if s != "" {
 				src = lang.Join(dir, s)
 			}
 			pkg := lang.Package{Name: pkgName, Dir: dir, SrcRoot: src, Deps: names(doc.Require), DevDeps: names(doc.RequireDev)}
@@ -597,6 +611,11 @@ func (Plugin) Resolve(from, spec string, ix *lang.Index) lang.Resolution {
 		}
 	}
 	for _, p := range ix.Workspace.Packages {
+		// A namespace that no autoload prefix of the package covers cannot be one of its files:
+		// `GuzzleHttp\Client` is not `src/Client.php` of a package that autoloads only `App\`.
+		if own, _ := ownNamespaces.Load(namespaceKey(p)); len(parts) > 1 && own != nil && len(own.([]string)) > 0 && !coveredBy(own.([]string), spec) {
+			continue
+		}
 		for skip := range parts {
 			candidate := lang.Join(p.SrcRoot, strings.Join(parts[skip:], "/")+".php")
 			if i, ok := ix.Files[candidate]; ok {
@@ -618,6 +637,16 @@ func (Plugin) Resolve(from, spec string, ix *lang.Index) lang.Resolution {
 		return lang.Resolution{Kind: lang.ToPlatform}
 	}
 	return lang.Resolution{Kind: lang.ToExternal, Name: packageOf(spec)}
+}
+
+func coveredBy(namespaces []string, spec string) bool {
+	bare := strings.TrimPrefix(spec, "\\")
+	for _, ns := range namespaces {
+		if strings.HasPrefix(bare, ns+"\\") {
+			return true
+		}
+	}
+	return false
 }
 
 func (Plugin) Lookup(dep string) (modules.Match, bool) { return modules.Find("php", dep) }
