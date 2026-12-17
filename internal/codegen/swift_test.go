@@ -119,3 +119,59 @@ func TestAFunctionThatIsGoneFromTheOriginalSaysSo(t *testing.T) {
 		t.Errorf("%v", err)
 	}
 }
+
+// A parameter named like the wrapper's own local (`answer`) does not hide it: the wrapper takes
+// another name for the local.
+func TestTheSwiftWrapperLocalDoesNotCollideWithAParameter(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "Geo.swift"), []byte("public func pick(_ answer: Int) throws -> Int { answer }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := &core.Manifest{Unit: "Geo.swift", Language: core.LangSwift, Kind: core.BridgeCShared, ModuleName: "geo-go",
+		Exports: []core.Export{{Name: "pick", File: "Geo.swift"}}}
+	files, err := WrapperFiles(m, root, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrapper := string(files["swift/GeoGo.swift"])
+	if !strings.Contains(wrapper, "let answer_ = try gaCall(\"pick\", [answer.gaJSON]).get()\n    return gaTrap { try gaDecode(answer_) }") {
+		t.Errorf("the wrapper local collides with the parameter:\n%s", wrapper)
+	}
+}
+
+// Upstream 5.3.0 (#2035): a parameter with no internal binding (`func pick(_: Int, _ value: Int)`)
+// keeps its call-site labels and the generated wrapper still compiles.
+func TestTheSwiftWrapperHandlesAParameterWithNoInternalBinding(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "Geo.swift"), []byte("public func pick(_: Int, _ value: Int, tag: String) -> Int { value }\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := &core.Manifest{Unit: "Geo.swift", Language: core.LangSwift, Kind: core.BridgeCShared, ModuleName: "geo-go",
+		Exports: []core.Export{{Name: "pick", File: "Geo.swift"}}}
+	files, err := WrapperFiles(m, root, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrapper := string(files["swift/GeoGo.swift"])
+	if strings.Contains(wrapper, "_.gaJSON") || strings.Contains(wrapper, "[_,") {
+		t.Errorf("the wrapper reads the value of an unnamed parameter:\n%s", wrapper)
+	}
+	if !strings.Contains(wrapper, "public func pick(_ raIgnored0: Int, _ value: Int, tag: String) -> Int {") {
+		t.Errorf("the wrapper does not bind the unnamed parameter:\n%s", wrapper)
+	}
+}
+
+// Upstream 5.3.1 (#2000s): a private error type is reflected with the address its module was built
+// at, so the driver drops that part before it names the type (checked with swiftc by hand: a
+// private enum reflects as `m.(unknown context at $1029e2a14).Hidden`, and reads `m.Hidden` after).
+func TestTheSwiftDriverNamesAPrivateErrorTypeWithoutItsBuildAddress(t *testing.T) {
+	m := swiftManifest()
+	decls, err := swiftPrototypes(m, swiftRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	driver := swiftDriverSource(m, decls, false)
+	if !strings.Contains(driver, `type.range(of: "(unknown context at $")`) {
+		t.Errorf("the driver keeps the build address of a private error type")
+	}
+}

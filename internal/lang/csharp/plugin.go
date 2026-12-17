@@ -118,17 +118,62 @@ func attribute(tag, name string) (string, bool) {
 	}
 }
 
+// openTagEnd is the index of the `>` that closes an opening tag, skipping any inside a quoted
+// attribute value (`Condition="'$(A)' > 'b'"`).
+func openTagEnd(text string) int {
+	var quote rune
+	for i, ch := range text {
+		switch {
+		case quote != 0:
+			if ch == quote {
+				quote = 0
+			}
+		case ch == '"' || ch == '\'':
+			quote = ch
+		case ch == '>':
+			return i
+		}
+	}
+	return -1
+}
+
+// elements is the trimmed body of every `<tag ...>...</tag>` outside comments, in order. The
+// opening tag may carry attributes; a self-closing tag has no body and is skipped.
+func elements(text, tag string) []string {
+	text = WithoutXMLComments(text)
+	var out []string
+	closing := "</" + tag
+	for _, chunk := range strings.Split(text, "<"+tag)[1:] {
+		if chunk == "" || !(chunk[0] == '>' || strings.ContainsAny(chunk[:1], " \t\r\n")) {
+			continue
+		}
+		end := openTagEnd(chunk)
+		if end < 0 || strings.HasSuffix(strings.TrimRight(chunk[:end], " \t\r\n"), "/") {
+			continue
+		}
+		rest := chunk[end+1:]
+		for from := 0; ; {
+			i := strings.Index(rest[from:], closing)
+			if i < 0 {
+				break
+			}
+			i += from
+			if strings.HasPrefix(strings.TrimLeft(rest[i+len(closing):], " \t\r\n"), ">") {
+				out = append(out, strings.TrimSpace(rest[:i]))
+				break
+			}
+			from = i + len(closing)
+		}
+	}
+	return out
+}
+
 // element is the text of the first `<tag>...</tag>`, trimmed; "" when it is missing or empty.
 func element(text, tag string) string {
-	_, after, ok := strings.Cut(text, "<"+tag+">")
-	if !ok {
-		return ""
+	if all := elements(text, tag); len(all) > 0 {
+		return all[0]
 	}
-	value, _, ok := strings.Cut(after, "</"+tag+">")
-	if !ok {
-		return ""
-	}
-	return strings.TrimSpace(value)
+	return ""
 }
 
 type packageRef struct {
@@ -187,7 +232,8 @@ func IsTestProject(text string) bool {
 			}
 		}
 	}
-	return strings.EqualFold(element(text, "IsTestProject"), "true")
+	all := elements(text, "IsTestProject")
+	return len(all) > 0 && strings.EqualFold(all[len(all)-1], "true")
 }
 
 // Detect scores a repository: a project or solution file (or Directory.Build.props) at the root,
@@ -331,6 +377,8 @@ func patternRisk(pattern *sitter.Node, s []byte) (risks.Risk, bool) {
 	switch pattern.Kind() {
 	case "string_literal":
 		literal = strings.ReplaceAll(strings.Trim(syntax.Text(pattern, s), `"`), `\\`, `\`)
+	case "raw_string_literal":
+		literal = strings.Trim(syntax.Text(pattern, s), `"`)
 	case "verbatim_string_literal":
 		literal = strings.Trim(strings.TrimPrefix(syntax.Text(pattern, s), "@"), `"`)
 	default:

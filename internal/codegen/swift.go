@@ -134,6 +134,7 @@ func swiftPrototypes(m *core.Manifest, root string) (map[string]swiftDecl, error
 		if !ok {
 			return nil, fmt.Errorf("`%s` is no longer a top-level function of %s: run `%s refresh`", e.Name, e.File, core.Name)
 		}
+		proto = swift.BindUnnamedParameters(proto)
 		sig, ok := swift.Signature(proto)
 		if !ok {
 			return nil, fmt.Errorf("the declaration of `%s` could not be read: %s", e.Name, proto)
@@ -236,7 +237,14 @@ fileprivate func gaTrap<T>(_ body: () throws -> T) -> T {
 		case d.sig.Throws && void:
 			body = "    _ = try " + invoke + ".get()"
 		case d.sig.Throws:
-			body = "    let answer = try " + invoke + ".get()\n    return gaTrap { try gaDecode(answer) }"
+			// A local that no parameter can hide: `func f(_ answer: Int) throws -> Int`.
+			answer := "answer"
+			for _, p := range d.sig.Params {
+				for p.Name == answer {
+					answer += "_"
+				}
+			}
+			body = "    let " + answer + " = try " + invoke + ".get()\n    return gaTrap { try gaDecode(" + answer + ") }"
 		case void:
 			body = "    _ = gaTrap { try " + invoke + ".get() }"
 		default:
@@ -316,6 +324,13 @@ fileprivate func gaArg(_ a: [GAJSON], _ i: Int) -> GAJSON {
 
 fileprivate func gaErrorFields(_ e: Error) -> (String, String) {
 %[3]s    var type = String(reflecting: Swift.type(of: e))
+    // A private type is reflected with the address it was built at (Mod.(unknown context at $1029e2a14).Hidden).
+    while let open = type.range(of: "(unknown context at $") {
+        guard let close = type[open.upperBound...].firstIndex(of: ")") else { break }
+        var end = type.index(after: close)
+        if end < type.endIndex, type[end] == "." { end = type.index(after: end) }
+        type.removeSubrange(open.lowerBound..<end)
+    }
     if type.hasPrefix("%[4]s.") { type.removeFirst("%[4]s.".count) }
     return (String(describing: e), type)
 }

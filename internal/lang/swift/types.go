@@ -241,7 +241,7 @@ func readSignature(fn *sitter.Node, s []byte) (Sig, bool) {
 		case child.Kind() == "->":
 			afterArrow = true
 		case afterArrow && ret == "" && field == "name":
-			ret = syntax.Text(child, s)
+			ret = signatureType(child, s)
 		}
 	}
 	sig.Ret = ret
@@ -249,6 +249,20 @@ func readSignature(fn *sitter.Node, s []byte) (Sig, bool) {
 		sig.Ret = "Void"
 	}
 	return sig, true
+}
+
+// signatureType is the type written at node, an implicitly unwrapped optional (`UInt64!`, the `!`
+// is the next token of the declaration, not part of the type node) read as the optional it is.
+func signatureType(node *sitter.Node, s []byte) string {
+	ty := strings.TrimSpace(syntax.Text(node, s))
+	next := node.NextSibling()
+	for next != nil && next.IsExtra() {
+		next = next.NextSibling()
+	}
+	if next != nil && next.Kind() == "!" {
+		ty += "?"
+	}
+	return ty
 }
 
 func readParam(p *sitter.Node, s []byte) (Param, bool) {
@@ -266,7 +280,7 @@ func readParam(p *sitter.Node, s []byte) (Param, bool) {
 		case n.Kind() == "...":
 			variadic = true
 		case field == "name":
-			ty = modifiers + syntax.Text(n, s)
+			ty = modifiers + signatureType(n, s)
 		}
 	}
 	if name == "" {
@@ -299,4 +313,67 @@ func Signature(prototype string) (Sig, bool) {
 		}
 	}
 	return Sig{}, false
+}
+
+// BindUnnamedParameters is a prototype whose parameters that have no internal name
+// (`func pick(_: Int)`) are given one (`_ raIgnored0: Int`), so a wrapper can read their value;
+// the call-site labels stay as they were. A prototype without such a parameter is returned as is.
+func BindUnnamedParameters(prototype string) string {
+	source := []byte(prototype + " {}\n")
+	tree, err := syntax.Parse(syntax.Swift, source)
+	if err != nil {
+		return prototype
+	}
+	defer tree.Close()
+	var fn *sitter.Node
+	for _, n := range syntax.NamedChildren(tree.Root()) {
+		if n.Kind() == "function_declaration" {
+			fn = n
+			break
+		}
+	}
+	if fn == nil {
+		return prototype
+	}
+	taken := string(source)
+	type insert struct {
+		at   int
+		text string
+	}
+	var inserts []insert
+	index := 0
+	for _, c := range syntax.Children(fn) {
+		if c.Kind() != "parameter" {
+			continue
+		}
+		i := index
+		index++
+		hasLabel := false
+		var name *sitter.Node
+		for j, n := range syntax.Children(c) {
+			field := c.FieldNameForChild(uint32(j))
+			switch {
+			case field == "external_name":
+				hasLabel = true
+			case field == "name" && n.Kind() == "simple_identifier" && name == nil:
+				name = n
+			}
+		}
+		if hasLabel || name == nil || syntax.Text(name, source) != "_" {
+			continue
+		}
+		bound := fmt.Sprintf("raIgnored%d", i)
+		for strings.Contains(taken, bound) {
+			bound += "_"
+		}
+		inserts = append(inserts, insert{int(name.EndByte()), " " + bound})
+	}
+	if len(inserts) == 0 {
+		return prototype
+	}
+	out := string(source)
+	for k := len(inserts) - 1; k >= 0; k-- {
+		out = out[:inserts[k].at] + inserts[k].text + out[inserts[k].at:]
+	}
+	return strings.TrimSuffix(out, " {}\n")
 }

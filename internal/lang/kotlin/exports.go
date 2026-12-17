@@ -420,11 +420,37 @@ func isTypeNode(kind string) bool {
 
 // typeText is a type's text with whitespace runs collapsed: spaces stay between words (`out T`),
 // not next to punctuation.
+// withoutComments is the text of n with each comment node inside it replaced by a space, so
+// `kotlin/* note */.String` reads as `kotlin .String`. A line comment's node ends before its line
+// break, so the break stays and the comment cannot swallow the next line.
+func withoutComments(n *sitter.Node, s []byte) string {
+	var spans [][2]uint
+	syntax.Walk(n, func(c *sitter.Node) bool {
+		if k := c.Kind(); k == "line_comment" || k == "block_comment" || k == "multiline_comment" {
+			spans = append(spans, [2]uint{c.StartByte(), c.EndByte()})
+			return false
+		}
+		return true
+	})
+	var out []byte
+	at := n.StartByte()
+	for _, sp := range spans {
+		if sp[0] < at {
+			continue
+		}
+		out = append(out, s[at:sp[0]]...)
+		out = append(out, ' ')
+		at = sp[1]
+	}
+	out = append(out, s[at:n.EndByte()]...)
+	return string(out)
+}
+
 func typeText(n *sitter.Node, s []byte) string {
 	var out strings.Builder
 	pending := false
 	last := ' '
-	for _, ch := range syntax.Text(n, s) {
+	for _, ch := range withoutComments(n, s) {
 		if unicode.IsSpace(ch) {
 			pending = out.Len() > 0
 			continue

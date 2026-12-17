@@ -131,13 +131,17 @@ func blank(code string) string {
 			}
 			wipe(i, end)
 			i = end
-		case b[i] == '"':
-			long := strings.HasPrefix(string(rest), `"""`)
-			open := 1
+		case b[i] == '"' || rawStringHashes(rest) > 0:
+			// A raw string (`#"..."#`, `##"""..."""##`) closes only at a quote followed by as many
+			// `#` as opened it, and a backslash escapes only when they follow it.
+			hashes := rawStringHashes(rest)
+			quote := rest[hashes:]
+			long := strings.HasPrefix(string(quote), `"""`)
+			open := hashes + 1
 			if long {
-				open = 3
+				open = hashes + 3
 			}
-			end, kept := stringEnd(b, i+open, long)
+			end, kept := stringEnd(b, i+open, long, hashes)
 			from := i + open
 			for _, k := range kept {
 				wipe(from, k[0])
@@ -148,9 +152,9 @@ func blank(code string) string {
 			}
 			close := end
 			if long && end <= len(b)-3 {
-				end += 3
+				end += 3 + hashes
 			} else if !long && end < len(b) && b[end] == '"' {
-				end++
+				end += 1 + hashes
 			}
 			wipe(from, min(close, len(b)))
 			i = min(end, len(b))
@@ -164,26 +168,53 @@ func blank(code string) string {
 // stringEnd is where the string whose text starts at from ends (at its closing quote, or the
 // line's end for an unterminated one-line string), and the code ranges of its `\(...)`
 // interpolations.
-func stringEnd(b []byte, from int, long bool) (int, [][2]int) {
+func stringEnd(b []byte, from int, long bool, hashes int) (int, [][2]int) {
 	var kept [][2]int
+	hashesAt := func(k int) bool {
+		if k+hashes > len(b) {
+			return false
+		}
+		for _, h := range b[k : k+hashes] {
+			if h != '#' {
+				return false
+			}
+		}
+		return true
+	}
 	j := from
 	for j < len(b) {
 		switch {
-		case b[j] == '\\' && j+1 < len(b) && b[j+1] == '(':
-			e := interpolationEnd(b, j+2)
-			kept = append(kept, [2]int{j + 2, max(e-1, j+2)})
+		// In a raw string `\#(` with as many `#` as opened it is an interpolation, and `\(` is text.
+		case b[j] == '\\' && hashesAt(j+1) && j+1+hashes < len(b) && b[j+1+hashes] == '(':
+			e := interpolationEnd(b, j+2+hashes)
+			kept = append(kept, [2]int{j + 2 + hashes, max(e-1, j+2+hashes)})
 			j = e
 			continue
-		case long && strings.HasPrefix(string(b[j:]), `"""`):
+		case long && strings.HasPrefix(string(b[j:]), `"""`) && hashesAt(j+3):
 			return j, kept
-		case !long && (b[j] == '"' || b[j] == '\n'):
+		case !long && b[j] == '"' && hashesAt(j+1):
 			return j, kept
-		case b[j] == '\\':
+		case !long && b[j] == '\n':
+			return j, kept
+		case b[j] == '\\' && hashesAt(j+1):
+			j += hashes
 			j++
 		}
 		j++
 	}
 	return len(b), kept
+}
+
+// rawStringHashes is how many `#` open the raw string at the start of rest (`#"..."#`), or 0.
+func rawStringHashes(rest []byte) int {
+	n := 0
+	for n < len(rest) && rest[n] == '#' {
+		n++
+	}
+	if n > 0 && n < len(rest) && rest[n] == '"' {
+		return n
+	}
+	return 0
 }
 
 // interpolationEnd is the index just past the `)` that closes an interpolation whose code starts
@@ -217,7 +248,7 @@ func interpolationEnd(b []byte, from int) int {
 			if long {
 				open = 3
 			}
-			e, _ := stringEnd(b, k+open, long)
+			e, _ := stringEnd(b, k+open, long, 0)
 			k = e + open
 		case b[k] == '(':
 			depth++

@@ -104,7 +104,7 @@ func KotlinRuntime(m *core.Manifest, decls map[string]kotlin.Decl) string {
 	for _, p := range pkgs {
 		prefixes = append(prefixes, kotlinStr(p+"."))
 	}
-	for _, p := range []string{"java.lang.", "java.util.", "java.io.", "java.time.", "java.util.concurrent.", "kotlin.", "kotlin.text."} {
+	for _, p := range []string{"java.lang.", "java.util.", "java.io.", "java.time.", "java.util.concurrent.", "java.time.format.", "java.util.regex.", "java.text.", "java.nio.file.", "kotlin.", "kotlin.text."} {
 		prefixes = append(prefixes, kotlinStr(p))
 	}
 	kill := block.KillSwitch(m.ModuleName)
