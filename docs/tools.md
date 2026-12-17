@@ -535,6 +535,22 @@ Runs the original's code or commands.
 | `dir` | string | yes | The app's folder. |
 | `case` | string |  | Run only this case. |
 
+## Mutation-test a port against its recording
+
+Tool `mutate` · CLI `go-anything mutate`
+
+Plant small deliberate AST changes in a temporary copy of the Go port (comparison operators, +/-1, negation, constants, dropped early returns), build each mutant, and replay the recording against it. Refuses to start unless the unchanged port builds and passes diff. Bounded by limit and timeout, deterministic by seed, and never modifies the user's port files.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `limit` | integer |  | Maximum number of mutations to test (1 to 64, default 20). |
+| `seed` | integer |  | Seed for deterministic selection of mutation sites (default 1). |
+| `timeout` | number |  | Wall-clock time limit in seconds across all mutations (default 60). |
+| `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.

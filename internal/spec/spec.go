@@ -176,7 +176,7 @@ func toleranceParams() []Param {
 // Tools is every tool this build can offer, in the order `tools/list` gives them (rust-anything's
 // order, without the tools of [NotOffered]).
 func Tools() []Tool {
-	return []Tool{
+	return append([]Tool{
 		{
 			Name: "analyze", Title: "Analyze repository", Command: []string{"analyze"}, JSON: true,
 			Hints:   Hints{ReadOnly: true, Idempotent: true},
@@ -867,7 +867,7 @@ func Tools() []Tool {
 				{Name: "case", Kind: String, Flag: "case", Description: "Run only this case."},
 			},
 		},
-	}
+	}, evidenceTools()...)
 }
 
 func withTolerance(description string) []Param {

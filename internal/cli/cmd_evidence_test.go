@@ -1,0 +1,60 @@
+package cli
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/mutate"
+)
+
+func TestMutateRealPortEndToEnd(t *testing.T) {
+	repo := copyFixture(t)
+	mod := filepath.Join(repo, "go", "textkit-go")
+	if _, stderr, status := run(t, "refresh", mod); status != 0 {
+		t.Fatalf("refresh failed (%d): %s", status, stderr)
+	}
+	portPath := filepath.Join(mod, core.PortFile)
+	before, err := os.ReadFile(portPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	out, stderr, status := run(t, "mutate", "--limit", "3", "--seed", "7", "--json", mod)
+	if stderr != "" {
+		t.Fatalf("unexpected stderr: %s", stderr)
+	}
+	var rep mutate.Report
+	if err := json.Unmarshal([]byte(out), &rep); err != nil {
+		t.Fatalf("bad json (%v):\n%s", err, out)
+	}
+	if rep.Schema != "go-anything/mutate@1" || rep.Tested != 3 || rep.Seed != 7 || rep.Cases == 0 {
+		t.Fatalf("unexpected report: %+v", rep)
+	}
+	if rep.Killed == 0 {
+		t.Fatalf("expected at least one killed mutation on textkit-go, got %+v", rep)
+	}
+	if !rep.Saved {
+		t.Fatalf("expected report to be saved to .go-anything/last-mutate.json")
+	}
+	if (rep.Survived > 0) != (status == 1) {
+		t.Fatalf("exit status %d disagrees with survived=%d", status, rep.Survived)
+	}
+	after, _ := os.ReadFile(portPath)
+	if string(before) != string(after) {
+		t.Fatal("user port.go was altered by mutate")
+	}
+
+	// Plant a bug in port.go so unchanged port fails diff: mutate must refuse to start.
+	broken := strings.Replace(string(before), `return x / 2, nil`, `return x * 99, nil`, 1)
+	if err := os.WriteFile(portPath, []byte(broken), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, stderr, status = run(t, "mutate", "--limit", "2", mod)
+	if status == 0 || !strings.Contains(stderr, "does not pass diff") {
+		t.Fatalf("expected refusal on failing port, got status=%d stderr=%q", status, stderr)
+	}
+}
