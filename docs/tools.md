@@ -15,6 +15,9 @@ Read-only.
 | `root` | string | yes | Repository root. |
 | `lang` | string |  | Source language; detected from the repository when omitted. |
 | `whole_app` | boolean |  | Plan a whole-app port: entry points and shape (cli, server, library), every dependency (imported or declared) with its Go fit, pieces in port order (units that import each other move together), and numbered decisions for the user, each with a recommended answer. |
+| `package` | string[] |  | Plan only these packages (name or folder). The result's `scope` says how many files were planned and what was left out. |
+| `include` | string[] |  | Plan only files matching these gitignore-style patterns. `**` plans everything. |
+| `exclude` | string[] |  | Leave out files matching these gitignore-style patterns. |
 | `detail` | string |  | How much to give. `auto` (the default): the complete result when its JSON fits the delivery budget (32,768 bytes, about 11,000 tokens; GO_ANYTHING_RESULT_BUDGET_BYTES sets it, 0 turns it off), otherwise its summary view with `delivery` facts, the complete result being kept for the `result` tool. `summary`: the summary view whatever the size. `complete`: everything in one answer whatever the size. |
 
 ## Scaffold port module

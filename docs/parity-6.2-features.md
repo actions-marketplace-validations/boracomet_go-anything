@@ -26,7 +26,7 @@ tool parameter may be missing from this table.
 | `contract` (`--check <sha256>`, `--json`) | have | this package. The Go-side run (`--check`) is covered by an existing diff path but was not run end to end here |
 | `diff --all` (every mismatch, not the first 20) | have | this package |
 | `docs/rollout.md`, `privacy.md`, `inputs.md` | have | this package |
-| `analyze --package`, `--include`, `--exclude` (plan only part of a repository) | missing | M. `analyze` has `--whole-app` and `--detail` only |
+| `analyze --package`, `--include`, `--exclude` (plan only part of a repository) | have | Adapted: only an explicit scope narrows the plan. Upstream also narrows a plain `analyze` to published code from package entry files (package.json `exports`/`main`/`bin`, tsconfig `paths`) and leaves out demo, docs and tool-config folders; this port does not, so a plan without flags is unchanged. `--package` takes a package name or folder; patterns are gitignore-style (no negation); the plan and the JSON `scope` say how many files were planned and what each reason left out |
 | `app record --stderr`, `--error-bodies` (`exact` or `status-only` comparison of error output and of 4xx/5xx bodies, saved with the cases) | missing | M |
 | `bench --baseline` (time the original before there is a port, TS/JS) | missing | S to M |
 | `bench --batch-sweep <fn>`, `--batch-sizes` (time a batch function over batch sizes) | missing | M. go-anything does generate batch functions (`bridge --batch function:param`, `refresh --batch`, the wire's batches, `diff` checks custom `<Fn>Index`), so a sweep makes sense; `bench` does not time them at all yet. Needs a batch timing driver per language and a sweep table |

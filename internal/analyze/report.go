@@ -80,6 +80,9 @@ type Report struct {
 	// WholeApp is set by `analyze --whole-app`: entry points, every dependency, pieces and
 	// decisions.
 	WholeApp *WholeApp `json:"whole_app,omitempty"`
+	// Scope is set when `--package`, `--include` or `--exclude` narrowed the plan: what it
+	// covers and what it left out.
+	Scope *ScopeReport `json:"scope,omitempty"`
 	// Warnings are problems with the input itself, such as every source file being excluded by
 	// ignore rules.
 	Warnings []string `json:"warnings,omitempty"`
