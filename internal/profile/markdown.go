@@ -8,8 +8,15 @@ import (
 // Markdown is the report as `profile` prints it.
 func (r *Report) Markdown() string {
 	var out strings.Builder
+	title := strings.Join(r.Command, " ")
+	if r.Pprof != nil {
+		title = "pprof (sampled CPU time)"
+	}
 	fmt.Fprintf(&out, "# Profile: `%s`\n\n%.0f ms in all; %.0f%% of it in the repository's own code.\n\n",
-		strings.Join(r.Command, " "), float64(r.TotalMs), float64(r.RepoPct))
+		title, float64(r.TotalMs), float64(r.RepoPct))
+	if r.Pprof != nil && r.Pprof.DurationMs != nil {
+		fmt.Fprintf(&out, "Recorded wall duration %.1f ms.\n\n", float64(*r.Pprof.DurationMs))
+	}
 	shown := r.Hot
 	if len(shown) > Shown {
 		shown = shown[:Shown]

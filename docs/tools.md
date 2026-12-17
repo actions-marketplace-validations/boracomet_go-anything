@@ -128,6 +128,7 @@ Runs the original's code or commands.
 | `float_tolerance` | number |  | Floats match within this tolerance for this run (the one saved by record otherwise). Above 1e-6 needs allow_large_tolerance. |
 | `allow_large_tolerance` | boolean |  | Allow a float_tolerance above 1e-6. |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+| `all` | boolean |  | List every mismatch, not only the first 20 (the distinct differences always count them all). |
 | `redact` | boolean |  | Mismatches as shapes only: where they differ, types, lengths and hashes, never values or arguments; safe to paste into an issue or hand to another agent. |
 | `profile` | string |  | Diff on this machine (default) or on a connected Android device, against the library built for its ABI (Java and Kotlin units). |
 | `device` | string |  | Android device serial; picked automatically when only one is connected. |
@@ -137,15 +138,17 @@ Runs the original's code or commands.
 
 Tool `profile` · CLI `go-anything profile`
 
-Run a real workload (a command: a node or python3 script) under the language's profiler and rank the repository's hot functions by inclusive time, with their callers, call counts and advice: what to port together, which loops to batch, what is already compiled, and the time spent waiting on child processes, which porting does not shorten. Compiled JavaScript whose script names a source map (`//# sourceMappingURL=`, tsc's `sourceMap`) is reported at the TypeScript source and line the map gives; `source_maps` lists each such script with its sources, why one could not be used, and sources edited since the build. Profile before porting: leaf functions called one at a time are slower in Go once each call crosses the bridge.
+Run a real workload (a command: a node or python3 script) under the language's profiler and rank the repository's hot functions by inclusive time, with their callers, call counts and advice: what to port together, which loops to batch, what is already compiled, and the time spent waiting on child processes, which porting does not shorten. Compiled JavaScript whose script names a source map (`//# sourceMappingURL=`, tsc's `sourceMap`) is reported at the TypeScript source and line the map gives; `source_maps` lists each such script with its sources, why one could not be used, and sources edited since the build. With `pprof`, import a local symbolized CPU profile exported by Pyroscope or Go (protobuf, optionally gzip) instead of running a workload. Profile before porting: leaf functions called one at a time are slower in Go once each call crosses the bridge.
 
 Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `root` | string | yes | Repository root. |
-| `command` | string[] | yes | The workload, run in root: ["node", "bench.mjs"] or ["python3", "bench.py"]. |
+| `command` | string[] |  | The workload, run in root: ["node", "bench.mjs"] or ["python3", "bench.py"]. Required unless `pprof` is given. |
 | `lang` | string |  | Source language; detected from the repository when omitted. |
+| `pprof` | string |  | Path to a regular file containing a symbolized pprof CPU profile (protobuf, optionally gzip). MCP uses stdin for JSON-RPC. Use the CLI to import from stdin. |
+| `strip_prefix` | string |  | Map this profile source directory (for example `/app`) to the repository root. Only with `pprof`. |
 
 ## Run the hot-path loop
 
@@ -727,6 +730,32 @@ Read-only.
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `topic` | string |  | Topic ID or alias (omit to list all available topics). |
+
+## What the recording holds
+
+Tool `cases` · CLI `go-anything cases`
+
+Read a port module's recording (cases.jsonl): per function or class, its cases, how many threw, the errors thrown most and where the cases came from. Prints kinds and counts, never argument or result values. `stats` adds the kinds of each argument and result, error classes and codec markers. `minimize` lists the cases that repeat an earlier one exactly; with `write` it drops them from cases.jsonl and refreshes recorded-from.json (the only way this tool changes anything).
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string |  | Port module folder; the current folder when omitted. |
+| `stats` | boolean |  | Also count kinds of arguments and results, error classes and codec markers. |
+| `minimize` | boolean |  | List the cases that repeat an earlier one exactly. |
+| `write` | boolean |  | With `minimize`: drop those cases from cases.jsonl. |
+
+## Validate the recording and check the Go bridge against it
+
+Tool `contract` · CLI `go-anything contract`
+
+Treat a unit's recording as the contract the original and its port share. Without `check`, validate the recording (unaltered, matching the original's source, with cases) and return a SHA-256 over the bridge manifest, cases.jsonl, recorded-from.json and pinned.json. With `check` set to that digest (from another job or machine), refuse a folder that hashes differently and run every recorded case against the built Go bridge, with no accepted differences and nothing written. `passed` is false when the check fails.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string |  | Port module folder; the current folder when omitted. |
+| `check` | string |  | SHA-256 from the original-side check; requires a built port. |
 
 ## Not offered yet
 

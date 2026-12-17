@@ -327,6 +327,7 @@ func Tools() []Tool {
 				"Floats match within this tolerance for this run (the one saved by record otherwise). Above 1e-6 needs allow_large_tolerance.",
 			),
 				nodeArgs(),
+				Param{Name: "all", Kind: Boolean, Flag: "all", Description: "List every mismatch, not only the first 20 (the distinct differences always count them all)."},
 				Param{Name: "redact", Kind: Boolean, Flag: "redact",
 					Description: "Mismatches as shapes only: where they differ, types, lengths and hashes, never values or arguments; safe to paste into an issue or hand to another agent."},
 				Param{Name: "profile", Kind: String, Flag: "profile", Enum: []string{"host", "android"},
@@ -345,14 +346,20 @@ func Tools() []Tool {
 				"together, which loops to batch, what is already compiled, and the time spent waiting on child processes, " +
 				"which porting does not shorten. Compiled JavaScript whose script names a source map (`//# sourceMappingURL=`, " +
 				"tsc's `sourceMap`) is reported at the TypeScript source and line the map gives; `source_maps` lists each " +
-				"such script with its sources, why one could not be used, and sources edited since the build. Profile before porting: leaf functions called one at a time are slower in " +
+				"such script with its sources, why one could not be used, and sources edited since the build. With `pprof`, " +
+				"import a local symbolized CPU profile exported by Pyroscope or Go (protobuf, optionally gzip) instead of " +
+				"running a workload. Profile before porting: leaf functions called one at a time are slower in " +
 				"Go once each call crosses the bridge.",
 			Params: []Param{
 				{Name: "root", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
-				{Name: "command", Kind: Strings, Required: true, Rest: true,
-					Description: `The workload, run in root: ["node", "bench.mjs"] or ["python3", "bench.py"].`},
-				{Name: "lang", Kind: String, Flag: "lang", Enum: []string{"python", "ts"},
+				{Name: "command", Kind: Strings, Rest: true,
+					Description: `The workload, run in root: ["node", "bench.mjs"] or ["python3", "bench.py"]. Required unless ` + "`pprof`" + ` is given.`},
+				{Name: "lang", Kind: String, Flag: "lang", Enum: []string{"ts", "python", "c", "ruby", "java", "kotlin", "php", "csharp", "powershell", "swift", "rust"},
 					Description: "Source language; detected from the repository when omitted."},
+				{Name: "pprof", Kind: String, Flag: "pprof",
+					Description: "Path to a regular file containing a symbolized pprof CPU profile (protobuf, optionally gzip). MCP uses stdin for JSON-RPC. Use the CLI to import from stdin."},
+				{Name: "strip_prefix", Kind: String, Flag: "strip-prefix",
+					Description: "Map this profile source directory (for example `/app`) to the repository root. Only with `pprof`."},
 			},
 		},
 		{
@@ -873,6 +880,7 @@ func Tools() []Tool {
 	tools = append(tools, securityTools()...)
 	tools = append(tools, appHTTPTools()...)
 	tools = append(tools, evidenceTools()...)
+	tools = append(tools, extrasTools()...)
 	return tools
 }
 
