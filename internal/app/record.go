@@ -550,11 +550,8 @@ func Record(opts RecordOptions) (*RecordOutcome, error) {
 	if st, err := os.Stat(repo); err != nil || !st.IsDir() {
 		return nil, fmt.Errorf("no folder %s", opts.Repo)
 	}
-	lock, err := takeRecordLock(repo)
-	if err != nil {
-		return nil, err
-	}
-	defer lock.release()
+	// Refused before the lock folder is made, so a refusal leaves nothing behind (upstream #1744,
+	// #2192): no command says why, a program that is not there is named.
 	existing, err := LoadConfig(repo)
 	if err != nil {
 		return nil, err
@@ -566,8 +563,19 @@ func Record(opts RecordOptions) (*RecordOutcome, error) {
 	case existing != nil:
 		run = existing.Run
 	default:
-		return nil, fmt.Errorf("give the command that runs the original after `--`, e.g. `%s app record . -- python3 cli.py`", core.Name)
+		return nil, fmt.Errorf("no %s in %s: give the command that runs the original after `--`, e.g. `%s app record %s -- python3 cli.py`",
+			ConfigFile, opts.Repo, core.Name, ShellQuote(opts.Repo))
 	}
+	if len(run) > 0 && len(opts.Run) > 0 {
+		if err := checkProgram(repo, run[0]); err != nil {
+			return nil, err
+		}
+	}
+	lock, err := takeRecordLock(repo)
+	if err != nil {
+		return nil, err
+	}
+	defer lock.release()
 	config := NewConfig("app")
 	if existing != nil {
 		config.Normalize = append(config.Normalize, existing.Normalize...)
@@ -1298,4 +1306,22 @@ func errorText(config, existing *Config, opts RecordOptions, server bool) ([]str
 		}
 	}
 	return said, nil
+}
+
+// checkProgram says "check the workload command" when the program is not on PATH, or is a path
+// (relative to the repository) that does not exist: running it would fail with the system's
+// message and leave the lock folder behind.
+func checkProgram(repo, program string) error {
+	if strings.ContainsAny(program, `/\`) {
+		path := program
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(repo, path)
+		}
+		if _, err := os.Stat(path); err == nil {
+			return nil
+		}
+	} else if _, err := exec.LookPath(program); err == nil {
+		return nil
+	}
+	return fmt.Errorf("check the workload command (`%s` not found)", program)
 }

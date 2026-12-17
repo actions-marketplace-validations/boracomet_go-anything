@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/boracomet/go-anything/internal/app"
 	"github.com/boracomet/go-anything/internal/core"
@@ -74,9 +75,14 @@ func OpenQuestions(dir string) []string {
 	text, _ := os.ReadFile(filepath.Join(dir, filepath.FromSlash(Spec)))
 	out := []string{}
 	for _, l := range strings.Split(string(text), "\n") {
-		if q, ok := strings.CutPrefix(strings.TrimLeft(l, " \t"), "- [ ]"); ok {
-			if q = strings.TrimSpace(q); q != "" {
-				out = append(out, q)
+		// Markdown writes an unchecked task item with `-`, `*` or `+` (upstream #1764).
+		trimmed := strings.TrimLeft(l, " \t")
+		for _, bullet := range []string{"- [ ]", "* [ ]", "+ [ ]"} {
+			if q, ok := strings.CutPrefix(trimmed, bullet); ok {
+				if q = strings.TrimSpace(q); q != "" {
+					out = append(out, q)
+				}
+				break
 			}
 		}
 	}
@@ -239,6 +245,14 @@ func Check(dir, caseName string) (*CheckOutcome, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A SPEC.md that cannot be read, invalid UTF-8 included, is named, not read as "no questions"
+	// (upstream #1875).
+	specPath := filepath.Join(dir, filepath.FromSlash(Spec))
+	if data, err := os.ReadFile(specPath); err != nil && !os.IsNotExist(err) {
+		return nil, fmt.Errorf("cannot read %s: %w", specPath, err)
+	} else if err == nil && !utf8.Valid(data) {
+		return nil, fmt.Errorf("cannot read %s: it is not valid UTF-8", specPath)
+	}
 	casesDir := filepath.Join(dir, filepath.FromSlash(Cases))
 	previews, err := app.CasePreviews(casesDir)
 	if err != nil {
@@ -304,7 +318,9 @@ func Check(dir, caseName string) (*CheckOutcome, error) {
 	for _, c := range out.Cases {
 		if c.Standing != StandingDraft {
 			out.Approved.Total++
-			if c.Standing == StandingApproved && c.Passed {
+			// An approved case edited since its approval that still passes counts as passing, or
+			// the line would name a failure no `failing` line shows (upstream #1671).
+			if c.Passed {
 				out.Approved.Passed++
 			}
 		}
@@ -339,8 +355,14 @@ func Check(dir, caseName string) (*CheckOutcome, error) {
 	switch {
 	case !built:
 		next = "fix the build (see `build`)"
+	case len(out.Removed) > 0 && out.Approved.Total == 0:
+		next = fmt.Sprintf("%s: put %s back, or write new cases and ask the user to approve them (`%s`)", removedWas(out.Removed), pronoun(len(out.Removed), "it", "them"), approveCmd)
+	case len(out.Removed) > 0 && len(out.Removed) == 1:
+		next = fmt.Sprintf("the approved case `%s` was removed. Put it back, or ask the user to approve the spec without it (`%s`)", out.Removed[0], approveCmd)
 	case len(out.Removed) > 0:
 		next = fmt.Sprintf("approved cases were removed: %s. Put them back, or ask the user to approve the spec without them (`%s`)", strings.Join(out.Removed, ", "), approveCmd)
+	case len(changed) == 1:
+		next = fmt.Sprintf("the approved case `%s` changed since the user approved it. Undo the edit, or show the user the change and ask them to approve it (`%s --case %s`)", changed[0], approveCmd, changed[0])
 	case len(changed) > 0:
 		next = fmt.Sprintf("approved cases changed since the user approved them: %s. Undo the edit, or show the user the change and ask them to approve it (`%s --case %s`)", strings.Join(changed, ", "), approveCmd, changed[0])
 	case len(names) == 0:
@@ -356,7 +378,11 @@ func Check(dir, caseName string) (*CheckOutcome, error) {
 			if len(f.Problems) > 0 {
 				why = fmt.Sprintf(" (%s: %s)", f.Problems[0].Field, firstLine(f.Problems[0].Detail))
 			}
-			next = fmt.Sprintf("make `%s` pass%s; %d of %d approved cases fail", f.Case, why, len(failedApproved), out.Approved.Total)
+			verb := "fail"
+			if len(failedApproved) == 1 {
+				verb = "fails"
+			}
+			next = fmt.Sprintf("make `%s` pass%s; %d of %d approved cases %s", f.Case, why, len(failedApproved), out.Approved.Total, verb)
 		}
 	case len(out.OpenQuestions) > 0:
 		next = fmt.Sprintf("ask the user: %s Then write the answer in %s as `- [x] the question: the answer`", out.OpenQuestions[0], Spec)
@@ -371,7 +397,11 @@ func Check(dir, caseName string) (*CheckOutcome, error) {
 			}
 		}
 		if next == "" && len(drafts) > 0 {
-			next = fmt.Sprintf("%s not approved: show the user and ask them to run `%s`, or delete the ones they reject", strings.Join(drafts, ", "), approveCmd)
+			if len(drafts) == 1 {
+				next = fmt.Sprintf("`%s` is not approved: show the user and ask them to run `%s`, or delete it if they reject it", drafts[0], approveCmd)
+			} else {
+				next = fmt.Sprintf("%s not approved: show the user and ask them to run `%s`, or delete the ones they reject", strings.Join(drafts, ", "), approveCmd)
+			}
 		}
 		if next == "" && caseName != "" {
 			next = fmt.Sprintf("run `%s spec check %s` without --case for the verdict", core.Name, app.ShellQuote(shown))
@@ -382,6 +412,21 @@ func Check(dir, caseName string) (*CheckOutcome, error) {
 	}
 	out.Done = out.Next == nil
 	return out, nil
+}
+
+// removedWas says which approved cases were removed, in the singular for one.
+func removedWas(removed []string) string {
+	if len(removed) == 1 {
+		return "the approved case `" + removed[0] + "` was removed"
+	}
+	return "approved cases were removed: " + strings.Join(removed, ", ")
+}
+
+func pronoun(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }
 
 func contains(list []string, s string) bool {
@@ -401,7 +446,11 @@ func Text(o *CheckOutcome) string {
 		verdict = "done"
 	}
 	fmt.Fprintf(&b, "%s: %s\n", o.App, verdict)
-	fmt.Fprintf(&b, "  approved cases: %d of %d pass\n", o.Approved.Passed, o.Approved.Total)
+	if o.Approved.Total == 0 && len(o.Removed) > 0 {
+		fmt.Fprintf(&b, "  approved cases: none yet\n")
+	} else {
+		fmt.Fprintf(&b, "  approved cases: %d of %d pass\n", o.Approved.Passed, o.Approved.Total)
+	}
 	for _, s := range []struct {
 		st    Standing
 		label string

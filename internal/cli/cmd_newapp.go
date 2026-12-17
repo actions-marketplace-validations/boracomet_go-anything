@@ -46,7 +46,9 @@ func newCmd() *cobra.Command {
 			for _, f := range out.Files {
 				fmt.Fprintf(w, "  %s\n", f)
 			}
-			fmt.Fprintf(w, "Next: write what the app does in spec/SPEC.md and its cases in spec/cases (hello is an example to replace), then approve them with `%s spec approve`.\n", core.Name)
+			// The paths and the command name the folder, so they work from where `new` ran (upstream #1358).
+			fmt.Fprintf(w, "Next: write what the app does in %s and its cases in %s (hello is an example to replace), then approve them with `%s spec approve %s`.\n",
+				filepath.ToSlash(filepath.Join(args[0], "spec", "SPEC.md")), filepath.ToSlash(filepath.Join(args[0], "spec", "cases")), core.Name, miscShellQuote(args[0]))
 			return nil
 		},
 	}

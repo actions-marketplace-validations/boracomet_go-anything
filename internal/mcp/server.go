@@ -340,13 +340,96 @@ func (s *Server) handle(req *request) map[string]any {
 	return s.handleContext(context.Background(), req)
 }
 
+// The stateless revision 2026-07-28 (upstream #1247): a request carries its protocol version in
+// `_meta` and is served without `initialize`.
+const (
+	statelessProtocolVersion = "2026-07-28"
+	metaVersionKey           = "io.modelcontextprotocol/protocolVersion"
+	metaCapabilitiesKey      = "io.modelcontextprotocol/clientCapabilities"
+	metaServerInfoKey        = "io.modelcontextprotocol/serverInfo"
+)
+
+func supportedVersions() []string {
+	return append([]string{statelessProtocolVersion}, supportedProtocolVersions...)
+}
+
+// statelessRefusal is the error for a stateless request whose `_meta` lacks a field the revision
+// requires (-32602) or names a version this server does not speak (-32022, with the versions it does).
+func statelessRefusal(id json.RawMessage, meta map[string]json.RawMessage) map[string]any {
+	var version string
+	if json.Unmarshal(meta[metaVersionKey], &version) != nil || version == "" {
+		return errorResponse(id, -32602, "`params._meta` has no `"+metaVersionKey+"` string")
+	}
+	if c := strings.TrimSpace(string(meta[metaCapabilitiesKey])); !strings.HasPrefix(c, "{") {
+		return errorResponse(id, -32602, "`params._meta` has no `"+metaCapabilitiesKey+"` object")
+	}
+	supported := supportedVersions()
+	for _, v := range supported {
+		if v == version {
+			return nil
+		}
+	}
+	return map[string]any{
+		"jsonrpc": "2.0", "id": id,
+		"error": map[string]any{
+			"code": -32022, "message": "Unsupported protocol version",
+			"data": map[string]any{"supported": supported, "requested": version},
+		},
+	}
+}
+
 func (s *Server) handleContext(ctx context.Context, req *request) map[string]any {
 	if !req.hasID() {
 		return nil
 	}
+	var params struct {
+		Meta map[string]json.RawMessage `json:"_meta"`
+	}
+	_ = json.Unmarshal(req.Params, &params)
+	_, hasVersion := params.Meta[metaVersionKey]
+	stateless := req.Method != "initialize" && (req.Method == "server/discover" || hasVersion)
+	if !stateless {
+		return s.dispatchRequest(ctx, req, false)
+	}
+	if refusal := statelessRefusal(req.ID, params.Meta); refusal != nil {
+		return refusal
+	}
+	resp := s.dispatchRequest(ctx, req, true)
+	result, ok := resp["result"].(map[string]any)
+	if !ok {
+		if resp["result"] == nil {
+			return resp
+		}
+		data, err := json.Marshal(resp["result"])
+		if err != nil || json.Unmarshal(data, &result) != nil {
+			return resp
+		}
+	}
+	switch req.Method {
+	case "tools/list", "prompts/list", "resources/list", "resources/read":
+		result = fresh(result)
+	}
+	result["resultType"] = "complete"
+	meta, _ := result["_meta"].(map[string]any)
+	if meta == nil {
+		meta = map[string]any{}
+	}
+	meta[metaServerInfoKey] = map[string]any{"name": core.Name, "version": s.cfg.Version}
+	result["_meta"] = meta
+	resp["result"] = result
+	return resp
+}
+
+func (s *Server) dispatchRequest(ctx context.Context, req *request, stateless bool) map[string]any {
 	var params map[string]json.RawMessage
 	_ = json.Unmarshal(req.Params, &params)
 	switch req.Method {
+	case "server/discover":
+		return resultResponse(req.ID, fresh(map[string]any{
+			"supportedVersions": supportedVersions(),
+			"capabilities":      s.capabilities(),
+			"instructions":      instructions(),
+		}))
 	case "initialize":
 		return resultResponse(req.ID, s.initialize(params))
 	case "ping":
@@ -383,11 +466,24 @@ func (s *Server) handleContext(ctx context.Context, req *request) map[string]any
 		_ = json.Unmarshal(params["uri"], &uri)
 		contents, ok := resourceRead(uri)
 		if !ok {
-			return errorResponse(req.ID, -32002, fmt.Sprintf("resource not found: `%s`", uri))
+			code := -32002
+			if stateless {
+				code = -32602
+			}
+			return errorResponse(req.ID, code, fmt.Sprintf("resource not found: `%s`", uri))
 		}
 		return resultResponse(req.ID, fresh(contents))
 	}
 	return errorResponse(req.ID, -32601, fmt.Sprintf("unknown method `%s`", req.Method))
+}
+
+func (s *Server) capabilities() map[string]any {
+	return map[string]any{
+		"tools":      map[string]any{},
+		"prompts":    map[string]any{},
+		"resources":  map[string]any{},
+		"extensions": map[string]any{"io.modelcontextprotocol/skills": map[string]any{}},
+	}
 }
 
 func (s *Server) initialize(params map[string]json.RawMessage) map[string]any {
@@ -402,14 +498,9 @@ func (s *Server) initialize(params map[string]json.RawMessage) map[string]any {
 	}
 	return map[string]any{
 		"protocolVersion": version,
-		"capabilities": map[string]any{
-			"tools":      map[string]any{},
-			"prompts":    map[string]any{},
-			"resources":  map[string]any{},
-			"extensions": map[string]any{"io.modelcontextprotocol/skills": map[string]any{}},
-		},
-		"serverInfo":   map[string]any{"name": core.Name, "version": s.cfg.Version},
-		"instructions": instructions(),
+		"capabilities":    s.capabilities(),
+		"serverInfo":      map[string]any{"name": core.Name, "version": s.cfg.Version},
+		"instructions":    instructions(),
 	}
 }
 

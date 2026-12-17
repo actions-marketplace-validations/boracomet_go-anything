@@ -27,6 +27,10 @@ type Baseline struct {
 	// KnownDiffs is the number of entries of known-diffs.jsonl; nil in a baseline saved before
 	// they were counted.
 	KnownDiffs *int `json:"known_diffs,omitempty"`
+	// KnownDiffEntries are the fingerprints (SHA-256 of the compact JSON) of those entries, so an
+	// entry replaced by another counts as added even when the file does not grow (upstream #1773);
+	// nil in a baseline saved before, which falls back to the count.
+	KnownDiffEntries []string `json:"known_diff_entries,omitempty"`
 	// RecordedCases is the number of cases at the last passing gate: a recording may not shrink.
 	RecordedCases *int `json:"recorded_cases,omitempty"`
 	// KnownDiffsAccepted is how many known differences someone accepted by name

@@ -145,6 +145,9 @@ func (s *Standing) Blocks() bool { return s.BlockingCount() > 0 }
 // Check reads the repository repo and says what stops `app lift` in it. A bad decisions or
 // bindings file is an error: no decision is applied on a file that cannot be read.
 func Check(repo string) (*Standing, error) {
+	if err := NoSource(repo); err != nil {
+		return nil, err
+	}
 	w, err := LoadWorld(repo)
 	if err != nil {
 		return nil, err
@@ -154,6 +157,9 @@ func Check(repo string) (*Standing, error) {
 
 // CheckAndBound is Check, with the ids a person closed by hand in the bindings file.
 func CheckAndBound(repo string) (*Standing, []string, error) {
+	if err := NoSource(repo); err != nil {
+		return nil, nil, err
+	}
 	w, err := LoadWorld(repo)
 	if err != nil {
 		return nil, nil, err
