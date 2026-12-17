@@ -254,3 +254,38 @@ puts s['run']`, releaseYML)
 		}
 	}
 }
+
+// The npm job publishes folders. npm reads a bare a/b as the GitHub repository a/b, so each folder
+// has to start with "./" (v0.4.1 published nothing because it did not). node and npm are stand-ins.
+func TestReleaseNpmPublishesFolders(t *testing.T) {
+	step := rubyYAML(t, `doc = YAML.safe_load(File.read(ARGV[0]), aliases: false)
+puts doc['jobs']['npm']['steps'].find { |s| s['name'] == 'Publish to npm' }['run']`, releaseYML)
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip("jq is not installed")
+	}
+	dir := t.TempDir()
+	write := func(name, text string) {
+		t.Helper()
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("bin/node", "#!/bin/sh\necho npm-out/there\necho npm-out/new\n")
+	write("bin/npm", "#!/bin/sh\nif [ \"$1\" = view ]; then [ \"$2\" = there@1.2.3 ]; exit; fi\necho \"$*\" >> npm.log\n")
+	write("npm-out/there/package.json", `{"name":"there"}`)
+	write("npm-out/new/package.json", `{"name":"new"}`)
+	cmd := exec.Command("bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GITHUB_REF_NAME=v1.2.3", "PATH="+filepath.Join(dir, "bin")+":"+os.Getenv("PATH"))
+	if b, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, b)
+	}
+	log, _ := os.ReadFile(filepath.Join(dir, "npm.log"))
+	if want := "publish ./npm-out/new --access public\n"; string(log) != want {
+		t.Errorf("npm was called with %q, want %q", log, want)
+	}
+}

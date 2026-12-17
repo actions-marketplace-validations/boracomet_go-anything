@@ -214,6 +214,7 @@ jobs:
             if npm view "$name@$version" version > /dev/null 2>&1; then
               echo "$name@$version is already on npm"
             else
-              npm publish "$dir" --access public
+              # "./": npm reads a bare a/b as the GitHub repository a/b, not as a folder.
+              npm publish "./$dir" --access public
             fi
           done

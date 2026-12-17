@@ -12,7 +12,8 @@ For whoever picks this up next, human or agent. Read this, then [docs/STATUS.md]
 - **Last release before this work:** v0.3.2. **v0.4.0** adds boundary values and `coverage`, `mutate`,
   `confidence`, `next`, `explain`, `cases`, `contract`, `app report` and the HTTP commands, `deps`,
   `security`, the migration skills, and upstream's fixes up to 6.2.0. **v0.4.1** finishes the read of upstream's
-  changelog and its commits up to 2026-12-16 (83ce49c).
+  changelog and its commits up to 2026-12-16 (83ce49c). **v0.4.2** changes only the release
+  workflow: the npm job gave npm a path it read as a GitHub repository.
 - **How to release:** once CI on `main` is green, `git tag -a vX.Y.Z <sha> -m "go-anything vX.Y.Z"` and push the
   tag. The release workflow builds and publishes the GitHub release; the Homebrew tap and the
   Scoop bucket pick it up within the hour with workflows of their own, and npm publishes only once its
