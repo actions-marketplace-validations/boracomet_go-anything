@@ -173,3 +173,27 @@ func TestRefreshReadsAPortSplitOverFiles(t *testing.T) {
 		t.Fatalf("%+v", p)
 	}
 }
+
+// Upstream #1832: a manifest whose name climbs out of the module is refused before any write.
+func TestRefreshRefusesANameThatWritesOutsideTheModule(t *testing.T) {
+	dir := scaffolded(t, strings.ReplaceAll(refreshedPort, "{{lib}}", "m_go"))
+	path := filepath.Join(dir, core.ManifestFile)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := core.ReadManifest(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := strings.Replace(string(data), `"`+m.ModuleName+`"`, `"../../../OUTSIDE"`, 1)
+	if err := os.WriteFile(path, []byte(bad), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Refresh(dir); err == nil || !strings.Contains(err.Error(), "module name") {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "../../../OUTSIDE")); err == nil {
+		t.Fatal("refresh wrote outside the module")
+	}
+}

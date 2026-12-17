@@ -48,10 +48,10 @@ to its first line and 120 characters.
   (mode 0600) and tightens a looser file left by an earlier run. Never commit it, and delete it
   once `fuzz --journal` or `record --inputs` has read it.
 - **Fallback journals** (`GO_ANYTHING_FALLBACK_JOURNAL`) and `go/obligations-fallbacks.jsonl`
-  hold command lines and requests as typed. Review them before committing. The front door writes
-  a fallback journal with the mode of its generated code (0644, world-readable on a shared
-  machine); point the variable at a file in a folder only you can read. Generated front doors
-  already committed are not changed here.
+  hold command lines and requests as typed. Review them before committing. A generated
+  front door creates the journal and its fallback log readable by their owner only (mode 0600);
+  before v0.4.1 the log was created 0644. Generate the front door again, or change the mode in its
+  `original.go`, to get this in an app you already have.
 
 ## What is kept outside the repository
 
