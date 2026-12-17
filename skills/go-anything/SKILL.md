@@ -392,6 +392,26 @@ Then report to the user, and **wait for their go-ahead before the next unit**:
 - behavior differences or risks left that the recording does not reach, and what is left in the
   plan.
 
+## Evidence beyond gate
+
+A passing `gate` covers the inputs that ran. Before you call a unit done, or when the user asks how
+sure you are:
+
+- `go-anything coverage <module>` (`coverage`) lists input gaps, such as a threshold of the original no case sits on.
+- `go-anything mutate <module>` (`mutate`) plants small mistakes in a copy of the port. For each survivor add a
+  case with `record --inputs`, or say why the change is equivalent.
+- `go-anything confidence <module>` (`confidence`) and `go-anything next <module or repo>` (`next`) read the saved
+  evidence and name one step. `go-anything app report <repo>` (`app_report`) puts the whole app on one page.
+- `go-anything explain <topic>` (`explain`) is a short guide to a Go mistake ports make.
+- `go-anything deps <package or .>` (`deps`) names the Go side of an npm or PyPI package. A difference marked
+  `unverified` is a lead to test, not a fact.
+- `go-anything security` (`security`) compares the security behavior of two local builds. It changes state: ask for
+  a test database first. "not checked" is not a pass.
+- `go-anything skills` (`skills`) lists task guides (HTTP services, partial updates, queues, ...): read the one that
+  fits before you port.
+- For a server: `app capture` (`app_capture`), `app inspect` (`app_inspect`), `app shadow` (`app_shadow`),
+  `app shadow-replay` (`app_shadow_replay`) and `app client-check` (`app_client_check`).
+
 ## After a unit
 
 - `go-anything report <module>` writes `report/REPORT.md`, `report/card.svg` and `report/report.json`

@@ -95,6 +95,24 @@ Every channel, what each needs and what has been checked: [docs/install.md](docs
 
 **Agents.** `go-anything setup` adds it to Claude Code, Codex, Cursor, Gemini CLI and OpenCode. Any other MCP client can run `go-anything mcp`. The workflow skill lives in [skills/go-anything](skills/go-anything/SKILL.md).
 
+## Free, all of it
+
+No paid tier, account, license key or hosted server. Everything below ships in the binary, runs on
+your machine and works offline.
+
+| What | Command | Guide |
+| --- | --- | --- |
+| **Untested boundaries.** A port that writes `>` for `>=` matches every recorded case when none sits on the threshold. `record` now tries the constants the original compares with, and one step either side. | `go-anything coverage <module>` | [evidence](docs/evidence.md) |
+| **Would the recording notice a mistake?** Plants small mistakes in a copy of the port and lists the ones no case catches. | `go-anything mutate <module>` | [evidence](docs/evidence.md) |
+| **What to use in Go for an npm or PyPI package,** and which differences bite. Each is marked `run` (a test here shows it) or `unverified`. | `go-anything deps axios`, `deps .` | [deps](docs/deps.md) |
+| **11 security checks** of the original against the port on loopback: access control, sessions, cookies, CORS, caches, deletion, replay, rate limits, log redaction, audit trail, release files. | `go-anything security demo` | [security checks](docs/security-checks.md) |
+| **16 migration skills** for your coding agent: HTTP services, partial updates, databases, queues, schedules, streams, concurrency and more. | `go-anything skills install` | [skills](docs/skills.md) |
+| **A printable report of the whole migration,** with what has no evidence listed as missing. | `go-anything app report .` | [evidence](docs/evidence.md) |
+| **What next, and how sure are we?** Reads the saved evidence; gives no invented score. | `go-anything next .`, `confidence <module>` | [evidence](docs/evidence.md) |
+| **HTTP tools:** trace a server, compare sampled reads, replay recorded dependency answers, check a client's retries, streams and cancellation. | `go-anything app capture`, `inspect`, `shadow`, `shadow-replay`, `client-check` | [app HTTP](docs/app-http.md) |
+
+A pass covers the cases that ran, not the whole app: read what the report lists as missing.
+
 ## Laravel → Laravel Go
 
 A Laravel (PHP) app moves to the official [Laravel Go](https://github.com/laravel/go) framework
@@ -189,8 +207,14 @@ machine, so they are lower bounds.
 | `go-anything gate <module>` | The definition of done |
 | `go-anything selftest` | Plant wrong ports in a scratch folder and check that `diff` and `gate` refuse each |
 | `go-anything enable` / `disable <module>` | Switch callers to Go, or back |
+| `go-anything coverage` / `mutate` / `confidence` / `next <module>` | What the recording does not try, whether it notices mistakes, the evidence so far, one next step |
+| `go-anything explain <topic>` | Short offline guide to a Go mistake ports make, and what to test |
+| `go-anything deps <package or .>` | The Go side of an npm or PyPI package, and the differences |
+| `go-anything security list` / `init` / `run` / `demo` | Compare the original's and the port's security behavior on loopback |
+| `go-anything skills` / `skills install` | The migration skills, for your agent |
 | `go-anything report <module>` | `REPORT.md` and a card for a pull request |
 | `go-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Port a whole CLI or server |
+| `go-anything app report` / `capture` / `inspect` / `shadow` / `shadow-replay` / `client-check` | Report on the whole app, and look closer at its HTTP |
 | `go-anything rules <repo> --add "<rule>"` | Behavior you corrected, kept by every later port |
 | `go-anything map <repo>` | Every unit, its port module, cases and last diff |
 | `go-anything log <repo>` | Every switch on or off, wire, lift and gate result, from `go/audit.jsonl` |

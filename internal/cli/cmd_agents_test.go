@@ -33,6 +33,9 @@ var referenceTools = []string{"analyze", "bridge", "refresh", "record", "explore
 	"obligations_fallbacks", "app_lift", "app_drift", "new", "spec_check", "result",
 	"app_capture", "app_inspect", "app_shadow", "app_shadow_replay", "app_client_check"}
 
+// ownTools are go-anything's own, which the reference's table above does not have.
+var ownTools = []string{"coverage", "mutate", "confidence", "next", "explain", "app_report", "deps", "security", "skills"}
+
 func repoRoot(t *testing.T) string {
 	t.Helper()
 	dir, err := filepath.Abs("../..")
@@ -54,10 +57,10 @@ func TestEveryReferenceToolIsOfferedOrListedAsNotOfferedYet(t *testing.T) {
 		have = append(have, p.Tool)
 	}
 	sort.Strings(have)
-	want := append([]string(nil), referenceTools...)
+	want := append(append([]string(nil), referenceTools...), ownTools...)
 	sort.Strings(want)
 	if strings.Join(have, ",") != strings.Join(want, ",") {
-		t.Fatalf("spec.Tools and spec.NotOffered name\n%v\nbut rust-anything's server has\n%v", have, want)
+		t.Fatalf("spec.Tools and spec.NotOffered name\n%v\nbut referenceTools and ownTools are\n%v", have, want)
 	}
 }
 
