@@ -743,6 +743,19 @@ Read a port module's recording (cases.jsonl): per function or class, its cases, 
 | `minimize` | boolean |  | List the cases that repeat an earlier one exactly. |
 | `write` | boolean |  | With `minimize`: drop those cases from cases.jsonl. |
 
+## Validate the recording and check the Go bridge against it
+
+Tool `contract` · CLI `go-anything contract`
+
+Treat a unit's recording as the contract the original and its port share. Without `check`, validate the recording (unaltered, matching the original's source, with cases) and return a SHA-256 over the bridge manifest, cases.jsonl, recorded-from.json and pinned.json. With `check` set to that digest (from another job or machine), refuse a folder that hashes differently and run every recorded case against the built Go bridge, with no accepted differences and nothing written. `passed` is false when the check fails.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string |  | Port module folder; the current folder when omitted. |
+| `check` | string |  | SHA-256 from the original-side check; requires a built port. |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.

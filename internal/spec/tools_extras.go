@@ -16,5 +16,18 @@ func extrasTools() []Tool {
 				{Name: "write", Kind: Boolean, Flag: "write", Description: "With `minimize`: drop those cases from cases.jsonl."},
 			},
 		},
+		{
+			Name: "contract", Title: "Validate the recording and check the Go bridge against it", Command: []string{"contract"}, JSON: true,
+			Hints: Hints{Idempotent: true, OpenWorld: true},
+			Description: "Treat a unit's recording as the contract the original and its port share. Without `check`, validate the recording " +
+				"(unaltered, matching the original's source, with cases) and return a SHA-256 over the bridge manifest, cases.jsonl, " +
+				"recorded-from.json and pinned.json. With `check` set to that digest (from another job or machine), refuse a folder that " +
+				"hashes differently and run every recorded case against the built Go bridge, with no accepted differences and nothing written. " +
+				"`passed` is false when the check fails.",
+			Params: []Param{
+				{Name: "module", Kind: String, Pos: 1, Description: "Port module folder; the current folder when omitted."},
+				{Name: "check", Kind: String, Flag: "check", Description: "SHA-256 from the original-side check; requires a built port."},
+			},
+		},
 	}
 }
