@@ -533,6 +533,23 @@ Runs the original's code or commands.
 | `dir` | string | yes | The app's folder. |
 | `case` | string |  | Run only this case. |
 
+## Security parity checks
+
+Tool `security` · CLI `go-anything security`
+
+Defensive, local security parity checks comparing your original build against your Go port on loopback. Supports three actions: `list` (catalog all 11 checks), `demo` (run checks on built-in synthetic original, broken port, and fixed port servers), and `run` (execute a TOML plan against `--original` and `--port` loopback URLs only; refuses non-loopback hosts and off-loopback redirects). Requests mutate state and require a disposable test database. Reports never include bodies, cookies, or secret tokens.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `action` | string | yes | Action to execute: `list`, `demo`, or `run`. |
+| `check` | string |  | Check ID for `demo` (omit or "all" to run all 11 checks). |
+| `plan` | string |  | Path to a TOML security plan (required for `run`). |
+| `original` | string |  | Loopback base URL of the original build (e.g. `http://127.0.0.1:8080`). |
+| `port` | string |  | Loopback base URL of the Go port build (e.g. `http://127.0.0.1:8081`). |
+| `strict` | boolean |  | Treat stricter port behavior as a failure instead of an informational difference. |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.
