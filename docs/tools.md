@@ -730,6 +730,19 @@ Read-only.
 | --- | --- | --- | --- |
 | `topic` | string |  | Topic ID or alias (omit to list all available topics). |
 
+## What the recording holds
+
+Tool `cases` · CLI `go-anything cases`
+
+Read a port module's recording (cases.jsonl): per function or class, its cases, how many threw, the errors thrown most and where the cases came from. Prints kinds and counts, never argument or result values. `stats` adds the kinds of each argument and result, error classes and codec markers. `minimize` lists the cases that repeat an earlier one exactly; with `write` it drops them from cases.jsonl and refreshes recorded-from.json (the only way this tool changes anything).
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string |  | Port module folder; the current folder when omitted. |
+| `stats` | boolean |  | Also count kinds of arguments and results, error classes and codec markers. |
+| `minimize` | boolean |  | List the cases that repeat an earlier one exactly. |
+| `write` | boolean |  | With `minimize`: drop those cases from cases.jsonl. |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.
