@@ -213,8 +213,11 @@ func (c *collector) visit(n *sitter.Node) bool {
 		prop := n.ChildByFieldName("property")
 		if prop != nil && prop.Kind() == "property_identifier" {
 			p := c.f.text(prop)
-			if p == "env" && c.identName(n.ChildByFieldName("object")) == "process" {
-				c.add(risks.SharedState, n)
+			if c.identName(n.ChildByFieldName("object")) == "process" {
+				switch p {
+				case "env", "argv", "argv0", "execPath", "execArgv", "pid", "ppid":
+					c.add(risks.SharedState, n)
+				}
 			}
 			if p == "indices" || p == "lastIndex" {
 				c.add(risks.StringOffsets, n)
@@ -366,7 +369,8 @@ func (c *collector) call(n *sitter.Node) {
 			return
 		}
 		prop := c.f.text(propNode)
-		obj := c.identName(callee.ChildByFieldName("object"))
+		objNode := callee.ChildByFieldName("object")
+		obj := c.identName(objNode)
 		first, firstIsString := c.stringArg(args, 0)
 		switch {
 		case obj == "JSON":
@@ -380,8 +384,14 @@ func (c *collector) call(n *sitter.Node) {
 			c.add(risks.Async, n)
 		case obj == "Math" && prop == "random",
 			(obj == "Date" || obj == "performance") && prop == "now",
-			obj == "crypto" && (prop == "randomUUID" || prop == "getRandomValues"):
+			obj == "process" && (prop == "hrtime" || prop == "uptime"),
+			prop == "bigint" && objNode != nil && c.f.text(objNode) == "process.hrtime",
+			obj == "crypto" && (prop == "randomUUID" || prop == "getRandomValues" || prop == "randomBytes" || prop == "randomInt" || prop == "randomFillSync" || prop == "randomFill"):
 			c.add(risks.ClockAndRandom, n)
+		case obj == "process" && (prop == "cwd" || prop == "getuid" || prop == "geteuid" || prop == "getgid" || prop == "getegid" || prop == "getgroups"),
+			obj == "os" && (prop == "homedir" || prop == "hostname" || prop == "tmpdir" || prop == "userInfo" || prop == "cpus" || prop == "availableParallelism" || prop == "freemem" || prop == "totalmem" || prop == "loadavg" || prop == "uptime" || prop == "networkInterfaces"),
+			prop == "resolve" && (obj == "path" || (objNode != nil && (c.f.text(objNode) == "path.posix" || c.f.text(objNode) == "path.win32"))):
+			c.add(risks.SharedState, n)
 		case obj == "Math" && prop == "round",
 			obj == "Number" && (prop == "parseInt" || prop == "parseFloat"),
 			prop == "toFixed":

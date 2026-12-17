@@ -189,6 +189,8 @@ func (o SourceOriginal) RaiseSites(m *core.Manifest, moduleDir string) ([]RaiseS
 		if err != nil {
 			continue // a missing file is the stale check's to report
 		}
+		// Strip any block `enable` added so its `throw e` is not counted as an original error path.
+		src = []byte(block.Original(string(src)))
 		g, ok := recording.Grammar(path)
 		if !ok {
 			continue
