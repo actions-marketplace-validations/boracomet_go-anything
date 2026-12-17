@@ -326,16 +326,36 @@ func scan(source string) *lang.FileFacts {
 			case reflection[callee]:
 				add(risks.Reflection, node)
 			case strings.HasPrefix(callee, "preg_"):
+				if callee == "preg_quote" || callee == "preg_last_error" || callee == "preg_last_error_msg" {
+					break
+				}
 				var pattern *sitter.Node
 				if args := syntax.Field(node, "arguments"); args != nil {
-					if kids := syntax.NamedChildren(args); len(kids) > 0 {
-						pattern = kids[0].NamedChild(0)
+					kids := syntax.NamedChildren(args)
+					// Check named argument `pattern: ...` in any position before falling back to positional 0 (#1973).
+					for _, arg := range kids {
+						if nm := syntax.Field(arg, "name"); nm != nil && syntax.Text(nm, b) == "pattern" {
+							for _, c := range syntax.NamedChildren(arg) {
+								if c.Id() != nm.Id() {
+									pattern = c
+									break
+								}
+							}
+							break
+						}
+					}
+					if pattern == nil && len(kids) > 0 {
+						first := kids[0]
+						if nm := syntax.Field(first, "name"); nm == nil {
+							pattern = first.NamedChild(0)
+						}
 					}
 				}
 				switch {
 				case pattern == nil || (pattern.Kind() != "string" && pattern.Kind() != "encapsed_string"):
 					add(risks.DynamicRegex, node)
-				case strings.Contains(syntax.Text(pattern, b), "$"):
+				case pattern.Kind() == "encapsed_string" && strings.Contains(syntax.Text(pattern, b), "$"):
+					// Only double-quoted/encapsed strings interpolate `$`; single-quoted `'/^[a-z]+$/'` does not (#1973).
 					add(risks.DynamicRegex, node)
 				default:
 					if body, ok := pcreBody(syntax.Text(pattern, b)); ok &&
@@ -411,7 +431,12 @@ func scan(source string) *lang.FileFacts {
 	return facts
 }
 
-// callsName is whether code holds needle where an identifier starts (`date(`, not `update(`).
+func isPHPIdentByte(c byte) bool {
+	return c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c >= 0x80
+}
+
+// callsName is whether code holds needle where an identifier starts (`date(`, not `update(`) and,
+// for superglobal variable names (`$_ENV`, `$_SERVER`, `$GLOBALS`), ends as a whole name (#1969, #1954).
 func callsName(code, needle string) bool {
 	for from := 0; ; {
 		i := strings.Index(code[from:], needle)
@@ -419,7 +444,14 @@ func callsName(code, needle string) bool {
 			return false
 		}
 		at := from + i
-		if at == 0 || strings.HasPrefix(needle, "$") {
+		from = at + 1
+		if strings.HasPrefix(needle, "$") {
+			if end := at + len(needle); end < len(code) && isPHPIdentByte(code[end]) {
+				continue
+			}
+			return true
+		}
+		if at == 0 {
 			return true
 		}
 		c := code[at-1]
@@ -430,21 +462,34 @@ func callsName(code, needle string) bool {
 		if !member && !(c == '_' || c == '$' || c == '>' || c == ':' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9') {
 			return true
 		}
-		from = at + 1
 	}
 }
 
 // environmentReads would hold this machine's value in a recording (rust-anything's
 // `effects::environment` for PHP).
-var environmentReads = []string{"getenv(", "$_ENV", "$_SERVER", "getcwd(", "gethostname(", "sys_get_temp_dir(",
-	"getmypid(", "getmyuid(", "get_current_user(", "php_uname("}
+var environmentReads = []string{
+	"getenv(", "$_ENV", "$_SERVER", "$GLOBALS",
+	"getcwd(", "realpath(", "gethostname(", "sys_get_temp_dir(",
+	"getmypid(", "getmyuid(", "getmygid(", "get_current_user(", "php_uname(",
+	"posix_getpid(", "posix_getppid(", "posix_getuid(", "posix_geteuid(",
+	"posix_getgid(", "posix_getgroups(", "posix_getlogin(", "posix_uname(",
+	"date_default_timezone_get(",
+	"memory_get_usage(", "memory_get_peak_usage(", "sys_getloadavg(",
+}
 
 // clockAndRandom give a different answer each call. A match starts at a name, so `date(` and
 // `time(` miss `gmdate(` and `strtotime(`, which read now when given no timestamp or a relative
 // string.
-var clockAndRandom = []string{"time(", "date(", "rand(", "mt_rand(", "microtime(", "random_int(", "uniqid(",
-	"shuffle(", "str_shuffle(", "array_rand(", "random_bytes(", "lcg_value(", "gmdate(", "idate(", "getdate(",
-	"localtime(", "mktime(", "gmmktime(", "strtotime(", "gettimeofday("}
+var clockAndRandom = []string{
+	"time(", "date(", "rand(", "mt_rand(", "microtime(", "random_int(", "uniqid(",
+	"shuffle(", "str_shuffle(", "array_rand(", "random_bytes(", "lcg_value(",
+	"gmdate(", "idate(", "getdate(", "localtime(", "mktime(", "gmmktime(", "strtotime(",
+	"gettimeofday(", "strftime(", "gmstrftime(", "openssl_random_pseudo_bytes(",
+	"new DateTime(", "new \\DateTime(", "new DateTimeImmutable(", "new \\DateTimeImmutable(",
+	"date_create(", "date_create_immutable(", "hrtime(",
+	"new \\Random\\Randomizer(", "new Random\\Randomizer(", "new Randomizer(",
+	"password_hash(",
+}
 
 func oneOf(s string, list ...string) bool {
 	for _, x := range list {

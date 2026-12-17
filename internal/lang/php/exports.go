@@ -156,14 +156,15 @@ func phpdoc(node *sitter.Node, s []byte) []string {
 
 func literalType(v string) string {
 	v = strings.TrimSpace(v)
+	clean := strings.ReplaceAll(v, "_", "")
 	switch {
 	case strings.HasPrefix(v, `"`) || strings.HasPrefix(v, "'"):
 		return "string"
 	case strings.EqualFold(v, "true") || strings.EqualFold(v, "false"):
 		return "boolean"
-	case regexp.MustCompile(`^[+-]?\d+$`).MatchString(v):
+	case regexp.MustCompile(`^[+-]?(0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|\d+)$`).MatchString(clean):
 		return "int"
-	case regexp.MustCompile(`^[+-]?(\d+\.\d*|\.\d+|\d+)([eE][+-]?\d+)?$`).MatchString(v):
+	case regexp.MustCompile(`^[+-]?(\d+\.\d*|\.\d+|\d+)([eE][+-]?\d+)?$`).MatchString(clean):
 		return "number"
 	case strings.HasPrefix(v, "["):
 		return "unknown[]"
@@ -218,7 +219,9 @@ func isPublicStatic(node *sitter.Node, s []byte) bool {
 
 var errorLogRe = regexp.MustCompile(`(^|[^\w$>:])error_log\s*\(`)
 
-var printsRe = regexp.MustCompile(`(?m)(^|[^\w$>:])(echo|print|printf|print_r|var_dump)\b`)
+var rawStreamPrintRe = regexp.MustCompile(`(^|[^\w$>:])(fwrite|fputs|fprintf)\s*\(\s*\\?(STDOUT|STDERR)\b`)
+
+var printsRe = regexp.MustCompile(`(?m)(^|[^\w$>:])(echo|print|printf|vprintf|print_r|var_dump)\b`)
 
 func hasKind(nodes []*sitter.Node, kind string) bool {
 	for _, n := range nodes {
@@ -285,7 +288,7 @@ func functionFn(path, ns, class string, node *sitter.Node, s []byte) (lang.Fn, D
 	if strings.HasPrefix(name, "__") {
 		blocker = "`" + name + "` is a magic method"
 	}
-	if class != "" && hasKind(syntax.NamedChildren(node), "reference_modifier") {
+	if hasKind(syntax.NamedChildren(node), "reference_modifier") {
 		set("returns by reference (`&`), so the wrapper cannot preserve the reference")
 	}
 	var params []core.Param
@@ -293,8 +296,11 @@ func functionFn(path, ns, class string, node *sitter.Node, s []byte) (lang.Fn, D
 	decl := Decl{Name: name, Namespace: ns, Class: class, Line: syntax.Line(node)}
 	if list := syntax.Field(node, "parameters"); list != nil {
 		text := syntax.Text(list, s)
-		decl.Params = strings.TrimSuffix(strings.TrimPrefix(text, "("), ")")
+		decl.Params = strings.TrimSpace(lang.WithoutSlashComments(strings.TrimSuffix(strings.TrimPrefix(text, "("), ")")))
 		for _, p := range syntax.NamedChildren(list) {
+			if p.Kind() == "comment" {
+				continue
+			}
 			pname := ""
 			if n := syntax.Field(p, "name"); n != nil {
 				pname = strings.TrimPrefix(syntax.Text(n, s), "$")
@@ -373,6 +379,10 @@ func functionFn(path, ns, class string, node *sitter.Node, s []byte) (lang.Fn, D
 			break
 		}
 	}
+	// `password_hash` returns a fresh random salt on every call even with arguments (#2206).
+	if callsName(code, "password_hash(") {
+		set("reads randomness (`password_hash`): each call returns a new salted hash")
+	}
 	// With nothing passed, a clock or random read gives a different answer each call.
 	if len(params) == 0 {
 		for _, n := range clockAndRandom {
@@ -382,10 +392,12 @@ func functionFn(path, ns, class string, node *sitter.Node, s []byte) (lang.Fn, D
 			}
 		}
 	}
-	// `error_log` goes to the log, which the recording does not see (rust-anything's `prints`
-	// reason: it is a printer of PHP that is not one of its standard-output printers).
-	if errorLogRe.MatchString(stripStrings(bodyText)) {
+	// `error_log` and direct writes to `STDOUT`/`STDERR` bypass output buffering (`ob_start`).
+	if errorLogRe.MatchString(code) {
 		set("prints (`error_log`): the recording only compares return values, not output")
+	}
+	if m := rawStreamPrintRe.FindStringSubmatch(code); m != nil {
+		set("prints (`" + m[2] + "(" + m[3] + ", ...)`): the recording does not capture raw streams")
 	}
 	// A parameter passed by value whose property the body sets (`$o->x = 1`): the caller's object
 	// changes, which the recording does not see.
@@ -547,6 +559,7 @@ func Read(path string, source []byte) ([]lang.Fn, []Decl) {
 	root := tree.Root()
 	fileReason := fileClassReason(root)
 	importedConsts := importedConstants(root, source)
+	fileConsts := append(append([]string(nil), importedConsts...), declaredFileConstants(root, source)...)
 	var fns []lang.Fn
 	var decls []Decl
 	namespace := ""
@@ -560,6 +573,23 @@ func Read(path string, source []byte) ([]lang.Fn, []Decl) {
 				}
 			case "function_definition":
 				if fn, d, ok := functionFn(path, namespace, "", item, source); ok {
+					if fn.Blocker == "" {
+						for _, p := range fn.Params {
+							if p.Default == "" {
+								continue
+							}
+							dc := stripStrings(p.Default)
+							for _, cname := range fileConsts {
+								if mentionsIdentifier(dc, cname) {
+									fn.Blocker = "has a default that names `" + cname + "`, which the wrapper cannot see"
+									break
+								}
+							}
+							if fn.Blocker != "" {
+								break
+							}
+						}
+					}
 					fns, decls = append(fns, fn), append(decls, d)
 				}
 			case "class_declaration":
@@ -733,6 +763,41 @@ func mentionsIdentifier(code, name string) bool {
 		}
 	}
 	return false
+}
+
+// declaredFileConstants are top-level `const NAME = ...;` and `define('NAME', ...)` constants
+// declared in the file (#1657).
+func declaredFileConstants(root *sitter.Node, s []byte) []string {
+	var out []string
+	syntax.Walk(root, func(n *sitter.Node) bool {
+		switch n.Kind() {
+		case "class_declaration", "function_definition":
+			return false
+		case "const_declaration":
+			for _, c := range syntax.NamedChildren(n) {
+				if c.Kind() == "const_element" {
+					if kids := syntax.NamedChildren(c); len(kids) > 0 && kids[0].Kind() == "name" {
+						out = append(out, syntax.Text(kids[0], s))
+					}
+				}
+			}
+		case "function_call_expression":
+			if f := syntax.Field(n, "function"); f != nil && strings.EqualFold(strings.TrimPrefix(syntax.Text(f, s), "\\"), "define") {
+				if args := syntax.Field(n, "arguments"); args != nil {
+					if kids := syntax.NamedChildren(args); len(kids) > 0 {
+						if v := kids[0].NamedChild(0); v != nil && v.Kind() == "string" {
+							nm := strings.Trim(syntax.Text(v, s), `'"`)
+							if nm != "" {
+								out = append(out, nm)
+							}
+						}
+					}
+				}
+			}
+		}
+		return true
+	})
+	return out
 }
 
 // importedConstants are the local names of the constants a file imports with `use const`
