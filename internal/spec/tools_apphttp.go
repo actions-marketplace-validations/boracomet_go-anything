@@ -26,5 +26,21 @@ func appHTTPTools() []Tool {
 					Description: "Write plaintext replay cases (paths, headers, bodies); synthetic test data only."},
 			},
 		},
+		{
+			Name: "app_inspect", Title: "Inspect HTTP capture offline", Command: []string{"app", "inspect"}, JSON: true,
+			Hints: Hints{ReadOnly: true, Idempotent: true},
+			Description: "Inspect a capture directory written by `app capture` without contacting any server. " +
+				"Returns counts, status/outcome histograms, slowest latency, and metadata rows only unless `show_case` " +
+				"is explicitly given to read one saved plaintext fixture and response body.",
+			Params: []Param{
+				{Name: "dir", Kind: String, Required: true, Pos: 1, Description: "Directory written by `app capture`."},
+				{Name: "method", Kind: String, Flag: "method", Description: "Filter by method category, e.g. GET or OTHER."},
+				{Name: "status", Kind: Integer, Flag: "status", Description: "Filter by exact HTTP status."},
+				{Name: "min_ms", Kind: Integer, Flag: "min-ms", Description: "Include exchanges taking at least this many milliseconds."},
+				{Name: "limit", Kind: Integer, Flag: "limit", Description: "Show the first N rows (0 for totals only); default 20."},
+				{Name: "show_case", Kind: Integer, Flag: "show-case", Min: 1,
+					Description: "Print the saved plaintext fixture and response body for this 1-based exchange number (exclusive with filters)."},
+			},
+		},
 	}
 }

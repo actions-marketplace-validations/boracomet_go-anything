@@ -550,6 +550,23 @@ Runs the original's code or commands.
 | `timeout` | integer |  | Seconds allowed for each client request and upstream exchange (default 30). |
 | `save_cases` | boolean |  | Write plaintext replay cases (paths, headers, bodies); synthetic test data only. |
 
+## Inspect HTTP capture offline
+
+Tool `app_inspect` · CLI `go-anything app inspect`
+
+Inspect a capture directory written by `app capture` without contacting any server. Returns counts, status/outcome histograms, slowest latency, and metadata rows only unless `show_case` is explicitly given to read one saved plaintext fixture and response body.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `dir` | string | yes | Directory written by `app capture`. |
+| `method` | string |  | Filter by method category, e.g. GET or OTHER. |
+| `status` | integer |  | Filter by exact HTTP status. |
+| `min_ms` | integer |  | Include exchanges taking at least this many milliseconds. |
+| `limit` | integer |  | Show the first N rows (0 for totals only); default 20. |
+| `show_case` | integer |  | Print the saved plaintext fixture and response body for this 1-based exchange number (exclusive with filters). |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.

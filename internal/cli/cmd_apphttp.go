@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"sort"
 	"strconv"
 
 	"github.com/spf13/cobra"
@@ -18,7 +19,7 @@ func init() {
 	Register(func(root *cobra.Command) {
 		for _, c := range root.Commands() {
 			if c.Name() == "app" {
-				c.AddCommand(appCaptureCmd())
+				c.AddCommand(appCaptureCmd(), appInspectCmd())
 				return
 			}
 		}
@@ -106,5 +107,96 @@ func appCaptureCmd() *cobra.Command {
 	f.BoolVar(&asJSON, "json", false, "print the final counts as JSON (the listening address goes to stderr)")
 	cmd.MarkFlagRequired("upstream")
 	cmd.MarkFlagRequired("out")
+	return cmd
+}
+
+func appInspectCmd() *cobra.Command {
+	var (
+		method   string
+		status   uint16
+		minMS    uint64
+		limit    int
+		showCase int
+		asJSON   bool
+	)
+	cmd := &cobra.Command{
+		Use:   "inspect <dir>",
+		Short: "Inspect a capture offline. Lists metadata only unless --show-case is given",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			f := cmd.Flags()
+			filter := apphttp.InspectFilter{
+				Method: method,
+				MinMS:  minMS,
+				Limit:  limit,
+			}
+			if f.Changed("status") {
+				s := int(status)
+				filter.Status = &s
+			}
+			if f.Changed("show-case") {
+				if showCase < 1 {
+					return fmt.Errorf("--show-case must be at least 1")
+				}
+				filter.ShowCase = &showCase
+			}
+			report, err := apphttp.Inspect(args[0], filter)
+			if err != nil {
+				return err
+			}
+			w := cmd.OutOrStdout()
+			if asJSON {
+				return printJSON(w, report)
+			}
+			fmt.Fprintf(w, "%d/%d exchanges selected, %d shown\n", report.Selected, report.Total, len(report.Rows))
+			statuses := make([]int, 0, len(report.Statuses))
+			for s := range report.Statuses {
+				statuses = append(statuses, s)
+			}
+			sort.Ints(statuses)
+			for _, s := range statuses {
+				fmt.Fprintf(w, "HTTP %d  %d\n", s, report.Statuses[s])
+			}
+			outcomes := make([]string, 0, len(report.Outcomes))
+			for k := range report.Outcomes {
+				outcomes = append(outcomes, k)
+			}
+			sort.Strings(outcomes)
+			for _, k := range outcomes {
+				fmt.Fprintf(w, "%s  %d\n", k, report.Outcomes[k])
+			}
+			if report.SlowestMS != nil {
+				fmt.Fprintf(w, "Slowest  %d ms\n", *report.SlowestMS)
+			}
+			for _, r := range report.Rows {
+				st := "-"
+				if r.Status != nil {
+					st = strconv.Itoa(*r.Status)
+				}
+				sz := "-"
+				if r.ResponseBytes != nil {
+					sz = strconv.Itoa(*r.ResponseBytes)
+				}
+				fmt.Fprintf(w, "#%d %s %s   %d ms   %d / %s bytes   %s\n",
+					r.Index, r.Method, st, r.ElapsedMS, r.RequestBytes, sz, r.Result)
+			}
+			if report.Payload != nil {
+				fmt.Fprintln(w, "Saved fixture and response body (plaintext)")
+				return printJSON(w, report.Payload)
+			}
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&method, "method", "", "filter by method category, e.g. GET or OTHER")
+	f.Uint16Var(&status, "status", 0, "filter by exact HTTP status")
+	f.Uint64Var(&minMS, "min-ms", 0, "include exchanges taking at least this many milliseconds")
+	f.IntVar(&limit, "limit", 20, "show the first N rows (0 for totals only); counts cover the whole selection")
+	f.IntVar(&showCase, "show-case", 0, "print a saved plaintext fixture and response body for this exchange number")
+	f.BoolVar(&asJSON, "json", false, "print the capture inspection report as JSON")
+	cmd.MarkFlagsMutuallyExclusive("show-case", "method")
+	cmd.MarkFlagsMutuallyExclusive("show-case", "status")
+	cmd.MarkFlagsMutuallyExclusive("show-case", "min-ms")
+	cmd.MarkFlagsMutuallyExclusive("show-case", "limit")
 	return cmd
 }
