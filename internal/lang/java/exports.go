@@ -234,11 +234,27 @@ func FileExports(path string, source []byte) []lang.Fn {
 }
 
 var (
-	clockCalls  = []string{"System.currentTimeMillis", "System.nanoTime", "Instant.now", "LocalDate.now", "LocalTime.now", "LocalDateTime.now", "ZonedDateTime.now", "OffsetDateTime.now", "Clock.systemUTC"}
+	clockCalls = []string{
+		"System.currentTimeMillis", "System.nanoTime",
+		"Instant.now", "LocalDate.now", "LocalTime.now", "LocalDateTime.now",
+		"ZonedDateTime.now", "OffsetDateTime.now", "OffsetTime.now",
+		"Year.now", "YearMonth.now", "MonthDay.now",
+		"Clock.systemUTC", "Clock.systemDefaultZone", "Clock.system",
+	}
 	localeCalls = []string{"Locale.getDefault", "TimeZone.getDefault", "ZoneId.systemDefault", "Charset.defaultCharset"}
 )
 
-func endsWithCall(call, name string) bool { return call == name || strings.HasSuffix(call, "."+name) }
+func endsWithCall(call, name string) bool {
+	if call == name {
+		return true
+	}
+	for _, pkg := range []string{"java.lang.", "java.time.", "java.util.", "java.nio.charset."} {
+		if call == pkg+name {
+			return true
+		}
+	}
+	return false
+}
 
 // IsSingletonCall reports whether a call is a singleton's static accessor: `Config.instance`,
 // `X.getInstance`, or a bare `getInstance`.
@@ -301,19 +317,74 @@ func isStaticMutable(field *sitter.Node, src []byte) bool {
 
 func staticMutableFields(body *sitter.Node, src []byte) []string {
 	var out []string
+	blankFinal := map[string]bool{}
 	for _, f := range syntax.NamedChildren(body) {
-		if f.Kind() != "field_declaration" || !isStaticMutable(f, src) {
+		if f.Kind() != "field_declaration" {
 			continue
 		}
+		m := modifiers(f, src)
+		if !has(m, "static") {
+			continue
+		}
+		isFinal := has(m, "final")
 		for _, d := range syntax.NamedChildren(f) {
-			if d.Kind() == "variable_declarator" {
-				if n := syntax.Field(d, "name"); n != nil {
-					out = append(out, syntax.Text(n, src))
-				}
+			if d.Kind() != "variable_declarator" {
+				continue
+			}
+			n := syntax.Field(d, "name")
+			if n == nil {
+				continue
+			}
+			name := syntax.Text(n, src)
+			if !isFinal {
+				out = append(out, name)
+				continue
+			}
+			val := syntax.Field(d, "value")
+			if val == nil {
+				blankFinal[name] = true
+			} else if exprReadsMachine(syntax.Text(val, src)) {
+				out = append(out, name)
 			}
 		}
 	}
+	// A blank `static final` field assigned in a `static { ... }` block from a clock, env, or
+	// random source holds machine-dependent state.
+	if len(blankFinal) > 0 {
+		for _, member := range syntax.NamedChildren(body) {
+			if member.Kind() != "static_initializer" {
+				continue
+			}
+			blockText := syntax.Text(member, src)
+			if !exprReadsMachine(blockText) {
+				continue
+			}
+			syntax.Walk(member, func(n *sitter.Node) bool {
+				if n.Kind() != "assignment_expression" {
+					return true
+				}
+				left, right := syntax.Field(n, "left"), syntax.Field(n, "right")
+				if left == nil || right == nil {
+					return true
+				}
+				field := strings.TrimSpace(syntax.Text(left, src))
+				if i := strings.LastIndex(field, "."); i >= 0 {
+					field = field[i+1:]
+				}
+				if blankFinal[field] && exprReadsMachine(syntax.Text(right, src)) {
+					out = append(out, field)
+					delete(blankFinal, field)
+				}
+				return true
+			})
+		}
+	}
 	return out
+}
+
+func exprReadsMachine(code string) bool {
+	c := lang.JoinCallParens(Blank(code))
+	return findAny(c, environment) != "" || findAny(c, localeReads) != "" || findAny(c, clockRandom) != ""
 }
 
 // readsStaticField is why a method that reads or writes one of its class's static fields that

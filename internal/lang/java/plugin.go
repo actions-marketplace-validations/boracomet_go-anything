@@ -124,9 +124,14 @@ var (
 // spring-boot-starter-parent), comments, and the dependency and plugin sections.
 var pomOwnless = regexp.MustCompile(`(?s)<!--.*?-->|<parent>.*?</parent>|<dependencyManagement>.*?</dependencyManagement>|<dependencies>.*?</dependencies>|<build>.*?</build>|<profiles>.*?</profiles>`)
 
+// pomNonProjectDeps are sections whose `<dependency>` elements belong to parent, dependency
+// management or build plugins rather than the project's own dependencies (#1959).
+var pomNonProjectDeps = regexp.MustCompile(`(?s)<!--.*?-->|<parent>.*?</parent>|<dependencyManagement>.*?</dependencyManagement>|<build>.*?</build>`)
+
 // PomArtifact is the project's own artifactId in a pom: the first one outside its parent, its
 // comments and its dependency, plugin and profile sections.
 func PomArtifact(pom string) (string, bool) {
+	pom = strings.TrimPrefix(pom, "\ufeff")
 	_, rest, ok := strings.Cut(pomOwnless.ReplaceAllString(pom, ""), "<artifactId>")
 	if !ok {
 		return "", false
@@ -139,7 +144,8 @@ func PomArtifact(pom string) (string, bool) {
 // Gradle coordinates, split into the build's and the tests'. Comments do not count: a
 // commented-out `<dependency>` is not one the project declares.
 func Dependencies(text string) (deps, dev []string) {
-	pom := xmlComment.ReplaceAllString(text, "")
+	text = strings.TrimPrefix(text, "\ufeff")
+	pom := pomNonProjectDeps.ReplaceAllString(text, "")
 	blocks := strings.Split(pom, "<dependency>")
 	for _, block := range blocks[1:] {
 		block, _, _ = strings.Cut(block, "</dependency>")
