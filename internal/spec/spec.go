@@ -864,6 +864,7 @@ func Tools() []Tool {
 	tools = append(tools, skillsTools()...)
 	tools = append(tools, depsTools()...)
 	return tools
+	return append(tools, securityTools()...)
 }
 
 func withTolerance(description string) []Param {
