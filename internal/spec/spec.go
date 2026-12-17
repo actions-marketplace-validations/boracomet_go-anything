@@ -176,7 +176,7 @@ func toleranceParams() []Param {
 // Tools is every tool this build can offer, in the order `tools/list` gives them (rust-anything's
 // order, without the tools of [NotOffered]).
 func Tools() []Tool {
-	return []Tool{
+	tools := []Tool{
 		{
 			Name: "analyze", Title: "Analyze repository", Command: []string{"analyze"}, JSON: true,
 			Hints:   Hints{ReadOnly: true, Idempotent: true},
@@ -429,12 +429,17 @@ func Tools() []Tool {
 			Name: "bench", Title: "Benchmark port", Command: []string{"bench"}, JSON: true,
 			Hints: Hints{Idempotent: true, OpenWorld: true},
 			Description: "Time the recorded cases on the original and on the built Go module, crossing the bridge included; " +
-				"speedup below 1 means the port is slower as its callers call it. Returns one row per function in `rows`.",
+				"speedup below 1 means the port is slower as its callers call it. With `compare` ([before, after]), " +
+				"compares two saved bench --json reports offline by function without running either program. " +
+				"Returns one row per function in `rows`.",
 			Params: []Param{
-				moduleParam(),
+				{Name: "module", Kind: String, Pos: 1,
+					Description: "Folder of the port module (holds go-anything.json). Omit when using `compare`."},
 				{Name: "min_ms", Kind: Integer, Flag: "min-ms",
 					Description: "Minimum measured time per function and side, in milliseconds (default 200)."},
 				nodeArgs(),
+				{Name: "compare", Kind: Strings, Flag: "compare",
+					Description: "Two saved bench --json files ([before, after]) to compare offline without running either program."},
 				resolveFrom(),
 			},
 		},
@@ -619,7 +624,7 @@ func Tools() []Tool {
 		{
 			Name: "gate", Title: "Check definition of done", Command: []string{"gate"}, JSON: true,
 			Hints:   Hints{Idempotent: true, OpenWorld: true},
-			CLIOnly: []string{"json_events"},
+			CLIOnly: []string{"json_events", "junit_from"},
 			Description: "Definition of done: gofmt, go vet (and staticcheck when installed), go test, no unsafe/cgo/linkname/" +
 				"plugin in the port, no unported function left, a recorded failing case for every error path, no panic or " +
 				"dropped error where the original returns one, build, API present, recorded behavior matches, held-out " +
@@ -641,6 +646,8 @@ func Tools() []Tool {
 					Description: "Fresh inputs per function (and as many perturbed recorded ones) the held-out check runs after behavior passes (default 50); 0 turns it off."},
 				{Name: "held_out_seed", Kind: Integer, Flag: "held-out-seed",
 					Description: "Draw the held-out inputs from this seed to replay a failing run (the failure prints it); the clock otherwise, on every run."},
+				{Name: "junit", Kind: String, Flag: "junit",
+					Description: "Write JUnit XML (check names and outcomes only, no raw inputs) to this file."},
 			},
 		},
 		{
@@ -867,6 +874,12 @@ func Tools() []Tool {
 			},
 		},
 	}
+	tools = append(tools, skillsTools()...)
+	tools = append(tools, depsTools()...)
+	tools = append(tools, securityTools()...)
+	tools = append(tools, appHTTPTools()...)
+	tools = append(tools, evidenceTools()...)
+	return tools
 }
 
 func withTolerance(description string) []Param {

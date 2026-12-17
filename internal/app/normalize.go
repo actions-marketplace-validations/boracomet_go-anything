@@ -197,7 +197,7 @@ func (n *Normalizers) canonical(text string) string {
 func sortJSONText(text string) string {
 	trimmed := strings.TrimSpace(text)
 	if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
-		if v, err := jsonv.Parse([]byte(trimmed)); err == nil {
+		if v, err := jsonv.ParseUnique([]byte(trimmed)); err == nil {
 			var out bytes.Buffer
 			if err := json.Indent(&out, []byte(sortValue(v).String()), "", "  "); err == nil {
 				return out.String() + "\n"
@@ -208,7 +208,7 @@ func sortJSONText(text string) string {
 	for i, l := range ls {
 		t := strings.TrimSpace(l)
 		if strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[") {
-			if v, err := jsonv.Parse([]byte(t)); err == nil {
+			if v, err := jsonv.ParseUnique([]byte(t)); err == nil {
 				ls[i] = sortValue(v).String()
 			}
 		}
@@ -404,8 +404,8 @@ func locateInText(n *Normalizers, expected, actual []byte, binaryCase, unordered
 	}
 	structured := func(v jsonv.Value) bool { return v.Kind() == jsonv.Object || v.Kind() == jsonv.Array }
 	if !unordered {
-		ej, err1 := jsonv.Parse([]byte(e))
-		aj, err2 := jsonv.Parse([]byte(a))
+		ej, err1 := jsonv.ParseUnique([]byte(e))
+		aj, err2 := jsonv.ParseUnique([]byte(a))
 		if err1 == nil && err2 == nil && structured(ej) && structured(aj) {
 			at := mismatch.LocateIn(ej, aj, mismatch.Options{})
 			at.Channel = ""

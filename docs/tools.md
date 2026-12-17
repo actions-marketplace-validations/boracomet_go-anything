@@ -212,15 +212,16 @@ Runs the original's code or commands.
 
 Tool `bench` · CLI `go-anything bench`
 
-Time the recorded cases on the original and on the built Go module, crossing the bridge included; speedup below 1 means the port is slower as its callers call it. Returns one row per function in `rows`.
+Time the recorded cases on the original and on the built Go module, crossing the bridge included; speedup below 1 means the port is slower as its callers call it. With `compare` ([before, after]), compares two saved bench --json reports offline by function without running either program. Returns one row per function in `rows`.
 
 Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `module` | string |  | Folder of the port module (holds go-anything.json). Omit when using `compare`. |
 | `min_ms` | integer |  | Minimum measured time per function and side, in milliseconds (default 200). |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+| `compare` | string[] |  | Two saved bench --json files ([before, after]) to compare offline without running either program. |
 | `resolve_from` | string |  | TS/JS: resolve npm packages the original imports from this folder's node_modules when its own tree has none installed. |
 
 ## Fuzz port against original
@@ -381,6 +382,7 @@ Runs the original's code or commands.
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
 | `held_out_cases` | integer |  | Fresh inputs per function (and as many perturbed recorded ones) the held-out check runs after behavior passes (default 50); 0 turns it off. |
 | `held_out_seed` | integer |  | Draw the held-out inputs from this seed to replay a failing run (the failure prints it); the clock otherwise, on every run. |
+| `junit` | string |  | Write JUnit XML (check names and outcomes only, no raw inputs) to this file. |
 
 ## Check that diff and gate catch planted bugs
 
@@ -534,6 +536,199 @@ Runs the original's code or commands.
 | --- | --- | --- | --- |
 | `dir` | string | yes | The app's folder. |
 | `case` | string |  | Run only this case. |
+
+## Migration skills
+
+Tool `skills` · CLI `go-anything skills`
+
+Browse go-anything's free embedded migration skills (original task guides for porting HTTP services, partial updates, databases, CLIs, Python extensions, protobuf, scheduled jobs, streams, queue workers, and verifying JSON IDs, fallbacks, benchmarks, child processes, file state, concurrency and migrations). Use action `list` (the default) to list all skills with descriptions, or `get` with `name` to read the full SKILL.md.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `action` | string |  | What to do: `list` (default) lists every migration skill; `get` returns the full SKILL.md for `name`. |
+| `name` | string |  | Skill name to fetch when `action` is `get` (for example `port-partial-updates`). |
+
+## Look up Go equivalents for dependencies
+
+Tool `deps` · CLI `go-anything deps`
+
+Offline lookup of Go equivalents (standard library first) and concrete porting behavior differences for npm and PyPI packages. Give a package name (e.g. "axios", "requests"), a repository folder (e.g. ".") to read direct dependencies from package.json, requirements.txt and pyproject.toml (marking dev dependencies and listing unknown ones), or set list=true to list every cataloged package. Each behavior difference states whether its evidence is "run" (demonstrated by a Go test in this repository) or "unverified".
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `target` | string |  | Package name (e.g. "axios") or repository folder (e.g. "."); omit when list is true. |
+| `ecosystem` | string |  | Filter lookup, scan, or list to one ecosystem ("npm" or "pypi"). |
+| `list` | boolean |  | List every package in the offline catalog. |
+
+## Security parity checks
+
+Tool `security` · CLI `go-anything security`
+
+Defensive, local security parity checks comparing your original build against your Go port on loopback. Supports three actions: `list` (catalog all 11 checks), `demo` (run checks on built-in synthetic original, broken port, and fixed port servers), and `run` (execute a TOML plan against `--original` and `--port` loopback URLs only; refuses non-loopback hosts and off-loopback redirects). Requests mutate state and require a disposable test database. Reports never include bodies, cookies, or secret tokens.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `action` | string | yes | Action to execute: `list`, `demo`, or `run`. |
+| `check` | string |  | Check ID for `demo` (omit or "all" to run all 11 checks). |
+| `plan` | string |  | Path to a TOML security plan (required for `run`). |
+| `original` | string |  | Loopback base URL of the original build (e.g. `http://127.0.0.1:8080`). |
+| `port` | string |  | Loopback base URL of the Go port build (e.g. `http://127.0.0.1:8081`). |
+| `strict` | boolean |  | Treat stricter port behavior as a failure instead of an informational difference. |
+
+## Capture loopback HTTP traffic
+
+Tool `app_capture` · CLI `go-anything app capture`
+
+Proxy local HTTP/1 traffic to one running loopback server without a second build. By default trace.jsonl records only fixed metadata (method category, status, sizes, timing, result) with no URLs, headers or bodies. Pass `save_cases: true` on synthetic data only to write plaintext replay cases to `<out>/go/app-cases/http/` in `app replay` format.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `upstream` | string | yes | Loopback IP:PORT of the running server, e.g. 127.0.0.1:3000. |
+| `out` | string | yes | New private output directory; existing paths are never overwritten. |
+| `listen` | integer |  | Port on 127.0.0.1 to listen on (0 picks a free port). |
+| `requests` | integer |  | Stop after N parsed requests. |
+| `timeout` | integer |  | Seconds allowed for each client request and upstream exchange (default 30). |
+| `save_cases` | boolean |  | Write plaintext replay cases (paths, headers, bodies); synthetic test data only. |
+
+## Inspect HTTP capture offline
+
+Tool `app_inspect` · CLI `go-anything app inspect`
+
+Inspect a capture directory written by `app capture` without contacting any server. Returns counts, status/outcome histograms, slowest latency, and metadata rows only unless `show_case` is explicitly given to read one saved plaintext fixture and response body.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `dir` | string | yes | Directory written by `app capture`. |
+| `method` | string |  | Filter by method category, e.g. GET or OTHER. |
+| `status` | integer |  | Filter by exact HTTP status. |
+| `min_ms` | integer |  | Include exchanges taking at least this many milliseconds. |
+| `limit` | integer |  | Show the first N rows (0 for totals only); default 20. |
+| `show_case` | integer |  | Print the saved plaintext fixture and response body for this 1-based exchange number (exclusive with filters). |
+
+## Shadow-compare a server build
+
+Tool `app_shadow` · CLI `go-anything app shadow`
+
+Put a shadow proxy in front of the original server and a candidate build. Clients always receive the original's response; selected requests are forwarded to the build (with local HTTP/SMTP sinks and fresh files) and compared as shapes only. Setting `path_prefix` or `sample_every` restricts sampling to GET, HEAD and OPTIONS and reports separate counters (`requests`, `eligible`, `selected`, `compared`, `matched`, `original_errors`, `build_errors`).
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repo` | string | yes | Repository root. |
+| `build` | string | yes | Command line of the build to compare. |
+| `listen` | integer |  | Port the proxy listens on (0 picks a free port). |
+| `upstream` | string |  | HOST:PORT of an already running original server; otherwise the saved command starts it. |
+| `path_prefix` | string |  | Compare only this path and its subpaths (raw path, excluding query); restricts sampling to GET, HEAD and OPTIONS. |
+| `sample_every` | integer |  | Compare every Nth eligible request, starting with N; never samples writes. |
+| `requests` | integer |  | Stop after this many requests. |
+| `timeout` | integer |  | Seconds to wait for each answer (default: saved timeout_secs, 30 unless changed). |
+| `keep` | boolean |  | Append each mismatching request (credentials stripped) to go/app-cases/shadow/inputs.jsonl. |
+
+## Replay sampled dependency traces
+
+Tool `app_shadow_replay` · CLI `go-anything app shadow-replay`
+
+Replay sampled JSONL dependency traces through an isolated line-oriented adapter. Checks each checkpoint and dependency request produced by the port before sending the recorded dependency reply, stopping on the first divergence or error without disclosing recorded values.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `build` | string | yes | Adapter command line; the default sandbox blocks network access. |
+| `inputs` | string | yes | Path to the JSONL trace file. |
+| `expected` | integer |  | Require exactly this many completed requests. |
+| `timeout` | integer |  | Deadline per adapter process in seconds (1..3600, default 10). |
+| `externally_isolated` | boolean |  | Disable the built-in sandbox only when the adapter is already isolated. |
+
+## Check HTTP client conformance
+
+Tool `app_client_check` · CLI `go-anything app client-check`
+
+Emit an offline conformance test plan for HTTP/SDK client ports (sse, retry, cancel, schema, credentials, memory, transport), probe the built-in loopback transport on this OS (`local: true` with `transport`), or validate separate `original` and `candidate` observation JSON files independently against each suite's oracle.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `suite` | string | yes | Conformance suite: sse, retry, cancel, schema, credentials, memory, or transport. |
+| `local` | boolean |  | Probe the built-in HTTP transport on this OS using loopback fixtures (transport suite only). |
+| `original` | string |  | Path to the original client's observations JSON file (must be separate from candidate). |
+| `candidate` | string |  | Path to the candidate client's observations JSON file (must be separate from original). |
+
+## Mutation-test a port against its recording
+
+Tool `mutate` · CLI `go-anything mutate`
+
+Plant small deliberate AST changes in a temporary copy of the Go port (comparison operators, +/-1, negation, constants, dropped early returns), build each mutant, and replay the recording against it. Refuses to start unless the unchanged port builds and passes diff. Bounded by limit and timeout, deterministic by seed, and never modifies the user's port files.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `limit` | integer |  | Maximum number of mutations to test (1 to 64, default 20). |
+| `seed` | integer |  | Seed for deterministic selection of mutation sites (default 1). |
+| `timeout` | number |  | Wall-clock time limit in seconds across all mutations (default 60). |
+| `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+
+## Summarize saved evidence for a port
+
+Tool `confidence` · CLI `go-anything confidence`
+
+Read-only summary of saved evidence for one port module: recording freshness, last diff, last gate, last mutate, fallback rate, and shadow status, plus one concrete next step. Never runs the port and never invents a numeric score.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+
+## Diagnose the next migration step
+
+Tool `next` · CLI `go-anything next`
+
+Inspect saved evidence for a port module or repository and name one concrete next step as an argument vector (or stop-and-review notice). Read-only: never executes the suggested command.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `target` | string | yes | Port module folder (holds go-anything.json) or repository root. |
+
+## Build whole-app evidence report
+
+Tool `app_report` · CLI `go-anything app report`
+
+Build a whole-app evidence report across all units (internal/portmap): cases, matched, accepted differences, dropped cases, stale recordings, gate result and date, fallback rate, unmet obligations, what has no evidence, and rollback steps. Read-only, no raw recorded inputs; missing evidence is listed as missing, never as a pass.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repo` | string | yes | Repository root. |
+
+## Explain a Go porting pitfall
+
+Tool `explain` · CLI `go-anything explain`
+
+Offline guidance on common Go mistakes made when porting code (shadowed-err, typed-nil, map-order, integer-wrap, goroutine-races, slice-aliasing, defer-in-loops, bytes-vs-runes, time-zones, float-formatting), each with what to test. Omit `topic` to list all topics.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `topic` | string |  | Topic ID or alias (omit to list all available topics). |
 
 ## Not offered yet
 

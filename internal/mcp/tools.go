@@ -214,6 +214,9 @@ func (s *Server) run(ctx context.Context, name string, args map[string]any) (jso
 		detail, _ := args["detail"].(string)
 		return delivery.Deliver(name, value, delivery.Detail(detail), delivery.BudgetFromEnv()), nil
 	}
+	if name == "skills" {
+		return skillsTool(args)
+	}
 	res, err := s.execute(ctx, argv)
 	if err != nil {
 		return jsonv.Value{}, err
@@ -548,7 +551,7 @@ func shape(tool spec.Tool, res result) (jsonv.Value, error) {
 			return jsonv.Value{}, fmt.Errorf("`%s %s` printed something that is not JSON: %v",
 				core.Name, strings.Join(tool.Command, " "), err)
 		}
-		if value.Kind() == jsonv.Array && tool.Name == "bench" {
+		if value.Kind() == jsonv.Array && (tool.Name == "bench" || tool.Name == "app_client_check") {
 			value = jsonv.ObjectValue(jsonv.Member{Key: "rows", Value: value})
 		}
 		if value.Kind() != jsonv.Object {
@@ -630,7 +633,7 @@ func verdictFailed(name string, value jsonv.Value) (failed, has bool) {
 		return ok && v.Kind() == jsonv.Bool && v.Bool() == want
 	}
 	switch name {
-	case "gate", "selftest":
+	case "gate", "selftest", "mutate":
 		return boolean("passed", false), true
 	case "diff":
 		recording, _ := value.Get("recording")
@@ -659,7 +662,7 @@ func verdictFailed(name string, value jsonv.Value) (failed, has bool) {
 		}
 		return false, true
 	}
-	return false, false
+	return verdictFailedAppHTTP(name, value)
 }
 
 // withVerdict adds `verdict` ("pass" or "fail") and `ok` to the answer of a tool that has a
