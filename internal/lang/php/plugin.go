@@ -642,7 +642,7 @@ func (Plugin) Exports(root, unit string) (*core.UnitExports, error) {
 	var all []lang.Fn
 	var decls []Decl
 	for _, f := range files {
-		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+		data, err := lang.ReadSource(filepath.Join(root, filepath.FromSlash(f)))
 		if err != nil {
 			return nil, fmt.Errorf("reading %s: %w", f, err)
 		}

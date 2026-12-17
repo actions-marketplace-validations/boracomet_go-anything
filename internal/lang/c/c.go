@@ -932,7 +932,7 @@ var prints = map[string]bool{
 var envReads = map[string]bool{
 	"getenv": true, "secure_getenv": true, "gethostname": true, "getpid": true, "getppid": true,
 	"getlogin": true, "getlogin_r": true, "getuid": true, "geteuid": true, "getgid": true, "getegid": true, "getcwd": true, "uname": true,
-	"realpath": true, "sysconf": true,
+	"realpath": true, "sysconf": true, "getgroups": true,
 }
 
 // clockReads are the calls that read the clock or a random source (rust-anything's effects.rs
@@ -1017,7 +1017,7 @@ func UnitPrototypes(root, unit string) ([]Proto, []string, error) {
 	}
 	var out []Proto
 	for _, f := range files {
-		src, err := os.ReadFile(filepath.Join(root, f))
+		src, err := lang.ReadSource(filepath.Join(root, f))
 		if err != nil {
 			return nil, nil, err
 		}
