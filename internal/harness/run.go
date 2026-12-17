@@ -64,6 +64,9 @@ type outcome struct {
 // a fatal error in the port), is left out with the reason, and a new driver goes on with the
 // next case.
 func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, inputs []recording.Input, nodeArgs []string) ([]outcome, error) {
+	if err := refuseNodeOnly(ctx, m, nodeArgs); err != nil {
+		return nil, err
+	}
 	root, err := m.OriginalRoot(moduleDir)
 	if err != nil {
 		return nil, err
@@ -253,6 +256,11 @@ func writeInputs(work, side string, payload []byte) (string, error) {
 // writeDriver writes the language's driver into the port module's work folder: its Driver and
 // the script's path.
 func writeDriver(m *core.Manifest, moduleDir string) (Driver, string, error) {
+	if m.Language == core.LangRuby {
+		if err := rubyVersionErr(); err != nil {
+			return nil, "", err
+		}
+	}
 	drv, err := Drivers.For(m.Language, m, moduleDir)
 	if err != nil {
 		return nil, "", err
@@ -306,6 +314,22 @@ func ResolveFrom(ctx context.Context, dir string) (context.Context, error) {
 		return ctx, fmt.Errorf("resolving %s: %w", dir, err)
 	}
 	return context.WithValue(ctx, resolveKey{}, abs), nil
+}
+
+// refuseNodeOnly is the refusal of `--node-arg` and `--resolve-from` for a module whose original
+// does not run under node, before anything runs: the flag would change nothing, and the person who
+// gave it would think it had (as `--module` is refused already).
+func refuseNodeOnly(ctx context.Context, m *core.Manifest, nodeArgs []string) error {
+	if m.Language == core.LangTS {
+		return nil
+	}
+	if len(nodeArgs) > 0 {
+		return fmt.Errorf("--node-arg is for TS/JS modules, and this one is %s", m.Language.DisplayName())
+	}
+	if _, ok := ctx.Value(resolveKey{}).(string); ok {
+		return fmt.Errorf("--resolve-from is for TS/JS modules, and this one is %s", m.Language.DisplayName())
+	}
+	return nil
 }
 
 type moduleKey struct{}
@@ -467,6 +491,13 @@ func runDriver(ctx context.Context, run driverRun, total int, put func(int, outc
 					why += ": " + err.Error()
 				}
 				if tail := lastLines(stderr.String(), 12); tail != "" {
+					// A driver that stops on purpose says why on a line of its own: `error: ...`.
+					for _, l := range strings.Split(tail, "\n") {
+						if reason, ok := strings.CutPrefix(strings.TrimSpace(l), "error: "); ok {
+							why = reason
+							break
+						}
+					}
 					why += "\n" + tail
 				}
 				switch {

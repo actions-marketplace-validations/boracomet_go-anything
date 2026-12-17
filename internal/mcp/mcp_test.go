@@ -363,6 +363,8 @@ func TestFailuresAreStructured(t *testing.T) {
 		{"missing `module`", "invalid_arguments", false, ""},
 		{"`unit` must be a string, not 5", "invalid_arguments", false, ""},
 		{"`generator` must be a string, not {\"x\":\"still running after 5s\"}", "invalid_arguments", false, ""},
+		{"`--device` needs `--profile android`", "invalid_arguments", false, ""},
+		{"`--abi`, `--api`, `--ndk` and `--jni-libs` need `--profile android`", "invalid_arguments", false, ""},
 		{"something else broke", "failed", false, ""},
 	}
 	for _, c := range cases {

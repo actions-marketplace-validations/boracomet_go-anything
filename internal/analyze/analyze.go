@@ -95,6 +95,17 @@ func Run(root string, opts Options) (*Report, error) {
 		}
 		return nil, fmt.Errorf("%s is a file; `analyze` takes the folder of a project's source code", root)
 	}
+	// A C++ codebase is not a C one, whatever its `.h` headers look like: say so before the C
+	// adapter fails on almost every file.
+	cpp, cFiles := countCPlusPlus(root)
+	moreCPlusPlus := cpp > cFiles
+	if moreCPlusPlus && opts.Lang == "" {
+		if detected, ok := Detect(root); !ok || detected.Lang() == core.LangC {
+			return nil, fmt.Errorf("this looks like a C++ codebase (%d C++ files, %d .c files): there is no C++ adapter yet. "+
+				"Port it through its running app with `app record` and `app replay`; `--lang c` still analyzes its .c and .h files",
+				cpp, cFiles)
+		}
+	}
 	var an lang.Analyzer
 	if opts.Lang != "" {
 		p, err := core.PluginFor(opts.Lang)
@@ -149,6 +160,11 @@ func Run(root string, opts Options) (*Report, error) {
 	}
 	report := build(root, an, ws, facts, opts.Lang != "")
 	report.Scope = scoped
+	if moreCPlusPlus && an.Lang() == core.LangC {
+		report.Warnings = append(report.Warnings, fmt.Sprintf(
+			"this looks like a C++ codebase (%d C++ files, %d .c files) and there is no C++ adapter yet: "+
+				"only the .c and .h files are read, and the plan may be wrong. Port the running app with `app record` and `app replay`", cpp, cFiles))
+	}
 	if len(notUTF8) > 0 {
 		what, them := "1 source file is", "it"
 		if len(notUTF8) != 1 {
@@ -166,10 +182,18 @@ func Run(root string, opts Options) (*Report, error) {
 		if detected, ok := Detect(root); ok && detected.Lang() != an.Lang() {
 			var reasons strings.Builder
 			for _, w := range report.Warnings {
+				// The mixed-folder warning only advises `--lang`: the error ends with that advice.
+				if opts.Lang != "" && strings.Contains(w, "one repository is analyzed as one language") {
+					continue
+				}
 				reasons.WriteString(". " + w)
 			}
-			return nil, fmt.Errorf("no %s source files found; the code here looks like %s%s",
-				an.Name(), detected.Name(), reasons.String())
+			fix := ""
+			if opts.Lang != "" {
+				fix = fmt.Sprintf(". Drop --lang, or pass --lang %s", detected.Lang())
+			}
+			return nil, fmt.Errorf("no %s source files found; the code here looks like %s%s%s",
+				an.Name(), detected.Name(), reasons.String(), fix)
 		}
 	}
 	checkBridgeable(root, an, report)
@@ -177,6 +201,23 @@ func Run(root string, opts Options) (*Report, error) {
 		report.WholeApp = wholeApp(root, an, ws, report)
 	}
 	return report, nil
+}
+
+// countCPlusPlus counts the C++ source and header files of a folder, and its `.c` files.
+func countCPlusPlus(root string) (cpp, c int) {
+	files, err := walk.Files(root, nil)
+	if err != nil {
+		return 0, 0
+	}
+	for _, f := range files {
+		switch strings.ToLower(filepath.Ext(f)) {
+		case ".cpp", ".cc", ".cxx", ".c++", ".hpp", ".hh", ".hxx", ".h++", ".mm":
+			cpp++
+		case ".c":
+			c++
+		}
+	}
+	return cpp, c
 }
 
 // readSource reads a source file. A file that is not UTF-8 (Latin-1 Java, UTF-16 PowerShell
@@ -239,6 +280,7 @@ func checkBridgeable(root string, an lang.Analyzer, report *Report) {
 	for i := range report.Units {
 		unit := &report.Units[i]
 		exports, bridgeable := 0, 0
+		first := ""
 		// A plugin that counts differently from its Exports (TS/JS reads the `<script>` of
 		// components, which `bridge` skips) says so through this optional interface.
 		if c, ok := an.(interface {
@@ -250,6 +292,9 @@ func checkBridgeable(root string, an lang.Analyzer, report *Report) {
 		} else if ue, err := an.Exports(root, unit.ID); err == nil && ue != nil {
 			exports = len(ue.Exports) + len(ue.Classes) + len(ue.Kept)
 			bridgeable = len(ue.Exports) + len(ue.Classes)
+			if bridgeable == 0 && len(ue.Kept) > 0 && an.Lang() == core.LangC {
+				first = cBlockerNote(ue.Kept[0])
+			}
 		}
 		unit.Exports = exports
 		unit.Bridgeable = bridgeable
@@ -259,10 +304,12 @@ func checkBridgeable(root string, an lang.Analyzer, report *Report) {
 		}
 		if exports > 0 && bridgeable == 0 {
 			unit.Status = Caution
-			unit.Notes = append([]string{
-				"Every export is shaped for the original's runtime (functions, plugin objects, " +
-					"iterators): porting the logic means adding a data-only function, an API change.",
-			}, unit.Notes...)
+			note := "Every export is shaped for the original's runtime (functions, plugin objects, " +
+				"iterators): porting the logic means adding a data-only function, an API change."
+			if first != "" {
+				note = first
+			}
+			unit.Notes = append([]string{note}, unit.Notes...)
 		}
 	}
 	s := &report.Summary
@@ -281,6 +328,20 @@ func checkBridgeable(root string, an lang.Analyzer, report *Report) {
 	}
 	report.StartHere = startHere(report.Units)
 	noteCautionStarts(report.Units, report.StartHere)
+}
+
+// cBlockerNote is the note for a C unit whose exports all stay in C when the first one crosses the C
+// ABI fine and stays for what its body does (it reads the environment, prints): it names the export
+// and the reason `bridge` gives, instead of the note about signatures. "" for an export that takes a
+// pointer, a struct by value or a function pointer, which the signature note is about.
+func cBlockerNote(k core.Kept) string {
+	for _, abi := range []string{"pointer", "struct", "variadic", "separate parameters", "union", "ownership", "not a C scalar"} {
+		if strings.Contains(k.Reason, abi) {
+			return ""
+		}
+	}
+	return fmt.Sprintf("Every export stays in C. The first, `%s`, %s: pass what it reads in as a parameter, "+
+		"or keep it in C, rather than bridging a wrapper with plain arguments.", k.Name, k.Reason)
 }
 
 // noteCautionStarts: a `caution` unit is listed in `start_here` only when too few are ready; the
@@ -606,7 +667,27 @@ func emptyWarnings(root string, an lang.Analyzer, requested bool) []string {
 				"language, and passing `--lang` picks another",
 			an.Name(), strings.Join(listed, ", "), root))
 	}
-	if hidden == 0 && compiledFiles == 0 && len(others) == 0 && !requested {
+	// Source of another language that ignore rules exclude: named, not "no source of a supported
+	// language" (upstream #1758).
+	var ignoredOthers []string
+	if len(others) == 0 {
+		for _, other := range analyzers() {
+			if other.Lang() == an.Lang() {
+				continue
+			}
+			if n := walk.IgnoredFiles(root, other.Extensions()); n > 0 {
+				ignoredOthers = append(ignoredOthers, fmt.Sprintf("%s of %s", count(n, "file"), other.Name()))
+			}
+		}
+		sort.Strings(ignoredOthers)
+		if len(ignoredOthers) > 0 {
+			warnings = append(warnings, fmt.Sprintf(
+				"no %s source file was analyzed, and %s under %s %s excluded by ignore rules "+
+					"(.gitignore or .ignore files in this repository)",
+				an.Name(), strings.Join(ignoredOthers, ", "), root, map[bool]string{true: "is", false: "are"}[len(ignoredOthers) == 1 && strings.HasPrefix(ignoredOthers[0], "1 file ")]))
+		}
+	}
+	if hidden == 0 && compiledFiles == 0 && len(others) == 0 && len(ignoredOthers) == 0 && !requested {
 		if _, ok := Detect(root); !ok {
 			// As the reference's message writes it: TS/JS first, then the others.
 			var names []string

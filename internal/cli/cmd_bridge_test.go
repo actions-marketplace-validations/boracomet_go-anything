@@ -63,8 +63,12 @@ func TestBridgeRecordFlagsThroughTheCommandLine(t *testing.T) {
 	if _, err := runBridgeCLI(t, "diff", dir); err == nil || !strings.Contains(err.Error(), "go-anything build") {
 		t.Fatalf("diff before build: %v", err)
 	}
-	if _, err := runBridgeCLI(t, "record", dir, "--cases", "5", "--allow-dropped", "2", "--node-arg=--no-warnings"); err != nil {
+	if _, err := runBridgeCLI(t, "record", dir, "--cases", "5", "--allow-dropped", "2"); err != nil {
 		t.Fatal(err)
+	}
+	// 5.2.0 (#1661): --node-arg is for TS/JS modules; on this Python one it is refused, not ignored.
+	if _, err := runBridgeCLI(t, "record", dir, "--cases", "5", "--node-arg=--no-warnings"); err == nil || !strings.Contains(err.Error(), "--node-arg is for TS/JS modules") {
+		t.Fatalf("--node-arg on a Python module: %v", err)
 	}
 
 	// refresh, build, diff and bench on a port.

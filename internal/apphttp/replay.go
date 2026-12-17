@@ -264,10 +264,23 @@ func (server) Replay(ctx context.Context, r app.ServerReplay) (*app.ReplayOutcom
 			problems = compareResponse(n, r.Config, s, a.resp)
 		}
 		problems = append(problems, compareEffects(n, s, a.effects)...)
+		if !s.hasBody && slices.Contains(r.Config.Recorded, s.name) {
+			problems = append(problems, gone(s.name+".body", "so the response body was not compared: "))
+		}
 		if len(problems) == 0 {
 			out.Passed++
 		} else {
 			out.Failures = append(out.Failures, app.Failure{Case: s.name, Args: []string{s.req.Method, s.req.Path}, Problems: problems})
+		}
+	}
+	// A case the recording wrote whose `.toml` is gone never becomes a spec: without this it would
+	// leave both counts, and a build that fails only there would pass.
+	if r.Case == "" {
+		for _, name := range r.Config.Recorded {
+			if !slices.ContainsFunc(specs, func(s *spec) bool { return s.name == name }) {
+				out.Total++
+				out.Failures = append(out.Failures, app.Failure{Case: name, Args: []string{}, Problems: []app.Problem{gone(name+".toml", "")}})
+			}
 		}
 	}
 	if reported {
@@ -278,6 +291,11 @@ func (server) Replay(ctx context.Context, r app.ServerReplay) (*app.ReplayOutcom
 		out.Fallback.Routes = routeFallbacks(r.Repo, specs, answers)
 	}
 	return out, nil
+}
+
+// gone is the problem of a case file the recording wrote that is no longer there.
+func gone(file, effect string) app.Problem {
+	return app.NewProblem("recording", fmt.Sprintf("the recording wrote `%s/%s` and it is gone, %srecord again, or delete the case from `recorded` in the app's config to drop it\n", Dir, file, effect), mismatch.At{Kind: "removed"})
 }
 
 // routeFallbacks groups the cases by the route that answers them: the route of the obligations

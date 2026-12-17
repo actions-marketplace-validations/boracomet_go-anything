@@ -221,7 +221,20 @@ func CSharpWrapper(m *core.Manifest, root string) (string, error) {
 			// collection, and what the call printed, which goes to Console; then the result is
 			// returned or the error thrown.
 			var body strings.Builder
-			fmt.Fprintf(&body, "var answer = %s.Invoke(%s, %s);\n", n, csString(e.Name), array)
+			// The wrapper's own locals must not take a parameter's name (`answer`, `after_x`).
+			taken := map[string]bool{}
+			for _, dp := range d.Params {
+				taken[dp.Name] = true
+			}
+			local := func(base string) string {
+				for taken[base] {
+					base += "_"
+				}
+				taken[base] = true
+				return base
+			}
+			answer := local("answer")
+			fmt.Fprintf(&body, "var %s = %s.Invoke(%s, %s);\n", answer, n, csString(e.Name), array)
 			for _, p := range f.Params {
 				if !p.Mutated {
 					continue
@@ -232,13 +245,14 @@ func CSharpWrapper(m *core.Manifest, root string) (string, error) {
 						ty = dp.Type
 					}
 				}
-				fmt.Fprintf(&body, "if (%s.After(answer, %s, out var %s))\n{\n    %s.WriteBack(%s, %s.Convert<%s>(%s));\n}\n",
-					n, csString(p.Name), "after_"+p.Name, n, p.Name, n, ty, "after_"+p.Name)
+				after := local("after_" + p.Name)
+				fmt.Fprintf(&body, "if (%s.After(%s, %s, out var %s))\n{\n    %s.WriteBack(%s, %s.Convert<%s>(%s));\n}\n",
+					n, answer, csString(p.Name), after, n, p.Name, n, ty, after)
 			}
 			if d.Return == "void" {
-				fmt.Fprintf(&body, "%s.Finish(answer);", n)
+				fmt.Fprintf(&body, "%s.Finish(%s);", n, answer)
 			} else {
-				fmt.Fprintf(&body, "return %s.Convert<%s>(%s.Finish(answer));", n, d.Return, n)
+				fmt.Fprintf(&body, "return %s.Convert<%s>(%s.Finish(%s));", n, d.Return, n, answer)
 			}
 			def = sig + "\n{\n" + indent(body.String(), "    ") + "\n}"
 		case d.Return == "void":

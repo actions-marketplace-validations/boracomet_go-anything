@@ -31,7 +31,7 @@ func NearestAliases(root, dir string) PathAliases {
 		}
 		if isFile(filepath.Join(root, filepath.FromSlash(candidate))) {
 			if cfg := loadConfig(root, candidate, 0, map[string]bool{}, map[string]bool{}); cfg != nil {
-				return cfg.aliases()
+				return cfg.aliases(root)
 			}
 			return PathAliases{}
 		}
@@ -104,7 +104,7 @@ func (c *tsconfig) overlay(later *tsconfig) {
 	}
 }
 
-func (c *tsconfig) aliases() PathAliases {
+func (c *tsconfig) aliases(root string) PathAliases {
 	if c.paths == nil {
 		return PathAliases{}
 	}
@@ -114,9 +114,11 @@ func (c *tsconfig) aliases() PathAliases {
 	}
 	entries := make([]PathEntry, len(c.paths.entries))
 	for i, e := range c.paths.entries {
-		targets := make([]string, len(e.Targets))
-		for j, t := range e.Targets {
-			targets[j] = joinClean(base, t)
+		targets := make([]string, 0, len(e.Targets))
+		for _, t := range e.Targets {
+			if path, ok := projectTarget(root, base, t); ok {
+				targets = append(targets, path)
+			}
 		}
 		entries[i] = PathEntry{e.Pattern, targets}
 	}
@@ -170,7 +172,7 @@ func loadConfig(root, rel string, depth int, visited, active map[string]bool) *t
 		if !ok {
 			continue
 		}
-		if !strings.HasSuffix(target, ".json") {
+		if !strings.HasSuffix(target, ".json") && !strings.HasSuffix(target, ".jsonc") {
 			target += ".json"
 		}
 		if p := loadConfig(root, target, depth+1, visited, active); p != nil {
@@ -226,9 +228,39 @@ func joinChecked(dir, rel string) (string, bool) {
 	return strings.Join(parts, "/"), true
 }
 
-func joinClean(dir, rel string) string {
-	s, _ := joinChecked(dir, rel)
-	return s
+// projectTarget is a `paths` target as a root-relative path. An absolute target (it may hold a
+// wildcard) loses the project's prefix before it is normalized; one outside the project is dropped,
+// and no external file is looked at.
+func projectTarget(root, base, target string) (string, bool) {
+	if !filepath.IsAbs(target) {
+		s, ok := joinChecked(base, target)
+		return s, ok
+	}
+	for _, prefix := range []string{absPath(root), canonPath(root)} {
+		if prefix == "" {
+			continue
+		}
+		if rel, err := filepath.Rel(prefix, target); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return joinChecked("", filepath.ToSlash(rel))
+		}
+	}
+	return "", false
+}
+
+func absPath(p string) string {
+	a, err := filepath.Abs(p)
+	if err != nil {
+		return ""
+	}
+	return a
+}
+
+func canonPath(p string) string {
+	c, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		return ""
+	}
+	return c
 }
 
 // stripJSONC turns the JSON-with-comments of a tsconfig into JSON: comments and trailing commas

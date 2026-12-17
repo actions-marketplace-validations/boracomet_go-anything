@@ -515,24 +515,26 @@ func JavaShadowSource(m *core.Manifest, root, killSwitch, modeEnv string) (strin
 			typ = fmt.Sprintf("new GoAnythingJson.TypeRef<%s>() {}.type()", boxed(d.Return))
 		}
 		fmt.Fprintf(&methods, "\n    /** `%s.%s`, shadowed by its Go port. */\n    @SuppressWarnings(\"unchecked\")\n    public static %s %s(%s)%s {\n", d.Class, d.Name, d.Return, d.Name, strings.Join(params, ", "), throws)
-		fmt.Fprintf(&methods, "        java.lang.reflect.Type type = %s;\n", typ)
-		fmt.Fprintf(&methods, "        if (MODE.equals(\"new\")) {\n            %s%s.finish(%s.call(%s%s), type);\n", map[bool]string{true: "", false: "return (" + boxed(d.Return) + ") "}[void], native, native, javaStr(d.Name), callArgs)
+		// The method's own locals carry a prefix and its fields their class, so a source parameter
+		// named `type`, `port`, `result`, `thrown`, `t` or `MODE` cannot hide them.
+		fmt.Fprintf(&methods, "        java.lang.reflect.Type __goType = %s;\n", typ)
+		fmt.Fprintf(&methods, "        if (%s.MODE.equals(\"new\")) {\n            %s%s.finish(%s.call(%s%s), __goType);\n", class, map[bool]string{true: "", false: "return (" + boxed(d.Return) + ") "}[void], native, native, javaStr(d.Name), callArgs)
 		if void {
 			methods.WriteString("            return;\n")
 		}
 		methods.WriteString("        }\n")
-		fmt.Fprintf(&methods, "        java.util.Map<String, Object> port = MODE.equals(\"shadow\") ? %s.call(%s%s) : null;\n", native, javaStr(d.Name), callArgs)
-		methods.WriteString("        Object result = null;\n        Throwable thrown = null;\n        try {\n")
+		fmt.Fprintf(&methods, "        java.util.Map<String, Object> __goPort = %s.MODE.equals(\"shadow\") ? %s.call(%s%s) : null;\n", class, native, javaStr(d.Name), callArgs)
+		methods.WriteString("        Object __goResult = null;\n        Throwable __goThrown = null;\n        try {\n")
 		if void {
 			fmt.Fprintf(&methods, "            %s.%s(%s);\n", d.Class, d.Name, args)
 		} else {
-			fmt.Fprintf(&methods, "            result = %s.%s(%s);\n", d.Class, d.Name, args)
+			fmt.Fprintf(&methods, "            __goResult = %s.%s(%s);\n", d.Class, d.Name, args)
 		}
-		methods.WriteString("        } catch (Throwable t) {\n            thrown = t;\n        }\n")
-		fmt.Fprintf(&methods, "        if (port != null) {\n            compare(%s, result, thrown, port, type);\n        }\n", javaStr(d.Name))
-		methods.WriteString("        if (thrown != null) {\n            throw GoAnythingError.sneaky(thrown);\n        }\n")
+		methods.WriteString("        } catch (Throwable __goT) {\n            __goThrown = __goT;\n        }\n")
+		fmt.Fprintf(&methods, "        if (__goPort != null) {\n            compare(%s, __goResult, __goThrown, __goPort, __goType);\n        }\n", javaStr(d.Name))
+		methods.WriteString("        if (__goThrown != null) {\n            throw GoAnythingError.sneaky(__goThrown);\n        }\n")
 		if !void {
-			fmt.Fprintf(&methods, "        return (%s) result;\n", boxed(d.Return))
+			fmt.Fprintf(&methods, "        return (%s) __goResult;\n", boxed(d.Return))
 		}
 		methods.WriteString("    }\n")
 	}

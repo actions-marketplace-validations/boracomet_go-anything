@@ -324,7 +324,7 @@ inline fun <V> gaMap(v: Any?, f: (Any?) -> V): LinkedHashMap<String, V> {
 
 /** The exception a port's `error: "Type: message"` names, else a RuntimeException. */
 object GAErrors {
-    private val prefixes = listOf("", "com.aallam.similarity.", "java.lang.", "java.util.", "java.io.", "java.time.", "java.util.concurrent.", "kotlin.", "kotlin.text.")
+    private val prefixes = listOf("", "com.aallam.similarity.", "java.lang.", "java.util.", "java.io.", "java.time.", "java.util.concurrent.", "java.time.format.", "java.util.regex.", "java.text.", "java.nio.file.", "kotlin.", "kotlin.text.")
 
     fun from(message: String): Throwable {
         val colon = message.indexOf(": ")
@@ -335,7 +335,8 @@ object GAErrors {
                 try {
                     val c = Class.forName(prefix + type)
                     if (Throwable::class.java.isAssignableFrom(c)) {
-                        return c.getConstructor(String::class.java).newInstance(text) as Throwable
+                        val built = build(c.asSubclass(Throwable::class.java), text)
+                        if (built != null) return built
                     }
                 } catch (e: ReflectiveOperationException) {
                 } catch (e: LinkageError) {
@@ -344,6 +345,44 @@ object GAErrors {
             }
         }
         return RuntimeException(message)
+    }
+
+    /**
+     * `c` with exactly `message`: its (String) or (String, Throwable) constructor when that keeps the
+     * message, else Throwable's (String) constructor alone, so a class that takes other arguments
+     * (DateTimeParseException, UncheckedIOException, a custom FieldError(field, msg)) still carries it.
+     */
+    private fun build(c: Class<out Throwable>, message: String): Throwable? {
+        var first: Throwable? = null
+        for (withCause in listOf(false, true)) {
+            try {
+                val t = if (withCause) c.getConstructor(String::class.java, Throwable::class.java).newInstance(message, null)
+                else c.getConstructor(String::class.java).newInstance(message)
+                if (t.message == message) return t
+                if (first == null) first = t
+            } catch (e: ReflectiveOperationException) {
+            } catch (e: RuntimeException) {
+            } catch (e: LinkageError) {
+            }
+        }
+        val bare = withoutConstructor(c, message)
+        return if (first == null || (bare != null && bare.message == message)) bare else first
+    }
+
+    private fun withoutConstructor(c: Class<out Throwable>, message: String): Throwable? = try {
+        val factory = Class.forName("sun.reflect.ReflectionFactory")
+        val rf = factory.getMethod("getReflectionFactory").invoke(null)
+        val serial = factory.getMethod("newConstructorForSerialization", Class::class.java, java.lang.reflect.Constructor::class.java)
+        val ctor = serial.invoke(rf, c, Throwable::class.java.getDeclaredConstructor(String::class.java)) as java.lang.reflect.Constructor<*>
+        val t = ctor.newInstance(message) as Throwable
+        t.message
+        t
+    } catch (e: ReflectiveOperationException) {
+        null
+    } catch (e: RuntimeException) {
+        null
+    } catch (e: LinkageError) {
+        null
     }
 }
 

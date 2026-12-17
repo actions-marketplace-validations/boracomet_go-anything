@@ -158,3 +158,35 @@ func TestPowerShellModuleRecordsDiffsAndSwitchesOn(t *testing.T) {
 		t.Fatal("disable did not give the file back byte for byte")
 	}
 }
+
+// Upstream #1858: a unit that calls a command the recording did not load stops the recording and
+// names it, and keeps the previous recording, instead of writing a CommandNotFoundException into
+// the cases as the function's behavior.
+func TestPowerShellRecordRefusesAnUnloadedCommand(t *testing.T) {
+	need(t, "pwsh", "go")
+	repo := t.TempDir()
+	module := "function Get-Doubled {\n    param([int]$Value)\n    return Get-Helper $Value\n}\n"
+	if err := os.WriteFile(filepath.Join(repo, "Calc.psm1"), []byte(module), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out, err := bridge.Bridge(bridge.Options{Root: repo, Unit: "Calc.psm1", Lang: core.LangPowerShell, Name: "calc-go"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := filepath.Join(out.ModuleDir, "cases.jsonl")
+	before := "{\"fn\":\"Get-Doubled\",\"args\":[1],\"ok\":2}\n"
+	if err := os.WriteFile(cases, []byte(before), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	inputs := filepath.Join(t.TempDir(), "inputs.jsonl")
+	if err := os.WriteFile(inputs, []byte("{\"fn\":\"Get-Doubled\",\"args\":[3]}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err = harness.Record(context.Background(), out.ModuleDir, harness.RecordOptions{Cases: 5, Inputs: inputs})
+	if err == nil || !strings.Contains(err.Error(), "Get-Helper") || !strings.Contains(err.Error(), "did not load") {
+		t.Fatalf("want an error naming Get-Helper, got %v", err)
+	}
+	if got, _ := os.ReadFile(cases); string(got) != before {
+		t.Errorf("the previous recording changed: %q", got)
+	}
+}

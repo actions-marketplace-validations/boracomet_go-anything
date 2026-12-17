@@ -504,11 +504,18 @@ func isTimeOnly(text string) bool {
 			dateMark = true
 		}
 	}
-	return strings.Contains(b, ":") && anyDigit && !dateMark && !compact
+	// `9 AM`, `9pm`, `12 am`: an hour with a meridiem and no colon is still a time (#1456).
+	meridiem := false
+	for _, word := range strings.FieldsFunc(text, func(c rune) bool { return !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z') }) {
+		if w := strings.ToLower(word); w == "am" || w == "pm" {
+			meridiem = true
+		}
+	}
+	return (strings.Contains(b, ":") || meridiem) && anyDigit && !dateMark && !compact
 }
 
 // isTimeOnlyFormat reports a .NET date format that reads a time and no date: `HH:mm`, `HHmm`,
-// `h:mm tt`, or the standard `t` and `T`.
+// `h:mm tt`, `mm:ss`, or the standard `t` and `T`.
 func isTimeOnlyFormat(format string) bool {
 	f := strings.TrimSpace(format)
 	if utf8.RuneCountInString(f) == 1 {
@@ -521,5 +528,6 @@ func isTimeOnlyFormat(format string) bool {
 		}
 	}
 	s := fields.String()
-	return !strings.ContainsAny(s, "dMyg") && strings.ContainsAny(s, "Hh")
+	// Any time field counts, not only the hour: `mm:ss` and `ss.fff` read a time and no date.
+	return !strings.ContainsAny(s, "dMyg") && strings.ContainsAny(s, "Hhmsf")
 }

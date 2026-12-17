@@ -1,5 +1,8 @@
 # Upstream 5.2.0 to 6.2.0 fixes: what was considered
 
+The first pass, below, went by keyword. The second pass read every entry; see
+[Second pass](#second-pass-every-entry-and-the-commits-after-620) for what it fixed and what is left.
+
 Our port was made from rust-anything 5.1.1. This table lists the upstream changelog entries (5.2.0 to
 Unreleased) that were looked at, by group, with the test that keeps each fix. It is a triage, not a
 line-by-line audit: the changelog has about 2900 lines and was searched by language keyword, so
@@ -31,9 +34,53 @@ Generated `goany` code and wrapper templates: not changed by any entry below.
 | Shared | `analyze` reads UTF-16 sources | already fine (`analyze.readSource`) | none |
 | Shared | Unreleased: `diff` stops a Ruby, Java or C port that loops on one case and names it | already fine for Ruby (shared `runDriver` limit, `GO_ANYTHING_CASE_TIMEOUT`, every driver writes `{"start": i}`); Java and C drivers also write it, by reading the code | `TestParity62RubyPortThatLoopsOnOneCaseTimesOutAndNamesIt` (Ruby only) |
 | Shared | `record`/`app` with `generate.go` changes | checked: `internal/recording` tests pass; `gate` on `demo/ts-textkit` and `demo/py-colorsys` passes with the recordings unchanged | none |
-| Shared | `app front-door` on a UTF-16 library (#372 region) | not done (not looked at; `analyze` itself reads UTF-16) | none |
-| Shared | `doctor`, `setup`, `package` guard files, `gate --junit-from`, `bench --compare`, `profile --pprof`, `app shadow-replay`, `app client-check`, obligations, package discovery | not done / not looked at: features, not bug fixes, or no small test to reproduce | none |
+| Shared | `app front-door` on a UTF-16 library (#372 region) | fixed in the second pass | `TestGapFrontDoorLibraryReadsUTF16Units` |
+| Shared | `doctor`, `setup`, `package` guard files, `gate --junit-from`, `bench --compare`, `profile --pprof`, `app shadow-replay`, `app client-check`, obligations, package discovery | looked at in the second pass | see below |
 | Rust, napi, cargo, clippy, mimalloc, Windows argument files | | not applicable | none |
 
 Not run: the Java and C hang case (only Ruby was exercised), any JVM/.NET/Swift/pwsh execution test beyond
 the unit tests above, `go test ./...`.
+
+## Second pass: every entry, and the commits after 6.2.0
+
+2026-12-17, against upstream's commit 83ce49c. All 753 changelog entries from 5.2.0 to Unreleased were
+read, and every source change after 6.2.0. Entries judged to be here already were judged partly by
+tests and partly by reading our code only.
+
+Fixed, each with a test unless noted:
+
+- **Could let a wrong port or recording pass:** an HTTP replay counts a recorded case whose `.toml` or
+  `.body` is gone as a failure (#1848); a replaced `known-diffs.jsonl` entry counts as added even when the
+  file shrinks; a missing export always fails `diff`; a batch check that leaves out more than a tenth of
+  the cases fails; a TS class whose constructor changes an argument or writes to stderr stays in the
+  original; C `getgroups`, Kotlin bare `createTempFile(` and PowerShell time-only parses count as reads of
+  the machine or the clock; a Java lone surrogate is kept instead of becoming U+FFFD.
+- **Wrote or read the wrong place:** `refresh` refuses a manifest name that leads outside the module
+  (#1832); the front door's fallback log is created 0600; `pinned.json` and the diff history are
+  replaced in one step (by reading, no test of a stopped run).
+- **Plans:** Composer psr-0 and foreign PHP namespaces; Poetry names, setuptools dynamic dependencies
+  and requirements continuations; PowerShell `FunctionsToExport`; Ruby Gemfile groups and `private()`;
+  Gradle constraints; `.csproj` elements with attributes; Swift raw strings and commented-out packages;
+  package-qualified Kotlin types; tsconfig `.jsonc` parents and absolute `paths`; classes in a TS export list; a C++
+  folder is not read as C; UTF-16 sources in every language.
+- **Generated wrappers:** Java and Kotlin errors with no `(String)` constructor, names that hide a wrapper
+  local (Java, Swift, C#), Swift `ContiguousArray`, `UInt64!` and `_:` parameters, the TS shadow module's
+  other exports. Run `refresh` on a Java, Kotlin or Swift module to get them.
+- **Messages, MCP, `setup`, `doctor`, `spec`:** MCP revision 2026-07-28 and more failure codes, JSONC agent
+  settings, `doctor --json` with `ok`, and clearer refusals.
+- A Java and a C port that loop on one case now have a real test: `diff` stops at the limit and names it.
+
+Left:
+
+| What | Why |
+| --- | --- |
+| Same-file type aliases in Swift and Kotlin; Kotlin `LinkedHashSet` | Large, or small gain; such a function stays in the original, which is safe |
+| `engines.node` checks; Node version and load in `bench`; `bench --counts`, `--instructions` | Diagnostics |
+| Notes about functions that log or warn (Python `logging`, TS `emitWarning`) | No such notes exist here yet |
+| Python `stdout_empty` for an empty write | Needs driver, wrapper and shadow changes |
+| `record --again`, `refresh --no-batch`, `KOTLINC_ARGS`, the config's `domain` setting | Features |
+| `AggregateError` rebuilt as its own class | The name is kept, `instanceof` is not; needs a wrapper change |
+| MCP codes `not_built` and `stale_build`; some wording of `spec check`, `spec approve`, `go`, `app record` | Wording |
+| Workspace packages by name in a recording's fingerprint | Needs package discovery in `recording` |
+| `fuzz --keep` with an absent export, key order in journal replays | Not probed |
+| Android device checks | Need a device |

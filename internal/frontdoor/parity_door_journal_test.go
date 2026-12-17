@@ -562,3 +562,23 @@ func TestParityDoorGlueThatHandsACaseBackAfterReadingStdinJournalsItsLengthAndDi
 		t.Errorf("the content is never written: %s", data)
 	}
 }
+
+// The fallback log (GO_ANYTHING_FALLBACK_LOG) holds each command line as typed, so the front
+// door creates it readable by its owner only, as it does the journal. Upstream opens its log with
+// the default mode (0644); this port tightens it.
+func TestGapTheFallbackLogIsCreatedReadableByItsOwnerOnly(t *testing.T) {
+	repo, exe, _ := pdoorCLIDoor(t)
+	log := filepath.Join(repo, "fresh.log")
+	cmd := exec.Command(exe, "stats", "abc")
+	cmd.Dir, cmd.Env = repo, append(pdoorEnv(nil), app.FallbackEnv+"="+log)
+	if err := cmd.Run(); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if mode := info.Mode().Perm(); mode != 0o600 {
+		t.Errorf("mode %o", mode)
+	}
+}

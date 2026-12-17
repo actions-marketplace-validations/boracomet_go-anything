@@ -92,12 +92,10 @@ doc['jobs'].each { |name, job| puts "#{name} if #{job['if']}" if job['if'] }`, r
 
 // The channel jobs of release.yml, in order, and the secret each needs.
 var releaseChannels = []struct{ job, secret string }{
-	{"homebrew", "HOMEBREW_TAP_TOKEN"},
-	{"scoop", "SCOOP_BUCKET_TOKEN"},
 	{"npm", "NPM_TOKEN"},
 }
 
-var releaseJobs = []string{"check", "build", "github", "channels", "homebrew", "scoop", "npm"}
+var releaseJobs = []string{"check", "build", "github", "channels", "npm"}
 
 func quoted(words []string) []string {
 	var out []string

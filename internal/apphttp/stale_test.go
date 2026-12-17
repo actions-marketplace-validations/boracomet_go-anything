@@ -105,3 +105,32 @@ func TestNamesACLIRecordingWroteAreNotRemovedFromHTTPCases(t *testing.T) {
 		t.Errorf("%+v", again.Failures)
 	}
 }
+
+// Upstream #1848: a case file the recording wrote and someone deleted fails the replay.
+func TestARecordedHTTPCaseWhoseFilesAreGoneIsNotACaseThatPassed(t *testing.T) {
+	need(t, "python3")
+	repo := oneOff(t, map[string]string{
+		"server.py": staleServer,
+		"in.jsonl":  "{\"name\":\"one\",\"path\":\"/one\"}\n{\"name\":\"two\",\"path\":\"/two\"}\n",
+	})
+	record(t, withInputs(repo, "python3", "server.py"))
+	if whole := replay(t, repo, ""); whole.Passed != 2 || whole.Total != 2 {
+		t.Fatalf("%+v", whole)
+	}
+	dir := filepath.Join(app.Dir(repo), "http")
+	for _, f := range []string{"one.body", "two.toml"} {
+		if err := os.Remove(filepath.Join(dir, f)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := replay(t, repo, "")
+	if got.Passed != 0 || got.Total != 2 || len(got.Failures) != 2 {
+		t.Fatalf("%+v", got)
+	}
+	for i, file := range []string{"http/one.body", "http/two.toml"} {
+		p := got.Failures[i].Problems
+		if len(p) != 1 || p[0].Field != "recording" || !strings.Contains(p[0].Detail, file) {
+			t.Errorf("%s: %+v", file, p)
+		}
+	}
+}

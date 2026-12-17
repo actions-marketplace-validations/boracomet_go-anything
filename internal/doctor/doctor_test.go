@@ -74,6 +74,8 @@ func healthy() *fakeMachine {
 			"gofmt":       "/usr/local/go/bin/gofmt",
 			"staticcheck": "/Users/me/go/bin/staticcheck",
 			"govulncheck": "/Users/me/go/bin/govulncheck",
+			"claude":      "/usr/local/bin/claude",
+			"codex":       "/usr/local/bin/codex",
 			"adb":         "/sdk/platform-tools/adb",
 		},
 	}
@@ -165,7 +167,7 @@ func TestHealthyMachinePasses(t *testing.T) {
 			t.Errorf("%s has a fix though it is ok: %q", c.Name, c.Fix)
 		}
 	}
-	if want := append(append([]string{"go", "gofmt", "cgo"}, runtimeNames()...), "Android NDK", "Android adb", "Android build-tools", "staticcheck", "govulncheck"); !reflect.DeepEqual(names(r), want) {
+	if want := append(append([]string{"go", "gofmt", "cgo"}, runtimeNames()...), "Android NDK", "Android adb", "Android build-tools", "staticcheck", "govulncheck", "claude CLI", "codex CLI"); !reflect.DeepEqual(names(r), want) {
 		t.Errorf("checks = %v, want %v", names(r), want)
 	}
 }
@@ -387,5 +389,24 @@ func TestAJVMOptionsNoteIsNotTheVersion(t *testing.T) {
 	}
 	if got := bannerLine("Picked up JAVA_TOOL_OPTIONS: -Dx=1\n"); got != "" {
 		t.Errorf("a banner of only the note: %q", got)
+	}
+}
+
+// 5.3.2: `doctor` has optional rows for the claude and codex command lines, with their install
+// commands, since an agent's settings folder alone does not let `go --agent claude` start it.
+func TestParity62PostDoctorChecksTheAgentCommandLines(t *testing.T) {
+	fakeAndroid(t)
+	m := healthy()
+	delete(m.paths, "claude")
+	r := Run(m, "darwin")
+	c := check(t, r, "claude CLI")
+	if c.Status != Missing || c.Required || !strings.Contains(c.Fix, "npm install -g @anthropic-ai/claude-code") {
+		t.Errorf("claude CLI: %+v", c)
+	}
+	if !r.OK() {
+		t.Errorf("a missing optional CLI fails the report:\n%s", Text(r))
+	}
+	if c := check(t, r, "codex CLI"); c.Status != OK {
+		t.Errorf("codex CLI: %+v", c)
 	}
 }

@@ -279,3 +279,19 @@ func TestParityNodeWrapperKeepsNaNTellsNullFromUndefinedAndCallsToJSON(t *testin
 		}
 	}
 }
+
+// 5.2.0 (#1201, #1226): `bridge --as-json` on a unit of another language says it is for TypeScript or
+// JavaScript, instead of "it has none".
+func TestParity62PostAsJSONOnAnotherLanguageNamesItsScope(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "src", "m.py"), []byte("def first(xs):\n    return xs[0]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := bridge.Bridge(bridge.Options{Root: root, Unit: "src/m.py", Lang: core.LangPython, AsJSON: []string{"T"}})
+	if err == nil || !strings.Contains(err.Error(), "TypeScript/JavaScript") || strings.Contains(err.Error(), "it has none") {
+		t.Errorf("%v", err)
+	}
+}

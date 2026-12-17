@@ -3,6 +3,7 @@ package ruby
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -128,7 +129,14 @@ func yardToTS(types string) string {
 		for i, p := range parts {
 			mapped[i] = yardToTS(p)
 		}
-		return strings.Join(mapped, " | ")
+		// `[true, false]` and `[TrueClass, FalseClass]` are both `boolean`, once.
+		unique := mapped[:0:0]
+		for _, m := range mapped {
+			if !slices.Contains(unique, m) {
+				unique = append(unique, m)
+			}
+		}
+		return strings.Join(unique, " | ")
 	}
 	t := strings.TrimSpace(types)
 	if inner, ok := strings.CutPrefix(t, "Array<"); ok && strings.HasSuffix(inner, ">") {
@@ -703,6 +711,12 @@ func namespaceInto(path string, node *sitter.Node, src []byte, lines []string, s
 				private, moduleFunction = false, false
 			}
 		case "call":
+			// `private()` with nothing inside changes the default visibility, like bare `private`.
+			if name, ok := bareVisibility(t); ok {
+				private = name != "public"
+				moduleFunction = false
+				continue
+			}
 			head := strings.FieldsFunc(t, func(r rune) bool { return r == ' ' || r == '(' })
 			if len(head) == 0 {
 				continue
@@ -741,6 +755,11 @@ func namespaceInto(path string, node *sitter.Node, src []byte, lines []string, s
 					if m.Kind() == "identifier" && text(m, src) == "private" {
 						privateHere = true
 					}
+					if m.Kind() == "call" {
+						if name, ok := bareVisibility(text(m, src)); ok {
+							privateHere = name != "public"
+						}
+					}
 					if m.Kind() == "method" && !privateHere {
 						add(m)
 					}
@@ -770,6 +789,20 @@ func namespaceInto(path string, node *sitter.Node, src []byte, lines []string, s
 			recv[e.fn.Name] = receiver
 		}
 	}
+}
+
+// bareVisibility is the name of a `private()`, `protected()` or `public()` call that names no
+// method: it sets the default visibility of what follows.
+func bareVisibility(call string) (string, bool) {
+	for _, name := range []string{"private", "protected", "public"} {
+		if rest, ok := strings.CutPrefix(call, name); ok {
+			rest = strings.TrimSpace(rest)
+			if rest, ok = strings.CutPrefix(rest, "("); ok && strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(rest), ")")) == "" && strings.HasSuffix(strings.TrimSpace(rest), ")") {
+				return name, true
+			}
+		}
+	}
+	return "", false
 }
 
 // symbols are the `:name` symbols a call names (`private :a, :b`).

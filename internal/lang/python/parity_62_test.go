@@ -3,6 +3,7 @@ package python
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -215,5 +216,45 @@ func TestParity62RemovedStdlibBOMAndInlineSetMembership(t *testing.T) {
 	obs := observed([]string{"xs"}, "def f(xs):\n    xs.append (1)\n    print (xs)\n    return 1\n")
 	if len(obs.Mutates) != 1 || obs.Mutates[0] != "xs" || !obs.Prints {
 		t.Fatalf("observed with spaces before paren: %+v", obs)
+	}
+}
+
+func TestParityPoetryNameDynamicSetuptoolsAndAllConcatenation(t *testing.T) {
+	root := t.TempDir()
+	os.WriteFile(filepath.Join(root, "pyproject.toml"), []byte("[tool.poetry]\nname = \"Demo_Poetry.Pkg\"\n\n[tool.poetry.dependencies]\npython = \"^3.11\"\nhttpx = \"^0.27\"\n"), 0o644)
+	p := readPackage(root, "")
+	if p.Name != "demo-poetry-pkg" || len(p.Deps) != 1 || p.Deps[0] != "httpx" {
+		t.Errorf("poetry: %+v", p)
+	}
+
+	root = t.TempDir()
+	os.WriteFile(filepath.Join(root, "deps.txt"), []byte("Flask==3.1.3\n"), 0o644)
+	for _, value := range []string{"'deps.txt'", "['deps.txt', 'deps.txt']"} {
+		os.WriteFile(filepath.Join(root, "pyproject.toml"), []byte("[project]\ndynamic=['dependencies']\n[tool.setuptools.dynamic]\ndependencies={file="+value+"}"), 0o644)
+		if p := readPackage(root, ""); len(p.Deps) != 1 || p.Deps[0] != "flask" {
+			t.Errorf("dynamic %s: %+v", value, p.Deps)
+		}
+	}
+	os.WriteFile(filepath.Join(root, "pyproject.toml"), []byte("[project]\ndynamic=['dependencies']\n[tool.setuptools.dynamic.dependencies]\nfile=['deps.txt']\n"), 0o644)
+	if p := readPackage(root, ""); len(p.Deps) != 1 {
+		t.Errorf("table form: %+v", p.Deps)
+	}
+
+	// A backslash joins the next line, except on a comment line; quoted names, `#` inside a name,
+	// and bare archive arguments.
+	os.WriteFile(filepath.Join(root, "requirements.txt"), []byte("# skipped\\\r\n-r \\\r\n\"local deps.txt\" # pins\n--requirement='extra deps.txt'\n-r \"more#deps.txt\"\t# additional pins\n-r \"adjacent\"deps.txt\nrequests\\\n>=2\nlocal.whl\nlocal.whl==1.0\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "local deps.txt"), []byte("flask>=3\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "extra deps.txt"), []byte("httpx>=0.25\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "more#deps.txt"), []byte("click>=8\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "adjacentdeps.txt"), []byte("rich>=13\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "pyproject.toml"), []byte("[project]\nname='x'\n"), 0o644)
+	want := []string{"flask", "httpx", "click", "rich", "requests", "local-whl"}
+	if p := readPackage(root, ""); !reflect.DeepEqual(p.Deps, want) {
+		t.Errorf("requirements: %v, want %v", p.Deps, want)
+	}
+
+	f, _ := exports("api.py", "__all__=['keep' '_me']\ndef keep_me(): pass\ndef extra(): pass\n")
+	if len(f) != 1 || f[0].Name != "keep_me" {
+		t.Errorf("adjacent __all__ literals: %+v", f)
 	}
 }

@@ -1,6 +1,9 @@
 package php
 
 import (
+	"os"
+	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -96,5 +99,46 @@ func TestParity62PHPEffectsByRefDefaultsCommentsAndPreg(t *testing.T) {
 	pregDyn := "<?php\nfunction dyn(string $s, string $p): bool { return (bool) preg_match(subject: $s, pattern: $p); }\n"
 	if facts := scan(pregDyn); len(facts.Risks[risks.DynamicRegex]) == 0 {
 		t.Errorf("dynamic named pattern should flag DynamicRegex: %+v", facts.Risks)
+	}
+}
+
+func TestParityComposerReadsPSR0AndSkipsEmptyAutoloadEntries(t *testing.T) {
+	root := t.TempDir()
+	os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"name":"legacy/pkg","autoload":{"psr-0":{"Legacy\\":"lib/"}},"autoload-dev":{"psr-0":{"Legacy\\Tests\\":"tests/"}}}`), 0o644)
+	ws, err := discover(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := ws.Packages[0]
+	ns, _ := ownNamespaces.Load(namespaceKey(p))
+	if p.SrcRoot != "lib" || !reflect.DeepEqual(ns, []string{"Legacy", `Legacy\Tests`}) {
+		t.Errorf("%+v %v", p, ns)
+	}
+	root = t.TempDir()
+	os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"name":"acme/multi","autoload":{"psr-4":{"Empty\\":"","Acme\\":["","src/"]}}}`), 0o644)
+	ws, err = discover(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := ws.Packages[0].SrcRoot; got != "src" {
+		t.Errorf("src root %q", got)
+	}
+}
+
+func TestParityForeignNamespaceDoesNotResolveByBasename(t *testing.T) {
+	root := t.TempDir()
+	os.WriteFile(filepath.Join(root, "composer.json"), []byte(`{"name":"acme/app","autoload":{"psr-4":{"App\\":"src/"}}}`), 0o644)
+	os.MkdirAll(filepath.Join(root, "src"), 0o755)
+	os.WriteFile(filepath.Join(root, "src", "Client.php"), []byte("<?php\nnamespace App;\nclass Client {}\n"), 0o644)
+	ws, err := discover(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ix := lang.NewIndex(ws)
+	if r := (Plugin{}).Resolve("src/Fetch.php", `GuzzleHttp\Client`, ix); r.Kind != lang.ToExternal {
+		t.Errorf("a foreign namespace: %+v", r)
+	}
+	if r := (Plugin{}).Resolve("src/Fetch.php", `App\Client`, ix); r.Kind != lang.ToFile {
+		t.Errorf("the project's own: %+v", r)
 	}
 }

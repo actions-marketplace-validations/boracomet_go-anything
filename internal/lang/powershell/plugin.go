@@ -231,10 +231,20 @@ func commandWords(node *sitter.Node, s []byte) []string {
 		return nil
 	}
 	var words []string
+	named := false
 	for _, child := range syntax.NamedChildren(elements) {
 		switch child.Kind() {
+		case "command_parameter":
+			named = strings.EqualFold(syntax.Text(child, s), "-Name")
 		case "generic_token", "string_literal", "array_literal_expression":
+			// `Import-Module -RequiredVersion 5.0.0 -Name Pester`: the module is what -Name gives.
+			if named {
+				words = words[:0]
+			}
 			words = append(words, strings.Trim(strings.TrimSpace(syntax.Text(child, s)), `'"`))
+			if named {
+				return words
+			}
 		}
 	}
 	return words
@@ -538,12 +548,12 @@ func (Plugin) Exports(root, unit string) (*core.UnitExports, error) {
 	}
 	plan := lang.NewPlanner(files)
 	for _, f := range files {
-		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+		data, err := lang.ReadSource(filepath.Join(root, filepath.FromSlash(f)))
 		if err != nil {
 			return nil, fmt.Errorf("reading %s: %w", f, err)
 		}
 		fns, _ := Read(f, data)
-		plan.AddFile(fns, nil, nil, false)
+		plan.AddFile(filterManifest(root, f, fns), nil, nil, false)
 	}
 	return plan.Finish(true, nil), nil
 }

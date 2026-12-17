@@ -310,11 +310,11 @@ func functionFn(path string, node *sitter.Node, s []byte) (lang.Fn, Decl, bool) 
 				if attributeName(a, s) != "parameter" {
 					continue
 				}
-				atext := strings.ReplaceAll(strings.ToLower(syntax.Text(a, s)), " ", "")
+				atext := strings.Join(strings.Fields(strings.ToLower(syntax.Text(a, s))), "")
 				if strings.Contains(atext, "mandatory") && !strings.Contains(atext, "mandatory=$false") {
 					mandatory = true
 				}
-				if strings.Contains(atext, "valuefrompipeline") {
+				if pipelineFlag(atext) {
 					set(fmt.Sprintf("takes pipeline input `$%s`", pname))
 				}
 			}
@@ -454,4 +454,19 @@ func AfterFunctions(source string) (int, bool) {
 		return end + i + 1, true
 	}
 	return len(source), true
+}
+
+// pipelineFlag reports a `[Parameter(...)]` that turns pipeline input on: `ValueFromPipeline` or
+// `ValueFromPipelineByPropertyName`, bare or `= $true`, but not `= $false`. text has no blanks.
+func pipelineFlag(text string) bool {
+	for _, arg := range strings.FieldsFunc(text, func(c rune) bool { return c == '(' || c == ',' || c == ')' }) {
+		flag, value, found := strings.Cut(arg, "=")
+		if !found {
+			value = "$true"
+		}
+		if (flag == "valuefrompipeline" || flag == "valuefrompipelinebypropertyname") && value != "$false" {
+			return true
+		}
+	}
+	return false
 }

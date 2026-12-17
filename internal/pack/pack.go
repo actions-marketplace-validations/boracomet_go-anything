@@ -224,7 +224,7 @@ func Package(ctx context.Context, opts Options) (*Outcome, error) {
 		err = p.wheel()
 	}
 	if err != nil {
-		return nil, err
+		return nil, passedFlagError(err, opts)
 	}
 	notes = append(notes, p.notes...)
 	notes = append(notes, "Nothing was published.")
@@ -429,6 +429,30 @@ func validateVersion(version string) error {
 		return fmt.Errorf("`%s` is not a valid package version (MAJOR.MINOR.PATCH, e.g. 1.2.0); pass --version", version)
 	}
 	return nil
+}
+
+// passedFlagError rewrites a refusal of a name or version the user passed with --name or --version:
+// it names the flag and value instead of telling them to pass the flag they just passed (upstream
+// #1612). A name or version taken from the module or the original still ends with the hint.
+func passedFlagError(err error, opts Options) error {
+	text := err.Error()
+	for _, f := range []struct{ flag, value, hint string }{
+		{"--name", opts.Name, "; pass --name"},
+		{"--version", opts.Version, "; pass --version"},
+	} {
+		if f.value == "" || !strings.HasSuffix(text, f.hint) {
+			continue
+		}
+		text = strings.TrimSuffix(text, f.hint)
+		quoted := "`" + f.value + "`"
+		if strings.Contains(text, quoted) {
+			text = strings.Replace(text, quoted, "`"+f.flag+" "+f.value+"`", 1)
+		} else {
+			text = f.flag + " " + text
+		}
+		return errors.New(text)
+	}
+	return err
 }
 
 func isDigits(s string) bool {

@@ -10,8 +10,9 @@ import (
 // rust-anything's tests/java_replay.rs `java_error_lookup_matches_across_json_typed_and_wire_paths`
 // on GoAnythingError: packaged, nested and JDK exceptions with a (String) constructor resolve,
 // simple names through the unit's own packages too; the others are a RuntimeException of the
-// whole text. One difference: a checked exception (java.io.IOException) resolves here, since the
-// wrapper's methods declare what the original's declare.
+// whole text (since upstream 5.3.1 a class without a (String) constructor is built with the recorded
+// message too, and java.time.format, java.util.regex, java.text and java.nio.file resolve). One
+// difference: a checked exception (java.io.IOException) resolves here, since the wrapper's methods declare what the original's declare.
 func TestJavaErrorLookup(t *testing.T) {
 	for _, tool := range []string{"javac", "java"} {
 		if _, err := exec.LookPath(tool); err != nil || testing.Short() {
@@ -36,6 +37,7 @@ func TestJavaErrorLookup(t *testing.T) {
 	write("com/example/TestException.java", "package com.example;\npublic final class TestException extends RuntimeException {\n    public TestException(String message) { super(message); }\n}\n")
 	write("com/example/Outer.java", "package com.example;\npublic final class Outer {\n    public static final class InnerException extends RuntimeException {\n        public InnerException(String message) { super(message); }\n    }\n}\n")
 	write("com/example/NoMsgException.java", "package com.example;\npublic final class NoMsgException extends RuntimeException {\n    public NoMsgException() { super(\"fixed\"); }\n}\n")
+	write("com/example/FieldError.java", "package com.example;\npublic final class FieldError extends RuntimeException {\n    public FieldError(String field, String msg) { super(field + \": \" + msg); }\n}\n")
 	write("CheckErrors.java", `import goanything.GoAnythingError;
 
 public class CheckErrors {
@@ -60,8 +62,12 @@ public class CheckErrors {
         check("RejectedExecutionException", "busy", java.util.concurrent.RejectedExecutionException.class);
         check("java.io.IOException", "checked", java.io.IOException.class);
         check("java.lang.String", "not an exception", RuntimeException.class);
-        check("com.example.NoMsgException", "no string ctor", RuntimeException.class);
-        check("UncheckedIOException", "disk", RuntimeException.class);
+        check("com.example.NoMsgException", "no string ctor", com.example.NoMsgException.class);
+        check("com.example.FieldError", "bad field", com.example.FieldError.class);
+        check("UncheckedIOException", "disk", java.io.UncheckedIOException.class);
+        check("DateTimeParseException", "Text 'x' could not be parsed", java.time.format.DateTimeParseException.class);
+        check("ParseException", "Unparseable date", java.text.ParseException.class);
+        check("NoSuchFileException", "gone", java.nio.file.NoSuchFileException.class);
         check("NoSuchException", "oops", RuntimeException.class);
         check("bad name", "msg", RuntimeException.class);
         check("com.example..Bad", "msg", RuntimeException.class);
@@ -76,7 +82,7 @@ public class CheckErrors {
 }
 `)
 	var sources []string
-	for _, rel := range []string{"goanything/GoAnythingError.java", "com/example/TestException.java", "com/example/Outer.java", "com/example/NoMsgException.java", "CheckErrors.java"} {
+	for _, rel := range []string{"goanything/GoAnythingError.java", "com/example/TestException.java", "com/example/Outer.java", "com/example/NoMsgException.java", "com/example/FieldError.java", "CheckErrors.java"} {
 		sources = append(sources, filepath.Join(root, filepath.FromSlash(rel)))
 	}
 	if out, err := exec.Command("javac", append([]string{"-d", filepath.Join(root, "classes")}, sources...)...).CombinedOutput(); err != nil {

@@ -1,6 +1,8 @@
 package ts
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -119,5 +121,89 @@ func TestParity62TSSignedDefaultsAndSymbolType(t *testing.T) {
 	propFn := byName["prop"]
 	if r := lang.SignatureReason(&propFn, nil); r != "" {
 		t.Fatalf("property named symbol should be bridged, got %q", r)
+	}
+}
+
+// Upstream post-6.2 (`constructor_reason`): a class constructor that changes an argument in place or
+// writes to standard error keeps the class in TypeScript; one that prints to standard output does
+// not (record captures it).
+func TestParity62PostConstructorEffectsKeepTheClass(t *testing.T) {
+	classes := exportedClasses("c.ts",
+		"export class A { private n: number; constructor(xs: number[]) { xs.push(1); this.n = xs.length } get(): number { return this.n } }\n"+
+			"export class B { private n: number; constructor(xs: number[]) { process.stderr.write('x'); this.n = 1 } get(): number { return this.n } }\n"+
+			"export class C { private n: number; constructor(xs: number[]) { console.log('x'); this.n = 1 } get(): number { return this.n } }\n")
+	want := map[string]string{"A": "mutates", "B": "prints", "C": ""}
+	for _, c := range classes {
+		got := c.reason(nil)
+		if w := want[c.Name]; (w == "" && got != "") || (w != "" && !strings.Contains(got, w)) {
+			t.Errorf("%s: %q", c.Name, got)
+		}
+	}
+}
+
+// Upstream post-6.2 tsconfig: a parent named `.jsonc` is read, and an absolute `paths` target
+// inside the project is root-relative while one outside it is dropped.
+func TestParity62PostAbsoluteTargetsInJSONCParentStayInsideProject(t *testing.T) {
+	root := t.TempDir()
+	write := func(name, text string) {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("tsconfig.json", `{"extends":"./parent.jsonc"}`)
+	write("parent.jsonc", "// inherited\n"+`{"compilerOptions":{"baseUrl":"web","paths":{"@/*":["`+
+		filepath.ToSlash(root)+`/src/*","`+filepath.ToSlash(filepath.Dir(root))+`/external/*"],"local":["./test"]}}}`)
+	aliases := NearestAliases(root, "")
+	if got := aliases.Candidates("@/helper"); len(got) != 1 || got[0] != "src/helper" {
+		t.Errorf("%v", got)
+	}
+	if got := aliases.Candidates("local"); len(got) != 1 || got[0] != "web/test" {
+		t.Errorf("%v", got)
+	}
+}
+
+// 6.0.0: a local class named in an export list (`export { Vector3 }`, `export { Local as Public }`)
+// is an exported class, under the name the list gives it; a re-export from another module and a
+// type-only export are not.
+func TestParity62PostLocalClassesInExportLists(t *testing.T) {
+	classes := exportedClasses("a.ts",
+		"class Vector3 { x = 0; add(o: number): number { return o } }\n"+
+			"class Local { go(n: number): number { return n } }\n"+
+			"class Hidden { go(n: number): number { return n } }\n"+
+			"class Far { go(n: number): number { return n } }\n"+
+			"export { Vector3, Local as Public }\n"+
+			"export type { Far }\n")
+	byName := map[string]*tsClass{}
+	for i := range classes {
+		byName[classes[i].Name] = &classes[i]
+	}
+	if len(classes) != 2 || byName["Vector3"] == nil || byName["Public"] == nil {
+		t.Fatalf("%d classes: %v", len(classes), byName)
+	}
+	if b := byName["Vector3"].Blocker; b == nil || !strings.Contains(*b, "public field `x`") {
+		t.Errorf("Vector3 blocker %v", b)
+	}
+	if r := byName["Public"].reason(nil); r != "" {
+		t.Errorf("Public reason %q", r)
+	}
+}
+
+// 6.0.0: a public field assigned in a JavaScript constructor keeps the class in the original; a
+// private one (`#z`, or declared `private`) does not.
+func TestParity62PostFieldsAssignedInAJavaScriptConstructor(t *testing.T) {
+	classes := exportedClasses("a.js",
+		"export class V { constructor(x) { this.x = x; this.same = this.x == 1; this.#z = 2 } len() { return this.x } }\n"+
+			"export class W { #z; constructor(x) { this.#z = x } len() { return 1 } }\n")
+	for _, c := range classes {
+		switch c.Name {
+		case "V":
+			if c.Blocker == nil || !strings.Contains(*c.Blocker, "public field `x`") || !strings.Contains(*c.Blocker, "`same`") || strings.Contains(*c.Blocker, "z") {
+				t.Errorf("V blocker %v", c.Blocker)
+			}
+		case "W":
+			if c.Blocker != nil {
+				t.Errorf("W blocker %v", *c.Blocker)
+			}
+		}
 	}
 }

@@ -196,8 +196,8 @@ nothing. Besides the release it writes only to the package channels, each with a
   with generated notes.
 - On each Linux runner, `Linux packages`: a `.deb` and an `.rpm` of the binary, built with nfpm
   ([`nfpm.yaml`](../nfpm.yaml)), uploaded with the archives and listed in `SHA256SUMS`.
-- `channels`, then `homebrew`, `scoop` and `npm`: the package channels, each skipped when its
-  secret is not set and for a prerelease. See [install](install.md#install).
+- `channels`, then `npm`: skipped when the npm secret is not set and for a prerelease. The Homebrew
+  tap and the Scoop bucket pick up the release themselves. See [install](install.md#install).
 
 The asset names and `SHA256SUMS` are the contract the channel scripts in `scripts/` read.
 

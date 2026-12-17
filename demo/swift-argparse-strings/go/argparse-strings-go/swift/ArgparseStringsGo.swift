@@ -375,6 +375,14 @@ extension Array: GACodable where Element: GACodable {
     fileprivate var gaJSON: GAJSON { .array(map { $0.gaJSON }) }
 }
 
+extension ContiguousArray: GACodable where Element: GACodable {
+    fileprivate init(gaJSON v: GAJSON) throws {
+        guard case .array(let items) = v else { throw GAJSONError("expected an array") }
+        self = try ContiguousArray(items.map { try Element(gaJSON: $0) })
+    }
+    fileprivate var gaJSON: GAJSON { .array(map { $0.gaJSON }) }
+}
+
 extension Dictionary: GACodable where Key == String, Value: GACodable {
     fileprivate init(gaJSON v: GAJSON) throws {
         guard case .object(let pairs) = v else { throw GAJSONError("expected an object") }

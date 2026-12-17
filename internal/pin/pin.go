@@ -131,7 +131,7 @@ func Set(moduleDir string, on bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(path, append(data, '\n'), 0o644); err != nil {
+	if err := writeWhole(path, append(data, '\n')); err != nil {
 		return "", err
 	}
 	helper := filepath.Join(moduleDir, filepath.FromSlash(HelperPath))
@@ -141,10 +141,23 @@ func Set(moduleDir string, on bool) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(helper), 0o755); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(helper, HelperGo, 0o644); err != nil {
+	if err := writeWhole(helper, HelperGo); err != nil {
 		return "", err
 	}
 	return helper, nil
+}
+
+// writeWhole replaces path in one step, so a stopped run never leaves it empty or cut.
+func writeWhole(path string, data []byte) error {
+	tmp := fmt.Sprintf("%s.%d.tmp", path, os.Getpid())
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return nil
 }
 
 // ImportPath is the helper's import path in the port module: "<module>/pinned".

@@ -436,7 +436,18 @@ func reasonText(params []string, code string) string { return reasonWith(params,
 // changing an argument in place and printing to standard output are not reasons to keep it.
 func functionReason(params []string, code string) string { return reasonWith(params, code, true) }
 
+// constructorReason is the review of a class constructor: changing an argument in place and
+// printing to another stream than standard output are not seen by the recording, as for a
+// method; standard output is captured by `record`, as for a function.
+func constructorReason(params []string, code string) string {
+	return reasonWith2(params, code, false, true)
+}
+
 func reasonWith(params []string, code string, observedLang bool) string {
+	return reasonWith2(params, code, observedLang, observedLang)
+}
+
+func reasonWith2(params []string, code string, observedLang, stdoutSeen bool) string {
 	code = spaceBeforeParen.ReplaceAllString(blank(code), "$1(")
 	if !observedLang {
 		if why := mutatedParam(params, code); why != "" {
@@ -461,7 +472,7 @@ func reasonWith(params []string, code string, observedLang bool) string {
 	}
 	for _, p := range printCalls {
 		// What `record` captures is not a reason: standard output, for a function.
-		if observedLang && contains(stdoutPrinters, p) {
+		if stdoutSeen && contains(stdoutPrinters, p) {
 			continue
 		}
 		if hasAny(code, p) {

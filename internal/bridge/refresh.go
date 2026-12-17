@@ -57,6 +57,10 @@ func AddBatches(moduleDir string, specs []string) (*Refreshed, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The wrapper's folder carries the name, so one such as `../../x` would write outside the module.
+	if err := validName(m.ModuleName); err != nil {
+		return nil, fmt.Errorf("%s: %w", core.ManifestFile, err)
+	}
 	for _, spec := range specs {
 		b, err := codegen.ParseBatch(spec)
 		if err != nil {

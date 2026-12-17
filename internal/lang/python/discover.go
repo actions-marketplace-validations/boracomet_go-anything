@@ -3,6 +3,7 @@ package python
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -109,6 +110,13 @@ func readPackage(root, dir string) lang.Package {
 				name = normalizedName(s)
 			}
 		}
+		if name == "" {
+			if v, ok := doc.value("tool.poetry", "name"); ok {
+				if s, ok := tomlString(v); ok {
+					name = normalizedName(s)
+				}
+			}
+		}
 		if v, ok := doc.value("project", "dependencies"); ok {
 			for _, s := range tomlStrings(v) {
 				if n, ok := requirementName(s); ok {
@@ -116,6 +124,7 @@ func readPackage(root, dir string) lang.Package {
 				}
 			}
 		}
+		deps = append(deps, dynamicSetuptoolsFiles(root, dir, doc)...)
 		for _, k := range doc.keys("tool.poetry.dependencies") {
 			if n := normalizedName(k); n != "python" {
 				deps = append(deps, n)
@@ -146,6 +155,50 @@ func readPackage(root, dir string) lang.Package {
 		}
 	}
 	return lang.Package{Name: name, Dir: dir, SrcRoot: srcRoot, Deps: deps}
+}
+
+// dynamicSetuptoolsFiles reads the requirement files that `dynamic = ["dependencies"]` points at
+// through `[tool.setuptools.dynamic] dependencies = {file = ...}`: a string or an array of
+// paths relative to the package folder.
+func dynamicSetuptoolsFiles(root, dir string, doc *tomlDoc) []string {
+	dynamic, ok := doc.value("project", "dynamic")
+	if !ok || !slices.Contains(tomlStrings(dynamic), "dependencies") {
+		return nil
+	}
+	var file string
+	if v, ok := doc.value("tool.setuptools.dynamic.dependencies", "file"); ok {
+		file = v
+	} else if v, ok := doc.value("tool.setuptools.dynamic", "dependencies"); ok {
+		i := strings.Index(v, "file")
+		if i < 0 {
+			return nil
+		}
+		eq := strings.Index(v[i:], "=")
+		if eq < 0 {
+			return nil
+		}
+		file = strings.TrimSpace(v[i+eq+1:])
+		if bracketDepth(file) < 0 || strings.HasSuffix(file, "}") {
+			file = strings.TrimSpace(strings.TrimSuffix(file, "}"))
+		}
+	} else {
+		return nil
+	}
+	var paths []string
+	if p, ok := tomlString(file); ok {
+		paths = []string{p}
+	} else {
+		paths = tomlStrings(file)
+	}
+	rootCanon := canon(root)
+	seen := map[string]bool{}
+	var out []string
+	for _, p := range paths {
+		if p != "" && !filepath.IsAbs(p) {
+			out = requirementsFrom(rootCanon, filepath.Join(root, lang.Join(dir, p)), out, seen)
+		}
+	}
+	return out
 }
 
 func canon(p string) string {
@@ -314,18 +367,27 @@ func requirementsFrom(rootCanon, file string, out []string, seen map[string]bool
 	}
 	dir := filepath.Dir(key)
 	text := strings.TrimPrefix(string(data), "\ufeff")
-	for _, line := range strings.Split(text, "\n") {
-		line = strings.TrimSpace(line)
+	var continued string
+	for _, physical := range strings.Split(text, "\n") {
+		physical = strings.TrimSuffix(physical, "\r")
+		// A trailing backslash joins the next line, except on a comment line.
+		if prefix, ok := strings.CutSuffix(physical, "\\"); ok && !strings.HasPrefix(strings.TrimSpace(physical), "#") {
+			continued += prefix
+			continue
+		}
+		line := strings.TrimSpace(continued + physical)
+		continued = ""
 		rest, ok := strings.CutPrefix(line, "--requirement")
 		if !ok {
 			rest, ok = strings.CutPrefix(line, "-r")
 		}
 		if ok {
 			included := strings.TrimLeft(rest, "= \t")
-			if i := strings.Index(included, "#"); i >= 0 {
+			// Pip starts an inline comment only when whitespace precedes the hash.
+			if i := commentStart(included); i >= 0 {
 				included = included[:i]
 			}
-			included = strings.TrimSpace(included)
+			included = unquotePath(strings.TrimSpace(included))
 			if included != "" && !filepath.IsAbs(included) {
 				out = requirementsFrom(rootCanon, filepath.Join(dir, included), out, seen)
 			}
@@ -334,9 +396,84 @@ func requirementsFrom(rootCanon, file string, out []string, seen map[string]bool
 		if line == "" || strings.HasPrefix(line, "#") || strings.HasPrefix(line, "-") {
 			continue
 		}
+		// Pip treats a bare archive argument as a file, even without a directory prefix.
+		// An explicit project requirement such as `local.whl==1.0` still names a package.
+		candidate := line
+		if i := commentStart(candidate); i >= 0 {
+			candidate = strings.TrimRight(candidate[:i], " \t")
+		}
+		candidate = strings.ToLower(candidate)
+		if !strings.ContainsAny(candidate, " \t") && !strings.Contains(candidate, "@") && isArchive(candidate) {
+			continue
+		}
 		if n, ok := requirementName(line); ok {
 			out = append(out, n)
 		}
 	}
 	return out
+}
+
+var archiveSuffixes = []string{".zip", ".whl", ".tar.bz2", ".tbz", ".tar.gz", ".tgz", ".tar", ".tar.xz", ".txz", ".tlz", ".tar.lz", ".tar.lzma"}
+
+func isArchive(name string) bool {
+	for _, ext := range archiveSuffixes {
+		if strings.HasSuffix(name, ext) {
+			return true
+		}
+	}
+	return false
+}
+
+// commentStart is where a requirements-file comment begins in text: a `#` at the start or after
+// whitespace; a `#` inside a name (`more#deps.txt`) is part of it. -1 when there is none.
+func commentStart(text string) int {
+	for i := 0; i < len(text); i++ {
+		if text[i] == '#' && (i == 0 || text[i-1] == ' ' || text[i-1] == '\t') {
+			return i
+		}
+	}
+	return -1
+}
+
+// unquotePath reads a quoted include path as a shell would (`"local deps.txt"`,
+// `'a b'`, `"adjacent"deps.txt`, `"a\"b"`). Anything that is not one word keeps the simple
+// quoted spelling; an unquoted path is returned as written, so Windows separators survive.
+func unquotePath(path string) string {
+	if path == "" || (path[0] != '"' && path[0] != '\'') {
+		return path
+	}
+	var word strings.Builder
+	for i := 0; i < len(path); i++ {
+		switch c := path[i]; c {
+		case '"':
+			for i++; i < len(path) && path[i] != '"'; i++ {
+				if path[i] == '\\' && i+1 < len(path) && strings.IndexByte("\"\\$`", path[i+1]) >= 0 {
+					i++
+				}
+				word.WriteByte(path[i])
+			}
+		case '\'':
+			for i++; i < len(path) && path[i] != '\''; i++ {
+				word.WriteByte(path[i])
+			}
+		case ' ', '\t':
+			return simpleQuoted(path)
+		case '\\':
+			if i+1 < len(path) {
+				i++
+			}
+			word.WriteByte(path[i])
+		default:
+			word.WriteByte(c)
+		}
+	}
+	return word.String()
+}
+
+func simpleQuoted(path string) string {
+	rest, ok := strings.CutSuffix(path[1:], path[:1])
+	if !ok {
+		return ""
+	}
+	return rest
 }

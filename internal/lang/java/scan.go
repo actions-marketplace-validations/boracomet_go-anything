@@ -28,6 +28,18 @@ func scan(source string) *lang.FileFacts {
 	}
 	add := func(r risks.Risk, n *sitter.Node) { facts.AddRisk(r, syntax.Line(n)) }
 	text := func(n *sitter.Node) string { return syntax.Text(n, b) }
+	// A bare `compile(x)` is the regex one only when `Pattern.compile` or `Pattern.*` is
+	// statically imported; `Other.compile(x)` is some other method.
+	staticCompile := false
+	for _, n := range syntax.NamedChildren(root) {
+		if n.Kind() != "import_declaration" {
+			continue
+		}
+		switch strings.Join(strings.Fields(text(n)), "") {
+		case "importstaticjava.util.regex.Pattern.compile;", "importstaticjava.util.regex.Pattern.*;":
+			staticCompile = true
+		}
+	}
 	syntax.Walk(root, func(node *sitter.Node) bool {
 		switch node.Kind() {
 		case "import_declaration":
@@ -84,6 +96,16 @@ func scan(source string) *lang.FileFacts {
 			case "getClass", "forName", "getDeclaredMethod", "invoke", "newInstance":
 				add(risks.Reflection, node)
 			case "matches", "replaceAll", "replaceFirst", "split", "compile":
+				if name == "compile" {
+					isPattern := staticCompile
+					if o := syntax.Field(node, "object"); o != nil {
+						ot := text(o)
+						isPattern = ot == "Pattern" || ot == "java.util.regex.Pattern"
+					}
+					if !isPattern {
+						break
+					}
+				}
 				var first *sitter.Node
 				if args := syntax.Field(node, "arguments"); args != nil {
 					if kids := syntax.NamedChildren(args); len(kids) > 0 {

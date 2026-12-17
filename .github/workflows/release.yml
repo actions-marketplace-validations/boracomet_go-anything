@@ -1,10 +1,10 @@
-# Builds go-anything for every platform and attaches the binaries to a GitHub release, then hands
-# that release to the package channels (docs/install.md).
+# Builds go-anything for every platform and attaches the binaries to a GitHub release, then publishes
+# it to npm. The Homebrew tap and the Scoop bucket are not written from here: each of those
+# repositories has a workflow of its own that picks up the latest release (docs/install.md).
 #
-# It runs only when a tag `v*` is pushed, so merging this file runs nothing. The channels that write
-# outside this repository (the Homebrew tap, the Scoop bucket, npm) each need a secret of their own;
-# the `channels` job says which secrets are set, and a channel whose secret is not set is skipped,
-# not failed. Prereleases (a tag with `-`) go to none of them. cgo (tree-sitter) needs a C compiler
+# It runs only when a tag `v*` is pushed, so merging this file runs nothing. npm needs a secret;
+# the `channels` job says whether it is set, and without it the `npm` job is skipped, not failed.
+# Prereleases (a tag with `-`) do not go to npm. cgo (tree-sitter) needs a C compiler
 # for the target, so each platform is built natively on a runner of its own, never cross-compiled.
 # The Linux binaries are built on Ubuntu 22.04 and need glibc 2.35 or newer.
 #
@@ -170,90 +170,20 @@ jobs:
           fi
 
   # Which of the package channels that need a secret are set up. A job whose secret is missing is
-  # skipped, not failed, so a release works before the tap, the bucket or the npm token exist.
+  # skipped, not failed, so a release works before the npm token exists.
   channels:
     runs-on: ubuntu-latest
     outputs:
-      homebrew: ${{ steps.check.outputs.homebrew }}
-      scoop: ${{ steps.check.outputs.scoop }}
       npm: ${{ steps.check.outputs.npm }}
     steps:
       - id: check
         env:
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-          SCOOP_BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set_output() { if [ -n "$2" ]; then echo "$1=true"; else echo "$1=false"; echo "::notice::$1 is skipped: the secret it needs is not set" >&2; fi; }
           {
-            set_output homebrew "$HOMEBREW_TAP_TOKEN"
-            set_output scoop "$SCOOP_BUCKET_TOKEN"
             set_output npm "$NPM_TOKEN"
           } >> "$GITHUB_OUTPUT"
-
-  # Rewrites Formula/go-anything.rb in boracomet/homebrew-tap for this release:
-  # brew install boracomet/tap/go-anything
-  homebrew:
-    needs: [github, channels]
-    if: needs.channels.outputs.homebrew == 'true' && !contains(github.ref_name, '-')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: boracomet/homebrew-tap
-          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-          path: homebrew-tap
-      - name: Update the Homebrew formula
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --clobber
-          mkdir -p homebrew-tap/Formula
-          sh scripts/homebrew-formula.sh "$version" SHA256SUMS > homebrew-tap/Formula/go-anything.rb
-          cd homebrew-tap
-          git add Formula/go-anything.rb
-          if git diff --cached --quiet; then
-            echo "Formula/go-anything.rb is already at $version"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "go-anything $version"
-          git push
-
-  # Rewrites bucket/go-anything.json in boracomet/scoop-bucket for this release:
-  # scoop bucket add boracomet https://github.com/boracomet/scoop-bucket; scoop install go-anything
-  scoop:
-    needs: [github, channels]
-    if: needs.channels.outputs.scoop == 'true' && !contains(github.ref_name, '-')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: boracomet/scoop-bucket
-          token: ${{ secrets.SCOOP_BUCKET_TOKEN }}
-          path: scoop-bucket
-      - name: Update the Scoop manifest
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version="${GITHUB_REF_NAME#v}"
-          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --clobber
-          mkdir -p scoop-bucket/bucket
-          sh scripts/scoop-manifest.sh "$version" SHA256SUMS > scoop-bucket/bucket/go-anything.json
-          cd scoop-bucket
-          git add bucket/go-anything.json
-          if git diff --cached --quiet; then
-            echo "bucket/go-anything.json is already at $version"
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "go-anything $version"
-          git push
 
   # Publishes go-anything-<key> for the five platforms, then go-anything, which lists them as
   # optional dependencies (scripts/npm-packages.mjs builds them from this release's archives).

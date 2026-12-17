@@ -71,6 +71,38 @@ type Report struct {
 	Checks []Check `json:"checks"`
 }
 
+// MarshalJSON adds the top-level `ok`, the same answer as the exit status (upstream #1262).
+func (r Report) MarshalJSON() ([]byte, error) {
+	checks := r.Checks
+	if checks == nil {
+		checks = []Check{}
+	}
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(struct {
+		Checks []Check `json:"checks"`
+		OK     bool    `json:"ok"`
+	}{checks, r.OK()}); err != nil {
+		return nil, err
+	}
+	return bytes.TrimSuffix(b.Bytes(), []byte("\n")), nil
+}
+
+// failedRequired names the required checks that are not ok, and says whether any is there but
+// outdated or not ours (then "not in place", since installing what you have would not help).
+func (r Report) failedRequired() (names []string, present bool) {
+	for _, c := range r.Checks {
+		if c.Required && c.Status != OK {
+			names = append(names, c.Name)
+			if c.Status == Outdated || c.Status == Foreign {
+				present = true
+			}
+		}
+	}
+	return names, present
+}
+
 // OK reports whether every required check passed. Optional checks never fail a report.
 func (r Report) OK() bool {
 	for _, c := range r.Checks {
@@ -168,7 +200,9 @@ func Run(r Runner, goos string) Report {
 	}, append(languageChecks(r, goos),
 		append(androidChecks(r),
 			optionalTool(r, "staticcheck", "honnef.co/go/tools/cmd/staticcheck@latest"),
-			optionalTool(r, "govulncheck", "golang.org/x/vuln/cmd/govulncheck@latest"))...)...)}
+			optionalTool(r, "govulncheck", "golang.org/x/vuln/cmd/govulncheck@latest"),
+			agentCLI(r, "claude CLI", "claude", "npm install -g @anthropic-ai/claude-code"),
+			agentCLI(r, "codex CLI", "codex", "npm install -g @openai/codex"))...)...)}
 }
 
 // languageChecks check the runtime of every registered language, in the order of their names.
@@ -456,6 +490,22 @@ func optionalTool(r Runner, name, module string) Check {
 	return check
 }
 
+// agentCLI is a coding agent's command line, optional: `go --agent claude` starts it, so without
+// it the agent's settings folder alone is not enough.
+func agentCLI(r Runner, name, program, install string) Check {
+	check := Check{Name: name, Required: false}
+	path, err := r.LookPath(program)
+	if err != nil {
+		check.Status = Missing
+		check.Detail = "`" + program + "` not found on PATH: `go --agent " + program + "` cannot start it"
+		check.Fix = install
+		return check
+	}
+	check.Status = OK
+	check.Detail = path
+	return check
+}
+
 // bannerLine is the first line of a version banner that is not the JVM's note about an options
 // variable: with JAVA_TOOL_OPTIONS, _JAVA_OPTIONS or JDK_JAVA_OPTIONS set, every JVM tool (javac,
 // kotlinc, java) prints "Picked up JAVA_TOOL_OPTIONS: ..." first, and behind a proxy
@@ -503,7 +553,12 @@ func Text(r Report) string {
 	if r.OK() {
 		out.WriteString("\nEverything required is in place. python3 and node matter only for the languages you port; staticcheck and govulncheck are extra checks.\n")
 	} else {
-		out.WriteString("\nSomething required is missing: go, gofmt or cgo. Run the fix commands above.\n")
+		names, present := r.failedRequired()
+		verb := "missing"
+		if present {
+			verb = "not in place"
+		}
+		fmt.Fprintf(&out, "\nSomething required is %s: %s. Run the fix commands above.\n", verb, strings.Join(names, ", "))
 	}
 	return out.String()
 }

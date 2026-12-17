@@ -265,7 +265,11 @@ func NDKRoot(explicit string) (string, error) {
 	}
 	for _, v := range []string{"ANDROID_NDK_HOME", "ANDROID_NDK_ROOT"} {
 		if p, ok := os.LookupEnv(v); ok {
-			return validNDK(p)
+			ndk, err := validNDK(p)
+			if err != nil {
+				return "", fmt.Errorf("%s: %w; point %s at an installed NDK or unset it", v, err, v)
+			}
+			return ndk, nil
 		}
 	}
 	for _, v := range []string{"ANDROID_HOME", "ANDROID_SDK_ROOT"} {
