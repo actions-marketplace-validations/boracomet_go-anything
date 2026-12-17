@@ -211,6 +211,9 @@ func (s *Server) run(ctx context.Context, name string, args map[string]any) (jso
 		detail, _ := args["detail"].(string)
 		return delivery.Deliver(name, value, delivery.Detail(detail), delivery.BudgetFromEnv()), nil
 	}
+	if name == "skills" {
+		return skillsTool(args)
+	}
 	res, err := s.execute(ctx, argv)
 	if err != nil {
 		return jsonv.Value{}, err
