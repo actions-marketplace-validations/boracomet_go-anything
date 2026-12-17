@@ -9,12 +9,13 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/boracomet/go-anything/internal/confidence"
 	"github.com/boracomet/go-anything/internal/mutate"
 )
 
 func init() {
 	Register(func(root *cobra.Command) {
-		root.AddCommand(newMutateCmd())
+		root.AddCommand(newMutateCmd(), newConfidenceCmd(), newNextCmd())
 	})
 }
 
@@ -88,5 +89,65 @@ Never modifies the user's port files.`,
 	f.Float64Var(&timeoutSec, "timeout", mutate.DefaultTimeout.Seconds(), "wall-clock time limit in seconds across all mutations")
 	f.StringArrayVar(&nodeArgs, "node-arg", nil, "extra arguments for node, e.g. --node-arg=--import=tsx")
 	f.BoolVar(&asJSON, "json", false, "print the mutation report as JSON")
+	return cmd
+}
+
+func newConfidenceCmd() *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "confidence [module]",
+		Short: "Summarize saved evidence for a port module without running it",
+		Long: `Summarizes saved evidence for a port module: recording freshness, last diff, last gate,
+last mutate, fallback rate, and shadow status, then names one concrete next step. Read-only:
+never builds or runs the port and never invents a numeric score.`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			moduleDir := "."
+			if len(args) == 1 {
+				moduleDir = args[0]
+			}
+			rep, err := confidence.Inspect(moduleDir)
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			if asJSON {
+				return printJSON(out, rep)
+			}
+			fmt.Fprint(out, confidence.Text(rep))
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the saved evidence summary as JSON")
+	return cmd
+}
+
+func newNextCmd() *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "next [target]",
+		Short: "Name the single next migration step for a module or repository",
+		Long: `Inspects saved evidence for a port module or a whole repository and names one concrete
+next step (with an argument vector or a stop-and-review notice). Read-only: never executes the
+suggested command.`,
+		Args: cobra.MaximumNArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			target := "."
+			if len(args) == 1 {
+				target = args[0]
+			}
+			step, err := confidence.Next(target)
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			if asJSON {
+				return printJSON(out, step)
+			}
+			fmt.Fprintln(out, step.Text())
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "print the next step as JSON")
 	return cmd
 }

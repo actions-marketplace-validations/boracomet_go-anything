@@ -58,3 +58,28 @@ func TestMutateRealPortEndToEnd(t *testing.T) {
 		t.Fatalf("expected refusal on failing port, got status=%d stderr=%q", status, stderr)
 	}
 }
+
+func TestConfidenceAndNextCLI(t *testing.T) {
+	repo := copyFixture(t)
+	mod := filepath.Join(repo, "go", "textkit-go")
+
+	out, stderr, status := run(t, "confidence", mod)
+	if status != 0 || stderr != "" {
+		t.Fatalf("confidence failed (%d): %s", status, stderr)
+	}
+	for _, want := range []string{"recording: fresh", "last gate: absent", "last mutate: absent", "shadow:    absent", "Next:"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("confidence output missing %q:\n%s", want, out)
+		}
+	}
+
+	outJSON, stderr, status := run(t, "confidence", "--json", mod)
+	if status != 0 || stderr != "" || !strings.Contains(outJSON, `"schema": "go-anything/confidence@1"`) {
+		t.Fatalf("confidence --json failed (%d, %q):\n%s", status, stderr, outJSON)
+	}
+
+	nextOut, stderr, status := run(t, "next", "--json", repo)
+	if status != 0 || stderr != "" || !strings.Contains(nextOut, `"code": "diff"`) {
+		t.Fatalf("next --json repo failed (%d, %q):\n%s", status, stderr, nextOut)
+	}
+}

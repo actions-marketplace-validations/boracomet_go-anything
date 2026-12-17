@@ -551,6 +551,30 @@ Runs the original's code or commands.
 | `timeout` | number |  | Wall-clock time limit in seconds across all mutations (default 60). |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
 
+## Summarize saved evidence for a port
+
+Tool `confidence` · CLI `go-anything confidence`
+
+Read-only summary of saved evidence for one port module: recording freshness, last diff, last gate, last mutate, fallback rate, and shadow status, plus one concrete next step. Never runs the port and never invents a numeric score.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+
+## Diagnose the next migration step
+
+Tool `next` · CLI `go-anything next`
+
+Inspect saved evidence for a port module or repository and name one concrete next step as an argument vector (or stop-and-review notice). Read-only: never executes the suggested command.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `target` | string | yes | Port module folder (holds go-anything.json) or repository root. |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.

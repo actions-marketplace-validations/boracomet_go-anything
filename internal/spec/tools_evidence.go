@@ -20,5 +20,25 @@ func evidenceTools() []Tool {
 				nodeArgs(),
 			},
 		},
+		{
+			Name: "confidence", Title: "Summarize saved evidence for a port", Command: []string{"confidence"}, JSON: true,
+			Hints: Hints{ReadOnly: true, Idempotent: true},
+			Description: "Read-only summary of saved evidence for one port module: recording freshness, last diff, " +
+				"last gate, last mutate, fallback rate, and shadow status, plus one concrete next step. Never runs " +
+				"the port and never invents a numeric score.",
+			Params: []Param{
+				moduleParam(),
+			},
+		},
+		{
+			Name: "next", Title: "Diagnose the next migration step", Command: []string{"next"}, JSON: true,
+			Hints: Hints{ReadOnly: true, Idempotent: true},
+			Description: "Inspect saved evidence for a port module or repository and name one concrete next step " +
+				"as an argument vector (or stop-and-review notice). Read-only: never executes the suggested command.",
+			Params: []Param{
+				{Name: "target", Kind: String, Required: true, Pos: 1,
+					Description: "Port module folder (holds go-anything.json) or repository root."},
+			},
+		},
 	}
 }
