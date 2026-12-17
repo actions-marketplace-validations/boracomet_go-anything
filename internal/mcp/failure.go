@@ -31,6 +31,11 @@ var failures = []failureKind{
 	{"invalid_arguments", false, func(t string) bool {
 		return strings.HasPrefix(t, "`arguments` must be ") && !strings.Contains(t, "\n")
 	}, ""},
+	// A combination the command refuses: the device flags without the android profile.
+	{"invalid_arguments", false, func(t string) bool {
+		return strings.HasPrefix(t, "`--") && !strings.Contains(t, "\n") &&
+			(strings.Contains(t, "` need `--profile android`") || strings.Contains(t, "` needs `--profile android`"))
+	}, ""},
 	// Before the other substantive rules: a refusal of `app_lift` also lists other blockers
 	// (replay, gate) whose text could look like another entry; this one is recognised by the very
 	// sentences `lift` writes for the registry, not by a copy.

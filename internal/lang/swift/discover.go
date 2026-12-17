@@ -39,7 +39,7 @@ var uiModules = map[string]bool{"SwiftUI": true, "UIKit": true, "AppKit": true, 
 // in a Package.swift.
 func PackageDependencies(manifest string) []string {
 	var out []string
-	rest := manifest
+	rest := withoutSwiftComments(manifest)
 	for {
 		i := strings.Index(rest, ".package(")
 		if i < 0 {
@@ -60,15 +60,18 @@ func PackageDependencies(manifest string) []string {
 			if !ok {
 				return ""
 			}
-			after, ok = strings.CutPrefix(strings.TrimLeft(after, " \t\n"), `"`)
+			// A string may be a raw one: `#"..."#`, closed by a quote and the same `#`s.
+			after = strings.TrimLeft(after, " \t\n")
+			hashes := len(after) - len(strings.TrimLeft(after, "#"))
+			after, ok = strings.CutPrefix(after[hashes:], `"`)
 			if !ok {
 				return ""
 			}
-			end := strings.Index(after, `"`)
-			if end < 0 {
+			value, tail, ok := strings.Cut(after, `"`+strings.Repeat("#", hashes))
+			if !ok || strings.HasPrefix(tail, "#") {
 				return ""
 			}
-			return after[:end]
+			return value
 		}
 		name := quoted("name")
 		if name == "" {
@@ -203,4 +206,66 @@ func resolve(spec string, ix *lang.Index) lang.Resolution {
 		}
 	}
 	return lang.Resolution{Kind: lang.ToExternal, Name: module}
+}
+
+// withoutSwiftComments is text with its `//` and (nesting) `/* */` comments removed. A comment
+// marker inside a string (`"https://..."`, `#"..."#`) is text, so strings are skipped whole.
+func withoutSwiftComments(text string) string {
+	var out strings.Builder
+	for i := 0; i < len(text); {
+		switch {
+		case strings.HasPrefix(text[i:], "//"):
+			for i < len(text) && text[i] != '\n' {
+				i++
+			}
+		case strings.HasPrefix(text[i:], "/*"):
+			depth := 1
+			i += 2
+			for i < len(text) && depth > 0 {
+				switch {
+				case strings.HasPrefix(text[i:], "/*"):
+					depth++
+					i += 2
+				case strings.HasPrefix(text[i:], "*/"):
+					depth--
+					i += 2
+				default:
+					i++
+				}
+			}
+			out.WriteByte(' ')
+		case text[i] == '"' || text[i] == '#':
+			hashes := 0
+			for hashes < len(text)-i && text[i+hashes] == '#' {
+				hashes++
+			}
+			if i+hashes >= len(text) || text[i+hashes] != '"' {
+				out.WriteByte(text[i])
+				i++
+				continue
+			}
+			q := `"`
+			if strings.HasPrefix(text[i+hashes:], `"""`) {
+				q = `"""`
+			}
+			closer := q + strings.Repeat("#", hashes)
+			start := i
+			i += hashes + len(q)
+			for i < len(text) && !strings.HasPrefix(text[i:], closer) {
+				if text[i] == '\\' && hashes == 0 {
+					i++
+				}
+				if i >= len(text) || q == `"` && text[i] == '\n' {
+					break
+				}
+				i++
+			}
+			i = min(len(text), i+len(closer))
+			out.WriteString(text[start:i])
+		default:
+			out.WriteByte(text[i])
+			i++
+		}
+	}
+	return out.String()
 }

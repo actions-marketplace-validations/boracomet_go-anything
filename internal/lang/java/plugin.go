@@ -114,7 +114,12 @@ func (Plugin) Lookup(dep string) (modules.Match, bool) {
 func (Plugin) UnitBridge(portable bool) core.BridgeKind { return core.BridgeCShared }
 func (Plugin) NeedsHost(platforms []lang.Platform) bool { return false }
 
-var gradleDep = regexp.MustCompile(`\b(implementation|api|compile|compileOnly|runtimeOnly|testImplementation|testCompile|testRuntimeOnly|androidTestImplementation)\s*\(?\s*['"]([^:'"\s]+:[^:'"\s]+)`)
+var gradleDep = regexp.MustCompile(`\b(implementation|api|compile|compileOnly|compileOnlyApi|runtimeOnly|testImplementation|testCompile|testCompileOnly|testRuntimeOnly|androidTestImplementation)\s*(?:\(?\s*['"]([^:'"\s]+:[^:'"\s]+)|\(([^()]*)\))`)
+
+var (
+	gradleConstraints = regexp.MustCompile(`\bconstraints\s*\{`)
+	gradleNamedArg    = regexp.MustCompile(`(?:^|,)\s*(group|name)\s*=\s*"([^"$\s]+)"`)
+)
 
 var (
 	xmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
@@ -167,11 +172,68 @@ func Dependencies(text string) (deps, dev []string) {
 			deps = append(deps, group+":"+artifact)
 		}
 	}
-	for _, c := range gradleDep.FindAllStringSubmatch(lang.WithoutSlashComments(text), -1) {
-		if strings.HasPrefix(c[1], "test") || strings.HasPrefix(c[1], "androidTest") {
-			dev = append(dev, c[2])
+	clean := lang.WithoutSlashComments(text)
+	code := Blank(clean)
+	// A constraint pins a version only if some other declaration brings in the module.
+	type span struct{ from, to int }
+	var excluded []span
+	end := 0
+	for _, blk := range gradleConstraints.FindAllStringIndex(code, -1) {
+		if blk[0] < end {
+			continue
+		}
+		depth, close := 1, len(code)
+		for i := blk[1]; i < len(code); i++ {
+			if code[i] == '{' {
+				depth++
+			} else if code[i] == '}' {
+				depth--
+			}
+			if depth == 0 {
+				close = i + 1
+				break
+			}
+		}
+		end = close
+		excluded = append(excluded, span{blk[0], close})
+	}
+	for _, m := range gradleDep.FindAllStringSubmatchIndex(clean, -1) {
+		at := m[0]
+		if code[at] == ' ' {
+			continue
+		}
+		inConstraint := false
+		for _, r := range excluded {
+			if at >= r.from && at < r.to {
+				inConstraint = true
+				break
+			}
+		}
+		if inConstraint {
+			continue
+		}
+		kind := clean[m[2]:m[3]]
+		var name string
+		if m[4] >= 0 {
+			name = clean[m[4]:m[5]]
 		} else {
-			deps = append(deps, c[2])
+			var group, artifact string
+			for _, a := range gradleNamedArg.FindAllStringSubmatch(clean[m[6]:m[7]], -1) {
+				if a[1] == "group" {
+					group = a[2]
+				} else {
+					artifact = a[2]
+				}
+			}
+			if group == "" || artifact == "" {
+				continue
+			}
+			name = group + ":" + artifact
+		}
+		if strings.HasPrefix(kind, "test") || strings.HasPrefix(kind, "androidTest") {
+			dev = append(dev, name)
+		} else {
+			deps = append(deps, name)
 		}
 	}
 	return deps, dev

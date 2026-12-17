@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"unicode"
@@ -50,6 +51,23 @@ type jfrPrint struct {
 	} `json:"recording"`
 }
 
+// jfrTool is the `jfr` command: the one on PATH, else (on macOS, whose JDKs leave it off PATH when
+// only /usr/bin/java is there) the one in the JDK that /usr/libexec/java_home names.
+func jfrTool() string {
+	if p, err := exec.LookPath("jfr"); err == nil {
+		return p
+	}
+	if runtime.GOOS == "darwin" {
+		if out, err := exec.Command("/usr/libexec/java_home").Output(); err == nil {
+			p := filepath.Join(strings.TrimSpace(string(out)), "bin", "jfr")
+			if st, err := os.Stat(p); err == nil && !st.IsDir() {
+				return p
+			}
+		}
+	}
+	return "jfr"
+}
+
 var javaPackageLine = regexp.MustCompile(`(?m)^\s*package\s+([\w.]+)\s*;`)
 
 func (javaProfiler) Run(ctx context.Context, root string, command []string, work string) (map[key]*acc, float64, float64, error) {
@@ -71,8 +89,9 @@ func (javaProfiler) Run(ctx context.Context, root string, command []string, work
 	files, _ := filepath.Glob(filepath.Join(recordings, "*.jfr"))
 	sort.Strings(files)
 	var frames [][]jfrFrame
+	jfr := jfrTool()
 	for _, f := range files {
-		out, err := exec.CommandContext(ctx, "jfr", "print", "--json", "--stack-depth", "256", "--events", "jdk.ExecutionSample", f).Output()
+		out, err := exec.CommandContext(ctx, jfr, "print", "--json", "--stack-depth", "256", "--events", "jdk.ExecutionSample", f).Output()
 		if err != nil {
 			msg := ""
 			if ee, ok := err.(*exec.ExitError); ok {
