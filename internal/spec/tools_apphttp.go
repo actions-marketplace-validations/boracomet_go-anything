@@ -42,5 +42,33 @@ func appHTTPTools() []Tool {
 					Description: "Print the saved plaintext fixture and response body for this 1-based exchange number (exclusive with filters)."},
 			},
 		},
+		{
+			Name: "app_shadow", Title: "Shadow-compare a server build", Command: []string{"app", "shadow"}, JSON: true,
+			Hints: Hints{OpenWorld: true},
+			Description: "Put a shadow proxy in front of the original server and a candidate build. Clients always " +
+				"receive the original's response; selected requests are forwarded to the build (with local HTTP/SMTP sinks " +
+				"and fresh files) and compared as shapes only. Setting `path_prefix` or `sample_every` restricts sampling " +
+				"to GET, HEAD and OPTIONS and reports separate counters (`requests`, `eligible`, `selected`, `compared`, " +
+				"`matched`, `original_errors`, `build_errors`).",
+			Params: []Param{
+				{Name: "repo", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
+				{Name: "build", Kind: String, Required: true, Flag: "build",
+					Description: "Command line of the build to compare."},
+				{Name: "listen", Kind: Integer, Flag: "listen",
+					Description: "Port the proxy listens on (0 picks a free port)."},
+				{Name: "upstream", Kind: String, Flag: "upstream",
+					Description: "HOST:PORT of an already running original server; otherwise the saved command starts it."},
+				{Name: "path_prefix", Kind: String, Flag: "path-prefix",
+					Description: "Compare only this path and its subpaths (raw path, excluding query); restricts sampling to GET, HEAD and OPTIONS."},
+				{Name: "sample_every", Kind: Integer, Flag: "sample-every", Min: 1,
+					Description: "Compare every Nth eligible request, starting with N; never samples writes."},
+				{Name: "requests", Kind: Integer, Flag: "requests", Min: 1,
+					Description: "Stop after this many requests."},
+				{Name: "timeout", Kind: Integer, Flag: "timeout", Min: 1, Unit: "second",
+					Description: "Seconds to wait for each answer (default: saved timeout_secs, 30 unless changed)."},
+				{Name: "keep", Kind: Boolean, Flag: "keep",
+					Description: "Append each mismatching request (credentials stripped) to go/app-cases/shadow/inputs.jsonl."},
+			},
+		},
 	}
 }

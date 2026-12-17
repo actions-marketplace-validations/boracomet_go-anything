@@ -567,6 +567,26 @@ Read-only.
 | `limit` | integer |  | Show the first N rows (0 for totals only); default 20. |
 | `show_case` | integer |  | Print the saved plaintext fixture and response body for this 1-based exchange number (exclusive with filters). |
 
+## Shadow-compare a server build
+
+Tool `app_shadow` · CLI `go-anything app shadow`
+
+Put a shadow proxy in front of the original server and a candidate build. Clients always receive the original's response; selected requests are forwarded to the build (with local HTTP/SMTP sinks and fresh files) and compared as shapes only. Setting `path_prefix` or `sample_every` restricts sampling to GET, HEAD and OPTIONS and reports separate counters (`requests`, `eligible`, `selected`, `compared`, `matched`, `original_errors`, `build_errors`).
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `repo` | string | yes | Repository root. |
+| `build` | string | yes | Command line of the build to compare. |
+| `listen` | integer |  | Port the proxy listens on (0 picks a free port). |
+| `upstream` | string |  | HOST:PORT of an already running original server; otherwise the saved command starts it. |
+| `path_prefix` | string |  | Compare only this path and its subpaths (raw path, excluding query); restricts sampling to GET, HEAD and OPTIONS. |
+| `sample_every` | integer |  | Compare every Nth eligible request, starting with N; never samples writes. |
+| `requests` | integer |  | Stop after this many requests. |
+| `timeout` | integer |  | Seconds to wait for each answer (default: saved timeout_secs, 30 unless changed). |
+| `keep` | boolean |  | Append each mismatching request (credentials stripped) to go/app-cases/shadow/inputs.jsonl. |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.

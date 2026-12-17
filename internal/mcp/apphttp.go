@@ -12,6 +12,9 @@ func verdictFailedAppHTTP(name string, value jsonv.Value) (failed, has bool) {
 	switch name {
 	case "app_capture":
 		return number("upstream_errors") > 0 || number("skipped") > 0, true
+	case "app_shadow":
+		mismatches, _ := value.Get("mismatches")
+		return number("compared") == 0 || len(mismatches.Items()) > 0, true
 	}
 	return false, false
 }

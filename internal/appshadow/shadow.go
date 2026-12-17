@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/boracomet/go-anything/internal/app"
 	"github.com/boracomet/go-anything/internal/apphttp"
@@ -55,6 +56,10 @@ type Options struct {
 	// Upstream is `HOST:PORT` of an original that is already running; the saved command starts
 	// one when "".
 	Upstream string
+	// PathPrefix compares only this path and its subpaths (raw path, excluding query).
+	PathPrefix string
+	// SampleEvery compares every Nth eligible request, starting with N. Never samples writes.
+	SampleEvery *int
 	// Requests stops after this many requests; nil runs until stopped.
 	Requests    *int
 	TimeoutSecs *uint64
@@ -68,7 +73,15 @@ type Options struct {
 // Outcome is what a shadow found.
 type Outcome struct {
 	Requests int `json:"requests"`
-	Matched  int `json:"matched"`
+	// Eligible is requests in the selected route and method scope, before sampling.
+	Eligible int `json:"eligible"`
+	// Selected is eligible requests selected for comparison, including failures before either side answered.
+	Selected int `json:"selected"`
+	// Compared is pairs of responses actually compared.
+	Compared       int `json:"compared"`
+	Matched        int `json:"matched"`
+	OriginalErrors int `json:"original_errors"`
+	BuildErrors    int `json:"build_errors"`
 	// Mismatches are one per mismatching request, as shapes: the path is hashed and no value is
 	// kept.
 	Mismatches []app.Failure `json:"mismatches"`
@@ -209,8 +222,44 @@ func sweepTempDirs(tag string) {
 	}
 }
 
+// eligible reports whether req is in the route and method scope before sampling.
+// Sampling applies to read methods only and matches whole path segments on the raw target,
+// so /v1 does not select /v10 or a query containing /v1.
+func eligible(req *apphttp.Req, prefix string, sampling bool) bool {
+	if !sampling {
+		return true
+	}
+	switch req.Method {
+	case "GET", "HEAD", "OPTIONS":
+	default:
+		return false
+	}
+	if prefix == "" {
+		return true
+	}
+	path, _, _ := strings.Cut(req.Path, "?")
+	p := strings.TrimRight(prefix, "/")
+	suffix, ok := strings.CutPrefix(path, p)
+	return ok && (suffix == "" || strings.HasPrefix(suffix, "/"))
+}
+
 // Shadow runs the proxy until it has served opts.Requests requests (or its context ends).
 func Shadow(opts Options) (*Outcome, error) {
+	sampling := opts.PathPrefix != "" || opts.SampleEvery != nil
+	every := 1
+	if opts.SampleEvery != nil {
+		every = *opts.SampleEvery
+	}
+	if every < 1 {
+		return nil, errors.New("--sample-every must be at least 1")
+	}
+	if opts.PathPrefix != "" {
+		if !strings.HasPrefix(opts.PathPrefix, "/") ||
+			strings.ContainsAny(opts.PathPrefix, "?#") ||
+			strings.IndexFunc(opts.PathPrefix, unicode.IsSpace) >= 0 {
+			return nil, errors.New("--path-prefix must be a path beginning with / without query or fragment")
+		}
+	}
 	if err := app.CheckTimeout(opts.TimeoutSecs); err != nil {
 		return nil, err
 	}
@@ -342,21 +391,35 @@ func Shadow(opts Options) (*Outcome, error) {
 			continue
 		}
 		outcome.Requests++
+		selected := false
+		if eligible(req, opts.PathPrefix, sampling) {
+			outcome.Eligible++
+			selected = outcome.Eligible%every == 0
+		}
+		if selected {
+			outcome.Selected++
+		}
 		answer, raw, err := exchange(upstream, req, timeout)
 		client.SetWriteDeadline(time.Now().Add(timeout))
 		if err != nil {
 			client.Write([]byte("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"))
 			client.Close()
+			outcome.OriginalErrors++
 			if err := report(mismatchOf(req, []app.Problem{unsent()}), req); err != nil {
 				return nil, err
 			}
+		} else if !selected {
+			client.Write(raw)
+			client.Close()
 		} else {
 			client.Write(raw)
 			client.Close()
 			var problems []app.Problem
 			if built, _, err := exchange(build.Addr(), req, timeout); err == nil {
+				outcome.Compared++
 				problems = compare(norm, noisy, answer, built)
 			} else {
+				outcome.BuildErrors++
 				problems = []app.Problem{shape("response", mismatch.At{Kind: "no response"})}
 			}
 			build.DrainEffects()
