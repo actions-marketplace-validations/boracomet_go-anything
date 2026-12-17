@@ -56,9 +56,15 @@ With Homebrew (macOS, Linux):
 brew install boracomet/tap/go-anything
 ```
 
-Scoop (Windows: `scoop bucket add boracomet https://github.com/boracomet/scoop-bucket; scoop install go-anything`)
-and npm (`npm install -g go-anything`) are **not live yet**: the release workflow feeds them once
-their tokens are set, and until then those commands fail.
+With Scoop (Windows):
+
+```sh
+scoop bucket add boracomet https://github.com/boracomet/scoop-bucket
+scoop install go-anything
+```
+
+npm (`npm install -g go-anything`) is **not live yet**: the release workflow publishes it once its
+token is set, and until then that command fails.
 
 Every channel, what each needs and what has been checked: [docs/install.md](docs/install.md).
 
