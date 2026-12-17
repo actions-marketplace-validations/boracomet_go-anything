@@ -42,6 +42,14 @@ var failures = []failureKind{
 		}
 		return false
 	}, core.Name + " obligations {path} --check"},
+	// A folder that is not there, a module that was never bridged and a recording that no longer
+	// matches are named as such, not as the code a crash gets (upstream #1470, #1561, #1326).
+	{"not_found", false, func(t string) bool { return strings.HasPrefix(t, "no folder ") }, ""},
+	{"not_bridged", false, func(t string) bool { return strings.Contains(t, "run `"+core.Name+" bridge` first") },
+		core.Name + " bridge <repo> <unit>"},
+	{"cases_mismatch", false, func(t string) bool {
+		return strings.Contains(t, "recorded cases match; switch it on once they all do")
+	}, core.Name + " diff {path}"},
 	{"timed_out", true, func(t string) bool { return strings.Contains(t, "still running after") },
 		"retry; if it times out again, restart the MCP server with " + EnvCommandTimeout + " set higher"},
 	{"no_recording", false, func(t string) bool {

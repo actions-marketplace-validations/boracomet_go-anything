@@ -110,6 +110,16 @@ func (a Agent) SkillDir(home string) (string, bool) {
 	return "", false
 }
 
+// setupSkillDir is where `setup` puts the workflow skill: SkillDir, and for Cursor
+// ~/.cursor/skills/<name> too (upstream #2108; Gemini CLI gets none). `skills install` keeps to
+// SkillDir.
+func (a Agent) setupSkillDir(home string) (string, bool) {
+	if a == Cursor {
+		return filepath.Join(home, ".cursor", "skills", skills.Name), true
+	}
+	return a.SkillDir(home)
+}
+
 // Present says whether the agent seems installed: its folder exists or its command is on PATH.
 func (a Agent) Present(home string) bool {
 	dir, command := a.markers()
@@ -252,7 +262,7 @@ func Setup(opts Options) (*Report, error) {
 		if c.Action == "skipped" {
 			failed = append(failed, fmt.Errorf("%s has comments, so it was left as it is: add the server by hand", c.File))
 		}
-		if dir, ok := a.SkillDir(opts.Home); ok {
+		if dir, ok := a.setupSkillDir(opts.Home); ok {
 			c, err := installSkill(a, dir, opts)
 			if err != nil {
 				failed = append(failed, err)
