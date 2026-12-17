@@ -50,6 +50,9 @@ var failures = []failureKind{
 	{"cases_mismatch", false, func(t string) bool {
 		return strings.Contains(t, "recorded cases match; switch it on once they all do")
 	}, core.Name + " diff {path}"},
+	{"program_not_found", false, func(t string) bool {
+		return strings.HasPrefix(t, "check the workload command (`") && strings.HasSuffix(t, " not found)")
+	}, "give a command that exists after `--`"},
 	{"timed_out", true, func(t string) bool { return strings.Contains(t, "still running after") },
 		"retry; if it times out again, restart the MCP server with " + EnvCommandTimeout + " set higher"},
 	{"no_recording", false, func(t string) bool {
