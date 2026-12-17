@@ -3,6 +3,7 @@ package shadow_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -163,4 +164,38 @@ print(json.dumps({"seen": seen, "pushed": st.push('x'), "calls": s.stats["calls"
 			t.Errorf("side effects %v: %v", c.side, out)
 		}
 	}
+}
+
+// The journal holds real call arguments: it is created readable by its owner only, and a looser
+// file left by an earlier run is tightened.
+func TestTheJournalIsReadableByItsOwnerOnly(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no unix modes")
+	}
+	eachLang(t, func(t *testing.T, u *enabletest.Unit) {
+		path := write(t, u)
+		fresh := filepath.Join(t.TempDir(), "fresh.jsonl")
+		loose := filepath.Join(t.TempDir(), "loose.jsonl")
+		if err := os.WriteFile(loose, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(loose, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		for _, j := range []string{fresh, loose} {
+			if _, out, err := run(t, u, path, "GO_ANYTHING_SHADOW_JOURNAL="+j); err != nil {
+				t.Fatalf("%v\n%s", err, out)
+			}
+			info, err := os.Stat(j)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if info.Size() == 0 {
+				t.Fatalf("%s is empty", j)
+			}
+			if perm := info.Mode().Perm(); perm&0o077 != 0 {
+				t.Errorf("%s has mode %o, want no group or other access", filepath.Base(j), perm)
+			}
+		}
+	})
 }

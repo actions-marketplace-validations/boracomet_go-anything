@@ -105,8 +105,14 @@ def _journal(name, args, snapshot):
             line["kwargs"] = snapshot
         text = json.dumps(line, ensure_ascii=False, separators=(",", ":")) + "\n"
         with _lock:
-            with open(_JOURNAL, "a", encoding="utf-8") as f:
+            # Real call arguments: the file is created readable by its owner only.
+            fd = os.open(_JOURNAL, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+            with os.fdopen(fd, "a", encoding="utf-8") as f:
                 f.write(text)
+            try:
+                os.chmod(_JOURNAL, 0o600)
+            except OSError:
+                pass
     except (KeyboardInterrupt, SystemExit):
         raise
     except BaseException:  # noqa: BLE001

@@ -40,6 +40,10 @@ app.
   with `GO_ANYTHING_FALLBACK_JOURNAL=<file>` to keep each fallback, then read it with
   `obligations fallbacks`. The fallback rate only goes down; `app lift` refuses while any
   fallback has no recorded case.
+- `GO_ANYTHING_SHADOW_JOURNAL=<file>` makes a shadow module append each mismatching call with its
+  real arguments, for `fuzz --journal` and `record --inputs`. Off unless set; the file is created
+  0600; keep it out of version control and delete it after use (see [privacy](privacy.md)). Set
+  `GO_ANYTHING_FALLBACK_JOURNAL` to a file in a private folder: the front door creates it 0644.
 - `log [repo]` lists every switch on or off, wire, lift and gate result from `go/audit.jsonl`.
 - `app drift` replays the original and the build against the recorded cases and lists what
   changed in the original since; `map --check` does it per unit.

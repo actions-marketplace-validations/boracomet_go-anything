@@ -6,7 +6,7 @@
 // @ts-nocheck
 /* eslint-disable */
 import { createRequire } from 'node:module'
-import { appendFileSync, existsSync } from 'node:fs'
+import { appendFileSync, chmodSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 {{IMPORTS}}
@@ -66,7 +66,10 @@ function encoded(v: unknown): unknown {
 function journal(name: string, args: unknown[]): void {
   if (!journalFile || name.includes('.') || name.includes(' ')) return
   try {
-    appendFileSync(journalFile, JSON.stringify({ fn: name, args: encoded(args) }) + '\n')
+    // The journal holds real call arguments: created readable by its owner only (an existing
+    // file keeps its mode unless it is looser; then it is tightened too).
+    appendFileSync(journalFile, JSON.stringify({ fn: name, args: encoded(args) }) + '\n', { mode: 0o600 })
+    try { chmodSync(journalFile, 0o600) } catch {}
   }
   catch {}
 }
