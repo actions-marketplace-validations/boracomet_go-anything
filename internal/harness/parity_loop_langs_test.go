@@ -156,7 +156,7 @@ func TestParityLoopCUnitsBridgeRecordAndDiff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rec.Cases-rec.Traps != 120 {
+	if rec.Cases-rec.Traps-rec.Boundaries != 120 {
 		t.Errorf("recorded %d cases, %d traps: want 120 generated", rec.Cases, rec.Traps)
 	}
 	port := `package port

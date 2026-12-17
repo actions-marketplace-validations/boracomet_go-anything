@@ -190,7 +190,7 @@ func TestParityRecordAndDiffCatchABehaviorChange(t *testing.T) {
 	pcliNeed(t, "node")
 	dir := ploopBridged(t, "diff")
 	recorded := ploopRecord(t, dir, 120)
-	if recorded.Cases-recorded.Traps != 360 || recorded.Traps == 0 {
+	if recorded.Cases-recorded.Traps-recorded.Boundaries != 360 || recorded.Traps == 0 {
 		t.Errorf("%d cases, %d traps", recorded.Cases, recorded.Traps)
 	}
 
@@ -303,7 +303,7 @@ func TestParityRecordFollowsBundlerStyleImports(t *testing.T) {
 		t.Skipf("PENDING (internal/harness): record does not load a unit that imports `./util.js` written as util.ts: %.300v", err)
 	}
 	// The paths do not exist: every call throws, but the module loaded and ran.
-	if r.Cases-r.Traps != 5 || r.Errors != r.Cases {
+	if r.Cases-r.Traps-r.Boundaries != 5 || r.Errors != r.Cases {
 		t.Errorf("%d cases, %d traps, %d errors", r.Cases, r.Traps, r.Errors)
 	}
 }
@@ -383,7 +383,7 @@ func TestParityTSConfigAliasesAreFollowed(t *testing.T) {
 		dir := filepath.Join(t.TempDir(), "alias")
 		ploopBridge(t, root, "src/greet.ts", dir)
 		r, err := harness.Record(context.Background(), dir, harness.RecordOptions{Cases: 5})
-		pending.ensure(err == nil && r.Cases-r.Traps == 5 && r.Errors == 0, "internal/harness: record does not follow tsconfig aliases at run time")
+		pending.ensure(err == nil && r.Cases-r.Traps-r.Boundaries == 5 && r.Errors == 0, "internal/harness: record does not follow tsconfig aliases at run time")
 	}
 	pending.skip(t)
 }
@@ -415,7 +415,7 @@ func TestParityRecordResolvesWorkspacePackagesToSource(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "monorepo")
 	ploopBridge(t, root, "packages/b/src/titles.ts", dir)
 	r, err := harness.Record(context.Background(), dir, harness.RecordOptions{Cases: 10})
-	if err != nil || r.Cases-r.Traps != 10 || r.Errors != 0 {
+	if err != nil || r.Cases-r.Traps-r.Boundaries != 10 || r.Errors != 0 {
 		if err == nil {
 			t.Skipf("PENDING (internal/harness): record does not load workspace package `@m/a` from its source: %d cases, %d traps, %d errors", r.Cases, r.Traps, r.Errors)
 		}
@@ -645,7 +645,7 @@ func TestParityCUnitsBridgeRecordAndDiff(t *testing.T) {
 		return
 	}
 	r := ploopRecord(t, dir, 40)
-	if r.Cases-r.Traps != 120 {
+	if r.Cases-r.Traps-r.Boundaries != 120 {
 		t.Errorf("%d cases, %d traps", r.Cases, r.Traps)
 	}
 	// `vowels` forgets upper case: the diff must notice.

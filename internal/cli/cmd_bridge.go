@@ -18,6 +18,7 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
+	"github.com/boracomet/go-anything/internal/boundaries"
 	"github.com/boracomet/go-anything/internal/bridge"
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/core"
@@ -382,6 +383,18 @@ module sets arguments, fields to ignore and bounds per class.`,
 				fmt.Fprintf(w, "Not explored: %s\n", out.ExploreSkipped)
 			}
 			fmt.Fprintf(w, "%s from the semantic traps, %s from --inputs\n", plural(out.Traps, "case"), plural(out.FromFile, "case"))
+			if out.Boundaries > 0 {
+				fmt.Fprintf(w, "%s at the constants the original compares with (each one and its neighbours)\n", plural(out.Boundaries, "case"))
+			}
+			if out.BoundariesOver > 0 {
+				fmt.Fprintf(w, "%s more left out: at most %d per function are tried\n", plural(out.BoundariesOver, "compared constant"), boundaries.MaxPerFunction)
+			}
+			if len(out.BoundariesMissed) > 0 {
+				fmt.Fprintln(w, "No recorded case hits these constants the original compares with (add a call with --inputs):")
+				for _, u := range out.BoundariesMissed {
+					fmt.Fprintf(w, "  %s\n", u)
+				}
+			}
 			if warning := out.MostlyThrew(); warning != "" {
 				fmt.Fprintf(w, "Warning: %s.\n", warning)
 			}

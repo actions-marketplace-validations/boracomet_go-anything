@@ -16,7 +16,6 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/explore"
 	"github.com/boracomet/go-anything/internal/jsonv"
-	"github.com/boracomet/go-anything/internal/lang/c"
 	"github.com/boracomet/go-anything/internal/lang/ts"
 	"github.com/boracomet/go-anything/internal/recording"
 )
@@ -361,52 +360,17 @@ type signature struct {
 	types  []recording.LocalType
 	// ranges are, for a C function, the integers each parameter's C type holds (nil where the
 	// type is not a narrow integer): a value outside it is not a value of that type.
-	ranges []*intRange
-}
-
-// intRange is the values a C integer type holds.
-type intRange struct{ min, max int64 }
-
-// cRanges are the integer ranges of the parameters of each function of a C unit, in the
-// manifest's order (a length that goes with a buffer is not a parameter there): `char` holds
-// -128..127. The C driver casts an argument to its parameter's type, so a held-out value outside
-// it would reach the original as another value (2147483648 as a `char` is 0) and the call would
-// not be one the signature allows.
-func cRanges(root, unit string) map[string][]*intRange {
-	protos, _, err := c.UnitPrototypes(root, unit)
-	if err != nil {
-		return nil
-	}
-	out := map[string][]*intRange{}
-	for _, p := range protos {
-		var ranges []*intRange
-		for _, q := range p.Params {
-			if q.Kind == c.Len {
-				continue
-			}
-			var r *intRange
-			if s, ok := c.ScalarOf(q.Scalar); ok && (q.Kind == c.Scalar || q.Kind == c.Out) && s.Bits > 0 && s.Bits < 64 {
-				if s.Signed {
-					r = &intRange{-(int64(1) << (s.Bits - 1)), int64(1)<<(s.Bits-1) - 1}
-				} else {
-					r = &intRange{0, int64(1)<<s.Bits - 1}
-				}
-			}
-			ranges = append(ranges, r)
-		}
-		out[p.Name] = ranges
-	}
-	return out
+	ranges []*recording.IntRange
 }
 
 // fitsRanges: every argument with a C integer range is an integer inside it.
-func fitsRanges(ranges []*intRange, args []jsonv.Value) bool {
+func fitsRanges(ranges []*recording.IntRange, args []jsonv.Value) bool {
 	for i, r := range ranges {
 		if r == nil || i >= len(args) {
 			continue
 		}
 		n, ok := args[i].Int()
-		if !ok || n < r.min || n > r.max {
+		if !ok || n < r.Min || n > r.Max {
 			return false
 		}
 	}
@@ -418,9 +382,9 @@ func fitsRanges(ranges []*intRange, args []jsonv.Value) bool {
 func signaturesOf(m *core.Manifest, root string) signatures {
 	byFile := map[string][]recording.LocalType{}
 	out := signatures{}
-	var ranges map[string][]*intRange
+	var ranges map[string][]*recording.IntRange
 	if m.Language == core.LangC && root != "" {
-		ranges = cRanges(root, m.Unit)
+		ranges = recording.CRanges(root, m.Unit)
 	}
 	for _, e := range m.Exports {
 		types, ok := byFile[e.File]
@@ -478,6 +442,10 @@ func heldOutInputs(m *core.Manifest, cases []core.Case, n int, seed uint64) (inp
 // recorded one is not perturbed.
 func heldOutInputsIn(m *core.Manifest, root string, cases []core.Case, n int, seed uint64) (inputs []core.Case, fresh, illTyped int) {
 	sigs := signaturesOf(m, root)
+	found := &recording.Boundaries{}
+	if root != "" {
+		found = recording.FindBoundaries(m, root)
+	}
 	have := map[string]bool{}
 	for _, c := range cases {
 		have[callKeyOf(c)] = true
@@ -489,12 +457,20 @@ func heldOutInputsIn(m *core.Manifest, root string, cases []core.Case, n int, se
 		// Fresh: the generator `record` uses (the traps, the extreme ints and floats, the strings
 		// that behave differently once ported), drawn with a salt taken from the seed so no draw is
 		// the recorded one.
-		for i, args := range recording.Generate(e.Params, e.Name, n, splitmix(seed)|0x100) {
+		drawn := recording.Generate(e.Params, e.Name, n, splitmix(seed)|0x100)
+		for i, args := range drawn {
 			recording.ShapeArgs(m.Language, i, e.Params, args)
+		}
+		// Then the constants the original compares with, which a draw almost never is: at most as
+		// many again, and only the ones the recording does not hold.
+		edges := found.Fresh(e, cases, drawn, n)
+		for i, args := range append(drawn, edges...) {
 			// A call outside the signature (a string for a literal union, a non-array for an
 			// array) is not an input the port owes an answer to.
 			if !sigs.allows(e.Name, args) {
-				illTyped++
+				if i < len(drawn) {
+					illTyped++
+				}
 				continue
 			}
 			c := core.Case{Fn: e.Name, Args: []jsonv.Value{}}

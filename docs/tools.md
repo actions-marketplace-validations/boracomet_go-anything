@@ -533,6 +533,19 @@ Runs the original's code or commands.
 | `dir` | string | yes | The app's folder. |
 | `case` | string |  | Run only this case. |
 
+## Find gaps in recorded inputs
+
+Tool `coverage` · CLI `go-anything coverage`
+
+Inspect the variety and the gaps of the recorded inputs without running anything: the constants the original compares a parameter with that no case hits exactly (`untested_boundaries`: a port with `>` for `>=` passes there), arguments that never change or are always omitted, repeated calls, functions that only threw, class methods no scenario reached. `findings` lists each gap with a code and what to add. Prints no argument values.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `intervals` | string[] |  | Ranges that matter, each `FUNCTION:INDEX:LOWER:UPPER` with the argument's index from 0: counts the recorded values inside by quarters, on the ends and outside. |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.

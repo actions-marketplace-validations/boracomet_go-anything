@@ -193,7 +193,7 @@ func TestSelftestPlantsAndPrintsEachBug(t *testing.T) {
 	if status != 0 {
 		t.Fatalf("status %d:\n%s\n%s", status, out, stderr)
 	}
-	for _, want := range []string{"hard-coded table of the recorded results", "caught", "literals", "gate: recording", "Selftest passed."} {
+	for _, want := range []string{"hard-coded table of the recorded results", "caught", "literals", "gate: boundaries, recording", "Selftest passed."} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the table lacks %q:\n%s", want, out)
 		}

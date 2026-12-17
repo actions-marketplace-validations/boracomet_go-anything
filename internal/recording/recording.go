@@ -197,6 +197,9 @@ type RecordedFrom struct {
 	// Explored is what state exploration found and recorded for each class (internal/explore's
 	// Summary list), absent when no class was explored.
 	Explored json.RawMessage `json:"explored,omitempty"`
+	// Boundaries is what `record` did with the constants the original compares its input with;
+	// nil in a recording made before it tried them.
+	Boundaries *BoundaryNote `json:"boundaries,omitempty"`
 }
 
 // SaveRecordedFrom writes recorded-from.json in one step from the fingerprint taken before the
