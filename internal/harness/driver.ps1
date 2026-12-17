@@ -87,6 +87,18 @@ $GoAnythingRun.Originals = $GoAnythingOriginals
             }
             $fields.Add('"ok":' + (& $codec.Json $value))
         } catch {
+            # The engine fills `CommandName` when it looks a command up and finds none; a unit that
+            # throws `CommandNotFoundException` itself leaves it empty, so that one is behavior.
+            # Recording the other would write a function missing from the harness into cases as
+            # behavior of the unit, so the recording stops and keeps what it had.
+            if ($Mode -eq 'original' -and
+                $_.Exception.GetType().FullName -ceq 'System.Management.Automation.CommandNotFoundException' -and
+                $_.CategoryInfo.Category -eq [System.Management.Automation.ErrorCategory]::ObjectNotFound -and
+                -not [string]::IsNullOrEmpty($_.Exception.CommandName)) {
+                [Console]::Error.WriteLine("error: the unit called ``$($_.Exception.CommandName)``, which the recording did not load: recording it would write a function that is missing from the harness into the cases as behavior of the unit.")
+                [Console]::Error.WriteLine("  Load the file that defines ``$($_.Exception.CommandName)`` for this run (bridge a unit that contains both files) and record again.")
+                exit 1
+            }
             $fields.Add('"error":' + (& $codec.String $_.Exception.Message))
             $fields.Add('"error_type":' + (& $codec.String $_.Exception.GetType().FullName))
         }

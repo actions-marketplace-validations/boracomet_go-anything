@@ -1,6 +1,8 @@
 package gate
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"go/ast"
@@ -11,6 +13,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/jsonv"
 )
 
 // harnessMissing is the line a check that needs the two sides run says when the harness is not
@@ -194,6 +197,22 @@ func acceptedDiffsCheck(moduleDir string, accepted, total int, base *Baseline, o
 		before = *base.KnownDiffs
 	}
 	added := max(len(entries)-before, 0)
+	if base != nil && base.KnownDiffs != nil && base.KnownDiffEntries != nil {
+		// An entry that is not in the saved set was added or replaced since, even when the file
+		// shrank or kept its size.
+		saved := map[string]int{}
+		for _, id := range base.KnownDiffEntries {
+			saved[id]++
+		}
+		added = 0
+		for _, id := range knownDiffFingerprints(entries) {
+			if saved[id] > 0 {
+				saved[id]--
+			} else {
+				added++
+			}
+		}
+	}
 	said := 0
 	if opts.AcceptKnownDiffs != nil {
 		said = *opts.AcceptKnownDiffs
@@ -239,4 +258,16 @@ func staleKnownCheck(stale []string) *Check {
 		Detail: fmt.Sprintf("%s of %s no longer differ%s: remove %s", count(len(stale), "entry"), core.KnownDiffsFile, plural(len(stale), "s", ""), strings.Join(stale, ", ")),
 		Fix:    "remove the entries that no longer happen from " + core.KnownDiffsFile}
 	return &c
+}
+
+// knownDiffFingerprints is a fingerprint per entry of known-diffs.jsonl, sorted: the entry's
+// compact JSON, hashed.
+func knownDiffFingerprints(entries []jsonv.Value) []string {
+	ids := make([]string, len(entries))
+	for i, e := range entries {
+		sum := sha256.Sum256([]byte(e.String()))
+		ids[i] = hex.EncodeToString(sum[:])
+	}
+	sort.Strings(ids)
+	return ids
 }

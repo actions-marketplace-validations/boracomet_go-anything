@@ -172,7 +172,20 @@ public final class GoAnythingJson {
         if (v == null) {
             out.append("null");
         } else if (v instanceof CharSequence || v instanceof Character) {
-            quote(out, v.toString());
+            String text = v.toString();
+            if (hasLoneSurrogate(text)) {
+                // JSON text cannot hold a lone UTF-16 half: its code units cross as a marker.
+                out.append("{\"$utf16\":[");
+                for (int i = 0; i < text.length(); i++) {
+                    if (i > 0) {
+                        out.append(',');
+                    }
+                    out.append((int) text.charAt(i));
+                }
+                out.append("]}");
+            } else {
+                quote(out, text);
+            }
         } else if (v instanceof Double || v instanceof Float) {
             double d = ((Number) v).doubleValue();
             if (Double.isNaN(d)) {
@@ -236,10 +249,32 @@ public final class GoAnythingJson {
         }
     }
 
+    private static boolean hasLoneSurrogate(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (Character.isHighSurrogate(c) && i + 1 < s.length() && Character.isLowSurrogate(s.charAt(i + 1))) {
+                i++;
+            } else if (Character.isSurrogate(c)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Quoted text; a lone surrogate (a map key, an exception message) becomes U+FFFD. */
     private static void quote(StringBuilder out, String s) {
         out.append('"');
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
+            if (Character.isHighSurrogate(c) && i + 1 < s.length() && Character.isLowSurrogate(s.charAt(i + 1))) {
+                out.append(String.format("\\u%04x\\u%04x", (int) c, (int) s.charAt(i + 1)));
+                i++;
+                continue;
+            }
+            if (Character.isSurrogate(c)) {
+                out.append("\\ufffd");
+                continue;
+            }
             switch (c) {
                 case '"': out.append("\\\""); break;
                 case '\\': out.append("\\\\"); break;

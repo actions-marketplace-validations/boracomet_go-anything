@@ -51,7 +51,7 @@ var environmentReads = []string{
 	"File.createTempFile(", "java.io.File.createTempFile(",
 	"Files.createTempFile(", "java.nio.file.Files.createTempFile(",
 	"Files.createTempDirectory(", "java.nio.file.Files.createTempDirectory(",
-	"kotlin.io.path.createTempFile(", "createTempDir(", "createTempDirectory(",
+	"kotlin.io.path.createTempFile(", "createTempFile(", "createTempDir(", "createTempDirectory(",
 	".toAbsolutePath(", ".toRealPath(", ".getAbsolutePath(", ".getCanonicalPath(",
 	".getAbsoluteFile(", ".getCanonicalFile(",
 	".absolutePath", ".canonicalPath", ".absoluteFile", ".canonicalFile",

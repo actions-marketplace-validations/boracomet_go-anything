@@ -193,7 +193,7 @@ func Prototypes(source []byte) map[string]string {
 		if body := syntax.Field(fn, "body"); body != nil {
 			end = body.StartByte()
 		}
-		declared := strings.Join(strings.Fields(string(source[start:end])), " ")
+		declared := strings.Join(strings.Fields(withoutComments(fn, source, start, end)), " ")
 		if visibility(fn, source) == "public" {
 			declared = "public " + declared
 		}
@@ -205,6 +205,27 @@ func Prototypes(source []byte) map[string]string {
 		}
 	}
 	return out
+}
+
+// withoutComments is source[start:end] with each comment node of fn inside it replaced by a space,
+// so a multi-line signature with `//` or `/* ... */` notes between its parameters still reads as
+// one declaration (a `//` note would otherwise swallow the parameters joined after it).
+func withoutComments(fn *sitter.Node, source []byte, start, end uint) string {
+	var out []byte
+	at := start
+	syntax.Walk(fn, func(n *sitter.Node) bool {
+		switch n.Kind() {
+		case "comment", "multiline_comment":
+			if n.StartByte() >= at && n.EndByte() <= end {
+				out = append(out, source[at:n.StartByte()]...)
+				out = append(out, ' ')
+				at = n.EndByte()
+			}
+			return false
+		}
+		return true
+	})
+	return string(append(out, source[at:end]...))
 }
 
 var swiftNumberRe = regexp.MustCompile(`^-?(0x[0-9a-fA-F_]+|0b[01_]+|0o[0-7_]+|[0-9][0-9_]*(\.[0-9_]+)?([eE][+-]?[0-9]+)?)$`)

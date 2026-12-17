@@ -326,6 +326,10 @@ func runBatches(ctx context.Context, moduleDir string, m *core.Manifest, all, cu
 	return tallies, nil
 }
 
+// tooManyLeftOut is whether the cases a batch's types cannot hold are more than a tenth of the
+// recorded ones: such a batch proves little, as Maskito's 80 error cases of 3,347 said "80/80 match".
+func tooManyLeftOut(skipped, compared int) bool { return skipped*10 > compared+skipped }
+
 // rankMessage reads a rank mismatch of the check program: its min, expected and actual.
 var rankMessage = regexp.MustCompile(`^rank\(min=(.*?)\): expected (\[[^\]]*\]), got (.*)$`)
 
@@ -375,6 +379,10 @@ func batchCheck(ctx context.Context, moduleDir string, m *core.Manifest, cases [
 		}
 		if t.skipped > 0 {
 			line += fmt.Sprintf("; %d not checked (their arguments do not decode into the port's types)", t.skipped)
+			if tooManyLeftOut(t.skipped, t.cases) {
+				line += ": more than a tenth of the recorded cases is left out, so the batch is not checked against the recording"
+				passed = false
+			}
 		}
 		if t.cases == 0 && t.fresh == 0 {
 			line += "; nothing was checked: record cases of `" + p.Func.Export.Name + "` first"

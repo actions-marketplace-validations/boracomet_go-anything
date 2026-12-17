@@ -280,6 +280,10 @@ func Scan(source string) *lang.FileFacts {
 			add(risks.DynamicTyping, node)
 		case "lambda_parameters":
 			add(risks.Callbacks, node)
+		case "lambda_literal":
+			if implicitArgument(node, b) {
+				add(risks.Callbacks, node)
+			}
 		case "delegation_specifiers":
 			add(risks.ClassInheritance, node)
 		case "annotation":
@@ -446,7 +450,7 @@ func (Plugin) Exports(root, unit string) (*core.UnitExports, error) {
 	plan := lang.NewPlanner(files)
 	var unitFns []lang.Fn
 	for _, f := range files {
-		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+		data, err := lang.ReadSource(filepath.Join(root, filepath.FromSlash(f)))
 		if err != nil {
 			return nil, fmt.Errorf("reading %s: %w", f, err)
 		}
@@ -469,4 +473,95 @@ func (Plugin) Exports(root, unit string) (*core.UnitExports, error) {
 		fns, _ := Read(f, data)
 		return fns
 	})), nil
+}
+
+// implicitCollectionCalls are the collection methods whose lambda takes one implicit `it`.
+var implicitCollectionCalls = setOf("map", "mapNotNull", "flatMap", "filter", "filterNot", "forEach", "onEach",
+	"let", "also", "takeIf", "takeUnless", "first", "firstOrNull", "last", "lastOrNull", "find", "count",
+	"any", "all", "none", "groupBy", "associateBy", "associateWith", "sortedBy", "sumOf")
+
+var implicitCollectionFactories = setOf("listOf", "mutableListOf", "setOf", "mutableSetOf", "arrayListOf", "emptyList",
+	"emptySet", "arrayOf", "intArrayOf", "longArrayOf", "sequenceOf")
+
+var implicitCollectionTypes = setOf("List", "MutableList", "Set", "MutableSet", "Collection", "Iterable", "Array",
+	"Sequence", "IntArray", "LongArray")
+
+// implicitArgument reports whether the lambda binds one implicit argument (`xs.map { it + 1 }`),
+// a callback like one with a written parameter. Only a known collection receiver counts: a bare
+// `map` or a method on an unknown receiver may take `() -> T`, and `run`/`apply` take none.
+func implicitArgument(lambda *sitter.Node, src []byte) bool {
+	for _, c := range syntax.Children(lambda) {
+		if c.Kind() == "lambda_parameters" || c.Kind() == "->" {
+			return false
+		}
+	}
+	var call *sitter.Node
+	for n := lambda.Parent(); n != nil; n = n.Parent() {
+		switch n.Kind() {
+		case "annotated_lambda", "value_argument", "value_arguments":
+			continue
+		case "call_expression":
+			call = n
+		}
+		break
+	}
+	if call == nil {
+		return false
+	}
+	kids := syntax.NamedChildren(call)
+	if len(kids) == 0 {
+		return false
+	}
+	callee := kids[0]
+	target := callee
+	if callee.Kind() == "call_expression" {
+		if inner := syntax.NamedChildren(callee); len(inner) > 0 {
+			target = inner[0]
+		}
+	}
+	switch syntax.Text(target, src) {
+	case "kotlin.repeat":
+		return true
+	case "repeat":
+		return true
+	}
+	if callee.Kind() != "navigation_expression" {
+		return false
+	}
+	parts := syntax.NamedChildren(callee)
+	if len(parts) != 2 || !implicitCollectionCalls[syntax.Text(parts[1], src)] {
+		return false
+	}
+	receiver := parts[0]
+	switch receiver.Kind() {
+	case "call_expression":
+		if f := syntax.NamedChildren(receiver); len(f) > 0 {
+			return implicitCollectionFactories[strings.TrimPrefix(syntax.Text(f[0], src), "kotlin.collections.")]
+		}
+	case "identifier":
+		name := syntax.Text(receiver, src)
+		for fn := lambda.Parent(); fn != nil; fn = fn.Parent() {
+			if fn.Kind() != "function_declaration" {
+				continue
+			}
+			for _, params := range syntax.NamedChildren(fn) {
+				if params.Kind() != "function_value_parameters" {
+					continue
+				}
+				for _, p := range syntax.NamedChildren(params) {
+					if p.Kind() != "parameter" {
+						continue
+					}
+					kp := syntax.NamedChildren(p)
+					if len(kp) < 2 || syntax.Text(kp[0], src) != name {
+						continue
+					}
+					head, _, _ := strings.Cut(syntax.Text(kp[len(kp)-1], src), "<")
+					return implicitCollectionTypes[strings.TrimSpace(head)]
+				}
+			}
+			break
+		}
+	}
+	return false
 }

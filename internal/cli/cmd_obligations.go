@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -124,6 +125,18 @@ person's to make.`,
 			ledger, err := obligations.Build(repo, obligations.Options{Lang: core.Lang(language)})
 			if err != nil {
 				return fmt.Errorf("listing the obligations of %s: %w", repo, err)
+			}
+			if write && len(ledger.Obligations) == 0 && len(ledger.Unresolved) == 0 && language == "" {
+				// A docs folder or a mistyped path would get an empty ledger (upstream #1740).
+				if err := standing.NoSource(repo); err != nil {
+					kept := "nothing was written"
+					if root, rerr := walk.ResolveRoot(repo); rerr == nil {
+						if _, serr := os.Stat(filepath.Join(root, filepath.FromSlash(obligations.LedgerFile))); serr == nil {
+							kept = "the ledger written before was left as it was"
+						}
+					}
+					return fmt.Errorf("%w; %s", err, kept)
+				}
 			}
 			out := cmd.OutOrStdout()
 			if withEvid {

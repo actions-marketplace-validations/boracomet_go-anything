@@ -166,7 +166,7 @@ func TestAnAgentNamedTwiceIsSetUpOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Agents) != 2 || r.Agents[0] != Cursor || r.Agents[1] != Claude || len(r.Changes) != 3 {
+	if len(r.Agents) != 2 || r.Agents[0] != Cursor || r.Agents[1] != Claude || len(r.Changes) != 4 {
 		t.Fatalf("%+v", r)
 	}
 	if _, err := os.Stat(filepath.Join(home, ".cursor")); err == nil {

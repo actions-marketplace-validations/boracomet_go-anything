@@ -112,7 +112,7 @@ koffi), which keeps the original's names, parameters, defaults and exception cla
 	}
 	f := cmd.Flags()
 	f.StringVar(&lang, "lang", "", "source language (python or ts); detected when left out")
-	f.StringVar(&opts.Out, "out", "", "the port module's folder (default <repo>/go/<unit>-go)")
+	f.StringVarP(&opts.Out, "out", "o", "", "the port module's folder (default <repo>/go/<unit>-go)")
 	f.StringVar(&opts.Name, "name", "", "the module name (default <unit>-go)")
 	f.StringVar((*string)(&opts.Kind), "kind", "", "TS/JS units: `cshared` (the C shared library, loaded with koffi; the default) or `wasm` (a WebAssembly module, GOOS=wasip1, that Node runs with no package)")
 	f.BoolVar(&opts.Force, "force", false, "write the generated files of an existing port module again (port/port.go is kept)")
@@ -120,7 +120,7 @@ koffi), which keeps the original's names, parameters, defaults and exception cla
 	f.StringArrayVar(&opts.Keep, "keep", nil, "keep an export in the original: `name` or `name: reason` (repeatable)")
 	f.StringArrayVar(&opts.Batch, "batch", nil, "add a batch class: `function:param` runs function over many param values kept in Go, on all cores (repeatable)")
 	f.StringVar(&endState, "end-state", "", "what the bindings are for once the port is done: `replace` (the original is deleted after cut-over), `bindings` (callers keep importing it: public API) or `scaffold` (the bindings are deleted at cut-over); kept in go-anything.json")
-	f.StringArrayVar(&opts.AsJSON, "as-json", nil, "bridge a type parameter as JSON values (`T`) when the app only fills it with data, instead of keeping the generic export in the original (repeatable)")
+	f.StringArrayVar(&opts.AsJSON, "as-json", nil, "TypeScript/JavaScript only: bridge a type parameter as JSON values (`T`) when the app only fills it with data, instead of keeping the generic export in the original (repeatable)")
 	return cmd
 }
 

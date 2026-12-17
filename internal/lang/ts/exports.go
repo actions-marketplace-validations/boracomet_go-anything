@@ -1,6 +1,7 @@
 package ts
 
 import (
+	"regexp"
 	"strings"
 
 	sitter "github.com/tree-sitter/go-tree-sitter"
@@ -573,6 +574,9 @@ func (f *file) commonJSExports(st *sitter.Node) [][2]string {
 	return nil
 }
 
+// constructorField is an assignment to a field of `this`, not to a private (`#x`) one.
+var constructorField = regexp.MustCompile(`\bthis\.([A-Za-z_$][\w$]*)\s*(?:\*\*|<<|>>>?|\?\?|&&|\|\||[-+*/%&|^])?=[^=>]`)
+
 // exportedClasses reads the top-level `export class` declarations.
 func exportedClasses(path, source string) []tsClass {
 	f := parseFile(path, source)
@@ -598,14 +602,63 @@ func (f *file) hiddenMember(m *sitter.Node, name *sitter.Node) bool {
 
 func (f *file) classes(path string) []tsClass {
 	var out []tsClass
+	// Top-level classes that are not exported where they are declared, for `export { Name }` and
+	// `export { Local as Public }`.
+	localClasses := map[string]*sitter.Node{}
+	type candidate struct {
+		class    *sitter.Node
+		exported string // the name callers see; "" is the class's own
+	}
+	var candidates []candidate
+	isClass := func(n *sitter.Node) bool {
+		return n != nil && (n.Kind() == "class_declaration" || n.Kind() == "abstract_class_declaration")
+	}
 	for _, st := range named(f.root()) {
+		if isClass(st) {
+			if id := st.ChildByFieldName("name"); id != nil {
+				localClasses[f.text(id)] = st
+			}
+			continue
+		}
 		if st.Kind() != "export_statement" || hasChildKind(st, "default") {
 			continue
 		}
 		class := st.ChildByFieldName("declaration")
-		if class == nil || (class.Kind() != "class_declaration" && class.Kind() != "abstract_class_declaration") {
+		if class == nil {
 			continue
 		}
+		if isClass(class) {
+			candidates = append(candidates, candidate{class, ""})
+		}
+	}
+	for _, st := range named(f.root()) {
+		if st.Kind() != "export_statement" || hasChildKind(st, "default") || hasChildKind(st, "type") ||
+			st.ChildByFieldName("declaration") != nil || st.ChildByFieldName("source") != nil {
+			continue
+		}
+		for _, clause := range named(st) {
+			if clause.Kind() != "export_clause" {
+				continue
+			}
+			for _, spec := range named(clause) {
+				nameNode := spec.ChildByFieldName("name")
+				if spec.Kind() != "export_specifier" || hasChildKind(spec, "type") || nameNode == nil {
+					continue
+				}
+				class := localClasses[f.text(nameNode)]
+				if class == nil {
+					continue
+				}
+				exp := f.text(nameNode)
+				if a := spec.ChildByFieldName("alias"); a != nil {
+					exp = f.text(a)
+				}
+				candidates = append(candidates, candidate{class, exp})
+			}
+		}
+	}
+	for _, cand := range candidates {
+		class := cand.class
 		id := class.ChildByFieldName("name")
 		if id == nil {
 			continue
@@ -623,6 +676,9 @@ func (f *file) classes(path string) []tsClass {
 			}
 		}
 		className := f.text(id)
+		if cand.exported != "" {
+			className = cand.exported
+		}
 		var constructor []core.Param
 		var methods []core.Export
 		var methodFns []lang.Fn
@@ -630,6 +686,19 @@ func (f *file) classes(path string) []tsClass {
 		var members []*sitter.Node
 		if body != nil {
 			members = named(body)
+		}
+		// Fields declared private or protected stay out of reach, so assigning them is no public field.
+		hiddenFields := map[string]bool{}
+		for _, m := range members {
+			if m.Kind() == "public_field_definition" || m.Kind() == "field_definition" {
+				nameNode := m.ChildByFieldName("name")
+				if nameNode == nil {
+					nameNode = m.ChildByFieldName("property")
+				}
+				if nameNode != nil && f.hiddenMember(m, nameNode) {
+					hiddenFields[strings.TrimPrefix(f.text(nameNode), "#")] = true
+				}
+			}
 		}
 		for _, m := range members {
 			switch m.Kind() {
@@ -645,6 +714,21 @@ func (f *file) classes(path string) []tsClass {
 				if name == "constructor" && nameNode != nil && nameNode.Kind() == "property_identifier" {
 					params, rest := f.simpleParams(m)
 					constructor = params
+					ctorNames := make([]string, len(params))
+					for i, p := range params {
+						ctorNames[i] = p.Name
+					}
+					// `this.x = x` in a constructor makes `x` a public field, as a declaration does.
+					seen := map[string]bool{}
+					for _, hit := range constructorField.FindAllStringSubmatch(blank(f.text(m)), -1) {
+						if !seen[hit[1]] && !hiddenFields[hit[1]] {
+							seen[hit[1]] = true
+							blockers = append(blockers, "public field `"+hit[1]+"`")
+						}
+					}
+					if why := constructorReason(ctorNames, f.text(m)); why != "" {
+						blockers = append(blockers, "`constructor`: "+why)
+					}
 					if rest {
 						blockers = append(blockers, "the constructor takes a rest parameter")
 					}
@@ -725,7 +809,7 @@ func (f *file) classes(path string) []tsClass {
 				blockers = append(blockers, "async or generator method `"+m.Name+"`")
 			}
 			for _, w := range strings.FieldsFunc(m.Returns, func(r rune) bool { return !(isIdentRune(r) && r != '$') }) {
-				if w == className || w == "this" {
+				if w == className || w == f.text(id) || w == "this" {
 					blockers = append(blockers, "method `"+m.Name+"` returns an instance")
 					break
 				}

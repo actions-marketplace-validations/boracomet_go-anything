@@ -52,6 +52,12 @@ func (r *recorded) add(v jsonv.Value) {
 				continue
 			case "$num", "$undefined": // markers for what JSON cannot say, not recorded text
 				continue
+			case "$float":
+				// Python records a whole float as {"$float": "1234567.0"}: a recorded number.
+				if f, err := strconv.ParseFloat(m.Value.Str(), 64); err == nil && m.Value.Kind() == jsonv.String {
+					r.numbers[bits(f)] = true
+				}
+				continue
 			}
 			r.add(m.Value)
 		}
@@ -193,4 +199,44 @@ func wellKnown(number string) bool {
 		}
 	}
 	return false
+}
+
+// spelledNumber matches the number tokens a source spells out: decimal with `_` separators, a
+// hexadecimal, octal or binary integer (any case of the prefix), and decimal floats. A
+// hexadecimal float is read as one token and skipped, so its mantissa and exponent digits are not
+// mistaken for integers.
+var spelledNumber = regexp.MustCompile(`0[xX][0-9a-fA-F_]*(?:\.[0-9a-fA-F_]*)?(?:[pP][+-]?\d+)?|0[oO][0-7_]+|0[bB][01_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d+)?`)
+
+// numbersSpelled are the values a source writes as number literals, in whatever base or with
+// whatever separators: whole numbers exactly (decimal text), the rest as float bit patterns.
+func numbersSpelled(source string) (ints map[string]bool, floats map[uint64]bool) {
+	ints, floats = map[string]bool{}, map[uint64]bool{}
+	for _, tok := range spelledNumber.FindAllString(source, -1) {
+		text := strings.ReplaceAll(tok, "_", "")
+		switch {
+		case len(text) > 2 && (text[1] == 'x' || text[1] == 'X'):
+			if strings.ContainsAny(text, ".pP") {
+				continue
+			}
+			if n, ok := new(big.Int).SetString(text[2:], 16); ok {
+				ints[n.String()] = true
+			}
+		case len(text) > 2 && (text[1] == 'o' || text[1] == 'O'):
+			if n, ok := new(big.Int).SetString(text[2:], 8); ok {
+				ints[n.String()] = true
+			}
+		case len(text) > 2 && (text[1] == 'b' || text[1] == 'B'):
+			if n, ok := new(big.Int).SetString(text[2:], 2); ok {
+				ints[n.String()] = true
+			}
+		default:
+			if n, ok := new(big.Int).SetString(text, 10); ok {
+				ints[n.String()] = true
+			}
+			if f, err := strconv.ParseFloat(text, 64); err == nil {
+				floats[bits(f)] = true
+			}
+		}
+	}
+	return ints, floats
 }

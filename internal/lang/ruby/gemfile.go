@@ -294,12 +294,22 @@ func anyGroup(frames ...[]bool) bool {
 	return false
 }
 
+var gemStart = regexp.MustCompile(`(?m)^[ \t]*gem[ \t]*\(\s*\n\s*`)
+
+// runtimeGroupRe is a `group` line whose first group is one Bundler installs in production:
+// `:production`, `:default`, `'production'`.
+var runtimeGroupRe = regexp.MustCompile(`^group[\s(]+(?::(?:production|default)\b|['"](?:production|default)['"])`)
+
+func runtimeGroup(line string) bool { return runtimeGroupRe.MatchString(strings.TrimLeft(line, " \t")) }
+
 var specRe = regexp.MustCompile(`\badd_(runtime_|development_)?dependency\s*\(?\s*['"]([^'"]+)['"]`)
 
 // gemNames are the runtime and development gems of a Gemfile or a gemspec. A gem inside a `group`
 // block (`do ... end` or braces, nested blocks counted) or with a `group:` option is a development
 // one.
 func gemNames(text string) (deps, dev []string) {
+	// Join only a bare gem call before its first argument, preserving group scope.
+	text = gemStart.ReplaceAllString(text, "gem(")
 	var doFrames, braceFrames []bool
 	for _, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
 		t := strings.TrimSpace(line)
@@ -307,7 +317,7 @@ func gemNames(text string) (deps, dev []string) {
 			continue
 		}
 		events := braceEvents(t)
-		groupLine := strings.HasPrefix(t, "group ") || strings.HasPrefix(t, "group(")
+		groupLine := (strings.HasPrefix(t, "group ") || strings.HasPrefix(t, "group(")) && !runtimeGroup(t)
 		doBlock := opensABlock(strings.TrimRight(codeBeforeComment(t), " \t"))
 		if (t == "end" || strings.HasPrefix(t, "end ")) && len(doFrames) > 0 {
 			doFrames = doFrames[:len(doFrames)-1]
@@ -320,7 +330,7 @@ func gemNames(text string) (deps, dev []string) {
 			segment := t[cursor:e.pos]
 			addSegmentGems(segment, anyGroup(doFrames, braceFrames), &deps, &dev)
 			if e.brace == '{' {
-				braceFrames = append(braceFrames, isGroupOpener(segment, doBlock))
+				braceFrames = append(braceFrames, isGroupOpener(segment, doBlock) && !runtimeGroup(segment))
 			} else if len(braceFrames) > 0 {
 				braceFrames = braceFrames[:len(braceFrames)-1]
 			}

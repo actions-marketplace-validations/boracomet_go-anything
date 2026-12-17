@@ -11,14 +11,17 @@ For whoever picks this up next, human or agent. Read this, then [docs/STATUS.md]
 
 - **Last release before this work:** v0.3.2. **v0.4.0** adds boundary values and `coverage`, `mutate`,
   `confidence`, `next`, `explain`, `cases`, `contract`, `app report` and the HTTP commands, `deps`,
-  `security`, the migration skills, and upstream's fixes up to 6.2.0.
+  `security`, the migration skills, and upstream's fixes up to 6.2.0. **v0.4.1** finishes the read of upstream's
+  changelog and its commits up to 2026-12-16 (83ce49c). **v0.4.2** changes only the release
+  workflow: the npm job gave npm a path it read as a GitHub repository.
 - **How to release:** once CI on `main` is green, `git tag -a vX.Y.Z <sha> -m "go-anything vX.Y.Z"` and push the
-  tag. The release workflow builds and publishes everything; Homebrew is live, Scoop and npm publish
-  only once their secrets exist (item 3).
+  tag. The release workflow builds and publishes the GitHub release; the Homebrew tap and the
+  Scoop bucket pick it up within the hour with workflows of their own, and npm publishes only once its
+  secret exists (item 3).
 - **Still missing from upstream 6.2:** the rows marked `missing` in
   [docs/parity-6.2-features.md](docs/parity-6.2-features.md), and what
-  [docs/parity-6.2.md](docs/parity-6.2.md) lists as not done or not looked at.
-- **Waiting on the owner:** the Scoop and npm secrets (item 3); approval before opening public issues (item 4);
+  [docs/parity-6.2.md](docs/parity-6.2.md) lists as left.
+- **Waiting on the owner:** the npm secret (item 3); approval before opening public issues (item 4);
   the `go-anything` GitHub organization's avatar (upload `docs/assets/gondalf-square.png` in its
   settings). The organization's profile page is the `go-anything/.github` repository
   (`profile/README.md`); the code stays in `boracomet/go-anything`, as rust-anything keeps its code
@@ -93,9 +96,9 @@ both with a space before the parenthesis; C reads of the environment came with i
 - The npm package published, with one optional package per platform instead of a download at install.
 - An "Install" section in the README and on the site with each of these.
 
-Done in the repository the way rust-anything did it (shell scripts and nfpm, not GoReleaser). The
-Homebrew, Scoop and npm jobs are skipped until the owner creates `boracomet/homebrew-tap`,
-`boracomet/scoop-bucket` and the secrets `HOMEBREW_TAP_TOKEN`, `SCOOP_BUCKET_TOKEN` and `NPM_TOKEN`.
+Done in the repository the way rust-anything did it (shell scripts and nfpm, not GoReleaser). Since
+2026-12-17 the tap and the bucket update themselves without a secret; only the npm job waits for
+`NPM_TOKEN`.
 
 - [x] Homebrew: `scripts/homebrew-formula.sh` and the `homebrew` release job (2026-12-05).
 - [x] Scoop: `scripts/scoop-manifest.sh` and the `scoop` release job (2026-12-05).
@@ -107,7 +110,8 @@ Homebrew, Scoop and npm jobs are skipped until the owner creates `boracomet/home
   not published yet (2026-12-05).
 - [x] README "Install" section and `docs/install.md` (2026-12-05). There is no website (PLAN.md), so `docs/install.md` is the page.
 - [x] The tap and bucket repositories exist (`boracomet/homebrew-tap`, `boracomet/scoop-bucket`, public, created 2026-12-05). Keep them public and do not rename them: `brew` and `scoop` read them.
-- [ ] The owner's step: add the secrets `HOMEBREW_TAP_TOKEN` and `SCOOP_BUCKET_TOKEN` (a fine-grained GitHub token with Contents read/write on the two repositories) and `NPM_TOKEN` (an npm automation token), then tag a release. Without them those three jobs are skipped, not failed.
+- [x] The tap and the bucket write their own formula and manifest (2026-12-17), so the `homebrew` and `scoop` release jobs and their secrets are gone.
+- [ ] The owner's step: add the secret `NPM_TOKEN` (an npm automation token), then tag a release. Without it the npm job is skipped, not failed.
 
 ### 4. Issues for contributors (small)
 

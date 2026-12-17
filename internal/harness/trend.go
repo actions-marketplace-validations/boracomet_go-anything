@@ -72,7 +72,7 @@ func trackIn(path, hash string, passed, total int) *Trend {
 		t.Passed = append(t.Passed, r.Passed)
 	}
 	if os.MkdirAll(filepath.Dir(path), 0o755) == nil {
-		_ = os.WriteFile(path, []byte(b.String()), 0o644)
+		_ = writeAtomic(path, []byte(b.String()))
 	}
 	if n := len(t.Passed); n > StallAfter && t.Passed[n-1] < total {
 		best := 0

@@ -156,7 +156,7 @@ func (p *Plugin) Exports(root, unit string) (*core.UnitExports, error) {
 		if isSFC(file) {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
+		data, err := lang.ReadSource(filepath.Join(root, filepath.FromSlash(file)))
 		if err != nil {
 			return nil, fmt.Errorf("reading %s: %w", file, err)
 		}

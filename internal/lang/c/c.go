@@ -752,6 +752,13 @@ func Prototypes(root, path string, src []byte) []Proto {
 				cType, pname := pb, ""
 				if d := prm.ChildByFieldName("declarator"); d != nil {
 					cType, pname = declared(d, pb, tree)
+					// `const char text[]` is a `const char *`: an unsized array parameter decays.
+					if d.Kind() == "array_declarator" && d.ChildByFieldName("size") == nil && pb != "" &&
+						(pb == "const char" || pb == "char const" || pb == "char") {
+						if inner := d.ChildByFieldName("declarator"); inner != nil && inner.Kind() == "identifier" {
+							cType = pb + "*"
+						}
+					}
 				}
 				if cType == "void" && pname == "" {
 					continue
@@ -932,7 +939,7 @@ var prints = map[string]bool{
 var envReads = map[string]bool{
 	"getenv": true, "secure_getenv": true, "gethostname": true, "getpid": true, "getppid": true,
 	"getlogin": true, "getlogin_r": true, "getuid": true, "geteuid": true, "getgid": true, "getegid": true, "getcwd": true, "uname": true,
-	"realpath": true, "sysconf": true,
+	"realpath": true, "sysconf": true, "getgroups": true,
 }
 
 // clockReads are the calls that read the clock or a random source (rust-anything's effects.rs
@@ -1017,7 +1024,7 @@ func UnitPrototypes(root, unit string) ([]Proto, []string, error) {
 	}
 	var out []Proto
 	for _, f := range files {
-		src, err := os.ReadFile(filepath.Join(root, f))
+		src, err := lang.ReadSource(filepath.Join(root, f))
 		if err != nil {
 			return nil, nil, err
 		}

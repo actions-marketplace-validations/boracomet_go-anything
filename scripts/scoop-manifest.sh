@@ -4,8 +4,8 @@
 #
 #   scripts/scoop-manifest.sh 0.2.0 SHA256SUMS > go-anything.json
 #
-# The release job `scoop` in .github/workflows/release.yml runs it after each release; checkver and
-# autoupdate also let Scoop's Excavator pick up a release on its own.
+# The workflow go-anything.yml of boracomet/scoop-bucket takes this script from the latest release's
+# tag and runs it every hour; checkver and autoupdate also let Scoop's Excavator pick up a release on its own.
 set -eu
 
 [ $# -eq 2 ] || { echo "usage: $0 <version> <SHA256SUMS>" >&2; exit 2; }

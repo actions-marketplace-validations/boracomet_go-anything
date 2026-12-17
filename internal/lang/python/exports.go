@@ -177,6 +177,21 @@ func dunderAll(root *sitter.Node, s src) ([]string, bool) {
 }
 
 func plainStringLiteral(item *sitter.Node, s src) (string, bool) {
+	// Adjacent literals (`'keep' '_me'`) are one string.
+	if item.Kind() == "concatenated_string" {
+		var all strings.Builder
+		for _, part := range syntax.NamedChildren(item) {
+			if part.Kind() == "comment" {
+				continue
+			}
+			v, ok := plainStringLiteral(part, s)
+			if !ok {
+				return "", false
+			}
+			all.WriteString(v)
+		}
+		return all.String(), true
+	}
 	if item.Kind() != "string" {
 		return "", false
 	}
@@ -214,7 +229,7 @@ func stringLiterals(node *sitter.Node, s src) ([]string, bool) {
 	for _, item := range syntax.NamedChildren(node) {
 		switch item.Kind() {
 		case "comment":
-		case "string":
+		case "string", "concatenated_string":
 			v, ok := plainStringLiteral(item, s)
 			if !ok {
 				return nil, false

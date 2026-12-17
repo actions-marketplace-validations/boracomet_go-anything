@@ -13,15 +13,19 @@ Pick one. Every channel installs the same binary, `go-anything`; then run `go-an
 | Release binaries | download from the [releases page](https://github.com/boracomet/go-anything/releases) | yes, since v0.2.0 |
 | `.deb` / `.rpm` | `sudo apt install ./go-anything_<version>-1_amd64.deb`, `sudo dnf install ./go-anything-<version>-1.x86_64.rpm` | from the first release after v0.2.0 |
 | Nix | `nix run github:boracomet/go-anything`, `nix profile install github:boracomet/go-anything` | once this flake is on the default branch; never built (no Nix on the machine in STATUS) |
-| Homebrew | `brew install boracomet/tap/go-anything` | yes, since v0.3.0 (formula published by hand; see below) |
-| Scoop | `scoop bucket add boracomet https://github.com/boracomet/scoop-bucket` then `scoop install go-anything` | once `boracomet/scoop-bucket` and the `SCOOP_BUCKET_TOKEN` secret exist |
+| Homebrew | `brew install boracomet/tap/go-anything` | yes, since v0.3.0 |
+| Scoop | `scoop bucket add boracomet https://github.com/boracomet/scoop-bucket` then `scoop install go-anything` | yes, since v0.4.0 |
 | npm | `npm install -g go-anything`, or `npx go-anything` | once the `NPM_TOKEN` secret exists and a release runs |
 
-The last three are written to by [`release.yml`](../.github/workflows/release.yml) after each
-release that is not a prerelease. Its `channels` job checks which of the three secrets are set, and
-the job of a channel whose secret is missing is skipped, not failed, so a release works without
-them. None of the three secrets is set yet. The Homebrew formula for v0.3.0 was published by hand
-([#9](https://github.com/boracomet/go-anything/issues/9)); Scoop and npm have published nothing.
+The Homebrew tap and the Scoop bucket update themselves: each repository has a workflow,
+`go-anything.yml`, that looks at the latest release every hour (or when started by hand) and writes
+its own formula or manifest with the built-in GitHub token, so no secret is needed. After a release
+they follow within about an hour. Prereleases are not picked up. GitHub turns a schedule off in a
+public repository after 60 days without activity; start the workflow by hand or enable it again then.
+
+npm is written to by the `npm` job of [`release.yml`](../.github/workflows/release.yml), which is
+skipped, not failed, while its secret is missing. The secret is not set yet and npm has published
+nothing.
 
 ### Go
 
@@ -79,16 +83,11 @@ brew install boracomet/tap/go-anything
 ```
 
 The formula (macOS arm64 and x64, Linux arm64 and x64) downloads the release archive and checks it
-against the release's checksum. The release job `homebrew` writes it with
-[`scripts/homebrew-formula.sh`](../scripts/homebrew-formula.sh) into `Formula/go-anything.rb` of
-`boracomet/homebrew-tap`. That job needs the secret `HOMEBREW_TAP_TOKEN` (a fine-grained token with
-Contents read and write on the tap only), which is not set yet, so the job is skipped: the v0.3.0
-formula was written with the same script and pushed by hand (2026-12-12), and a later release needs
-the secret or the same step by hand:
+against the release's checksum. The tap's workflow writes `Formula/go-anything.rb` with
+[`scripts/homebrew-formula.sh`](../scripts/homebrew-formula.sh). To update it at once after a release:
 
 ```sh
-gh release download v<version> --repo boracomet/go-anything --pattern SHA256SUMS
-sh scripts/homebrew-formula.sh <version> SHA256SUMS > <tap checkout>/Formula/go-anything.rb
+gh workflow run go-anything.yml -R boracomet/homebrew-tap
 ```
 
 If `brew install` says "No available formula" although the formula is there, the tap was added
@@ -101,10 +100,12 @@ scoop bucket add boracomet https://github.com/boracomet/scoop-bucket
 scoop install go-anything
 ```
 
-The release job `scoop` writes `bucket/go-anything.json` of `boracomet/scoop-bucket` with
-[`scripts/scoop-manifest.sh`](../scripts/scoop-manifest.sh); the manifest also carries `checkver`
-and `autoupdate`, so the bucket's Excavator can follow releases on its own. To turn it on: create
-that public repository and the secret `SCOOP_BUCKET_TOKEN` (Contents read and write on the bucket only).
+The bucket's workflow writes `bucket/go-anything.json` with
+[`scripts/scoop-manifest.sh`](../scripts/scoop-manifest.sh). To update it at once after a release:
+
+```sh
+gh workflow run go-anything.yml -R boracomet/scoop-bucket
+```
 
 ### npm
 

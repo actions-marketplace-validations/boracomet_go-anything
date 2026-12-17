@@ -44,6 +44,12 @@ func rootArg(repo string) string {
 	return " " + cliPath(repo)
 }
 
+// Empty says there is nothing to map: no unit of the original, no port, and no reason `analyze`
+// could not list them. `map --write` refuses such a folder (upstream #1707).
+func (m *PortMap) Empty() bool {
+	return m.AnalyzeError == "" && m.PortedUnits()+len(m.NotPorted)+m.CoveredByBroken == 0 && len(m.Ports) == 0
+}
+
 // Markdown is the map as `map` prints it. repo is the folder as the user named it (it goes into
 // the regenerate command); written says the text is the content of MapFile.
 func (m *PortMap) Markdown(repo string, written bool) string {

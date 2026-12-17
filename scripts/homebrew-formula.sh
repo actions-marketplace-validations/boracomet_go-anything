@@ -4,7 +4,8 @@
 #
 #   scripts/homebrew-formula.sh 0.2.0 SHA256SUMS > Formula/go-anything.rb
 #
-# The release job `homebrew` in .github/workflows/release.yml runs it after each release.
+# The workflow go-anything.yml of boracomet/homebrew-tap takes this script from the latest release's
+# tag and runs it every hour.
 set -eu
 
 [ $# -eq 2 ] || { echo "usage: $0 <version> <SHA256SUMS>" >&2; exit 2; }

@@ -70,6 +70,53 @@ var collectionHeads = map[string]bool{"List": true, "MutableList": true, "Collec
 // primitiveArrays are Kotlin's primitive arrays the bridge carries, with their element type.
 var primitiveArrays = map[string]string{"IntArray": "Int", "LongArray": "Long", "DoubleArray": "Double", "BooleanArray": "Boolean"}
 
+// Packages that Kotlin or its JVM type mappings use for the types the bridge carries as JSON
+// values. A name with a package in front of it that is not one of these is a project class
+// (`com.acme.String`). Refused types are deliberately absent, so their own reasons stay.
+var typePackages = func() map[string][][]string {
+	kotlin := [][]string{{"kotlin"}}
+	kotlinOrLang := [][]string{{"kotlin"}, {"java", "lang"}}
+	collections := [][]string{{"kotlin", "collections"}}
+	collectionsOrLang := [][]string{{"kotlin", "collections"}, {"java", "lang"}}
+	collectionsOrUtil := [][]string{{"kotlin", "collections"}, {"java", "util"}}
+	m := map[string][][]string{}
+	for _, n := range []string{"String", "CharSequence", "Long", "Short", "Byte", "Float", "Double", "Boolean"} {
+		m[n] = kotlinOrLang
+	}
+	for _, n := range []string{"Int", "Unit", "Nothing", "Array", "IntArray", "LongArray", "DoubleArray", "BooleanArray"} {
+		m[n] = kotlin
+	}
+	m["MutableList"], m["MutableMap"] = collections, collections
+	m["Iterable"] = collectionsOrLang
+	for _, n := range []string{"List", "Collection", "Map", "ArrayList", "LinkedHashSet", "LinkedHashMap", "HashMap"} {
+		m[n] = collectionsOrUtil
+	}
+	return m
+}()
+
+// inTypePackage accepts an unqualified name, or one whose every package segment (trimmed, a
+// backtick escape removed) is one of packages.
+func inTypePackage(qualified string, packages [][]string) bool {
+	i := strings.LastIndex(qualified, ".")
+	if i < 0 {
+		return true
+	}
+	var segments []string
+	for _, seg := range strings.Split(qualified[:i], ".") {
+		seg = strings.TrimSpace(seg)
+		if len(seg) >= 2 && seg[0] == '`' && seg[len(seg)-1] == '`' {
+			seg = seg[1 : len(seg)-1]
+		}
+		segments = append(segments, seg)
+	}
+	for _, p := range packages {
+		if strings.Join(p, ".") == strings.Join(segments, ".") {
+			return true
+		}
+	}
+	return false
+}
+
 // ParseType reads a Kotlin type the bridge can carry, or says why it cannot, in rust-anything's
 // words (`kotlin_to_ts`). inParam accepts a covariant `out T` projection, as a parameter may.
 func ParseType(t string, inParam bool) (Type, error) {
@@ -107,8 +154,11 @@ func ParseType(t string, inParam bool) (Type, error) {
 	if i := strings.Index(t, "<"); i >= 0 && strings.HasSuffix(t, ">") {
 		head, args = t[:i], splitTop(t[i+1:len(t)-1])
 	}
-	head = strings.TrimSpace(head)
-	head = head[strings.LastIndex(head, ".")+1:]
+	qualified := strings.TrimSpace(head)
+	head = strings.TrimSpace(qualified[strings.LastIndex(qualified, ".")+1:])
+	if packages := typePackages[head]; packages != nil && !inTypePackage(qualified, packages) {
+		return Type{}, fmt.Errorf("uses the class `%s`", head)
+	}
 	arg := func(i int) (Type, error) {
 		if i >= len(args) {
 			return Type{}, fmt.Errorf("raw `%s`", head)
