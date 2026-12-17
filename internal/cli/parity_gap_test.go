@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 )
@@ -47,5 +48,20 @@ func TestGapNewNamesTheFolderInItsSpecApproveCommand(t *testing.T) {
 	}
 	if !strings.Contains(out, "spec approve '"+dir+"'`") || !strings.Contains(out, dir+"/spec/SPEC.md") || !strings.Contains(out, dir+"/spec/cases") {
 		t.Errorf("%s", out)
+	}
+}
+
+// Upstream 5.3.0 #1707, #1740: `map --write` and `obligations --write` refuse a folder with nothing
+// to map or list, and exit 2, instead of creating a file that holds only "nothing".
+func TestGapWriteRefusesAFolderWithNothingInIt(t *testing.T) {
+	for _, args := range [][]string{{"map", "--write"}, {"obligations", "--write"}} {
+		dir := t.TempDir()
+		_, stderr, status := pcliExecute(t, append(args, dir)...)
+		if status != 2 || !strings.Contains(stderr, "nothing") {
+			t.Errorf("%v: status %d, %s", args, status, stderr)
+		}
+		if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+			t.Errorf("%v wrote %v", args, entries)
+		}
 	}
 }

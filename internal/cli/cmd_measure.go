@@ -240,6 +240,13 @@ since they were made. Commit the map (--write) to see upstream changes in it.`,
 				}
 			case write:
 				path := filepath.Join(m.Root, filepath.FromSlash(portmap.MapFile))
+				if m.Empty() {
+					kept := "nothing was written"
+					if _, err := os.Stat(path); err == nil {
+						kept = "the map written before was left as it was"
+					}
+					return fmt.Errorf("nothing to map in %s: no source of a supported language and no port; %s", m.Root, kept)
+				}
 				if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 					return err
 				}

@@ -606,7 +606,27 @@ func emptyWarnings(root string, an lang.Analyzer, requested bool) []string {
 				"language, and passing `--lang` picks another",
 			an.Name(), strings.Join(listed, ", "), root))
 	}
-	if hidden == 0 && compiledFiles == 0 && len(others) == 0 && !requested {
+	// Source of another language that ignore rules exclude: named, not "no source of a supported
+	// language" (upstream #1758).
+	var ignoredOthers []string
+	if len(others) == 0 {
+		for _, other := range analyzers() {
+			if other.Lang() == an.Lang() {
+				continue
+			}
+			if n := walk.IgnoredFiles(root, other.Extensions()); n > 0 {
+				ignoredOthers = append(ignoredOthers, fmt.Sprintf("%s of %s", count(n, "file"), other.Name()))
+			}
+		}
+		sort.Strings(ignoredOthers)
+		if len(ignoredOthers) > 0 {
+			warnings = append(warnings, fmt.Sprintf(
+				"no %s source file was analyzed, and %s under %s %s excluded by ignore rules "+
+					"(.gitignore or .ignore files in this repository)",
+				an.Name(), strings.Join(ignoredOthers, ", "), root, map[bool]string{true: "is", false: "are"}[len(ignoredOthers) == 1 && strings.HasPrefix(ignoredOthers[0], "1 file ")]))
+		}
+	}
+	if hidden == 0 && compiledFiles == 0 && len(others) == 0 && len(ignoredOthers) == 0 && !requested {
 		if _, ok := Detect(root); !ok {
 			// As the reference's message writes it: TS/JS first, then the others.
 			var names []string

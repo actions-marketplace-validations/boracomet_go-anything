@@ -99,6 +99,9 @@ func Waive(repo string, items []string, reason string) (*WaiveOutcome, error) {
 	if len(items) == 0 {
 		return nil, errors.New("nothing to waive: name at least one obligation")
 	}
+	if err := NoSource(repo); err != nil {
+		return nil, err
+	}
 	turn, err := lock(repo)
 	if err != nil {
 		return nil, err
@@ -225,6 +228,9 @@ func Attest(repo string, families []obligations.Family, reason string) (*AttestO
 	}
 	if len(families) == 0 {
 		return nil, errors.New("nothing to attest: name at least one family")
+	}
+	if err := NoSource(repo); err != nil {
+		return nil, err
 	}
 	turn, err := lock(repo)
 	if err != nil {
