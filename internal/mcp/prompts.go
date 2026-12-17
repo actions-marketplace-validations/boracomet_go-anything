@@ -148,6 +148,10 @@ func languageNames() []string {
 		if name, ok := strings.CutPrefix(f.Name, "languages/"); ok {
 			if name, ok := strings.CutSuffix(name, ".md"); ok {
 				names = append(names, name)
+				if name == "typescript" {
+					// `ts` is the name `analyze --json` reports and every tool's `lang` takes.
+					names = append(names, "ts")
+				}
 			}
 		}
 	}
@@ -155,6 +159,9 @@ func languageNames() []string {
 }
 
 func languageFile(name string) (string, error) {
+	if name == "ts" {
+		name = "typescript"
+	}
 	for _, f := range skills.Files() {
 		if f.Name == "languages/"+name+".md" {
 			return f.Text, nil

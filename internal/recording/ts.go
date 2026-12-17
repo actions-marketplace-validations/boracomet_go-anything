@@ -7,6 +7,7 @@ import (
 	sitter "github.com/tree-sitter/go-tree-sitter"
 
 	"github.com/boracomet/go-anything/internal/core"
+	tslang "github.com/boracomet/go-anything/internal/lang/ts"
 	"github.com/boracomet/go-anything/internal/syntax"
 )
 
@@ -16,7 +17,7 @@ func init() { Sources.Register(core.LangTS, tsSource{}) }
 // (type-only imports are erased and not followed), `RegExp(` and regex literals.
 type tsSource struct{}
 
-func (tsSource) Imports(_, file, text string) []string { return tsImports(file, text) }
+func (tsSource) Imports(root, file, text string) []string { return tsImports(root, file, text) }
 
 func (tsSource) UsesRegex(source string) bool {
 	return strings.Contains(source, "RegExp(") || jsRegexLiteral(source)
@@ -43,11 +44,11 @@ func grammarFor(path string) (syntax.Grammar, bool) {
 	return "", false
 }
 
-var tsTries = []string{"", ".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", "/index.ts", "/index.tsx", "/index.js", "/index.mjs"}
+var tsTries = []string{"", ".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", "/index.ts", "/index.tsx", "/index.mts", "/index.cts", "/index.js", "/index.mjs", "/index.cjs"}
 
 // tsImports finds the relative modules a TS/JS file imports, re-exports, requires or imports
 // dynamically. Type-only imports are left out: they are erased.
-func tsImports(file, text string) []string {
+func tsImports(root, file, text string) []string {
 	g, ok := grammarFor(file)
 	if !ok {
 		return nil
@@ -87,26 +88,60 @@ func tsImports(file, text string) []string {
 	}
 	walk(tree.Root())
 	var out []string
+	var aliases *tslang.PathAliases
 	for _, spec := range specs {
-		if !strings.HasPrefix(spec, ".") {
-			continue
+		var bases []string
+		if strings.HasPrefix(spec, ".") {
+			bases = []string{filepath.Join(filepath.Dir(file), spec)}
+		} else if root != "" {
+			// A tsconfig `paths` alias (`@maskito/kit`, `~/utils`) from the tsconfig nearest the file,
+			// as `record` resolves it: the files behind it are part of what was recorded.
+			if aliases == nil {
+				dir, err := filepath.Rel(root, filepath.Dir(file))
+				if err != nil || strings.HasPrefix(dir, "..") {
+					dir = ""
+				}
+				a := tslang.NearestAliases(root, filepath.ToSlash(dir))
+				aliases = &a
+			}
+			for _, c := range aliases.Candidates(spec) {
+				bases = append(bases, filepath.Join(root, filepath.FromSlash(c)))
+			}
 		}
-		base := filepath.Join(filepath.Dir(file), spec)
-		cands := make([]string, 0, len(tsTries)+1)
-		for _, t := range tsTries {
-			cands = append(cands, base+t)
-		}
-		if ext := filepath.Ext(base); ext == ".js" || ext == ".mjs" || ext == ".cjs" {
-			cands = append(cands, strings.TrimSuffix(base, ext)+".ts")
-		}
-		for _, c := range cands {
-			if isFile(c) {
+		for _, base := range bases {
+			if c, ok := tsResolve(base); ok {
 				out = append(out, c)
 				break
 			}
 		}
 	}
 	return out
+}
+
+// tsResolve is the file a module path names: the path itself, with an extension added, as a
+// folder's index, or, for `./x.js`, `./x.mjs` and `./x.cjs`, the TypeScript file behind it
+// (`x.ts` or `x.tsx`, `x.mts`, `x.cts`).
+func tsResolve(base string) (string, bool) {
+	cands := make([]string, 0, len(tsTries)+2)
+	for _, t := range tsTries {
+		cands = append(cands, base+t)
+	}
+	ext := filepath.Ext(base)
+	stem := strings.TrimSuffix(base, ext)
+	switch ext {
+	case ".js":
+		cands = append(cands, stem+".ts", stem+".tsx")
+	case ".mjs":
+		cands = append(cands, stem+".mts")
+	case ".cjs":
+		cands = append(cands, stem+".cts")
+	}
+	for _, c := range cands {
+		if isFile(c) {
+			return c, true
+		}
+	}
+	return "", false
 }
 
 func unquoteSpec(lit string) string {
