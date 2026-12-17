@@ -533,6 +533,20 @@ Runs the original's code or commands.
 | `dir` | string | yes | The app's folder. |
 | `case` | string |  | Run only this case. |
 
+## Look up Go equivalents for dependencies
+
+Tool `deps` · CLI `go-anything deps`
+
+Offline lookup of Go equivalents (standard library first) and concrete porting behavior differences for npm and PyPI packages. Give a package name (e.g. "axios", "requests"), a repository folder (e.g. ".") to read direct dependencies from package.json, requirements.txt and pyproject.toml (marking dev dependencies and listing unknown ones), or set list=true to list every cataloged package. Each behavior difference states whether its evidence is "run" (demonstrated by a Go test in this repository) or "unverified".
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `target` | string |  | Package name (e.g. "axios") or repository folder (e.g. "."); omit when list is true. |
+| `ecosystem` | string |  | Filter lookup, scan, or list to one ecosystem ("npm" or "pypi"). |
+| `list` | boolean |  | List every package in the offline catalog. |
+
 ## Not offered yet
 
 Tools of rust-anything's server whose command is a later milestone.
