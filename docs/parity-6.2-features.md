@@ -19,7 +19,7 @@ tool parameter may be missing from this table.
 | `gate --junit`, `--junit-from` | have | |
 | `bench --compare` | have | |
 | `mutate`, `confidence`, `next`, `explain` | have | `explain` covers Go porting pitfalls, not upstream's inputs/messages/values topics (those are in [inputs](inputs.md)) |
-| `deps`, `security`, `skills` (lookups and checks) | have | written from scratch here; upstream's hosted/Pro parts are not ported |
+| `deps`, `security`, `skills` (lookups and checks) | have | this port's own offline versions |
 | `coverage`, `boundaries` (which exports and input boundaries the recording covers) | other package | not on this branch |
 | `profile --pprof`, `--strip-prefix` | have | this package: Pyroscope and Go pprof files, protobuf decoded by hand |
 | `cases` (`--stats`, `--minimize [--write]`, `--json`) | have | this package. Sources (`from`) are counted only when a case carries one; this port's `record` does not tag cases, so `--minimize` drops exact duplicates only, never "same shape" cases |
@@ -40,6 +40,6 @@ tool parameter may be missing from this table.
 | `go --stop-on-repeat` | missing | S |
 | `report --min-ms`, `--node-arg`, `--resolve-from` (pass-through to the embedded bench) | missing | S. `bench` has them; `report` has `--out` only |
 | `bridge --allocator` | n/a | Rust allocator choice for the port |
-| `host`, `napi`, `wasm` commands | n/a | Rust build wrappers; `build` (and `build --kind wasm`) does this here |
+| `host`, `napi`, `wasm` commands | n/a | Rust build wrappers; `bridge --kind wasm` and `build` do this here |
 | `record --count` | have | hidden alias of `--cases` |
-| `app drift`, `app front-door` extras (`laravel_go`, `spring`) | have, extra | this port adds Laravel and Spring entry points that upstream lacks |
+| `app front-door` `laravel_go`, `spring` | have, extra | this port adds them; upstream's tool table lacks them |
