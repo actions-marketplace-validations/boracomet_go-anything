@@ -23,6 +23,8 @@ The full plan, with the reference modules each milestone ports, is in [PLAN.md](
 | Command or package | State |
 | --- | --- |
 | `mutate`, `confidence`, `next`, `explain`, `gate --junit`, `bench --compare`, `app report` | Work, run by their tests and by hand on a small TS unit (2026-12-17): `mutate` showed `>=` to `>` surviving a recording with no case on the threshold. See [evidence](evidence.md). |
+| Boundary values: `record`, the `boundaries` check of `gate`, held-out inputs and `fuzz`, `coverage` | Work, tested on TS and Python (2026-12-17): a port with `>` for `>=` is refused by `diff` on a new recording and by held-out inputs on an old one. Constants are read in all eleven source languages. Not scanned: class methods, imported constants, C strings. Object fields are tried one level deep and only warned about. |
+| `cases`, `contract`, `profile --pprof`, `diff --all` | Work, run by their tests; `cases --minimize` and `contract --check` also by hand on a small TS unit (2026-12-17). `--minimize` drops exact duplicates only. See [evidence](evidence.md). |
 | `deps` | Works. 74 npm and 61 PyPI packages, offline. The differences marked `run` have a Go test here; the rest say `unverified`. npm and PyPI only. See [deps](deps.md). |
 | `security` | Works on its built-in servers: all 11 checks refuse the broken port and pass the fixed one. Not yet run on a real app. A run with a check that could not run exits non-zero. See [security checks](security-checks.md). |
 | `skills` | Works. 16 guides; their Go code is compiled by tests. Not yet followed by a coding agent in a real port. See [skills](skills.md). |

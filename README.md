@@ -208,6 +208,7 @@ machine, so they are lower bounds.
 | `go-anything selftest` | Plant wrong ports in a scratch folder and check that `diff` and `gate` refuse each |
 | `go-anything enable` / `disable <module>` | Switch callers to Go, or back |
 | `go-anything coverage` / `mutate` / `confidence` / `next <module>` | What the recording does not try, whether it notices mistakes, the evidence so far, one next step |
+| `go-anything cases` / `contract <module>` | What was recorded, by kind and count; one SHA-256 two machines can check |
 | `go-anything explain <topic>` | Short offline guide to a Go mistake ports make, and what to test |
 | `go-anything deps <package or .>` | The Go side of an npm or PyPI package, and the differences |
 | `go-anything security list` / `init` / `run` / `demo` | Compare the original's and the port's security behavior on loopback |
