@@ -129,6 +129,8 @@ Runs the original's code or commands.
 | `allow_large_tolerance` | boolean |  | Allow a float_tolerance above 1e-6. |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
 | `all` | boolean |  | List every mismatch, not only the first 20 (the distinct differences always count them all). |
+| `group` | string |  | Show the mismatches of one distinct difference, by the `id` the groups list. The verdict stays the whole diff's. Not with all. |
+| `show` | integer |  | How many mismatches of group to show (default 5). Needs group. |
 | `redact` | boolean |  | Mismatches as shapes only: where they differ, types, lengths and hashes, never values or arguments; safe to paste into an issue or hand to another agent. |
 | `profile` | string |  | Diff on this machine (default) or on a connected Android device, against the library built for its ABI (Java and Kotlin units). |
 | `device` | string |  | Android device serial; picked automatically when only one is connected. |
@@ -167,6 +169,7 @@ May overwrite files, runs the original's code or commands.
 | `lang` | string |  | Source language; detected from the repository when omitted. |
 | `count` | integer |  | Generated cases per function (default 200); fewer come out for untyped parameters, and the outcome says how many were generated and how many captured. |
 | `rounds` | integer |  | Agent turns: the port, then one per failing diff or gate (default 3). Needs agent. |
+| `stop_on_repeat` | boolean |  | Stop at two consecutive complete failed comparisons with identical mismatches, port source and built library. The stage stays `mismatch` and the unit stays off; incomplete runs, wasm, batch checks, compile errors and gate failures are left to the turn limit, and a passing result is never reused. Needs agent. |
 | `min_cases` | integer |  | Recorded cases that did not throw in the original, at least, before the port goes to the agent or is switched on (default 20); the stage is `thin` below it. |
 
 ## Switch a unit on
@@ -208,6 +211,9 @@ Runs the original's code or commands.
 | --- | --- | --- | --- |
 | `module` | string | yes | Folder of the port module (holds go-anything.json). |
 | `out` | string |  | Output folder; defaults to `<module>/report`. |
+| `min_ms` | integer |  | Time the port first, with at least this many milliseconds per function and side, and report that fresh result instead of the one bench saved. |
+| `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+| `resolve_from` | string |  | TS/JS: resolve npm packages the original imports from this folder's node_modules when its own tree has none installed. |
 
 ## Benchmark port
 
@@ -222,6 +228,7 @@ Runs the original's code or commands.
 | `module` | string |  | Folder of the port module (holds go-anything.json). Omit when using `compare`. |
 | `min_ms` | integer |  | Minimum measured time per function and side, in milliseconds (default 200). |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+| `explain` | boolean |  | Say per function what the numbers allow to conclude and what to do about it; `rows` stays, and `explain` lists the lines. |
 | `compare` | string[] |  | Two saved bench --json files ([before, after]) to compare offline without running either program. |
 | `resolve_from` | string |  | TS/JS: resolve npm packages the original imports from this folder's node_modules when its own tree has none installed. |
 
@@ -243,6 +250,8 @@ Runs the original's code or commands.
 | `generator` | string |  | Command that prints each round's inputs in record's --inputs format ({"fn": .., "args": [..]}), in place of the built-in generator; it runs with GO_ANYTHING_SEED and GO_ANYTHING_CASES set, so a seed replays it. A non-zero exit or a bad line fails the run. |
 | `explore_states` | integer |  | TS/JS and Python classes: in every round, explore up to this many distinct states of each class as record does, with argument values drawn from the round's seed (default 100; 0 explores nothing). Every transition is run followed by the calls that tell the state it reaches from every other state. The result's `explored` counts the fresh cases that came from it. |
 | `explore_depth` | integer |  | The longest call sequence state exploration follows (default 8). |
+| `sandbox` | boolean |  | Run the original with no network, its repository read-only and a CPU limit, as record's sandbox does; fails when the sandbox tool is missing. The port's side is not sandboxed. |
+| `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
 | `resolve_from` | string |  | TS/JS: resolve npm packages the original imports from this folder's node_modules when its own tree has none installed. |
 
 ## Generate shadow module

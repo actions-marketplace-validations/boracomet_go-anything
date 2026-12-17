@@ -58,6 +58,8 @@ type Options struct {
 	// with argument values drawn from the round's seed (`--explore-states`, `--explore-depth`);
 	// nil explores with explore.DefaultBounds, States 0 explores nothing.
 	Explore *explore.Bounds
+	// NodeArgs are extra arguments for node (`--node-arg`), for a TS/JS original.
+	NodeArgs []string
 }
 
 // Outcome is what a run found.
@@ -171,7 +173,7 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 			}
 			// Each class explored again with values drawn from this round's seed (rust-anything's
 			// `add_explored`): a state only other values reach is checked too.
-			explored, err := harness.ExploredInputs(ctx, moduleDir, recording.SplitMix(roundSeed)|0x100, bounds, nil)
+			explored, err := harness.ExploredInputs(ctx, moduleDir, recording.SplitMix(roundSeed)|0x100, bounds, opts.NodeArgs)
 			if err != nil {
 				return fmt.Errorf("round %d (seed %d): %w", out.Rounds, roundSeed, err)
 			}
@@ -192,7 +194,7 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 				}
 				return nil
 			}
-			rep, err := harness.ReplayRecorded(ctx, moduleDir, fresh, core.DiffOptions{})
+			rep, err := harness.ReplayRecorded(ctx, moduleDir, fresh, core.DiffOptions{NodeArgs: opts.NodeArgs})
 			if err != nil {
 				return fmt.Errorf("round %d (seed %d): %w", out.Rounds, roundSeed, err)
 			}

@@ -30,15 +30,15 @@ tool parameter may be missing from this table.
 | `app record --stderr`, `--error-bodies` (`exact` or `status-only` comparison of error output and of 4xx/5xx bodies, saved with the cases) | missing | M |
 | `bench --baseline` (time the original before there is a port, TS/JS) | missing | S to M |
 | `bench --batch-sweep <fn>`, `--batch-sizes` (time a batch function over batch sizes) | missing | M. go-anything does generate batch functions (`bridge --batch function:param`, `refresh --batch`, the wire's batches, `diff` checks custom `<Fn>Index`), so a sweep makes sense; `bench` does not time them at all yet. Needs a batch timing driver per language and a sweep table |
-| `bench --explain` (which dominates: original, port or the crossing) | missing | S. The rows already hold the numbers |
+| `bench --explain` (which dominates: original, port or the crossing) | have | Adapted: this bench times the port as its callers call it and not the port alone, so it cannot split work from crossing; per row it says faster, tie or slower, the batch and profiling advice, and that the split is not measured. `--json` gives `{rows, explain}` |
 | `bench --counts`, `--instructions` (callgrind instruction counts of the Rust port) | n/a | valgrind/callgrind of a Rust binary; Go has `profile --pprof` and `go test -bench` instead |
-| `diff --group <id>`, `--show N` (one distinct difference in full) | missing | S. Groups are computed; `--all` covers the common need |
+| `diff --group <id>`, `--show N` (one distinct difference in full) | have | Prints one group's mismatches (5 by default); the verdict stays the whole diff's; not with `--all` |
 | `diff --write-known-failures`, `--prune-known-failures`; `gate --accept-known-failures`, `--accept-missing-baseline`, `--history` (known-failures.txt, tests baseline, gate progress) | missing | L. No `known-failures.txt` or tests baseline exists here; the nearest is `known-diffs.jsonl` |
 | `fuzz --journal` (take inputs from a shadow journal, keep what the port gets wrong) | missing | M. Needs the shadow module to write a journal first |
-| `fuzz --sandbox`, `--node-arg` | missing | S. `record --sandbox` exists; the flag only needs passing through |
+| `fuzz --sandbox`, `--node-arg` | have | The original only is sandboxed; node arguments reach every round's original run |
 | `shadow --sample`, `--until`, `--side-effects` (the shadow module compares a share of calls, stops on a date, keeps the port away from side-effect exports) | missing | M. `shadow` has `--out` only |
-| `go --stop-on-repeat` | missing | S |
-| `report --min-ms`, `--node-arg`, `--resolve-from` (pass-through to the embedded bench) | missing | S. `bench` has them; `report` has `--out` only |
+| `go --stop-on-repeat` | have | Needs `--agent`; keyed on port source, built library, recording and mismatches; stage stays `mismatch` |
+| `report --min-ms`, `--node-arg`, `--resolve-from` (pass-through to the embedded bench) | have | Adapted: this `report` reads the saved bench result, so `--min-ms` makes it run bench first and report the fresh result; `--node-arg` and `--resolve-from` reach the diff it runs and that bench |
 | `bridge --allocator` | n/a | Rust allocator choice for the port |
 | `host`, `napi`, `wasm` commands | n/a | Rust build wrappers; `bridge --kind wasm` and `build` do this here |
 | `record --count` | have | hidden alias of `--cases` |
