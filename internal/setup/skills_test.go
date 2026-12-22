@@ -116,8 +116,8 @@ func TestInstallSkillsDirAndValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(rep.Skills) != 16 || len(rep.Changes) != 16 {
-		t.Fatalf("expected all 16 skills installed to --dir, got %d skills / %d changes", len(rep.Skills), len(rep.Changes))
+	if want := len(skills.Names()); want < 16 || len(rep.Skills) != want || len(rep.Changes) != want {
+		t.Fatalf("expected all %d skills (at least 16) installed to --dir, got %d skills / %d changes", want, len(rep.Skills), len(rep.Changes))
 	}
 	if _, err := os.Stat(filepath.Join(dir, "verify-concurrency", "SKILL.md")); err != nil {
 		t.Fatalf("missing installed skill in --dir: %v", err)
