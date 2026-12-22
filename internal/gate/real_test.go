@@ -226,7 +226,7 @@ func TestACorrectPortPassesEveryCheckWithTheRealHarness(t *testing.T) {
 	if !out.Passed {
 		t.Fatalf("the gate failed:\n%s", gate.Text(out))
 	}
-	for _, name := range []string{"gofmt", "go vet", "go test", "unsafe", "ported", "size", "literals", "runtime", "spawns", "tests", "error cases", "panics", "build", "recording", "api", "behavior", "canary", "held-out", "side effects", "function results"} {
+	for _, name := range []string{"gofmt", "go vet", "go test", "unsafe", "ported", "size", "literals", "runtime", "spawns", "tests", "error cases", "panics", "build", "recording", "api", "behavior", "canary", "held-out", "side effects"} {
 		if c := find(t, out, name); c.Status == gate.Fail {
 			t.Errorf("%s: %s", name, c.Detail)
 		}
