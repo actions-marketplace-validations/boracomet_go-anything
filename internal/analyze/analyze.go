@@ -717,7 +717,7 @@ func emptyWarnings(root string, an lang.Analyzer, requested bool) []string {
 				}
 			}
 			warnings = append(warnings, fmt.Sprintf(
-				"no source files of a supported language (%s) under %s", strings.Join(names, ", "), root))
+				noSourceFiles+" (%s) under %s", strings.Join(names, ", "), root))
 		}
 	}
 	return warnings

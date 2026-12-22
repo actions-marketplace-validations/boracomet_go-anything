@@ -20,6 +20,7 @@ func init() {
 	Register(func(root *cobra.Command) {
 		var (
 			asJSON   bool
+			asSARIF  bool
 			wholeApp bool
 			out      string
 			language string
@@ -56,7 +57,12 @@ func init() {
 					return fmt.Errorf("analyzing %s: %w", dir, err)
 				}
 				var text []byte
-				if asJSON {
+				if asSARIF {
+					text, err = sarif(cmd, dir, report)
+					if err != nil {
+						return err
+					}
+				} else if asJSON {
 					text, err = report.JSON()
 					if err != nil {
 						return err
@@ -82,6 +88,7 @@ func init() {
 			},
 		}
 		cmd.Flags().BoolVar(&asJSON, "json", false, "Print the machine-readable report (schema `"+analyze.Schema+"`) instead of Markdown")
+		cmd.Flags().BoolVar(&asSARIF, "sarif", false, "Print the risks as SARIF 2.1.0 notes for code scanning: paths from the repository's root, no source text")
 		cmd.Flags().StringVar(&detail, "detail", "", detailUsage)
 		cmd.Flags().StringVarP(&out, "out", "o", "", "Write to this file instead of stdout")
 		cmd.Flags().StringVar(&language, "lang", "", "Source language (python, ts); detected from the repository when omitted")
@@ -89,8 +96,26 @@ func init() {
 		cmd.Flags().StringArrayVar(&packages, "package", nil, "Plan only this package (its name or folder); repeat for more. The plan says what it left out")
 		cmd.Flags().StringArrayVar(&include, "include", nil, "Plan only files matching this gitignore-style pattern; repeat for more (`**` plans everything)")
 		cmd.Flags().StringArrayVar(&exclude, "exclude", nil, "Leave out files matching this gitignore-style pattern; repeat for more")
+		cmd.MarkFlagsMutuallyExclusive("sarif", "json")
+		cmd.MarkFlagsMutuallyExclusive("sarif", "whole-app")
 		root.AddCommand(cmd)
 	})
+}
+
+// sarif is the report as SARIF. What analyze warns of goes to stderr in full, and into the file
+// without what it says of the repository.
+func sarif(cmd *cobra.Command, dir string, report *analyze.Report) ([]byte, error) {
+	prefix, unplaced := analyze.RepositoryPrefix(dir)
+	var said []string
+	for _, w := range report.Warnings {
+		fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", w)
+		said = append(said, analyze.SARIFNotification(w))
+	}
+	if unplaced != "" {
+		fmt.Fprintf(cmd.ErrOrStderr(), "warning: %s\n", unplaced)
+		said = append(said, unplaced)
+	}
+	return report.SARIF(Version, prefix, said)
 }
 
 // sourceLangs are the values `--lang` accepts: every language the tool will read, as the

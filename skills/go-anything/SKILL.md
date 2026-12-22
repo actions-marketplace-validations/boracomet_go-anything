@@ -97,6 +97,7 @@ user asked for this one function, and the plan below for anything larger.
 go-anything analyze <repo> -o plan.md      # for people
 go-anything analyze <repo> --json          # for you: schema go-anything/analyze@1
 go-anything analyze <repo> --whole-app     # a whole app: entry points, every dependency, pieces, decisions
+go-anything analyze <repo> --sarif -o plan.sarif   # the risks for a code-scanning view: places and advice, no source
 ```
 
 To see everything the original offers (not only what the unit you port exports), run
