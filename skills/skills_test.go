@@ -4,59 +4,105 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/boracomet/go-anything/skills"
 )
 
-// expectedSkills are the folders beside this file that hold a guide, in name order: a new guide needs
-// no list to update.
-var expectedSkills = skillFolders()
+// firstSkills are the guides of the first release. A guide may be added without touching this
+// list; none of these may disappear.
+var firstSkills = []string{
+	"port-cli",
+	"port-database-layer",
+	"port-http-service",
+	"port-partial-updates",
+	"port-protobuf",
+	"port-python-extension",
+	"port-queue-worker",
+	"port-scheduled-jobs",
+	"port-streams",
+	"review-migration",
+	"verify-benchmarks",
+	"verify-child-processes",
+	"verify-concurrency",
+	"verify-fallback",
+	"verify-file-state",
+	"verify-json-ids",
+}
 
-func skillFolders() []string {
-	files, err := filepath.Glob(filepath.Join("*", "SKILL.md"))
+// skillFolders lists the guides in root, a folder each, sorted by name. A folder without a
+// SKILL.md is an error: the embed pattern would leave it out of the binary without a word.
+func skillFolders(root string) ([]string, error) {
+	entries, err := os.ReadDir(root)
 	if err != nil {
-		panic(err)
+		return nil, err
 	}
 	var names []string
-	for _, file := range files {
-		if name := filepath.Dir(file); name != skills.Name {
-			names = append(names, name)
+	for _, e := range entries {
+		if !e.IsDir() || e.Name() == skills.Name {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(root, e.Name(), "SKILL.md")); err != nil {
+			return nil, fmt.Errorf("skills/%s: %w", e.Name(), err)
+		}
+		names = append(names, e.Name())
+	}
+	return names, nil
+}
+
+// allSkills is skillFolders of this package, with every guide of the first release in it.
+func allSkills(t *testing.T) []string {
+	t.Helper()
+	names, err := skillFolders(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(names) < len(firstSkills) {
+		t.Fatalf("%d skill folders, want at least %d", len(names), len(firstSkills))
+	}
+	for _, want := range firstSkills {
+		if !slices.Contains(names, want) {
+			t.Fatalf("skills/%s is gone", want)
 		}
 	}
 	return names
 }
 
-func TestCatalogListsAll16SkillsAndGetsEach(t *testing.T) {
-	// The first 16 guides are the floor: a folder that went missing must not pass by being gone.
-	if len(expectedSkills) < 16 {
-		t.Fatalf("found %d guide folders, want at least 16: %v", len(expectedSkills), expectedSkills)
-	}
+func TestCatalogListsEverySkillFolderAndGetsEach(t *testing.T) {
+	want := allSkills(t)
 	cat := skills.Catalog()
-	if len(cat) != len(expectedSkills) {
-		t.Fatalf("got %d skills, want %d", len(cat), len(expectedSkills))
+	if got := skills.Names(); !slices.Equal(got, want) {
+		t.Fatalf("the binary holds %v, the folders are %v", got, want)
 	}
-	for i, want := range expectedSkills {
-		if cat[i].Name != want {
-			t.Errorf("Catalog()[%d] = %q, want %q", i, cat[i].Name, want)
+	for _, entry := range cat {
+		if entry.Description == "" {
+			t.Errorf("%s: empty description", entry.Name)
 		}
-		if cat[i].Description == "" {
-			t.Errorf("%s: empty description", want)
-		}
-		doc, ok := skills.Get(want)
+		doc, ok := skills.Get(entry.Name)
 		if !ok {
-			t.Errorf("Get(%q) returned false", want)
+			t.Errorf("Get(%q) returned false", entry.Name)
 			continue
 		}
-		if doc.Name != want || doc.Description != cat[i].Description || doc.Content == "" {
-			t.Errorf("Get(%q) mismatch: %+v", want, doc)
+		if doc.Name != entry.Name || doc.Description != entry.Description || doc.Content == "" {
+			t.Errorf("Get(%q) mismatch: %+v", entry.Name, doc)
 		}
 	}
 	for _, bad := range []string{"", skills.Name, "missing", "../go-anything", "port-cli/SKILL.md"} {
 		if _, ok := skills.Get(bad); ok {
 			t.Errorf("Get(%q) unexpectedly succeeded", bad)
 		}
+	}
+
+	// Planted bug: a folder whose guide was never written.
+	root := t.TempDir()
+	if err := os.Mkdir(filepath.Join(root, "port-nothing"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := skillFolders(root); err == nil {
+		t.Error("a skill folder without SKILL.md was accepted")
 	}
 }
 
@@ -99,7 +145,7 @@ func validateSkillDoc(folderName, text string) error {
 }
 
 func TestSkillFrontmatterLengthAndSections(t *testing.T) {
-	for _, name := range expectedSkills {
+	for _, name := range allSkills(t) {
 		doc, ok := skills.Get(name)
 		if !ok {
 			t.Fatalf("missing skill %s", name)
@@ -169,7 +215,7 @@ func checkMarkdownLinks(baseDir, path, text string) []string {
 
 func TestSkillLinksAndDocsSkillsMd(t *testing.T) {
 	var broken []string
-	for _, name := range expectedSkills {
+	for _, name := range allSkills(t) {
 		skillPath := filepath.Join(name, "SKILL.md")
 		data, err := os.ReadFile(skillPath)
 		if err != nil {
@@ -188,10 +234,8 @@ func TestSkillLinksAndDocsSkillsMd(t *testing.T) {
 		t.Fatalf("read docs/skills.md: %v", err)
 	}
 	docsText := string(docsData)
-	for _, name := range expectedSkills {
-		if !strings.Contains(docsText, name) {
-			t.Errorf("docs/skills.md does not list %s", name)
-		}
+	for _, problem := range checkDocsTable(docsText, allSkills(t)) {
+		t.Error(problem)
 	}
 	broken = append(broken, checkMarkdownLinks(filepath.Dir(docsPath), "docs/skills.md", docsText)...)
 	if len(broken) > 0 {
@@ -206,6 +250,56 @@ func TestSkillLinksAndDocsSkillsMd(t *testing.T) {
 	if got := checkMarkdownLinks("port-cli", "planted.md", after); len(got) != 1 {
 		t.Fatalf("expected the one broken link after a code block, got %v", got)
 	}
+
+	// Planted bugs in the table: each must be named.
+	row := "| [`port-cli`](../skills/port-cli/SKILL.md) | Porting a tool. |\n"
+	names := []string{"port-cli"}
+	if got := checkDocsTable(row, names); len(got) != 0 {
+		t.Fatalf("a right row was refused: %v", got)
+	}
+	for label, table := range map[string]string{
+		"no row":                  "port-cli is only named in the text\n",
+		"twice":                   row + row,
+		"a skill that is not one": row + strings.ReplaceAll(row, "port-cli", "port-nothing"),
+		"another skill's link":    strings.Replace(row, "skills/port-cli", "skills/port-streams", 1),
+		"no description":          strings.Replace(row, "Porting a tool.", "", 1),
+	} {
+		if len(checkDocsTable(table, names)) == 0 {
+			t.Errorf("planted in the docs table, not found: %s", label)
+		}
+	}
+}
+
+var docsRow = regexp.MustCompile("^\\| \\[`([^`]+)`\\]\\(([^)]+)\\) \\|(.*)\\|$")
+
+// checkDocsTable requires exactly one row per skill in docs/skills.md: the name, a link to that
+// skill's own file and a description.
+func checkDocsTable(text string, names []string) []string {
+	var problems []string
+	rows := map[string]int{}
+	for line := range strings.Lines(text) {
+		m := docsRow.FindStringSubmatch(strings.TrimSpace(line))
+		if m == nil {
+			continue
+		}
+		name, link, description := m[1], m[2], strings.TrimSpace(m[3])
+		rows[name]++
+		if !slices.Contains(names, name) {
+			problems = append(problems, fmt.Sprintf("docs/skills.md: row for %s, which is no skill", name))
+		}
+		if want := "../skills/" + name + "/SKILL.md"; link != want {
+			problems = append(problems, fmt.Sprintf("docs/skills.md: %s links to %s, want %s", name, link, want))
+		}
+		if description == "" {
+			problems = append(problems, fmt.Sprintf("docs/skills.md: %s says nothing about when to use it", name))
+		}
+	}
+	for _, name := range names {
+		if rows[name] != 1 {
+			problems = append(problems, fmt.Sprintf("docs/skills.md: %d rows for %s, want 1", rows[name], name))
+		}
+	}
+	return problems
 }
 
 func extractGoFences(markdown string) []string {
@@ -229,22 +323,21 @@ func extractGoFences(markdown string) []string {
 }
 
 func TestEverySkillGoSnippetIsCompiled(t *testing.T) {
-	// snippets_test.go, and one snippets_<group>_test.go for each group of guides added since.
 	files, err := filepath.Glob("snippets*_test.go")
 	if err != nil || len(files) == 0 {
-		t.Fatalf("no snippets file: %v", err)
+		t.Fatalf("no snippets*_test.go: %v", err)
 	}
 	var compiled string
 	for _, file := range files {
 		data, err := os.ReadFile(file)
 		if err != nil {
-			t.Fatalf("read %s: %v", file, err)
+			t.Fatal(err)
 		}
 		compiled += strings.ReplaceAll(string(data), "\r\n", "\n") + "\n"
 	}
 
 	totalBlocks := 0
-	for _, name := range expectedSkills {
+	for _, name := range allSkills(t) {
 		doc, ok := skills.Get(name)
 		if !ok {
 			t.Fatalf("missing skill %s", name)
@@ -261,8 +354,8 @@ func TestEverySkillGoSnippetIsCompiled(t *testing.T) {
 			}
 		}
 	}
-	if totalBlocks < len(expectedSkills) {
-		t.Fatalf("expected at least %d Go snippets, checked %d", len(expectedSkills), totalBlocks)
+	if want := len(allSkills(t)); totalBlocks < want {
+		t.Fatalf("expected at least %d Go snippets, checked %d", want, totalBlocks)
 	}
 
 	// Planted bug: an uncompiled Go snippet must fail the check.
