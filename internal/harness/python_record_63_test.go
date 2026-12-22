@@ -114,6 +114,21 @@ def pad(n):
 	}
 }
 
+// What the driver sends beside the recorded line does not count: the arguments as they are after the
+// call, which `record` leaves out when the call did not change them.
+func TestTheLineLimitCountsOnlyWhatIsRecorded(t *testing.T) {
+	dir, m := pyModule(t, "def size(n):\n    return len(n)\n", "size")
+	t.Setenv(EnvCaseMaxBytes, "2000")
+	inputs := []recording.Input{{Fn: "size", Args: []jsonv.Value{jsonv.StringValue(strings.Repeat("x", 3000))}}}
+	outs, err := runSide(context.Background(), dir, m, original, inputs, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, has := outs[0].Result.Get("ok"); !has || ok.String() != "3000" {
+		t.Errorf("%q %.80s", outs[0].Left, outs[0].Result)
+	}
+}
+
 // The limit fails `record` unless the loss is accepted, and the previous recording stays.
 func TestRecordFailsOnAnInputOverTheLineLimit(t *testing.T) {
 	dir, m := pyModule(t, "def pad(n):\n    return \"x\" * min(n, 5000)\n", "pad")

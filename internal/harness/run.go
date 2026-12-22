@@ -42,8 +42,8 @@ func caseTimeout() time.Duration {
 	return 10 * time.Second
 }
 
-// EnvCaseMaxBytes is the most bytes the original's answer to one input may take: 64 MiB by default.
-// A width or a precision of 2147483647 makes a two-billion-character result, and a recording of it
+// EnvCaseMaxBytes is the most bytes the recorded line of one input of a Python original may take:
+// 64 MiB by default. A width or a precision of 2147483647 makes a two-billion-character result, and a recording of it
 // checks nothing a short one does not (rust-anything's RUST_ANYTHING_CASE_MAX_BYTES).
 const EnvCaseMaxBytes = "GO_ANYTHING_CASE_MAX_BYTES"
 
@@ -191,7 +191,7 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 			}
 		}
 		run := driverRun{name: name, args: args, dir: root, env: sideEnv(ctx, m, s, root), pinned: pinned, sandbox: box}
-		if s == original {
+		if s == original && m.Language == core.LangPython {
 			run.maxBytes = caseMaxBytes()
 		}
 		next, err := runDriver(ctx, run, len(cases), func(i int, o outcome) {
@@ -418,7 +418,8 @@ type driverRun struct {
 	env     []string
 	pinned  *pin.Pin
 	sandbox *process.Sandbox
-	// maxBytes is the longest answer taken, 0 for any: a longer one leaves its input out.
+	// maxBytes is the longest recorded line the driver may answer with, 0 for any: it leaves out
+	// the input of a longer one and says so.
 	maxBytes int
 }
 
@@ -474,7 +475,8 @@ func runDriver(ctx context.Context, run driverRun, total int, put func(int, outc
 	lines := make(chan []byte)
 	go func() {
 		sc := bufio.NewScanner(r)
-		sc.Buffer(nil, max(1<<30, run.maxBytes+1<<20))
+		// A driver's line also holds the arguments after the call, which record leaves out.
+		sc.Buffer(nil, max(1<<30, 4*run.maxBytes))
 		for sc.Scan() {
 			lines <- append([]byte(nil), sc.Bytes()...)
 		}
@@ -495,14 +497,6 @@ func runDriver(ctx context.Context, run driverRun, total int, put func(int, outc
 	timer := time.NewTimer(limit + startupGrace)
 	defer timer.Stop()
 	current, settled := -1, 0
-	// leaveOut settles the running input without an answer and stops the driver: the next one runs
-	// only the recorded inputs again, so the call left out changes nothing the later inputs see.
-	leaveOut := func(why string) (int, error) {
-		cancel()
-		cmd.Wait()
-		put(current, outcome{Left: why})
-		return current + 1, nil
-	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -541,9 +535,6 @@ func runDriver(ctx context.Context, run driverRun, total int, put func(int, outc
 				put(current, outcome{Left: why})
 				return current + 1, nil
 			}
-			if run.maxBytes > 0 && len(line) > run.maxBytes && current >= settled {
-				return leaveOut(tooLarge)
-			}
 			v, err := jsonv.Parse(line)
 			if err != nil {
 				cancel()
@@ -556,7 +547,12 @@ func runDriver(ctx context.Context, run driverRun, total int, put func(int, outc
 				continue
 			}
 			if _, ok := v.Get("too_large"); ok {
-				return leaveOut(tooLarge)
+				// The driver ends here. The next one runs only the recorded inputs again, so the
+				// call left out changes nothing the later inputs see.
+				cancel()
+				cmd.Wait()
+				put(current, outcome{Left: tooLarge})
+				return current + 1, nil
 			}
 			idx, _ := v.Get("i")
 			n, _ := idx.Int()

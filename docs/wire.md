@@ -421,7 +421,7 @@ not. `loosened` is what the comparison allowed when it was recorded. `generated`
 `record` ran; `dropped` the ones the original ended the run on. `record` fails when it dropped
 any and keeps the previous `cases.jsonl`, unless `--allow-dropped N` (or
 `GO_ANYTHING_ALLOW_DROPPED=N`) allows up to N; `gate` then refuses a recording that dropped any.
-Inputs the original ran too long on are neither recorded nor dropped. An input whose recorded line
+Inputs the original ran too long on are neither recorded nor dropped. A Python input whose recorded line
 would be over 64 MiB (`GO_ANYTHING_CASE_MAX_BYTES`) is dropped. Which
 inputs were left out, and why, is in `.go-anything/left-out.json` (`{"timed_out": [..],
 "dropped": [..]}`, each `{"fn", "args", "why"}`).

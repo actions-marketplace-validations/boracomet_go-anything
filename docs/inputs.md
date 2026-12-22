@@ -23,7 +23,7 @@ full in [the wire](wire.md); the language type mappings are in [types](types.md)
 In Python, a constant compared with `ord(c)` gives the characters around it, and an argument after a
 left-out default is passed by name (`tail("a", limit=3)`).
 
-An input whose recorded line would be over 64 MiB (`GO_ANYTHING_CASE_MAX_BYTES`), such as a string
+A Python input whose recorded line would be over 64 MiB (`GO_ANYTHING_CASE_MAX_BYTES`), such as a string
 padded to a width of 2147483647, is dropped: `record` lists it and fails unless `--allow-dropped`
 accepts it.
 
