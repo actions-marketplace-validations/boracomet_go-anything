@@ -10,26 +10,29 @@ import (
 	"github.com/boracomet/go-anything/skills"
 )
 
-var expectedSkills = []string{
-	"port-cli",
-	"port-database-layer",
-	"port-http-service",
-	"port-partial-updates",
-	"port-protobuf",
-	"port-python-extension",
-	"port-queue-worker",
-	"port-scheduled-jobs",
-	"port-streams",
-	"review-migration",
-	"verify-benchmarks",
-	"verify-child-processes",
-	"verify-concurrency",
-	"verify-fallback",
-	"verify-file-state",
-	"verify-json-ids",
+// expectedSkills are the folders beside this file that hold a guide, in name order: a new guide needs
+// no list to update.
+var expectedSkills = skillFolders()
+
+func skillFolders() []string {
+	files, err := filepath.Glob(filepath.Join("*", "SKILL.md"))
+	if err != nil {
+		panic(err)
+	}
+	var names []string
+	for _, file := range files {
+		if name := filepath.Dir(file); name != skills.Name {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 func TestCatalogListsAll16SkillsAndGetsEach(t *testing.T) {
+	// The first 16 guides are the floor: a folder that went missing must not pass by being gone.
+	if len(expectedSkills) < 16 {
+		t.Fatalf("found %d guide folders, want at least 16: %v", len(expectedSkills), expectedSkills)
+	}
 	cat := skills.Catalog()
 	if len(cat) != len(expectedSkills) {
 		t.Fatalf("got %d skills, want %d", len(cat), len(expectedSkills))
@@ -127,7 +130,19 @@ func TestValidateSkillDocCatchesPlantedBugs(t *testing.T) {
 
 func checkMarkdownLinks(baseDir, path, text string) []string {
 	var broken []string
-	for _, part := range strings.Split(text, "](")[1:] {
+	// Go code is not Markdown: `run[T any](ctx` in a code block is no link.
+	var prose []string
+	inCode := false
+	for _, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "```") {
+			inCode = !inCode
+			continue
+		}
+		if !inCode {
+			prose = append(prose, line)
+		}
+	}
+	for _, part := range strings.Split(strings.Join(prose, "\n"), "](")[1:] {
 		target, _, found := strings.Cut(part, ")")
 		if !found || strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") || strings.HasPrefix(target, "#") {
 			continue
@@ -179,6 +194,10 @@ func TestSkillLinksAndDocsSkillsMd(t *testing.T) {
 	if got := checkMarkdownLinks("port-cli", "planted.md", "see [nope](../does-not-exist/SKILL.md)"); len(got) == 0 {
 		t.Fatal("expected checkMarkdownLinks to catch a broken relative link")
 	}
+	after := "```go\nfunc run[T any](ctx string)\n```\nsee [nope](../does-not-exist/SKILL.md)"
+	if got := checkMarkdownLinks("port-cli", "planted.md", after); len(got) != 1 {
+		t.Fatalf("expected the one broken link after a code block, got %v", got)
+	}
 }
 
 func extractGoFences(markdown string) []string {
@@ -202,11 +221,19 @@ func extractGoFences(markdown string) []string {
 }
 
 func TestEverySkillGoSnippetIsCompiled(t *testing.T) {
-	compiledData, err := os.ReadFile("snippets_test.go")
-	if err != nil {
-		t.Fatalf("read snippets_test.go: %v", err)
+	// snippets_test.go, and one snippets_<group>_test.go for each group of guides added since.
+	files, err := filepath.Glob("snippets*_test.go")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("no snippets file: %v", err)
 	}
-	compiled := strings.ReplaceAll(string(compiledData), "\r\n", "\n")
+	var compiled string
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatalf("read %s: %v", file, err)
+		}
+		compiled += strings.ReplaceAll(string(data), "\r\n", "\n") + "\n"
+	}
 
 	totalBlocks := 0
 	for _, name := range expectedSkills {
@@ -222,7 +249,7 @@ func TestEverySkillGoSnippetIsCompiled(t *testing.T) {
 		for i, block := range blocks {
 			totalBlocks++
 			if !strings.Contains(compiled, block) {
-				t.Errorf("%s: Go snippet #%d is not present verbatim in skills/snippets_test.go:\n%s", name, i+1, block)
+				t.Errorf("%s: Go snippet #%d is not present verbatim in a skills/snippets*_test.go:\n%s", name, i+1, block)
 			}
 		}
 	}
