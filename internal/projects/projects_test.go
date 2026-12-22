@@ -346,8 +346,10 @@ func TestProjectsWritesNothingAndRunsNoProjectCommand(t *testing.T) {
 	f.write("php/a.php", "<?php\nfunction add(int $a, int $b): int { return $a + $b; }\n")
 	f.write("swift/Package.swift", "// swift-tools-version:5.9\n")
 	f.write("swift/Sources/A/a.swift", "public func add(_ a: Int, _ b: Int) -> Int { a + b }\n")
+	// `commit` starts `git maintenance` in the background, whose lock file could come or go between
+	// the two snapshots below.
 	for _, args := range [][]string{{"init", "-q"}, {"add", "."}, {"-c", "user.name=T", "-c", "user.email=t@example.com", "commit", "-qm", "x"}} {
-		if out, err := exec.Command(git, append([]string{"-C", f.at("py")}, args...)...).CombinedOutput(); err != nil {
+		if out, err := exec.Command(git, append([]string{"-C", f.at("py"), "-c", "maintenance.auto=false", "-c", "gc.auto=0"}, args...)...).CombinedOutput(); err != nil {
 			t.Fatalf("%v: %s", err, out)
 		}
 	}
