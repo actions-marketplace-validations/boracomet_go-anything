@@ -223,3 +223,46 @@ func TestAppReplayHTTPExitsOneOnAMismatchAndTwoOnAnError(t *testing.T) {
 		t.Errorf("%d %s", status, errOut)
 	}
 }
+
+func TestAppHandoffExitsOneOnADifferenceAndTwoWhenNothingWasHandedOver(t *testing.T) {
+	appNeed(t, "python3")
+	counter := `import sys
+kept = open("n.txt").read()
+if sys.argv[1] == "add":
+    open("n.txt", "w").write(str(int(kept) + 1))
+elif sys.argv[1] == "show":
+    print(kept)
+`
+	repo := appRepo(t, map[string]string{
+		"counter.py":   counter,
+		"padded.py":    strings.Replace(counter, "str(int(kept) + 1)", "str(int(kept) + 1).zfill(3)", 1),
+		"n.txt":        "1",
+		"inputs.jsonl": "{\"name\": \"add\", \"args\": [\"add\"]}\n{\"name\": \"show\", \"args\": [\"show\"]}\n",
+		"only.jsonl":   "{\"name\": \"add\", \"args\": [\"add\"]}\n",
+	})
+	recorded := []string{"app", "record", "--no-traps", "--fresh", "n.txt", "--inputs"}
+	if _, stderr, status := appRun(t, repo, append(recorded, "inputs.jsonl", "--", "python3", "counter.py")...); status != 0 {
+		t.Fatalf("%d: %s", status, stderr)
+	}
+	if out, stderr, status := appRun(t, repo, "app", "handoff"); status != 0 || !strings.Contains(out, "(a rollback): 1 of 1 answers the same") {
+		t.Errorf("the original against itself: %d\n%s%s", status, out, stderr)
+	}
+	out, stderr, status := appRun(t, repo, "app", "handoff", ".", "--build", "python3 padded.py")
+	if status != 1 || !strings.Contains(out, "- add writes, show reads: stdout differs") {
+		t.Errorf("another format: %d\n%s%s", status, out, stderr)
+	}
+	out, _, status = appRun(t, repo, "app", "handoff", ".", "--build", "python3 padded.py", "--json")
+	var doc struct {
+		Build []any `json:"build_reads_original"`
+		Back  []any `json:"original_reads_build"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil || status != 1 || doc.Build == nil || len(doc.Build) != 0 || len(doc.Back) != 1 {
+		t.Errorf("--json: %d, %v\n%s", status, err, out)
+	}
+	if _, stderr, status := appRun(t, repo, append(recorded, "only.jsonl", "--", "python3", "counter.py")...); status != 0 {
+		t.Fatalf("%d: %s", status, stderr)
+	}
+	if _, stderr, status := appRun(t, repo, "app", "handoff"); status != 2 || !strings.Contains(stderr, "nothing was handed over") {
+		t.Errorf("nothing reads it back: %d, %s", status, stderr)
+	}
+}

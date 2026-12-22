@@ -280,6 +280,35 @@ func Map(root string, extra []string) (*PortMap, error) {
 	return out, nil
 }
 
+// Ported counts the units that have a port module in the repository at root, and says which of
+// units (of its plan) those cover, without analyzing the repository again as Map does.
+func Ported(root string, units []analyze.UnitReport) (n int, covered map[string]bool) {
+	covered = map[string]bool{}
+	root, err := canonical(root)
+	if err != nil {
+		return 0, covered
+	}
+	ported := map[string]bool{}
+	for _, dir := range manifests(root) {
+		m, err := core.ReadManifest(dir)
+		if err != nil {
+			continue
+		}
+		of, err := m.OriginalRoot(dir)
+		if err != nil {
+			continue
+		}
+		if real, err := canonical(of); err != nil || real != root {
+			continue
+		}
+		ported[m.Unit] = true
+		for _, u := range units {
+			covered[u.ID] = covered[u.ID] || covers(m.Unit, u)
+		}
+	}
+	return len(ported), covered
+}
+
 func dedupe(sorted []string) []string {
 	var out []string
 	for i, s := range sorted {

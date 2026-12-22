@@ -44,7 +44,7 @@ type Param struct {
 	// Flag is the option's long name without dashes ("node-arg" for the argument node_args).
 	Flag string
 	// Negatable options have a `--no-<flag>` twin: false is sent as that, so a tool can save the
-	// opposite of an earlier true.
+	// opposite of an earlier true; for a list, `[]` is, and clears what is saved.
 	Negatable bool
 	// Min is the smallest value of an integer argument; 0 when not set.
 	Min int
@@ -136,8 +136,9 @@ var NotOffered = []Pending{}
 
 // NoTool lists the commands that have no tool on purpose, as in rust-anything: a tool that sets
 // up the agent's own configuration, or reports on the machine, or clears build output is the
-// person's decision, not the agent's.
-var NoTool = []string{"setup", "mcp", "doctor", "clean", "help", "completion"}
+// person's decision, not the agent's. `brief` prints for a person what `cases`, `confidence`
+// and `report` give as data.
+var NoTool = []string{"setup", "mcp", "doctor", "clean", "brief", "help", "completion"}
 
 // detailParam is the `detail` argument of the tools whose answer has a summary view (the result
 // budget, package delivery): `analyze`, `obligations` and `obligations_check`.
@@ -573,13 +574,19 @@ func Tools() []Tool {
 					Description: "Source language; detected from the repository when omitted."},
 				{Name: "evidence", Kind: Boolean, Flag: "evidence",
 					Description: "Return the evidence (go-anything/evidence@1) instead of the ledger: each obligation linked to the recorded cases that exercise it, and the ones no case exercises with a candidate input."},
+				{Name: "package", Kind: Strings, Flag: "package",
+					Description: "List only these packages (name or folder), as `analyze` plans them. go/obligations-source.toml gives the scope when omitted; without either everything is listed. The result's `scope` says what was left out."},
+				{Name: "include", Kind: Strings, Flag: "include",
+					Description: "List only files matching these gitignore-style patterns."},
+				{Name: "exclude", Kind: Strings, Flag: "exclude",
+					Description: "Leave out files matching these gitignore-style patterns."},
 				detailParam(),
 			},
 		},
 		{
 			Name: "obligations_check", Title: "Check what blocks the lift", Command: []string{"obligations"}, Fixed: []string{"--check"}, JSON: true,
 			Hints:   Hints{ReadOnly: true, Idempotent: true},
-			CLIOnly: []string{"lang", "write", "check", "evidence"},
+			CLIOnly: []string{"lang", "write", "check", "evidence", "package", "include", "exclude"},
 			Description: "Say what blocks app_lift in a repository: obligations no recorded case exercises, families that are not " +
 				"complete and that nobody attested, expected-output files with a `...` line, and fallbacks no case or registry " +
 				"entry explains. Returns the standing (go-anything/standing@1) plus `clear`, `lift_blockers` (one sentence per " +
@@ -790,6 +797,13 @@ func Tools() []Tool {
 				{Name: "db_dump", Kind: String, Flag: "db-dump",
 					Description: "Shell command that prints the database's state (e.g. `sqlite3 app.db .dump`), run after each " +
 						"case or request in the folder the case runs in, and recorded with the effects."},
+				{Name: "dumped", Kind: Strings, Flag: "dumped", Negatable: true,
+					Description: "CLIs: SQLite files the cases write (`data/app.db`, relative to the folder the case runs in), " +
+						"compared by what `db_dump` prints instead of byte for byte, since another SQLite version writes " +
+						"another header for the same rows. It drops a comparison: ask the user before setting it. Needs " +
+						"`db_dump`; refused when that does not show what the cases changed in the file. `dumped` in the " +
+						"result lists the files, and in `dump_unchanged` the cases whose write the dump did not show. " +
+						"Saved. Pass `[]` to compare the bytes again."},
 			}, append(withTolerance(
 				"Numeric output: numbers match when they differ by at most this times the larger magnitude (absolute below 1), "+
 					"e.g. 1e-9. Saved with the cases; 0 removes it. Above 1e-6 needs allow_large_tolerance: it forgives "+
@@ -942,6 +956,7 @@ func Tools() []Tool {
 	tools = append(tools, appHTTPTools()...)
 	tools = append(tools, evidenceTools()...)
 	tools = append(tools, extrasTools()...)
+	tools = append(tools, projectsTools()...)
 	tools = append(tools, coverageTools()...)
 	return tools
 }

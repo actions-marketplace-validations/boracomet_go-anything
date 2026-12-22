@@ -47,7 +47,7 @@ needed only for the language you port. When a step fails because a tool is missi
 
 ## MCP
 
-`go-anything mcp` serves the steps below as MCP tools of the same names: `analyze`, `bridge`,
+`go-anything mcp` serves the steps below as MCP tools of the same names: `projects`, `analyze`, `bridge`,
 `refresh`, `record`, `explore`, `build`, `diff`, `profile`, `go`, `enable`, `disable`, `report`, `bench`,
 `fuzz`, `shadow`, `package`, `gate`, `selftest`, `map`, `log`, `obligations`, `obligations_check`, `obligations_fallbacks` and `rules`, and for a whole app
 `app_record`, `app_replay`, `app_drift`, `app_front_door`, `app_wire` and `app_lift`, and for a new app `new` and
@@ -62,6 +62,20 @@ complete result is over 32,768 bytes: `delivery.next` is the call of the `result
 `match`, `offset`, `limit`), and `detail: "complete"` gives everything at once. `go-anything setup` registers the server and this skill with Claude Code,
 Codex, Cursor, Gemini CLI, OpenCode and VS Code (GitHub Copilot); restart the agent afterwards. If the MCP tools are not
 available, use the CLI.
+
+## Which project
+
+When the user has several projects and asks where Go could help, look first, then measure:
+
+```sh
+go-anything projects ~/work                           # reads only, runs nothing
+go-anything profile <repo> -- python3 bench.py        # runs the project's code
+```
+
+The `commands` that `projects` finds in a project are suggestions. Show the user the exact command and
+folder, and run it only after they agree. Its unit counts say what looks portable, not what is slow: do
+not call a project slow or a good candidate before a measured run. A folder it could not read, and what a
+limit left out, is under `skipped`; `complete: false` means the list is not everything.
 
 ## 0. Rules first
 
@@ -444,6 +458,9 @@ sure you are:
   a test database first. "not checked" is not a pass.
 - `go-anything skills` (`skills`) lists task guides (HTTP services, partial updates, queues, ...): read the one that
   fits before you port.
+- `go-anything brief <module>` (CLI only) is one screen about a port module, for when you come to one you did not
+  bridge: every export with its signature on both sides, what is kept and why, how results are compared, the
+  recorded cases and errors, whether the recording is stale, the last diff and the stubs left. It runs nothing.
 - `go-anything cases <module>` (`cases`) counts what was recorded and what threw, without printing values.
   `go-anything contract <module>` (`contract`) gives one SHA-256 for a recording, so two machines check the same one.
 - For a server: `app capture` (`app_capture`), `app inspect` (`app_inspect`), `app shadow` (`app_shadow`),
@@ -483,6 +500,10 @@ rather than a port of one function.
 - What differs between the two runs becomes a `[..]` wildcard, listed as noise: show it to the
   user. `--normalize timestamps`, `uuids` or `key-order` says what changes on purpose (a time in a
   body, keys in another order); record with it rather than accept the noise.
+- If replay fails only on a SQLite file the CLI writes (`file data/app.db`) and a `--db-dump` command
+  prints the same rows, only the file's bytes differ (another SQLite version writes another header).
+  `app record <repo> --db-dump "sqlite3 data/app.db .dump" --dumped data/app.db` compares the file by
+  the dump instead. It drops a comparison, so ask the user first.
 - With `--http`, `go-anything app replay <repo> -- ./new-server` starts the build once, sends every
   recorded request in order and names each difference by status, header and body; it writes
   `go/app-cases/replay-report.md` and exits 1 when a case differs. `--case` replays one case.
@@ -503,8 +524,13 @@ rather than a port of one function.
   bindings, gofmt, go vet and go test, nothing that starts the original), replayed with the
   original's files moved away, then copied back. It refuses and lists the blockers otherwise; waiving
   or attesting an obligation is the user's decision, never yours.
-- Side effects (outbound HTTP, mail, a database) are not recorded yet: an app whose answers depend
-  on them is not checked by these cases.
+- Before a CLI command that writes files goes live, run `go-anything app handoff <repo> --build
+  <binary>`: the build reads what the original wrote, and the original reads what the build wrote (a
+  rollback). First run it without `--build`, which must find no difference. Tell the user which
+  writes it lists as not checked.
+- For email, webhooks or API calls, record with `--effects http,smtp`, `--effect-env VAR=KIND` for the
+  app's own settings and `--effect-response` for canned HTTP answers; for a database, `--db-reset` and
+  `--db-dump`. Without them a build that forgets a mail or a row still passes these cases.
 
 ### Rules for a whole app
 
