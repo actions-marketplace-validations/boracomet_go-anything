@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"strconv"
@@ -165,6 +166,26 @@ type Report struct {
 	// SourceMaps are the compiled JavaScript scripts the run executed that name a source map: the
 	// sources their functions are reported at, or why they stay at the compiled file.
 	SourceMaps []ScriptMap `json:"source_maps,omitempty"`
+
+	analysis *analyze.Report
+}
+
+// Analysis is the plan the hot functions were judged with, nil when there is none.
+func (r *Report) Analysis() *analyze.Report { return r.analysis }
+
+// Ceiling is how much faster the whole run would get if a part of it took no time at all: Amdahl's
+// law for a part of totalPct percent, childPct percent of which waits and stays. Nil when the part
+// is nothing. At most 100: shares are not exact enough to say more.
+func Ceiling(totalPct float64, childPct *float64) *float64 {
+	p := totalPct / 100
+	if childPct != nil {
+		p *= 1 - *childPct/100
+	}
+	if !(p > 0) {
+		return nil
+	}
+	c := math.Round(100/(1-min(p, 0.99))) / 100
+	return &c
 }
 
 // ScriptMap is a script the run executed that names a source map (`//# sourceMappingURL=`).
