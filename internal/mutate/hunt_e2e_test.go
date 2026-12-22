@@ -67,10 +67,11 @@ func TestAChangedLoopThatNeverEndsLeavesTimeForTheOthers(t *testing.T) {
 
 // The original writes its threshold so that `record` does not see it: the recording has no input
 // near it, and a port that is off by one passes. A hunt has to find the threshold in the port, and
-// the inputs it writes have to close the hole once they are recorded with the original.
+// the inputs it writes have to close the hole once they are recorded with the original. Both sides
+// refuse the integers outside int64 that `record` tries.
 func TestAHuntClosesTheHoleInARecording(t *testing.T) {
 	ctx := context.Background()
-	mod := finished(t, "def big(n: int) -> bool:\n    return n > 10 ** 3 + 7\n",
+	mod := finished(t, "def big(n: int) -> bool:\n    if not -(2**63) <= n < 2**63:\n        raise OverflowError(\"n must fit in 64 bits\")\n    return n > 10 ** 3 + 7\n",
 		"func Big(n int64) (bool, error) {\n\treturn n > 1007, nil\n}\n")
 	before, err := os.ReadFile(filepath.Join(mod, core.CasesFile))
 	if err != nil {

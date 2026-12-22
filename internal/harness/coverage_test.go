@@ -8,6 +8,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/recording"
 )
 
 // The demos are real ports with real recordings: the coverage the harness measures on their
@@ -70,5 +71,48 @@ func TestNeedsTransformReadsNodesStripOnlyError(t *testing.T) {
 	}
 	if needsTransform([]outcome{{Result: other}, {Left: "timed out"}}) {
 		t.Error("an ordinary error does not")
+	}
+}
+
+// Under the line tracer the driver answers every case in one process, as it does without it. The
+// tracer's wrapper once refused the driver's size limit: each case then ended the driver, and
+// coverage of a long recording took one process per case.
+func TestPythonCoverageAnswersEveryCaseInOneRun(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 is not installed")
+	}
+	mod, err := filepath.Abs("../../demo/py-textkit/go/textkit-go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := core.ReadManifest(mod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases, err := core.ReadCases(mod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var inputs []recording.Input
+	for _, c := range cases[:40] {
+		inputs = append(inputs, recording.Input{Fn: c.Fn, Args: c.Args, Kwargs: c.Kwargs})
+	}
+	dir := t.TempDir()
+	orig, _ := filepath.Abs("../../demo/py-textkit/textkit.py")
+	x, err := pythonDriver{}.CoverageRun(t.TempDir(), dir, []string{orig})
+	if err != nil {
+		t.Fatal(err)
+	}
+	outs, err := runSide(withExtras(context.Background(), x), mod, m, original, inputs, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, o := range outs {
+		if o.Left != "" {
+			t.Fatalf("case %d has no answer: %s", i, o.Left)
+		}
+	}
+	if reports, _ := filepath.Glob(filepath.Join(dir, "python-*.json")); len(reports) != 1 {
+		t.Errorf("%d processes measured 40 cases, want 1", len(reports))
 	}
 }
