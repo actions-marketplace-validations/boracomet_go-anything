@@ -5,6 +5,7 @@
 #
 #   scripts/test-part.sh list            the parts, as a JSON array
 #   scripts/test-part.sh <part> [flags]  one part, with extra flags for go test
+#   scripts/test-part.sh <a>+<b> [flags] several, one after the other; a failure does not stop the rest
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -20,6 +21,14 @@ part="${1:-}"
 [ $# -gt 0 ] && shift
 run() { go test -count=1 -timeout 60m "$@"; }
 packages() { for p in $1; do echo "$module/$p"; done; }
+
+if [[ "$part" == *+* ]]; then
+  status=0
+  for one in ${part//+/ }; do
+    scripts/test-part.sh "$one" "$@" || status=1
+  done
+  exit "$status"
+fi
 
 case "$part" in
   list) echo '["selftest-harness","selftest-parity","harness","commands","servers","rest"]' ;;

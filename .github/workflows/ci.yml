@@ -29,7 +29,14 @@ jobs:
       fail-fast: false
       matrix:
         os: ${{ fromJSON((github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
-        part: [selftest-harness, selftest-parity, harness, commands, servers, rest]
+        part: [selftest-harness, selftest-parity, harness, commands, servers, rest, commands+servers+rest]
+        # GitHub cancels a job that finds no free macOS runner within a quarter of an hour, so macOS
+        # gets four jobs instead of six.
+        exclude:
+          - { os: macos-latest, part: commands }
+          - { os: macos-latest, part: servers }
+          - { os: macos-latest, part: rest }
+          - { os: ubuntu-latest, part: commands+servers+rest }
     steps:
       - uses: actions/checkout@v4
 
@@ -51,7 +58,7 @@ jobs:
           java-version: "25"
 
       - name: gofmt
-        if: matrix.part == 'rest'
+        if: contains(matrix.part, 'rest')
         run: |
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then
@@ -61,11 +68,11 @@ jobs:
           fi
 
       - name: go vet
-        if: matrix.part == 'rest'
+        if: contains(matrix.part, 'rest')
         run: go vet ./...
 
       - name: The matrix runs every part
-        if: matrix.part == 'rest'
+        if: contains(matrix.part, 'rest')
         run: |
           for part in $(scripts/test-part.sh list | tr -d '[]"' | tr ',' ' '); do
             grep -Eq "part: \\[.*\\b$part\\b" .github/workflows/ci.yml || { echo "::error::ci.yml does not run the part $part"; exit 1; }
