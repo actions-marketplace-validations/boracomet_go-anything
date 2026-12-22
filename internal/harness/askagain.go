@@ -352,14 +352,17 @@ func pickSample(total, n int, seed uint64) []int {
 }
 
 // moduleFrom is the path of a `record --module` module from the port module, which is what
-// recorded-from.json keeps.
+// recorded-from.json keeps: absolute when there is none (another drive on Windows).
 func moduleFrom(moduleDir, module string) (string, error) {
 	dir, err := filepath.EvalSymlinks(moduleDir) // WithModule resolved module the same way
 	if err != nil {
 		return "", err
 	}
 	rel, err := filepath.Rel(dir, module)
-	return filepath.ToSlash(rel), err
+	if err != nil {
+		rel = module
+	}
+	return filepath.ToSlash(rel), nil
 }
 
 // recordedModule is ctx with the original imported from the module moduleFrom saved.
@@ -368,5 +371,8 @@ func recordedModule(ctx context.Context, moduleDir, saved string) (context.Conte
 	if err != nil {
 		return ctx, err
 	}
-	return WithModule(ctx, filepath.Join(dir, filepath.FromSlash(saved)))
+	if saved = filepath.FromSlash(saved); !filepath.IsAbs(saved) {
+		saved = filepath.Join(dir, saved)
+	}
+	return WithModule(ctx, saved)
 }
