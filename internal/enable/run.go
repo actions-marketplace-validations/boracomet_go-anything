@@ -356,7 +356,7 @@ func SelectMatching(m *core.Manifest, d *harness.Outcome, counts Counts, only []
 		}
 	}
 	if len(selected) == 0 {
-		return nil, nil, fmt.Errorf("no functions in %s have all recorded cases matching (%s)", m.ModuleName, strings.Join(skipped, "; "))
+		return nil, nil, fmt.Errorf("no functions in %s have all recorded cases matching (%s)", m.ModuleName, strings.Join(append(skipped, classesKept(m)...), "; "))
 	}
 	return selected, skipped, nil
 }

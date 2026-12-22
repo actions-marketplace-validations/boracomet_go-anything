@@ -607,12 +607,17 @@ func TestAPIWantsTheStdoutParameterWhereTheOriginalPrintsAndOnlyThere(t *testing
 	}
 }
 
-func TestAPINotesClassesItDoesNotCheckYet(t *testing.T) {
+func TestAPISaysTheBuildChecksTheClasses(t *testing.T) {
 	_, mod := newPort(t)
 	m, _ := core.ReadManifest(mod)
-	m.Classes = []core.Class{{Name: "Counter"}}
-	if c := apiCheck(m, loadFiles(t, mod)); c.Status != Pass || !strings.Contains(c.Detail, "1 class in the manifest not checked yet") {
-		t.Errorf("%+v", c)
+	for want, classes := range map[string][]core.Class{
+		"; 1 class left to the build, which fails when a constructor or method is missing": {{Name: "Counter"}},
+		"; 2 classes left to the build": {{Name: "Counter"}, {Name: "Other"}},
+	} {
+		m.Classes = classes
+		if c := apiCheck(m, loadFiles(t, mod)); c.Status != Pass || !strings.Contains(c.Detail, want) {
+			t.Errorf("%+v", c)
+		}
 	}
 }
 

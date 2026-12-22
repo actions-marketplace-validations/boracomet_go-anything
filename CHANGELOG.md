@@ -10,6 +10,9 @@ Units with a bridged class (Python, TypeScript and JavaScript):
 - `gate` and `enable` find the scenarios `record` wrote for a class. Both refused every such unit with "no recorded case for Counter: a port nothing checks proves nothing", in 0.4.1, 0.4.2 and 0.5.0. No new recording is needed.
 - The coverage line of `record` and `gate` counts the lines the scenarios ran. The body of a class read as never run, and a unit with only classes as not measured.
 - **A port of a class can fail `gate` now**: `literals` and `runtime` also look for the values its scenarios recorded, so a port that spells the answers out is refused, as one of a function is.
+- **`gate` refuses more units with a class**: `error cases` and `panics` read the constructor and the methods too, by the name the original gives them (`Tally.__init__`, `Tally.add`). One that raises and has no recorded failing case fails `error cases`; before, the line said "the original fails on purpose nowhere". A panic or a dropped error in the Go of one that fails in the original fails `panics`, and stops `enable`. Record an input that makes it fail (`record <module> --inputs <file>`), or return an error.
+- `enable` lists a class it leaves in the original. A unit with only classes ended in "nothing to switch on in counter-go: " and nothing after it.
+- `api` says that the build checks the constructor and methods of a class. It said nothing checked them yet.
 - `report` counts the scenarios of a class the Go module lacks in the fallback share.
 
 ## 0.5.0 (2026-12-22)
