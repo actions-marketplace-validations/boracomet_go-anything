@@ -61,8 +61,8 @@ func ploopBridged(t *testing.T, name string) string {
 	t.Helper()
 	root := ploopCopy(t, "mini")
 	dir := filepath.Join(t.TempDir(), name)
-	m := ploopBridge(t, root, "packages/a/src/util.ts", dir)
-	pcliWrite(t, build.Library(dir, m), "")
+	ploopBridge(t, root, "packages/a/src/util.ts", dir)
+	ploopMarkBuilt(t, dir)
 	return dir
 }
 
@@ -455,7 +455,8 @@ func ploopStub(t *testing.T, port, name, body string) string {
 	return strings.Replace(port, stub, body, 1)
 }
 
-// ploopMarkBuilt writes an empty file where the library goes, for a stand-in wrapper.
+// ploopMarkBuilt writes an empty file where the library goes, for a stand-in wrapper, and records
+// it as built from the port as it is.
 func ploopMarkBuilt(t *testing.T, dir string) {
 	t.Helper()
 	m, err := core.ReadManifest(dir)
@@ -463,6 +464,9 @@ func ploopMarkBuilt(t *testing.T, dir string) {
 		t.Fatal(err)
 	}
 	pcliWrite(t, build.Library(dir, m), "")
+	if err := build.Record(dir); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func ploopBuild(t *testing.T, dir string) {

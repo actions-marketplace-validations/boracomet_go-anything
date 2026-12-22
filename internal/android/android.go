@@ -28,6 +28,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/boracomet/go-anything/internal/builtfrom"
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 )
@@ -119,12 +120,32 @@ type Options struct {
 // GlueFile is the JNI file Build writes into the port module for the build and removes after.
 const GlueFile = "goanything_jni_android.c"
 
-// Build builds the JNI library for each ABI and installs it under `<out>/<abi>/`.
+// Build builds the JNI library for each ABI, installs it under `<out>/<abi>/` and records what it
+// was built from, which `diff --profile android` asks for.
 func Build(ctx context.Context, moduleDir string, opts Options) (*Report, error) {
 	moduleDir, err := filepath.Abs(moduleDir)
 	if err != nil {
 		return nil, err
 	}
+	var report *Report
+	err = builtfrom.Android(ctx, moduleDir, func() (map[string]string, error) {
+		var err error
+		if report, err = buildABIs(ctx, moduleDir, opts); err != nil {
+			return nil, err
+		}
+		libs := map[string]string{}
+		for _, l := range report.Libraries {
+			libs[l.ABI] = l.Path
+		}
+		return libs, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return report, nil
+}
+
+func buildABIs(ctx context.Context, moduleDir string, opts Options) (*Report, error) {
 	m, err := core.ReadManifest(moduleDir)
 	if err != nil {
 		return nil, err

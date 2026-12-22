@@ -28,7 +28,6 @@ import (
 	"runtime"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/boracomet/go-anything/internal/build"
 	"github.com/boracomet/go-anything/internal/codegen"
@@ -375,8 +374,9 @@ func (p *plan) goFiles() error {
 	return nil
 }
 
-// hostLibrary finds this machine's built library and says whether it is older than the sources.
-func (p *plan) hostLibrary(wrapper string) {
+// hostLibrary finds this machine's built library, and leaves it out of the package, with a note,
+// when it was not built from the port's sources as they are now (build.RequireCurrent).
+func (p *plan) hostLibrary() {
 	host, ok := Host()
 	if !ok {
 		p.notes = append(p.notes, fmt.Sprintf("This machine (%s/%s) is not one of the platforms packages are built for, so none was tried here.", runtime.GOOS, runtime.GOARCH))
@@ -384,20 +384,14 @@ func (p *plan) hostLibrary(wrapper string) {
 	}
 	p.hostPlatform = host
 	lib := build.Library(p.moduleDir, p.m)
-	info, err := os.Stat(lib)
-	if err != nil {
+	if _, err := os.Stat(lib); err != nil {
 		p.notes = append(p.notes, fmt.Sprintf("No built library in %s: run `%s build %s` and package again to try the package on this machine.",
 			filepath.Join(p.moduleDir, build.Dir), core.Name, shell(p.moduleDir)))
 		return
 	}
-	sources, _ := goSources(p.moduleDir)
-	sources = append(sources, wrapper)
-	for _, rel := range sources {
-		if st, err := os.Stat(filepath.Join(p.moduleDir, filepath.FromSlash(rel))); err == nil && st.ModTime().After(info.ModTime().Add(time.Second)) {
-			p.notes = append(p.notes, fmt.Sprintf("%s is older than %s: run `%s build %s` and package again; no library of this machine was put in the package.",
-				lib, rel, core.Name, shell(p.moduleDir)))
-			return
-		}
+	if err := build.RequireCurrent(p.moduleDir, p.m); err != nil {
+		p.notes = append(p.notes, fmt.Sprintf("%v, and package again; no library of this machine was put in the package.", err))
+		return
 	}
 	p.hostLib = lib
 }

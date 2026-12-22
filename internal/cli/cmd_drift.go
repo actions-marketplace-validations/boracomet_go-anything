@@ -6,6 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/drift"
 )
 
@@ -40,7 +41,7 @@ func appDriftCmd() *cobra.Command {
 - it replays the build (--build, ` + "`-- <command>`" + `, or ` + drift.AppDir + ` built with go build when it
   has a go.mod): a case it no longer matches while the original still does is a port regression.
 It writes go/app-cases/drift-report.md, leaves replay-report.md as it was, and exits 1 on any
-change.`,
+change. For the recorded answers of one unit use ` + "`" + core.Name + " drift <module>`.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			repo, command, err := repoAndRun(cmd, args)
 			if err != nil {

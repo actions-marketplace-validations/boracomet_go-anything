@@ -16,6 +16,7 @@ import (
 	"github.com/boracomet/go-anything/internal/fuzz"
 	"github.com/boracomet/go-anything/internal/knownfail"
 	"github.com/boracomet/go-anything/internal/recording"
+	"github.com/boracomet/go-anything/internal/state"
 )
 
 // Options is what a caller says out loud to get past a check that fails closed. Each is printed
@@ -130,6 +131,7 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 	} else if msg != "" {
 		out.Notes = append(out.Notes, msg)
 	}
+	out.Port = state.PortVersion(moduleDir)
 	rel := relativizer(moduleDir, m)
 	add := func(c Check) {
 		c.Detail, c.Fix = rel(c.Detail), rel(c.Fix)
@@ -291,6 +293,10 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 				judged, out.KnownFailures, knownCheck = applyKnownFailures(moduleDir, rep, known, opts, &out.Notes)
 			}
 			b := behaviorCheck(moduleDir, judged, derr)
+			question := originalQuestion{h: h, moduleDir: moduleDir, m: m, opts: opts, out: out}
+			if derr == nil && !b.Passed() {
+				b = question.behavior(ctx, b)
+			}
 			if kf := out.KnownFailures; kf != nil && derr == nil {
 				if b.Passed() {
 					b.Detail = fmt.Sprintf("%s; %d more fail as listed in %s (known failures, not matches)", b.Detail, kf.KnownFailing, knownfail.File)
@@ -325,7 +331,7 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 					} else {
 						c, used = heldOutCheck(ctx, h, nil, moduleDir, m, cases, opts, &out.Notes)
 					}
-					add(c)
+					add(question.heldOut(ctx, c))
 					stale = withoutLabels(stale, used)
 				}
 				addIf(staleKnownCheck(stale))
@@ -380,6 +386,7 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 			}
 		}
 		out.TestsBaseline = readBaseline(moduleDir) != nil
+		out.stamp(moduleDir, m)
 		if err := writeJSON(filepath.Join(moduleDir, lastGateFile), out); err != nil {
 			out.Notes = append(out.Notes, "warning: "+lastGateFile+" was not written: "+err.Error())
 		}

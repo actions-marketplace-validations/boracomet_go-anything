@@ -25,13 +25,13 @@ import (
 // tests/skill.rs and tests/plugin.rs.
 
 // referenceTools are the tools of rust-anything's `tools/list`: 5.1.1's 31, `explore`, added with
-// state exploration (#1228), `result`, which its result budget added, `projects` and `worth_it`. Every one is either
+// state exploration (#1228), `result`, which its result budget added, `projects`, `worth_it` and `drift`. Every one is either
 // offered (spec.Tools) or listed as not offered yet (spec.NotOffered).
 var referenceTools = []string{"analyze", "bridge", "refresh", "record", "explore", "build", "diff", "profile", "go", "enable",
 	"disable", "report", "bench", "fuzz", "shadow", "map", "log", "rules", "package", "gate", "selftest",
 	"app_record", "app_replay", "app_front_door", "app_wire", "obligations", "obligations_check",
 	"obligations_fallbacks", "app_lift", "app_drift", "new", "spec_check", "result",
-	"app_capture", "app_inspect", "app_shadow", "app_shadow_replay", "app_client_check", "projects", "worth_it"}
+	"app_capture", "app_inspect", "app_shadow", "app_shadow_replay", "app_client_check", "projects", "worth_it", "drift"}
 
 // ownTools are go-anything's own, which the reference's table above does not have.
 var ownTools = []string{"coverage", "mutate", "confidence", "next", "explain", "app_report", "deps", "security", "skills", "cases", "contract", "equiv"}

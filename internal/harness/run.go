@@ -14,12 +14,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/boracomet/go-anything/internal/build"
+	"github.com/boracomet/go-anything/internal/builtfrom"
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/enable/block"
@@ -577,7 +577,8 @@ func writeAtomic(path string, data []byte) error {
 }
 
 // checkFresh refuses to diff a port module whose built library is older than its sources: a
-// forgotten `build` would otherwise test the previous port (rust-anything's `stale_build`).
+// forgotten `build` would otherwise test the previous port (rust-anything's `stale_build`). A
+// source put in place with an older date is checkBuilt's to find, by its content.
 func checkFresh(moduleDir string, m *core.Manifest) error {
 	lib := build.Library(moduleDir, m)
 	if SourcesNewerThan(moduleDir, lib) {
@@ -586,17 +587,17 @@ func checkFresh(moduleDir string, m *core.Manifest) error {
 	return nil
 }
 
-// SourcesNewerThan is whether any file the port module's library is built from (go.mod, go.sum,
-// and the .go, .c, .h and .s files of the module, outside build/ and the work folder), or from
-// a module it replaces with a local folder, was changed after built was. False when built is
-// not there.
+// SourcesNewerThan is whether any file the port module's library is built from (go.mod, go.sum
+// and the sources of the module, and of a module it replaces with a local folder) was changed
+// after built was. False when built is not there.
 func SourcesNewerThan(moduleDir, built string) bool {
 	info, err := os.Stat(built)
 	if err != nil {
 		return false
 	}
 	at := info.ModTime()
-	for _, f := range moduleSources(moduleDir, map[string]bool{}) {
+	files, _ := builtfrom.SourceFiles(moduleDir) // checkBuilt says why, when they cannot be listed
+	for _, f := range files {
 		if s, err := os.Stat(f); err == nil && s.ModTime().After(at) {
 			return true
 		}
@@ -604,52 +605,11 @@ func SourcesNewerThan(moduleDir, built string) bool {
 	return false
 }
 
-var localReplace = regexp.MustCompile(`=>\s*(\.\.?/[^\s]+)`)
-
-func moduleSources(dir string, seen map[string]bool) []string {
-	real, err := filepath.EvalSymlinks(dir)
-	if err != nil || seen[real] {
-		return nil
-	}
-	seen[real] = true
-	var out []string
-	filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		name := d.Name()
-		if d.IsDir() {
-			if path != dir && (strings.HasPrefix(name, ".") || name == build.Dir || name == "node_modules" || name == "testdata") {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		switch {
-		case name == "go.mod" || name == "go.sum":
-		case strings.HasSuffix(name, "_test.go"):
-			return nil
-		case strings.HasSuffix(name, ".go") || strings.HasSuffix(name, ".c") || strings.HasSuffix(name, ".h") || strings.HasSuffix(name, ".s"):
-		default:
-			return nil
-		}
-		out = append(out, path)
-		return nil
-	})
-	if mod, err := os.ReadFile(filepath.Join(dir, "go.mod")); err == nil {
-		for _, m := range localReplace.FindAllStringSubmatch(string(mod), -1) {
-			dep := filepath.Join(dir, m[1])
-			if _, err := os.Stat(filepath.Join(dep, "go.mod")); err == nil {
-				out = append(out, moduleSources(dep, seen)...)
-			}
-		}
-	}
-	return out
-}
-
-// checkBuilt refuses to diff a port module whose library was never built.
+// checkBuilt refuses to run a port module whose library was never built, or is not recorded as
+// built from the sources as they are now (build.RequireCurrent).
 func checkBuilt(moduleDir string, m *core.Manifest) error {
 	if _, err := os.Stat(build.Library(moduleDir, m)); err != nil {
 		return fmt.Errorf("no built library in %s (run `%s build %s` first)", filepath.Join(moduleDir, build.Dir), core.Name, moduleDir)
 	}
-	return nil
+	return build.RequireCurrent(moduleDir, m)
 }

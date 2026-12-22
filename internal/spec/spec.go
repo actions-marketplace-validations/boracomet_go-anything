@@ -419,7 +419,8 @@ func Tools() []Tool {
 				"file rebinds the unit's functions to the built Go module, for every caller, with no import changed. " +
 				"`GO_ANYTHING_MODE=old` or `GO_ANYTHING_UNIT_<NAME>=original` runs the original for one run. Refuses while " +
 				"recorded cases differ unless `force`, `partial`, or `only` names functions that match, and, as `gate` does, " +
-				"while the recording is stale, edited, empty or missing cases for an export; `force` goes past those too and " +
+				"while the recording is stale, edited, empty or missing cases for an export, or while the last `gate` of exactly " +
+				"this port failed in `behavior`, `batch`, `canary` or `held-out`; `force` goes past those too and " +
 				"says so in the result `notes` and the audit log.",
 			Params: []Param{
 				moduleParam(),
@@ -697,7 +698,7 @@ func Tools() []Tool {
 				{Name: "base", Kind: String, Flag: "base",
 					Description: "A commit, branch or tag to compare what the gate checks with (read from git, nothing is checked out), usually where the pull request started: fails on fewer cases, tests or exports, a larger tolerance, a new accepted difference or known failure, a changed original, dependency or build setting. Show the user the list it prints; only they can accept it, on the command line."},
 				{Name: "accept_missing_baseline", Kind: String, Flag: "accept-missing-baseline",
-					Description: "The tests baseline (.go-anything/tests.json) is gone although the last gate here had it, and why. Only the user decides this; the reason goes into the audit log."},
+					Description: "The tests baseline (.go-anything/tests.json) is gone although the last gate here had it, and why. The reason goes into the audit log."},
 				{Name: "build", Kind: String, Flag: "build",
 					Description: "Only for a port written by hand: the command that runs its build, replayed against every recorded app case. The build of the last full `app replay --build` that passed when omitted."},
 				{Name: "accept_known_diffs", Kind: Integer, Flag: "accept-known-diffs",
@@ -962,7 +963,8 @@ func Tools() []Tool {
 	tools = append(tools, extrasTools()...)
 	tools = append(tools, projectsTools()...)
 	tools = append(tools, coverageTools()...)
-	return tools
+	tools = append(tools, driftTools()...)
+	return withOwnerNotes(tools)
 }
 
 func withTolerance(description string) []Param {

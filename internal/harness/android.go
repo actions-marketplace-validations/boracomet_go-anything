@@ -52,7 +52,7 @@ func mustDriver(m *core.Manifest) Driver {
 
 // checkDeviceLibrary is checkBuilt and checkFresh on a device: the library built for its ABI.
 func checkDeviceLibrary(d *android.Device, moduleDir string, m *core.Manifest) error {
-	_, err := d.Library(moduleDir, m, SourcesNewerThan)
+	_, err := d.Library(moduleDir, m)
 	return err
 }
 
@@ -138,7 +138,7 @@ func deviceLibrary(r Run, d *android.Device, push *[][2]string) ([]string, error
 	if r.Mode != "port" {
 		return nil, nil
 	}
-	lib, err := d.Library(r.ModuleDir, r.Manifest, SourcesNewerThan)
+	lib, err := d.Library(r.ModuleDir, r.Manifest)
 	if err != nil {
 		return nil, err
 	}
