@@ -14,6 +14,7 @@ import (
 	"github.com/boracomet/go-anything/internal/explore"
 	"github.com/boracomet/go-anything/internal/fuzz"
 	"github.com/boracomet/go-anything/internal/knownfail"
+	"github.com/boracomet/go-anything/internal/recording"
 )
 
 // Options is what a caller says out loud to get past a check that fails closed. Each is printed
@@ -97,8 +98,13 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 		return nil, err
 	}
 	out := &Outcome{Schema: Schema, Version: opts.Version, Module: m.ModuleName, Notes: []string{}}
-	// A `fuzz` that was killed cannot put its files back; do it before the recording is read, so
-	// every check below sees the recording as it was.
+	// Neither a gate killed during the canary's replay nor a killed `fuzz` can put its files back;
+	// do it before the recording is read, so every check below sees the recording as it was.
+	if msg, err := recording.RecoverSwapped(moduleDir); err != nil {
+		out.Notes = append(out.Notes, "the recording an interrupted `gate` had changed could not be put back: "+err.Error())
+	} else if msg != "" {
+		out.Notes = append(out.Notes, msg)
+	}
 	if msg, err := fuzz.RecoverInterrupted(moduleDir); err != nil {
 		out.Notes = append(out.Notes, "the recording could not be restored from the copy an interrupted `fuzz` left: "+err.Error())
 	} else if msg != "" {
@@ -267,6 +273,9 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 			}
 			add(b)
 			addIf(batchCheck(ctx, moduleDir, m, cases, opts))
+			if b.Passed() {
+				add(canaryCheck(ctx, h, moduleDir, m, rep.Mismatches, opts))
+			}
 			if derr == nil {
 				out.cases(rep)
 				out.Notes = append(out.Notes, almostOnlyErrors(moduleDir, m)...)

@@ -226,7 +226,7 @@ func TestACorrectPortPassesEveryCheckWithTheRealHarness(t *testing.T) {
 	if !out.Passed {
 		t.Fatalf("the gate failed:\n%s", gate.Text(out))
 	}
-	for _, name := range []string{"gofmt", "go vet", "go test", "unsafe", "ported", "size", "literals", "runtime", "spawns", "tests", "error cases", "panics", "build", "recording", "api", "behavior", "held-out"} {
+	for _, name := range []string{"gofmt", "go vet", "go test", "unsafe", "ported", "size", "literals", "runtime", "spawns", "tests", "error cases", "panics", "build", "recording", "api", "behavior", "canary", "held-out", "side effects", "function results"} {
 		if c := find(t, out, name); c.Status == gate.Fail {
 			t.Errorf("%s: %s", name, c.Detail)
 		}
@@ -237,6 +237,9 @@ func TestACorrectPortPassesEveryCheckWithTheRealHarness(t *testing.T) {
 	}
 	if c := find(t, out, "behavior"); !strings.Contains(c.Detail, "recorded cases match") || out.Behavior == nil || out.Behavior.Matched != out.Behavior.Total || out.Behavior.Total == 0 {
 		t.Errorf("behavior: %s %+v", c.Detail, out.Behavior)
+	}
+	if c := find(t, out, "canary"); !strings.Contains(c.Detail, "of 3 functions replayed with a changed expected answer, and every one was reported as different") {
+		t.Errorf("canary: %s", c.Detail)
 	}
 	if c := find(t, out, "held-out"); !strings.Contains(c.Detail, "fresh and") || !strings.Contains(c.Detail, "match the original") {
 		t.Errorf("held-out: %s", c.Detail)

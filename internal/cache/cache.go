@@ -14,22 +14,25 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/portmap"
+	"github.com/boracomet/go-anything/internal/recording"
 )
 
 // stateDir is the port module's scratch folder. `gate` keeps two files of it that must survive a
 // clean: tests.json is the baseline that stops a port from passing by deleting tests or shrinking
-// the recording, and last-gate.json is the last verdict `map` reads. Everything else in it
+// the recording, and last-gate.json is the last verdict `map` reads. The recording itself is in there
+// when a `gate` was killed while its canary replay ran (recording.SwapDir). Everything else in it
 // (left-out.json, bench.json, last-diff.json, leftovers of a killed run) is made again by the
 // command that wrote it.
 const stateDir = ".go-anything"
 
-var keepInState = map[string]bool{"tests.json": true, "last-gate.json": true}
+var keepInState = map[string]bool{"tests.json": true, "last-gate.json": true, path.Base(recording.SwapDir): true}
 
 // Item is one folder `clean` removes (or would remove).
 type Item struct {
