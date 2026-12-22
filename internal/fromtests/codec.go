@@ -77,17 +77,13 @@ func jsCodec() (string, error) {
 	}), nil
 }
 
-// jsBlock is the capture block for a file whose functions names are wrapped.
-func jsBlock(names []string) (string, error) {
+// jsBlock is the capture block for a file, with the statements that wrap its functions.
+func jsBlock(wraps []string) (string, error) {
 	codec, err := jsCodec()
 	if err != nil {
 		return "", err
 	}
-	var wraps strings.Builder
-	for _, n := range names {
-		fmt.Fprintf(&wraps, "  %s = __gaWrap('%s', %s)\n", n, n, n)
-	}
-	return limits(jsCapture, map[string]string{"__CODEC__": strings.TrimRight(codec, "\n"), "__WRAPS__": wraps.String()}), nil
+	return limits(jsCapture, map[string]string{"__CODEC__": strings.TrimRight(codec, "\n"), "__WRAPS__": strings.Join(wraps, "")}), nil
 }
 
 func limits(text string, more map[string]string) string {
