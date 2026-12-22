@@ -14,6 +14,7 @@ import (
 	"github.com/boracomet/go-anything/internal/explore"
 	"github.com/boracomet/go-anything/internal/fuzz"
 	"github.com/boracomet/go-anything/internal/knownfail"
+	"github.com/boracomet/go-anything/internal/state"
 )
 
 // Options is what a caller says out loud to get past a check that fails closed. Each is printed
@@ -104,6 +105,7 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 	} else if msg != "" {
 		out.Notes = append(out.Notes, msg)
 	}
+	out.Port = state.PortVersion(moduleDir)
 	rel := relativizer(moduleDir, m)
 	add := func(c Check) {
 		c.Detail, c.Fix = rel(c.Detail), rel(c.Fix)
@@ -344,6 +346,7 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 				out.Notes = append(out.Notes, "warning: the baseline was not saved: "+err.Error())
 			}
 		}
+		out.stamp(moduleDir, m)
 		if err := writeJSON(filepath.Join(moduleDir, lastGateFile), out); err != nil {
 			out.Notes = append(out.Notes, "warning: "+lastGateFile+" was not written: "+err.Error())
 		}

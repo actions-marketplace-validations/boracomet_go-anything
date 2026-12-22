@@ -354,3 +354,26 @@ func TestParityAskAgainBothDriftCommandsNameTheOther(t *testing.T) {
 	againHas(t, paeHelp(t, "drift"), "app drift`")
 	againHas(t, paeHelp(t, "app", "drift"), "`go-anything drift")
 }
+
+// A port that matches every recorded case and failed held-out is not switched on, until it is
+// fixed or --force says so.
+func TestAFailedGateOfThisPortStopsEnable(t *testing.T) {
+	u := againNode(t, againSlug, againInput("slug", "a b"), 0)
+	u.port(t, strings.Replace(againFaithful, "\treturn", "\tif len(text) > 3 {\n\t\treturn \"long\", nil\n\t}\n\treturn", 1))
+	u.run(t, 0, "diff", u.dir)
+	if failed := u.json(t, 1, "gate", u.dir, "--held-out-seed", "1")["failed"]; !strings.Contains(fmt.Sprint(failed), "held-out") {
+		t.Fatalf("failed %v", failed)
+	}
+	unit := filepath.Join(u.repo, "src/unit.ts")
+	before := ploopRead(t, unit)
+	againHas(t, u.run(t, 2, "enable", u.dir), "the last `gate` of this port failed on held-out", "go-anything gate ", "--force")
+	if ploopRead(t, unit) != before {
+		t.Fatal("a refused enable edited the original")
+	}
+	againHas(t, u.run(t, 0, "enable", u.dir, "--force"), "FORCED past a failing check: the last `gate` of this port failed on held-out")
+	u.run(t, 0, "disable", u.dir)
+
+	// The verdict is about the old port, so the fixed one is not held by it.
+	u.port(t, againFaithful)
+	againHas(t, u.run(t, 0, "enable", u.dir), "no current `gate` result for this port")
+}

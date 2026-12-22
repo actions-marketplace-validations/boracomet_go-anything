@@ -415,7 +415,8 @@ func Tools() []Tool {
 				"file rebinds the unit's functions to the built Go module, for every caller, with no import changed. " +
 				"`GO_ANYTHING_MODE=old` or `GO_ANYTHING_UNIT_<NAME>=original` runs the original for one run. Refuses while " +
 				"recorded cases differ unless `force`, `partial`, or `only` names functions that match, and, as `gate` does, " +
-				"while the recording is stale, edited, empty or missing cases for an export; `force` goes past those too and " +
+				"while the recording is stale, edited, empty or missing cases for an export, or while the last `gate` of exactly " +
+				"this port failed in `behavior`, `batch`, `canary` or `held-out`; `force` goes past those too and " +
 				"says so in the result `notes` and the audit log.",
 			Params: []Param{
 				moduleParam(),

@@ -68,6 +68,11 @@ type Outcome struct {
 	Schema  string `json:"schema"`
 	Version string `json:"version"`
 	Module  string `json:"module"`
+	// At, Port and Library say what the verdict is about: when it was reached, the port and its
+	// recording (state.PortVersion), and the library that answered.
+	At      string `json:"at,omitempty"`
+	Port    string `json:"port,omitempty"`
+	Library string `json:"library_sha256,omitempty"`
 	Passed  bool   `json:"passed"`
 	// Result is `failed`, `passed`, or `passed with N known failures`: that last one is not a
 	// clean pass (Passed is false), and `enable` and `app lift` refuse it.
