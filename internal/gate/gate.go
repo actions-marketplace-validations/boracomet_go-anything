@@ -42,6 +42,8 @@ type Options struct {
 	// AcceptTrustChanges (`--accept-trust-changes SHA256`): the digests of the lists `--base`
 	// printed that someone has read.
 	AcceptTrustChanges []string
+	// Build (`--build COMMAND`) runs the build of a port written by hand; see appport.go.
+	Build string
 	// NodeArgs (`--node-arg`) are extra arguments for the node processes the harness starts.
 	NodeArgs []string
 	// HeldOutCases is how many fresh inputs per function, and as many perturbed ones, the
@@ -100,9 +102,18 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 		return nil, err
 	}
 	moduleDir = abs
+	if repo, module := appPort(moduleDir); module != "" {
+		return runAppPort(ctx, repo, module, opts, deps)
+	}
+	if err := refuseDir(moduleDir); err != nil {
+		return nil, err
+	}
 	m, err := core.ReadManifest(moduleDir)
 	if err != nil {
 		return nil, err
+	}
+	if opts.Build != "" {
+		return nil, errors.New(buildForAppPorts)
 	}
 	out := &Outcome{Schema: Schema, Version: opts.Version, Module: m.ModuleName, Notes: []string{}}
 	// A `fuzz` that was killed cannot put its files back; do it before the recording is read, so
@@ -191,7 +202,7 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 		add(boundariesCheck(moduleDir, m, repoRoot, cases))
 	}
 	add(panicsCheck(moduleDir, files, failingExports(m, raised, cases)))
-	addIf(missingBaseline(moduleDir, m.ModuleName, base, opts, &out.Notes))
+	addIf(missingBaseline(moduleDir, moduleDir, m.ModuleName, base, opts, &out.Notes))
 	if n := markerCounts(files); n.literals+n.infallible > 0 {
 		out.Notes = append(out.Notes, fmt.Sprintf("escape hatches in the code: %d of `// %s`, %d of `// %s`", n.literals, RecordedLiteralMarker, n.infallible, InfallibleMarker))
 	}
@@ -488,6 +499,11 @@ func record(moduleDir string, opts Options, o *Outcome) error {
 	if !ok {
 		return errors.New("the folder is not a port module")
 	}
+	return recordEntry(repo, entry, opts, o)
+}
+
+// recordEntry fills entry, which says whose verdict it is, from o and appends it.
+func recordEntry(repo string, entry audit.Entry, opts Options, o *Outcome) error {
 	notes := append([]string(nil), o.Notes...)
 	if !o.Comparison.IsExact() {
 		notes = append(notes, o.Comparison.Line())

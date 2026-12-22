@@ -53,13 +53,13 @@ func lastGateHadBaseline(moduleDir string) bool {
 // missingBaseline says what a missing tests baseline means: a failed check where it was lost
 // (unless `--accept-missing-baseline` gives the reason, which becomes a note and so goes into the
 // audit log), a note where only the audit log knows of an earlier pass, and nothing with `--base`,
-// which compares the tests with the commit's instead.
-func missingBaseline(moduleDir, module string, base *Baseline, opts Options, notes *[]string) *Check {
+// which compares the tests with the commit's instead. log is the folder the audit log is read from.
+func missingBaseline(moduleDir, log, module string, base *Baseline, opts Options, notes *[]string) *Check {
 	if base != nil {
 		return nil
 	}
 	if !lastGateHadBaseline(moduleDir) {
-		if opts.Base == "" && passedBefore(moduleDir, module) {
+		if opts.Base == "" && passedBefore(log, module) {
 			*notes = append(*notes, "the tests baseline is missing although this module passed gate before: tests or assertions removed since then are not noticed (`--base <ref>` compares them with a commit)")
 		}
 		return nil
