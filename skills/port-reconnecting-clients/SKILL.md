@@ -102,7 +102,7 @@ go-anything app client-check sse > plan.json       # a stream that breaks off in
 go-anything gate ./go/feed-go
 ```
 
-Write `sequences.jsonl` as class scenarios: `1 2 3`, `1 2 2 3`, `1 2 4`, `3 1`, and a handler that fails once on `2`. Then cut a real connection in a test: close it from the server after each message in turn, and compare the final state with that of an uninterrupted run.
+Write `sequences.jsonl` as class scenarios: `1 2 3`, `1 2 2 3`, `1 2 4` and `3 1`. Then cut a real connection in a Go test: close it from the server after each message in turn, let the handler fail once, and compare the final state with that of an uninterrupted run.
 
 ## Checklist
 
