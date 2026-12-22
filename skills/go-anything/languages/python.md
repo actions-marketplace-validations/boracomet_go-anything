@@ -24,9 +24,11 @@ wrong. What `bridge` printed for a scratch module of this kind:
   (`*[]goany.Value`), and a function that prints takes `stdout *strings.Builder` last.
 - Kept in Python, each with its reason: `*args`, `**kwargs`, generators, a parameter the function
   calls, a function that reads `os.environ`, a function whose return hint names a class of its own
-  file, and a class with such a method, a public attribute or a keyword-only parameter. Without a
-  return hint such a function or class is bridged and callers would get a `dict`: keep it in Python
-  yourself.
+  file, and a class with such a method, a public attribute or a keyword-only parameter.
+- A function or method that returns an instance no hint tells about (no hint, a class from another
+  file, a `namedtuple(...)`, a `Decimal`) is bridged, and callers would get a `dict` or a plain
+  tuple. `record` names it, and `gate` refuses it, as `enable` does a function. No port can pass:
+  bridge again with `--force --keep <function or class>`, or port the part that computes the value.
 
 Classes and methods cross the bridge as [SKILL.md](../SKILL.md#classes-and-methods) says.
 

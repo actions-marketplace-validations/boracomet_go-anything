@@ -24,7 +24,8 @@ import (
 const notComparedListed = 20
 
 // notComparedChecks are the `error cases` check, down to each error path when it passed, then
-// `side effects` and, when a recorded result holds a function, `function results`.
+// `side effects` and, when a recorded result holds a function, `function results`, or when one
+// held an instance of a class, `instance results`.
 func notComparedChecks(moduleDir string, m *core.Manifest, raised []RaiseSite, errorCases Check) []Check {
 	root, err := m.OriginalRoot(moduleDir)
 	if err != nil {
@@ -40,8 +41,13 @@ func notComparedChecks(moduleDir string, m *core.Manifest, raised []RaiseSite, e
 		errorCases = errorPathsCheck(moduleDir, root, m, sources, recorded, errorCases)
 	}
 	out := []Check{errorCases, sideEffectsCheck(m, sources)}
-	if m.Language == core.LangTS {
+	switch m.Language {
+	case core.LangTS:
 		if c := functionResultsCheck(recorded); c != nil {
+			out = append(out, *c)
+		}
+	case core.LangPython:
+		if c := instanceResultsCheck(moduleDir, root, m); c != nil {
 			out = append(out, *c)
 		}
 	}
@@ -210,25 +216,12 @@ func holdsFunction(v jsonv.Value) bool {
 	return false
 }
 
-// functionResultsCheck: the recorder keeps a function by its name, so a result that is one
-// compares nothing and fails, and one inside a result is said. nil when no result holds one.
-func functionResultsCheck(recorded []evidence.UnitCase) *Check {
-	type returns struct{ functions, all int }
-	whole := map[string]*returns{}
-	inside := map[string]bool{}
+// eachReturn calls visit with every value a recorded call returned: a function's under its name, a
+// step's of a scenario as `Class.method`.
+func eachReturn(recorded []evidence.UnitCase, visit func(name string, ok jsonv.Value)) {
 	note := func(name string, result jsonv.Value) {
-		ok, returned := result.Get("ok")
-		if !returned {
-			return
-		}
-		if whole[name] == nil {
-			whole[name] = &returns{}
-		}
-		whole[name].all++
-		if isFunctionMark(ok) {
-			whole[name].functions++
-		} else if holdsFunction(ok) {
-			inside[name] = true
+		if ok, returned := result.Get("ok"); returned {
+			visit(name, ok)
 		}
 	}
 	text := func(v jsonv.Value, key string) string {
@@ -255,6 +248,25 @@ func functionResultsCheck(recorded []evidence.UnitCase) *Check {
 			}
 		}
 	}
+}
+
+// functionResultsCheck: the recorder keeps a function by its name, so a result that is one
+// compares nothing and fails, and one inside a result is said. nil when no result holds one.
+func functionResultsCheck(recorded []evidence.UnitCase) *Check {
+	type returns struct{ functions, all int }
+	whole := map[string]*returns{}
+	inside := map[string]bool{}
+	eachReturn(recorded, func(name string, ok jsonv.Value) {
+		if whole[name] == nil {
+			whole[name] = &returns{}
+		}
+		whole[name].all++
+		if isFunctionMark(ok) {
+			whole[name].functions++
+		} else if holdsFunction(ok) {
+			inside[name] = true
+		}
+	})
 	var lines []string
 	keep := map[string]bool{}
 	names := make([]string, 0, len(whole))
@@ -271,11 +283,7 @@ func functionResultsCheck(recorded []evidence.UnitCase) *Check {
 	}
 	said := ""
 	if len(inside) > 0 {
-		quoted := sortedKeys(inside)
-		for i := range quoted {
-			quoted[i] = "`" + quoted[i] + "`"
-		}
-		said = listed(quoted, ", ") + " returned data with a function inside: only the function's name is recorded, so what it does is not compared"
+		said = listed(quotedKeys(inside), ", ") + " returned data with a function inside: only the function's name is recorded, so what it does is not compared"
 	}
 	switch {
 	case len(lines) > 0:

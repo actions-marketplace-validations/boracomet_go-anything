@@ -352,6 +352,11 @@ What each check refuses, in short:
   nothing looked.
 - **function results**: a recorded result that is itself a function fails, since nothing compares it. One
   that holds a function inside an object or an array is a warning.
+- **instance results** (Python): a recorded result that is or holds an instance of a class fails: callers
+  of the port get plain data instead, a `dict` or, for a named tuple, a plain tuple. `record` names the
+  functions and classes. The way out is `bridge --force --keep <function>`. For a unit that is already on
+  it is a warning. `enable` asks the same of the functions it is about to switch on: it refuses them
+  without `--force`, and `--partial` leaves them in the original.
 - **panics**: the port does not `panic` where the original returns an error, and does not drop an error
   (the check type-checks the port to tell a dropped error from a comma-ok form).
 - **build**: the module builds.

@@ -204,6 +204,7 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 	for _, c := range notComparedChecks(moduleDir, m, raised, errorCasesCheck(raised, raiseErr, m.Language, cases)) {
 		add(c)
 	}
+	out.Notes = append(out.Notes, tuplesNotKnown(moduleDir, m)...)
 	if haveCases && casesErr == nil {
 		add(boundariesCheck(moduleDir, m, repoRoot, cases))
 	}

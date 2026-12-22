@@ -688,7 +688,8 @@ func Tools() []Tool {
 				"`comparison` and `notes` say what the verdict leaned on. A check with `warning: true` does not fail the " +
 				"gate and names what no comparison covers: `error cases` an error path no recorded call reached, " +
 				"`side effects` a direct call that changes a file, uses the network or starts a program (TypeScript, " +
-				"JavaScript and Python). A recorded result that is a function fails `function results`. A failed gate sets isError and `verdict: \"fail\"`; " +
+				"JavaScript and Python). A recorded result that is a function fails `function results`. " +
+				"A Python result that is an instance of a class fails `instance results` (callers would get plain data), and only warns when the unit is on already. A failed gate sets isError and `verdict: \"fail\"`; " +
 				"a gate that passed only with known failures (accept_known_failures) is not an error and has " +
 				"`verdict: \"passed with N known failures\"`: the port is not done. " +
 				"A port written by hand (a Go module at go/, no go-anything.json, recorded cases in go/app-cases) is gated " +

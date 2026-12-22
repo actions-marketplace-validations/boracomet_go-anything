@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -170,6 +171,8 @@ type RecordOutcome struct {
 	// PersonalData are the supplied inputs that look like personal data or a key; nil when none
 	// do, which proves nothing.
 	PersonalData *personaldata.Found
+	// Instances is recorded-from.json's member of that name (recording.RecordedFrom).
+	Instances map[string][]string
 }
 
 // MostlyThrew warns when most cases threw: the generated inputs probably do not fit the
@@ -296,6 +299,9 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 	var buf bytes.Buffer
 	var recorded []core.Case
 	supplied := map[int]core.Case{} // by line of cases.jsonl
+	if m.Language == core.LangPython {
+		out.Instances = map[string][]string{}
+	}
 	for i, in := range plan.Inputs {
 		r := results[i]
 		if r.Left != "" {
@@ -311,6 +317,9 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 				return nil, fmt.Errorf("`%s` is not a class the original exports from %s", in.Class, m.Unit)
 			}
 			return nil, fmt.Errorf("`%s` is not a function the original exports from %s", in.Fn, m.Unit)
+		}
+		if out.Instances != nil {
+			addInstances(out.Instances, in, r.Result)
 		}
 		c := recordedCase(m, in, r.Result)
 		if threw(c) {
@@ -345,7 +354,7 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 	out.PersonalData = personaldata.Check(supplied, personaldata.Supplied)
 	from := recording.RecordedFrom{
 		Generated: len(plan.Inputs), Dropped: len(out.Dropped),
-		FileSHA256: snapshot.Digests, Runtime: recording.RuntimeOf(m.Language),
+		FileSHA256: snapshot.Digests, Runtime: recording.RuntimeOf(m.Language), Instances: out.Instances,
 	}
 	out.BoundariesMissed, _ = plan.Found.Untested(m, recorded)
 	out.BoundariesOver = plan.Found.Dropped()
@@ -381,6 +390,29 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 		return nil, err
 	}
 	return out, nil
+}
+
+// addInstances adds the classes the Python driver named for one call ("instances") to those of the
+// function, or of each method of a scenario.
+func addInstances(into map[string][]string, in recording.Input, result jsonv.Value) {
+	named, ok := result.Get("instances")
+	if !ok {
+		return
+	}
+	add := func(name string, classes jsonv.Value) {
+		for _, class := range classes.Items() {
+			if at, found := slices.BinarySearch(into[name], class.Str()); !found {
+				into[name] = slices.Insert(into[name], at, class.Str())
+			}
+		}
+	}
+	if in.Class == "" {
+		add(in.Fn, named)
+		return
+	}
+	for _, method := range named.Members() {
+		add(in.Class+"."+method.Key, method.Value)
+	}
 }
 
 // threw is whether a recorded case ended in an error: a scenario counts once when any step

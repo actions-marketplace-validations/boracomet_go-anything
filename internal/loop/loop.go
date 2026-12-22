@@ -277,6 +277,15 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 				pick.Function, core.Name, shownPath(moduleDir), pick.Function)), nil
 	}
 
+	if returned := gate.ReturnedInstances(moduleDir, m); len(returned) > 0 {
+		// No port can pass that check, so no agent is asked for one.
+		if on, err := enable.IsEnabled(moduleDir); err == nil && !on {
+			return outcome(GateFailed, intp(facts.Cases), nil, []string{"gate check `instance results` fails: " + gate.InstancesDetail(returned)},
+				fmt.Sprintf("Leave `%s` in the original: no port can give its callers the class. Run `%s go` with `--function` for another function, or move the part that computes the value into a function of its own and port that one.",
+					pick.Function, core.Name)), nil
+		}
+	}
+
 	task := Task(root, moduleDir, pick, opts.Command)
 	if err := os.WriteFile(taskPath, []byte(task), 0o644); err != nil {
 		return nil, fmt.Errorf("writing %s: %w", taskPath, err)
