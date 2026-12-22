@@ -42,9 +42,9 @@ func TestTheRefusalNamesEveryExportThatStays(t *testing.T) {
 	}
 	for _, want := range []string{
 		"(3 kept in the original): every export must stay in the original: ",
-		"api (a.js:1: an object that can hold functions)",
-		"cached (a.js:2: made by calling `memo` when the module loads, so it may be a function)",
-		"own (a.js:4: uses `this`, the object it is called on)",
+		"api (an object that can hold functions) at a.js:1",
+		"cached (made by calling `memo` when the module loads, so it may be a function) at a.js:2",
+		"own (uses `this`, the object it is called on) at a.js:4",
 		". Constants are not ported: `LIMIT`. Read them from the original",
 	} {
 		if !strings.Contains(err.Error(), want) {
@@ -74,7 +74,7 @@ func TestWhatThePluginDoesNotReadIsKeptWithItsReason(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"api (a.ts:2: called by a plugin)", "default (a.ts:4: the function `one`, exported in a way `bridge` does not port)"}; !slices.Equal(keptLines(out.Manifest), want) {
+	if want := []string{"api (called by a plugin) at a.ts:2", "default (the function `one`, exported in a way `bridge` does not port) at a.ts:4"}; !slices.Equal(keptLines(out.Manifest), want) {
 		t.Errorf("kept %q", keptLines(out.Manifest))
 	}
 	if !slices.Contains(out.Notes, "Constants are not ported: `RATE`. Read them from the original.") {
@@ -103,7 +103,7 @@ func TestSeveralDefaultExportsAllStay(t *testing.T) {
 	if len(out.Manifest.Exports) != 1 || out.Manifest.Exports[0].Name != "c" {
 		t.Errorf("exports %+v", out.Manifest.Exports)
 	}
-	if want := []string{"default (lib/a.js:1: " + multiDefault + ")", "default (lib/b.js:1: " + multiDefault + ")"}; !slices.Equal(keptLines(out.Manifest), want) {
+	if want := []string{"default (" + multiDefault + ") at lib/a.js:1", "default (" + multiDefault + ") at lib/b.js:1"}; !slices.Equal(keptLines(out.Manifest), want) {
 		t.Errorf("kept %q", keptLines(out.Manifest))
 	}
 	wrapper, err := os.ReadFile(filepath.Join(out.ModuleDir, "index.cjs"))

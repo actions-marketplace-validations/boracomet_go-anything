@@ -226,22 +226,22 @@ empties the cache every Go project on the machine shares, so it needs `--force`.
 ## What `bridge` decides
 
 `bridge` reads the unit through the source language's plugin and sorts its exports into what can cross
-the bridge and what stays in the original. An export that stays is listed with its line and its
-reason, and the module re-exports the original for it, so callers still work. A Python file and a
+the bridge and what stays in the original. An export that stays is listed with its reason and
+its place, and the module re-exports the original for it, so callers still work. A Python file and a
 TypeScript file with one export of each kind printed these:
 
 ```text
-Stays in the original: t_rest (t.py:5: takes `*args`)
-Stays in the original: t_kwargs (t.py:9: takes `**kwargs`)
-Stays in the original: Counter (t.py:13: class: public attribute `n`)
+Stays in the original: t_rest (takes `*args`) at t.py:5
+Stays in the original: t_kwargs (takes `**kwargs`) at t.py:9
+Stays in the original: Counter (class: public attribute `n`) at t.py:13
 ```
 
 ```text
-Stays in the original: tFn (t.ts:4: takes or returns a function)
-Stays in the original: tRegex (t.ts:5: takes or returns a RegExp)
-Stays in the original: tGen (t.ts:6: generator: returns a lazy iterator)
-Stays in the original: cached (t.ts:7: made by calling `memo` when the module loads, so it may be a function)
-Stays in the original: api (t.ts:8: an object that can hold functions)
+Stays in the original: tFn (takes or returns a function) at t.ts:4
+Stays in the original: tRegex (takes or returns a RegExp) at t.ts:5
+Stays in the original: tGen (generator: returns a lazy iterator) at t.ts:6
+Stays in the original: cached (made by calling `memo` when the module loads, so it may be a function) at t.ts:7
+Stays in the original: api (an object that can hold functions) at t.ts:8
 Note: Constants are not ported: `LIMIT`. Read them from the original.
 ```
 

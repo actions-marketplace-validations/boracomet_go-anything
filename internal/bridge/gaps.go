@@ -88,11 +88,12 @@ func nothingCrosses(unit string, kept []core.Kept, notes []string) error {
 	return fmt.Errorf("%s", message)
 }
 
-// KeptLine is an export that stays in the original, as `bridge` prints it: its name, where it is
-// and why it stays.
+// KeptLine is an export that stays in the original, as `bridge` prints it: its name, why it stays
+// and where it is.
 func KeptLine(k core.Kept) string {
-	if k.File == "" {
-		return fmt.Sprintf("%s (%s)", k.Name, k.Reason)
+	line := fmt.Sprintf("%s (%s)", k.Name, k.Reason)
+	if k.File != "" {
+		line += fmt.Sprintf(" at %s:%d", k.File, k.Line)
 	}
-	return fmt.Sprintf("%s (%s:%d: %s)", k.Name, k.File, k.Line, k.Reason)
+	return line
 }
