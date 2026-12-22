@@ -375,6 +375,18 @@ recording does not hold, run through the original and the port, with the seed pr
 can be replayed (`--held-out-seed`). A missing `go.sum` and `govulncheck` findings only warn. Read
 the verdict of each check; do not loosen one to get a pass.
 
+Before a pull request, `gate <module> --base <branch it goes into>` also compares what the gate checks
+with that commit and fails on each change that makes it easier to pass (fewer cases or tests, a test a
+plain `go test` may leave out, a larger tolerance, a new accepted difference) or changes what it
+compares with (the original, a dependency, a `replace`, a build setting). Undo what you did not mean to
+change, and show the user the rest of the list: only they accept it. If the check `tests baseline` says
+the file is gone, restore `.go-anything/tests.json` instead of accepting its loss.
+
+A whole app ported by hand into a module at `go/` (no `go-anything.json`, recorded cases in
+`go/app-cases`) is gated with `go-anything gate <repo> --build "<command>"`: the Go checks, every
+recorded case replayed against that build, and `obligations --check` when the repository keeps
+obligations. Build the port again first: gate runs the command, it does not build.
+
 **Known failures are never "done".** `diff --write-known-failures` lists the recorded cases the port
 does not match yet in `known-failures.txt`, so a port can land a function at a time. `gate` ignores
 the list unless the user says `gate --accept-known-failures <N>` (N: entries added since the last
@@ -389,7 +401,7 @@ mismatching call (file mode 0600); never commit that file.
 
 **Never loosen a verdict to turn it green.** These make a pass weaker, and only the user decides to
 use them, after reading what they cover: `gate --accept-known-diffs <count>`,
-`gate --accept-known-failures <count>`, `gate --accept-smaller-recording`, `gate --held-out-cases 0` (turns the held-out check off),
+`gate --accept-known-failures <count>`, `gate --accept-missing-baseline`, `gate --accept-trust-changes`, `gate --accept-smaller-recording`, `gate --held-out-cases 0` (turns the held-out check off),
 `record --allow-dropped`, `--float-tolerance` (above `1e-6` also `--allow-large-tolerance`),
 `--ignore-key-order`, `record --no-messages`, and `enable --force`. Do not write a `[[size]]`
 decision, add lines to `known-diffs.jsonl`, delete `recorded-from.json` or a recorded case, or edit

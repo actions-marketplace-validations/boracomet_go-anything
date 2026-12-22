@@ -51,6 +51,7 @@ func newGateCmd() *cobra.Command {
 		acceptSmaller      bool
 		acceptDropped      uint64
 		nodeArgs           []string
+		review             gateReview
 	)
 	cmd := &cobra.Command{
 		Use:   "gate [module]",
@@ -71,14 +72,27 @@ Without --accept-known-failures it is left out and any mismatch fails. With it, 
 that fail do not fail the gate, but the verdict then reads "passed with N known failures" (exit
 status 0, JSON passed false): it is never a clean pass, and ` + "`enable`" + ` and ` + "`app lift`" + ` refuse it.
 A new mismatch outside the list fails; so does a listed case that now passes, until its line
-is deleted. --history prints the counts of the last gate runs.`,
+is deleted. --history prints the counts of the last gate runs.
+
+What a passing gate saved to compare the next one with (.go-anything/tests.json) is not committed,
+so a fresh clone or a CI checkout has nothing to notice a deleted test with. --base <ref> compares
+with a commit instead: it fails on fewer recorded cases, tests, assertions or exports, a test that a
+plain ` + "`go test`" + ` may leave out, a larger tolerance, a new known difference, known failure or
+waiver, and a changed original, dependency (go.mod, go.sum, go.work, vendor/) or build setting. It
+prints the list with its SHA-256; --accept-trust-changes <SHA-256> accepts that list and no other.
+In a folder where the last gate had that file, a missing one fails until it is restored or
+--accept-missing-baseline "<reason>" accepts it.
+
+A port written by hand, a Go module at go/ with no go-anything.json and recorded cases in
+go/app-cases, is gated with ` + "`gate <repo> --build \"<command>\"`" + `: the Go checks, every recorded case
+replayed against that build, and ` + "`obligations --check`" + ` when the repository keeps obligations.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if cmd.Flags().Changed("junit-from") {
 				if len(args) > 0 {
 					return fmt.Errorf("--junit-from cannot be used with a module path")
 				}
-				for _, conflict := range []string{"json", "json-events", "held-out-cases", "held-out-seed", "accept-known-diffs", "accept-smaller-recording", "accept-dropped", "node-arg"} {
+				for _, conflict := range append([]string{"json", "json-events", "held-out-cases", "held-out-seed", "accept-known-diffs", "accept-smaller-recording", "accept-dropped", "node-arg"}, gateReviewFlags...) {
 					if cmd.Flags().Changed(conflict) {
 						return fmt.Errorf("--junit-from cannot be used with --%s", conflict)
 					}
@@ -105,7 +119,7 @@ is deleted. --history prints the counts of the last gate runs.`,
 				moduleDir = args[0]
 			}
 			if history {
-				for _, conflict := range []string{"json-events", "junit", "held-out-cases", "held-out-seed", "accept-known-diffs", "accept-known-failures", "accept-smaller-recording", "accept-dropped", "node-arg"} {
+				for _, conflict := range append([]string{"json-events", "junit", "held-out-cases", "held-out-seed", "accept-known-diffs", "accept-known-failures", "accept-smaller-recording", "accept-dropped", "node-arg"}, gateReviewFlags...) {
 					if cmd.Flags().Changed(conflict) {
 						return fmt.Errorf("--history only prints earlier runs and cannot be used with --%s", conflict)
 					}
@@ -138,6 +152,9 @@ is deleted. --history prints the counts of the last gate runs.`,
 			}
 			opts.AcceptSmallerRecording = acceptSmaller
 			opts.NodeArgs = nodeArgs
+			if err := review.apply(cmd, &opts); err != nil {
+				return err
+			}
 			if jsonEvents {
 				opts.OnCheck = func(c gate.Check) {
 					line, _ := json.Marshal(c)
@@ -193,6 +210,7 @@ is deleted. --history prints the counts of the last gate runs.`,
 	f.BoolVar(&history, "history", false, "print the passing, known-failing and failing counts of the last gate runs instead of running the gate")
 	f.Uint64Var(&acceptDropped, "accept-dropped", 0, "record could not record this many generated cases, and you have looked at them")
 	f.StringArrayVar(&nodeArgs, "node-arg", nil, "extra arguments for node, e.g. --node-arg=--import=tsx")
+	review.register(cmd)
 	f.BoolVar(&acceptSmaller, "accept-smaller-recording", false, "the recording has fewer cases than at the last passing gate, and that is meant")
 	return cmd
 }

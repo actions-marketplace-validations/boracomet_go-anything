@@ -44,7 +44,7 @@ folder such as `go/textkit-go`; `<repo>` is the original's repository.
 | Bench | `go-anything bench [module] [--min-ms N] [--json] [--node-arg ARG]` | Times the recorded cases on the original and on the port, crossing included. `--min-ms` is the time measured per function and side (200 by default). A function whose cases do not all match is timed but left out of the verdict. |
 | Fuzz | `go-anything fuzz [module] [--cases N] [--seed N] [--time S] [--keep[=mismatches\|all]] [--generator CMD] [--explore-states N] [--explore-depth N] [--json]` | Runs inputs the recording does not hold, from a new seed, through both sides; each class's states are explored again with values drawn from the round's seed. `--keep` appends the mismatching cases to `cases.jsonl`. Exits 1 when a fresh case differs. |
 | Shadow | `go-anything shadow <module> [--out FILE] [--json]` | Writes a drop-in module with the original's names. It returns the original's result and compares the port with it. Without `--out` it writes `<module>/shadow/`. |
-| 6. Gate | `go-anything gate [module] [--held-out-cases N] [--held-out-seed N] [--accept-known-diffs N] [--accept-dropped N] [--accept-smaller-recording] [--json] [--json-events] [--node-arg ARG]` | Runs every check a port must pass before it ships, listed in the next section. Exits 0 when all pass and 1 when one fails. |
+| 6. Gate | `go-anything gate [module] [--held-out-cases N] [--held-out-seed N] [--accept-known-diffs N] [--accept-dropped N] [--accept-smaller-recording] [--accept-missing-baseline REASON] [--base REF [--accept-trust-changes SHA256]] [--build COMMAND] [--json] [--json-events] [--node-arg ARG]` | Runs every check a port must pass before it ships, listed in the next section. Exits 0 when all pass and 1 when one fails. |
 | Selftest | `go-anything selftest [--lang python\|ts] [--only ID] [--keep] [--strict] [--json]` | Plants wrong ports and tampers with a recording in a scratch folder, and requires `diff` or `gate` to refuse each one and to pass a correct port ([Does the checking work?](#does-the-checking-work)). |
 | Enable | `go-anything enable <module> [--only FUNC ...] [--partial] [--force] [--json]` | Puts one marked block in each original source file of the unit, so every caller gets the Go port. Refuses while a recorded case differs; `--partial` switches on the functions whose cases all match, `--only` the named ones, and `--force` goes past a failing check and says so in the output and the audit log. |
 | Disable | `go-anything disable <module> [--json]` | Removes the block `enable` put in, so the original's files are byte for byte what they were. |
@@ -320,6 +320,12 @@ What each check refuses, in short:
 - **spawns**: the port's own files start no other program (`os/exec`, a shell, `syscall.Exec`).
 - **tests**: the count of tests and assertions is saved when `gate` passes; fewer, or more skipped,
   fail the next run.
+- **tests baseline**: that count is in `.go-anything/tests.json`, which is not committed. Where the last
+  gate had the file and it is gone now, the gate fails until it is restored or
+  `--accept-missing-baseline "<reason>"` accepts the loss, with the reason in the audit log. A fresh
+  clone has no last gate either, so there it is only a note.
+- **trust changes**, with `--base REF`: see
+  [Changes to what the gate checks](#changes-to-what-the-gate-checks).
 - **error cases**: each function that fails in the original has a recorded failing case.
 - **panics**: the port does not `panic` where the original returns an error, and does not drop an error
   (the check type-checks the port to tell a dropped error from a comma-ok form).
@@ -431,10 +437,33 @@ Some flags make a green result weaker than an exact match. None is silent: the f
 | Error messages not compared | the default; `record --no-messages` after `--messages` | A port that raises the right class with the wrong message passes |
 | Known differences | lines in `known-diffs.jsonl`; `gate --accept-known-diffs N` for new ones | Every failing case could be listed as "known" |
 | Inputs `record` could not record | `record --allow-dropped N`; `gate --accept-dropped N` | A case whose result cannot be encoded is not tested |
+| A tests baseline that is gone | `gate --accept-missing-baseline "<reason>"` | Tests removed since the last passing gate go unseen |
+| What a branch changed in the checks | `gate --base REF --accept-trust-changes SHA256` | The list may hold a removed test or a replaced dependency |
 | A smaller recording | `gate --accept-smaller-recording` | Re-recording fewer cases passes more easily |
 | Past `enable`'s checks | `enable --force` | Printed, and written to `go/audit.jsonl` with the check it skipped |
 | No held-out inputs | `gate --held-out-cases 0` | A port that matches only the recorded cases passes |
 | A larger port | a `[[size]]` decision in `go/obligations-decisions.toml`, with its ADR | A port that re-implements what a library provides passes `size` |
+
+## Changes to what the gate checks
+
+Everything the gate judges a port by is in the repository, so a branch can weaken its own judge.
+`gate --base REF` reads the same files out of that commit, straight from git's objects (nothing is
+checked out, and the index is not touched), and fails on each change that makes it easier to pass or
+that changes what it compares with:
+
+- fewer recorded cases, exports, tests or assertions, a recorded case with another answer, a larger
+  float tolerance, a comparison that was turned off;
+- a test a plain `go test` may leave out: a new build constraint, a name such as `x_linux_test.go`, a
+  folder that starts with `_`, a new `t.Skip`, a changed `TestMain`;
+- a new known difference, known failure or waiver, and a new marker that allows a recorded literal, a
+  started program, or a finding of staticcheck;
+- a changed original, `go.mod` (a requirement, a `replace`, the Go version), `go.sum`, `go.work`,
+  `vendor/` or `staticcheck.conf`.
+
+Work that is not finished is not a change of this kind: a port that got better, more cases and more
+tests pass in silence. The list ends with its SHA-256, and `--accept-trust-changes <SHA-256>` accepts
+that list and no other: one more change and it counts for nothing. A module the base does not have
+only warns, with what it starts with. A base that cannot be read fails, with the `git fetch` to run.
 
 ## Not built yet
 

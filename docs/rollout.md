@@ -86,7 +86,7 @@ its original deleted after cut-over.
 | A difference only production shows | `shadow`, `app shadow --keep`, front door fallback journals read by `obligations fallbacks` |
 | A wrong error type or message | `diff` compares the error class; `record --messages` adds the message |
 | A forgotten side effect | `app record` and `app replay` compare what the app does from the outside |
-| The recording or the checks were weakened | `gate` refuses an edited, stale or smaller recording; `selftest` plants wrong ports and expects each refused; `contract` hashes the recording and re-checks the Go bridge against it |
+| The recording or the checks were weakened | `gate` refuses an edited, stale or smaller recording, and `gate --base` names what a branch weakened; `selftest` plants wrong ports and expects each refused; `contract` hashes the recording and re-checks the Go bridge against it |
 | The original changed after it was recorded | `gate`'s recording check, `map --check`, `app drift` |
 | A correction is lost in the next unit | `rules`: later prompts carry `go/RULES.md` |
 | The port is slower as callers call it | `bench`, bridge included |

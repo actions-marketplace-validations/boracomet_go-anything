@@ -56,6 +56,20 @@ go-anything app replay . --build "./mybin"        # and so must the rewrite
   outputs or arguments), for a report you can share. `--build` names the command line of the build
   to test (the original when omitted); `--timeout` overrides the saved one.
 
+**Gating a Go port written by hand.** When the port is a Go module at `go/` that `bridge` did not make
+(no `go-anything.json` in it, no front door at `go/app`), `gate` on the repository checks it whole:
+
+```sh
+go build -C go -o ../app-go ./cmd/app
+go-anything gate . --build "./app-go"
+```
+
+It runs gofmt, go vet, staticcheck, go test, `go.sum`, `go mod verify`, the `unsafe`, stub and tests
+checks, then `app replay` of every recorded case against the build, and `obligations --check` when the
+repository keeps obligations under `go/`. A full `app replay . --build …` that passes saves its command
+in `go/.go-anything/app-replay-build.json`, and `gate .` without `--build` uses it. `gate` runs the
+command and does not build it; it warns when the file it names is older than the port's source.
+
 ## Side effects: email, webhooks and databases
 
 A rewrite can answer with the same JSON and still send an email twice or write different rows.
