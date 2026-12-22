@@ -175,6 +175,9 @@ func behaviorCheck(moduleDir string, rep *core.DiffReport, err error) Check {
 	if len(rep.Mismatches) == 0 {
 		detail = fmt.Sprintf("only %d of %d recorded cases were replayed and matched", rep.Matched+rep.Known, rep.Total)
 	}
+	if rep.Hint != "" {
+		detail += "\n" + rep.Hint
+	}
 	return Check{Name: "behavior", Status: Fail, Detail: detail,
 		Fix: fmt.Sprintf("%s diff %s to see each mismatch; fix the port, or list an intended difference in %s", core.Name, moduleDir, core.KnownDiffsFile)}
 }

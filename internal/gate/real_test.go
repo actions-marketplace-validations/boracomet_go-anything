@@ -165,7 +165,21 @@ func bridged(t *testing.T) (repo, mod string) {
 	if err := (harness.Harness{}).Build(context.Background(), mod); err != nil {
 		t.Fatalf("build: %v", err)
 	}
+	acceptWideInts(t, mod, "clamp", "band")
 	return repo, mod
+}
+
+// acceptWideInts lists, for each function of a Python original, that its port takes int64: `record`
+// tries integers outside it. realOpts names the entries of `bridged`.
+func acceptWideInts(t *testing.T, mod string, fns ...string) {
+	t.Helper()
+	var b strings.Builder
+	for _, fn := range fns {
+		fmt.Fprintf(&b, "{\"fn\": %q, \"when\": \"int-beyond-int64\", \"reason\": \"the test's real inputs are small\"}\n", fn)
+	}
+	if err := os.WriteFile(filepath.Join(mod, core.KnownDiffsFile), []byte(b.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func realOpts() gate.Options {
@@ -174,6 +188,8 @@ func realOpts() gate.Options {
 	o.HeldOutCases = 30
 	seed := uint64(11)
 	o.HeldOutSeed = &seed
+	entries := 2 // acceptWideInts in bridged
+	o.AcceptKnownDiffs = &entries
 	return o
 }
 

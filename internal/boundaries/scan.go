@@ -68,6 +68,9 @@ type env struct {
 	// locals are the names bound inside the function: the value of one bound once, nil for one
 	// bound more often, which has no single value.
 	locals map[string]*sitter.Node
+	// ords are the names Python code of this scope assigns the code point of a character to, with
+	// what it is the character of.
+	ords map[string]*sitter.Node
 }
 
 type scan struct {
@@ -719,6 +722,7 @@ func (s *scan) find(x core.Export) *sitter.Node {
 func (s *scan) function(fn *sitter.Node, params map[string]ref, outer map[string]*sitter.Node, depth int) {
 	e := &env{params: params, locals: map[string]*sitter.Node{}}
 	s.bindings(fn, e.locals)
+	e.ords = s.codePoints(fn)
 	for name, v := range outer {
 		if _, own := e.locals[name]; !own {
 			e.locals[name] = v
@@ -933,7 +937,17 @@ func (s *scan) add(subject *sitter.Node, e *env, c Constant, at *sitter.Node) {
 		return
 	}
 	c.Line = syntax.Line(at)
-	if r, length, ok := s.refOf(subject, e, 0); ok {
+	if of := s.codePointOf(subject, e); of != nil {
+		if c.CodePoint = true; c.IsString() {
+			return
+		}
+		if _, ok := c.Rune(); !ok {
+			return
+		}
+		if r, length, ok := s.refOf(of, e, 0); ok && !length {
+			c.Param, c.Field = r.param, r.field
+		}
+	} else if r, length, ok := s.refOf(subject, e, 0); ok {
 		c.Param, c.Field, c.Length = r.param, r.field, length
 	} else if strings.Contains(strings.ToLower(s.text(subject)), "typeof") {
 		return // `typeof x === "string"` compares the name of a type

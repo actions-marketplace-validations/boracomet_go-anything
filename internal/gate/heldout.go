@@ -38,6 +38,7 @@ const (
 	kindBool
 	kindArray
 	kindUint // an unsigned 64-bit integer (`uint`): never negative
+	kindBig  // an int of any size (`pyint`)
 )
 
 type paramType struct {
@@ -69,6 +70,8 @@ func parseType(s string) paramType {
 		return paramType{kind: kindNumber}
 	case s == "int":
 		return paramType{kind: kindInt}
+	case s == "pyint":
+		return paramType{kind: kindBig}
 	case s == "uint":
 		return paramType{kind: kindUint}
 	case s == "boolean":
@@ -106,7 +109,7 @@ func (g *gen) value(t paramType) jsonv.Value {
 			b[i] = byte(' ' + g.r.IntN(95))
 		}
 		return jsonv.StringValue(string(b))
-	case kindInt:
+	case kindInt, kindBig:
 		return jsonv.IntValue([]int64{0, 1, -1, 100, 90, 60, 7, 1000}[g.r.IntN(8)] + int64(g.r.IntN(41)-20))
 	case kindUint:
 		return jsonv.IntValue([]int64{0, 1, 100, 90, 60, 7, 1000}[g.r.IntN(7)] + int64(g.r.IntN(21)))
@@ -202,6 +205,11 @@ func (g *gen) perturb(t paramType, v jsonv.Value) (jsonv.Value, bool) {
 			return floatLiteral(1)
 		}
 		return floatLiteral(-f)
+	case kindBig:
+		if v, ok := recording.NegateInt(v); ok {
+			return v, true
+		}
+		return jsonv.IntValue(1), v.Kind() == jsonv.Number
 	case kindUint:
 		// One more: a sign change would leave the type.
 		if n, ok := v.Int(); ok && v.Kind() == jsonv.Number && n >= 0 && n < math.MaxInt64 {
@@ -473,22 +481,8 @@ func heldOutInputsIn(m *core.Manifest, root string, cases []core.Case, n int, se
 				}
 				continue
 			}
-			c := core.Case{Fn: e.Name, Args: []jsonv.Value{}}
-			var kw []jsonv.Member
-			for i, p := range e.Params {
-				if i >= len(args) {
-					break
-				}
-				if p.KeywordOnly {
-					kw = append(kw, jsonv.Member{Key: p.Name, Value: args[i]})
-				} else {
-					c.Args = append(c.Args, args[i])
-				}
-			}
-			if kw != nil {
-				v := jsonv.ObjectValue(kw...)
-				c.Kwargs = &v
-			}
+			in := recording.SplitNamed(m.Language, e, args)
+			c := core.Case{Fn: e.Name, Args: append([]jsonv.Value{}, in.Args...), Kwargs: in.Kwargs}
 			if have[callKeyOf(c)] {
 				continue
 			}
@@ -849,6 +843,9 @@ func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleD
 		failed, rep.Total, first, failedKinds, explained, seed, secs(), leftOut)
 	for _, mm := range ms[min(1, len(ms)):min(5, len(ms))] {
 		detail += "\nalso: " + showCall(inputs[min(mm.Index, len(inputs)-1)]) + ": " + mm.Detail
+	}
+	if rep.Hint != "" {
+		detail += "\n" + rep.Hint
 	}
 	node := ""
 	for _, a := range opts.NodeArgs {

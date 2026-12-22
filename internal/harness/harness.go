@@ -468,6 +468,9 @@ type Outcome struct {
 	Options               mismatch.Options
 	Problems              []string // the recording is stale or altered
 	Notes                 []string
+	// Hint says what to do about the cases an integer outside int64 made differ (wideIntNote).
+	Hint    string
+	refused map[string]int // those cases, by function
 	// UntypedErrors are recorded errors of a TS/JS original that carry no error class (recorded
 	// by an older version): for them the port only has to throw.
 	UntypedErrors int
@@ -499,7 +502,7 @@ type KnownFailuresView struct {
 
 // Report is the outcome as core.DiffReport.
 func (o *Outcome) Report() *core.DiffReport {
-	r := &core.DiffReport{Total: o.Total, Matched: o.Passed - o.Accepted, Legacy: o.Legacy, Known: o.Accepted}
+	r := &core.DiffReport{Total: o.Total, Matched: o.Passed - o.Accepted, Legacy: o.Legacy, Known: o.Accepted, Hint: o.Hint}
 	for _, s := range o.Mismatches {
 		p := mismatch.WithoutIndices(s.At.PathText())
 		key := mismatch.Hash(s.Args)
@@ -591,6 +594,9 @@ func Diff(ctx context.Context, moduleDir string, o core.DiffOptions) (*Outcome, 
 	}
 	out := compare(m, cases, results, opts, known)
 	out.KnownEntries = len(known)
+	if out.Hint = wideIntNote(m.Language, moduleDir, out.refused); out.Hint != "" {
+		out.Notes = append(out.Notes, out.Hint)
+	}
 	if why := recording.CasesTampered(moduleDir); why != "" {
 		out.Problems = append(out.Problems, why)
 	}
@@ -693,6 +699,7 @@ func Replay(ctx context.Context, moduleDir string, cases []core.Case, o core.Dif
 		}
 	}
 	out := compare(m, recorded, actual, opts, known)
+	out.Hint = wideIntNote(m.Language, moduleDir, out.refused)
 	// A mismatch names its input by its position among the inputs Replay was given.
 	for k := range out.Mismatches {
 		out.Mismatches[k].Index = positions[out.Mismatches[k].Index]
@@ -866,11 +873,15 @@ func compare(m *core.Manifest, cases []core.Case, results []outcome, o mismatch.
 			at = mismatch.LocateSteps(expected, actual, o, func(e, a jsonv.Value) bool { return stepAgrees(m.Language, e, a, o) })
 		}
 		shown := Shown{Index: i, Fn: c.Name(), Args: shownArgs(c), Expected: expected, Actual: actual, At: at}
+		beyond := !missingExport && intBeyondInt64(shown.Args, expected, actual)
+		if c.IsScenario() {
+			beyond = stepsBeyondInt64(m.Language, c, expected, actual, o)
+		}
 		explained := false
 		for k, e := range known {
 			// A missing export always fails, even for an input a known difference lists
 			// (upstream #1773 family: a port that dropped a function must not pass).
-			if !missingExport && explains(e, shown) {
+			if !missingExport && explains(e, shown, beyond) {
 				used[k], explained = true, true
 			}
 		}
@@ -878,6 +889,12 @@ func compare(m *core.Manifest, cases []core.Case, results []outcome, o mismatch.
 			out.Passed++
 			out.Accepted++
 			continue
+		}
+		if beyond && !c.IsScenario() && refusedInt(shown.Args, actual) {
+			if out.refused == nil {
+				out.refused = map[string]int{}
+			}
+			out.refused[c.Name()]++
 		}
 		out.Failed++
 		out.Mismatches = append(out.Mismatches, shown)
@@ -930,20 +947,14 @@ func untypedErrors(lang core.Lang, c core.Case, expected, actual jsonv.Value) in
 }
 
 // explains is whether a known-diffs entry accepts a mismatch: the same function, and the same
-// arguments with exactly the entry's `actual`, or a `when` that the expected result meets.
-func explains(entry jsonv.Value, s Shown) bool {
+// arguments with exactly the entry's `actual`, or a `when` and a mismatch of that kind (beyond).
+func explains(entry jsonv.Value, s Shown, beyond bool) bool {
 	fn, _ := entry.Get("fn")
 	if fn.Str() != s.Fn {
 		return false
 	}
 	if _, ok := entry.Get("when"); ok {
-		result := s.Expected
-		for _, k := range []string{"ok", "error"} {
-			if v, ok := s.Expected.Get(k); ok {
-				result = v
-			}
-		}
-		return recording.HoldsIntBeyondInt64(result)
+		return beyond
 	}
 	args, _ := entry.Get("args")
 	actual, _ := entry.Get("actual")

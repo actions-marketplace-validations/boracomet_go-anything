@@ -274,6 +274,7 @@ func pnatStubsFail(t *testing.T, root, unit, name string) {
 			refused++
 		}
 	}
+	refused += wideRefusals(t, dir)
 	d := pnatBuildDiff(t, dir)
 	if d.Passed != refused {
 		t.Fatalf("a stub matched: %d of %d (%d argument refusals):%s", d.Passed, d.Total, refused, describe(d))
@@ -305,6 +306,11 @@ func TestParityNativePythonBytesAcceptsEveryBufferAndReturnsBytes(t *testing.T) 
 		t.Fatalf("%+v", rec)
 	}
 	pnatFill(t, dir, map[string]string{"xor_bytes": "out := make([]byte, len(data))\n\tfor i, b := range data {\n\t\tout[i] = b ^ byte(mask)\n\t}\n\treturn out, nil"})
+	// `record` tries masks outside int64, which this port does not take.
+	accepted := `{"fn": "xor_bytes", "when": "int-beyond-int64", "reason": "a mask is one byte"}` + "\n"
+	if err := os.WriteFile(filepath.Join(dir, core.KnownDiffsFile), []byte(accepted), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	pnatAllMatch(t, pnatBuildDiff(t, dir))
 	_, stderr, err := pnatPython(dir, "import crc_go as m\n"+
 		"for inp in (b'abc', bytearray(b'abc'), memoryview(b'abc'), memoryview(b'axbxc')[::2]):\n"+

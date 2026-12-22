@@ -220,6 +220,7 @@ func TestParityMismatchesWithinToleranceCountAsPassedWithTheRealHarness(t *testi
 	if _, err := harness.Record(ctx, mod, harness.RecordOptions{Cases: 20}); err != nil {
 		t.Fatalf("record: %v", err)
 	}
+	acceptWideInts(t, mod, "scale")
 	diff := func(port string, tol *float64) *harness.Outcome {
 		t.Helper()
 		if err := os.WriteFile(filepath.Join(mod, core.PortFile), []byte(port), 0o644); err != nil {

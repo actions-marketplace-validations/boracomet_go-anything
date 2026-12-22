@@ -15,7 +15,7 @@ func Fresh(m *core.Manifest, count int, salt uint64) []Input {
 	for _, f := range m.Exports {
 		for i, args := range Generate(f.Params, f.Name, count, salt) {
 			ShapeArgs(m.Language, i, f.Params, args)
-			out = append(out, splitKeywordOnly(f, args))
+			out = append(out, SplitNamed(m.Language, f, args))
 		}
 	}
 	return out
@@ -30,7 +30,7 @@ func FreshBoundaries(m *core.Manifest, found *Boundaries, recorded []core.Case, 
 			continue
 		}
 		for _, args := range found.Fresh(f, recorded, Generate(f.Params, f.Name, count, salt), count) {
-			out = append(out, splitKeywordOnly(f, args))
+			out = append(out, SplitNamed(m.Language, f, args))
 		}
 	}
 	return out
