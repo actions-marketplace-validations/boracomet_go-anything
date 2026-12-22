@@ -34,6 +34,8 @@ type Account struct {
 	LeftOut []LeftOut
 	// Unlisted are the places that may export more, which no reader can list.
 	Unlisted []string
+	// Unread are the files that could not be read.
+	Unread []string
 }
 
 // Export names one export of a unit.
@@ -60,7 +62,7 @@ func Of(root string, lang core.Lang, named []Export, files []string) Account {
 	for _, file := range files {
 		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
 		if err != nil {
-			out.Unlisted = append(out.Unlisted, file+": the file could not be read")
+			out.Unread = append(out.Unread, file)
 			continue
 		}
 		out.file(has, files, slashed(file), block.Original(string(data)))
@@ -183,8 +185,12 @@ func (a Account) Notes() []string {
 	if c := a.constants(); c != "" {
 		notes = append(notes, "Constants are not ported: "+c+". Read them from the original.")
 	}
-	if len(a.Unlisted) > 0 {
-		notes = append(notes, "Whether the original exports more is unknown: "+strings.Join(a.Unlisted, "; ")+".")
+	unknown := slices.Clone(a.Unlisted)
+	for _, f := range a.Unread {
+		unknown = append(unknown, f+": the file could not be read")
+	}
+	if len(unknown) > 0 {
+		notes = append(notes, "Whether the original exports more is unknown: "+strings.Join(unknown, "; ")+".")
 	}
 	return notes
 }
@@ -240,7 +246,8 @@ func ofTheUnit(name string) bool {
 }
 
 // GateNote says what a port module leaves out without a word: exports of the original that its
-// manifest neither ports nor keeps. It is no failure, and nil when there is nothing to say.
+// manifest neither ports nor keeps. It is no failure, and nil when there is nothing to say: an
+// original that is not there, as after a cut-over, is for the check of the recording to tell.
 func GateNote(root string, m *core.Manifest) []string {
 	a := OfModule(root, m)
 	missing := a.functions()

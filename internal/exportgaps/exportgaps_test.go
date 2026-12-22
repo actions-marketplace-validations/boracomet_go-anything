@@ -166,7 +166,8 @@ func TestAPlaceNoReaderCanListIsUnknownAndNotEmpty(t *testing.T) {
 		t.Errorf("%+v", a)
 	}
 	a = Of(root, core.LangTS, f, []string{"a.ts", "gone.ts"})
-	if len(a.Unlisted) != 2 || !strings.HasPrefix(a.Unlisted[0], "a.ts:2: every export of `./b` is exported again") || !strings.HasPrefix(a.Unlisted[1], "gone.ts: ") {
+	if len(a.Unlisted) != 1 || !strings.HasPrefix(a.Unlisted[0], "a.ts:2: every export of `./b` is exported again") || !slices.Equal(a.Unread, []string{"gone.ts"}) ||
+		!strings.HasSuffix(a.Notes()[0], "; gone.ts: the file could not be read.") {
 		t.Errorf("%+v", a)
 	}
 }
@@ -194,7 +195,13 @@ func TestGateSaysWhatAnOlderModuleLeavesOut(t *testing.T) {
 	if notes := GateNote(root, m); notes != nil {
 		t.Errorf("%v", notes)
 	}
-	m.Language, m.Kept = core.LangPython, nil
+	if err := os.Remove(filepath.Join(root, "a.js")); err != nil {
+		t.Fatal(err)
+	}
+	if m.Kept = nil; GateNote(root, m) != nil {
+		t.Errorf("the original is gone: %v", GateNote(root, m))
+	}
+	m.Language = core.LangPython
 	if notes := GateNote(root, m); notes != nil {
 		t.Errorf("%v", notes)
 	}
