@@ -29,7 +29,7 @@ func newProfileCmd() *cobra.Command {
 		inPort      bool
 	)
 	cmd := &cobra.Command{
-		Use:   "profile <root> (-- <workload> | --pprof <file> | --hotpath)",
+		Use:   "profile <root> -- <workload>",
 		Short: "0. Run a real workload under the language's profiler (or import a pprof CPU profile) and say what to port",
 		Long: `Runs the workload under the language's own profiler (node's CPU profiler for TS/JS, cProfile
 for Python, a call tracer for Ruby) and says what to port: hot functions by inclusive time with the callers that spend
