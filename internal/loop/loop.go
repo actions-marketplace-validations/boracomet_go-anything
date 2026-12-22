@@ -237,6 +237,9 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 			facts.Captured = intp(captured)
 		}
 		say(recordedLine(facts))
+		if rec.PersonalData != nil {
+			say("Warning: " + rec.PersonalData.Warning + ".")
+		}
 	} else {
 		// A recording kept from an earlier run is believed only while it is the one `record`
 		// wrote: a missing fingerprint file or an edited case is not "kept", it is refused.

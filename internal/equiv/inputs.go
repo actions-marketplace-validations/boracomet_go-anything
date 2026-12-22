@@ -61,7 +61,7 @@ func NewInputs(m *core.Manifest, root string, ports []string, count int, seed ui
 		for _, e := range m.Exports {
 			bases := basesOf(e.Name, recorded, fresh)
 			for _, args := range around(e, p.constants(codegen.ExportGoName(m, e.Name)), bases, texts) {
-				out = append(out, recording.SplitKeywordOnly(e, args))
+				out = append(out, recording.SplitNamed(m.Language, e, args))
 			}
 		}
 	}

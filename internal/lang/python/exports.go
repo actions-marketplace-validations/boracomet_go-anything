@@ -649,6 +649,11 @@ func parameters(node *sitter.Node, s src, method bool, aliases map[string]pyAlia
 		case "keyword_separator":
 			keywordOnly = true
 			continue
+		case "positional_separator":
+			for k := range params {
+				params[k].PositionalOnly = true
+			}
+			continue
 		default:
 			continue
 		}

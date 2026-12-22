@@ -427,6 +427,42 @@ print(json.dumps({'path': got_path, 'dec': got_dec, 'seen': seen, 'stats': s.sta
 	pshEqual(t, "seen", right["seen"], `[]`)
 }
 
+// shadow.rs: python_shadow_reports_a_port_that_returns_an_enum_members_value.
+func TestParityPythonShadowReportsAPortThatReturnsAnEnumMembersValue(t *testing.T) {
+	enabletest.Need(t, "python3")
+	source := "import enum\n\n\nclass Level(enum.IntEnum):\n    LOW = 1\n    HIGH = 2\n\n\ndef level(n, *, at=0):\n    return Level.HIGH if n > at else Level.LOW\n\n\ndef loud_level(n, *, at=0):\n    print(n)\n    return level(n, at=at)\n"
+	root, dir, m := pshUnit(t, "levels.py", source)
+	pshStandInPython(t, dir, m, "import sys\n\n\ndef level(n, *, at=0):\n    return 2 if n > at else 1\n\n\ndef loud_level(n, *, at=0):\n    sys.stdout.write(f\"{n}\\n\")\n    return level(n, at=at)\n")
+	path := pshShadow(t, dir)
+	journal := filepath.Join(root, "journal.jsonl")
+	t.Setenv("GO_ANYTHING_SHADOW_JOURNAL", journal)
+	script := `import enum, json, sys
+sys.path.insert(0, sys.argv[1])
+import levels_shadow as s
+s.on_mismatch(lambda m: None)
+class Size(enum.IntEnum):
+    BIG = 20
+    TEN = 10
+v = s.level(Size.BIG, at=Size.TEN)
+s.loud_level(Size.BIG, at=Size.TEN)
+print(json.dumps({"name": v.name, "stats": s.stats}))
+`
+	out := pshJSON(t, pshRun(t, root, "python3", "-c", script, filepath.Dir(path)))
+	if out["name"] != "HIGH" {
+		t.Errorf("the caller got %v", out["name"])
+	}
+	pshEqual(t, "stats", out["stats"], `{"calls": 2, "mismatches": 2}`)
+	// The journal's arguments call the original again, so an enum argument is kept by its value.
+	data, err := os.ReadFile(journal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"fn":"level","args":[20],"kwargs":{"at":10}}` + "\n" + `{"fn":"loud_level","args":[20],"kwargs":{"at":10}}` + "\n"
+	if string(data) != want {
+		t.Errorf("journal = %s, want %s", data, want)
+	}
+}
+
 // switch.rs: a_ruby_shadow_written_elsewhere_still_finds_the_built_extension. The Ruby shadow
 // loads the module's wrapper by a path relative to its own folder, so a shadow written with --out
 // anywhere in the repository finds it as the default one does. The module is built for real (the

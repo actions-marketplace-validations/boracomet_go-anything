@@ -12,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -367,10 +366,6 @@ func CasesTampered(moduleDir string) string {
 	return ""
 }
 
-// IntBeyondInt64 is the one `when` a known-diffs entry may name: every mismatch of `fn` whose
-// original result holds a Python int outside int64 ({"$int": "..."}).
-const IntBeyondInt64 = "int-beyond-i64"
-
 // KnownDiffs reads known-diffs.jsonl: `{"fn", "args", "actual", "reason"}` per line, `actual`
 // being the port's result as `diff --json` prints it, or `{"fn", "when", "reason"}` for a class
 // of inputs. An entry without a reason is refused. A missing file is no entries.
@@ -404,8 +399,8 @@ func KnownDiffs(moduleDir string) ([]jsonv.Value, error) {
 			switch {
 			case !has("fn"):
 				return nil, fmt.Errorf("%s:%d: an entry needs `fn`", path, n)
-			case when.Str() != IntBeyondInt64:
-				return nil, fmt.Errorf("%s:%d: `when` can only be %q", path, n, IntBeyondInt64)
+			case !IsIntBeyondInt64(when.Str()):
+				return nil, fmt.Errorf("%s:%d: `when` can only be %q (rust-anything's %q is read too)", path, n, IntBeyondInt64, IntBeyondI64)
 			case has("args") || has("actual"):
 				return nil, fmt.Errorf("%s:%d: an entry with `when` covers a class of inputs: drop its `args` and `actual`", path, n)
 			}
@@ -424,7 +419,7 @@ func KnownDiffs(moduleDir string) ([]jsonv.Value, error) {
 	return entries, sc.Err()
 }
 
-// EntryLabel names an entry in a message: `f(args)`, or `f when int-beyond-i64`.
+// EntryLabel names an entry in a message: `f(args)`, or `f when int-beyond-int64`.
 func EntryLabel(e jsonv.Value) string {
 	fn, _ := e.Get("fn")
 	if when, ok := e.Get("when"); ok {
@@ -432,33 +427,6 @@ func EntryLabel(e jsonv.Value) string {
 	}
 	args, _ := e.Get("args")
 	return fn.Str() + "(" + args.String() + ")"
-}
-
-// HoldsIntBeyondInt64 reports a {"$int": digits} outside int64 anywhere in v.
-func HoldsIntBeyondInt64(v jsonv.Value) bool {
-	switch v.Kind() {
-	case jsonv.Object:
-		if m := v.Members(); len(m) == 1 && m[0].Key == "$int" {
-			digits := m[0].Value.Str()
-			if _, err := strconv.ParseInt(digits, 10, 64); err == nil {
-				return false
-			}
-			d := strings.TrimPrefix(digits, "-")
-			return d != "" && strings.Trim(d, "0123456789") == ""
-		}
-		for _, m := range v.Members() {
-			if HoldsIntBeyondInt64(m.Value) {
-				return true
-			}
-		}
-	case jsonv.Array:
-		for _, x := range v.Items() {
-			if HoldsIntBeyondInt64(x) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // SaveRecordedFromRaw writes r as recorded-from.json as it is, with none of the fields

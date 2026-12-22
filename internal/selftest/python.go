@@ -17,6 +17,7 @@ func init() {
 	})
 }
 
+// grade refuses what the port's int64 cannot take, as the port's wrapper does: `record` tries it.
 const pyOriginal = `def shout(text: str) -> str:
     if len(text) == 0:
         raise ValueError("text must not be empty")
@@ -24,6 +25,8 @@ const pyOriginal = `def shout(text: str) -> str:
 
 
 def grade(score: int) -> str:
+    if not -(2**63) <= score < 2**63:
+        raise OverflowError("score must fit in 64 bits")
     if score < 0:
         raise ValueError("score must not be negative")
     if score >= 90:

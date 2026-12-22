@@ -136,6 +136,9 @@ type DiffReport struct {
 	TimedOut int
 	// StaleKnown lists known-diffs entries that no longer differ: `gate` fails on these.
 	StaleKnown []string
+	// Hint says what to do about mismatches whose cause is known: an integer outside int64 that
+	// the port refused. "" for none.
+	Hint string
 }
 
 // OK reports whether every case matched.

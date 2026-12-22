@@ -39,7 +39,7 @@ Fixture: one module with one function per row, bridged with `bridge <dir> <file>
 | Source type | Port type | Notes |
 | --- | --- | --- |
 | `str` | `string` | |
-| `int` | `int64` | |
+| `int` | `int64` | `*big.Int` once `port.go` says so and `refresh` ran: `record` tries integers outside `int64` |
 | `float` | `float64` | |
 | `bool` | `bool` | |
 | `bytes` | `[]byte` | |

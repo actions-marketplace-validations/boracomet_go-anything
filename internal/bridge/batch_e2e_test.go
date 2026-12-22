@@ -144,6 +144,12 @@ func TestBatchesPythonEndToEnd(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, core.PortFile), []byte(port), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	// `record` tries an integer outside int64 in each int parameter; this port takes int64.
+	known := `{"fn": "long_enough", "when": "int-beyond-int64", "reason": "a length"}` + "\n" +
+		`{"fn": "pages", "when": "int-beyond-int64", "reason": "a page count"}` + "\n"
+	if err := os.WriteFile(filepath.Join(dir, core.KnownDiffsFile), []byte(known), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	loop(t, dir, true)
 	r := runScript(t, repo, "python3", "batch.py", pyBatchScript, filepath.Join(dir, "python"), "src")
 	checkTimes(t, r)

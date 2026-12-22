@@ -159,6 +159,10 @@ func PlanBatches(m *core.Manifest) ([]BatchPlan, error) {
 			return nil, fmt.Errorf("batch results must be numbers, booleans or strings; `%s` returns `%s`", b.Function, ret)
 		}
 		for _, q := range f.Params {
+			if t := q.Type; t.Kind == Big || t.Kind == Opt && t.Elem.Kind == Big {
+				return nil, fmt.Errorf("`%s`: parameter `%s` is `*big.Int`, which a batch's run cannot take: keep `int64` in %s and accept the integers outside it with one `int-beyond-int64` line in %s, or bridge without this batch",
+					b.Function, q.Name, core.PortFile, core.KnownDiffsFile)
+			}
 			if q.Rest || !wireable(m.Language, q.Type, false) {
 				return nil, fmt.Errorf("`%s`: parameter `%s` cannot be passed to a batch's run", b.Function, q.Name)
 			}

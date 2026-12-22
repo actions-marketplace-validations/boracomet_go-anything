@@ -399,6 +399,9 @@ module sets arguments, fields to ignore and bounds per class.`,
 			if warning := out.MostlyThrew(); warning != "" {
 				fmt.Fprintf(w, "Warning: %s.\n", warning)
 			}
+			if out.PersonalData != nil {
+				fmt.Fprintf(w, "Warning: %s.\n", out.PersonalData.Warning)
+			}
 			if len(out.RegexFunctions) > 0 {
 				fmt.Fprintf(w, "Regex traps (non-ASCII \\w, \\b and case folding) added for: %s\n", strings.Join(out.RegexFunctions, ", "))
 			}

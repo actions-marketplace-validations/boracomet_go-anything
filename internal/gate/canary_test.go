@@ -109,19 +109,22 @@ func TestAnAcceptedDifferenceIsNoCanary(t *testing.T) {
 		}
 		known = append(known, v)
 	}
-	call := func(fn, arg string) core.Case {
-		c, err := core.ParseCase([]byte(fmt.Sprintf(`{"fn":%q,"args":[%s],"ok":1}`, fn, arg)))
+	answered := func(fn, arg, ok string) core.Case {
+		c, err := core.ParseCase([]byte(fmt.Sprintf(`{"fn":%q,"args":[%s],"ok":%s}`, fn, arg, ok)))
 		if err != nil {
 			t.Fatal(err)
 		}
 		return c
 	}
-	for _, c := range []core.Case{call("f", "1.0"), call("big", "1"), call("big", "2")} {
+	call := func(fn, arg string) core.Case { return answered(fn, arg, "1") }
+	wide := `{"$int":"9223372036854775808"}`
+	for _, c := range []core.Case{call("f", "1.0"), call("big", wide), answered("big", "2", wide)} {
 		if !listedDiff(known, c) {
 			t.Errorf("%s%v is listed", c.Fn, c.Args)
 		}
 	}
-	for _, c := range []core.Case{call("f", "2"), call("h", "1")} {
+	// The entry excuses no other call of its function, so those are canaries still.
+	for _, c := range []core.Case{call("f", "2"), call("h", "1"), call("big", "1"), call("f", wide)} {
 		if listedDiff(known, c) {
 			t.Errorf("%s%v is not listed", c.Fn, c.Args)
 		}

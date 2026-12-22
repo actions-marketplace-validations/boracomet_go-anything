@@ -42,6 +42,22 @@ func caseTimeout() time.Duration {
 	return 10 * time.Second
 }
 
+// EnvCaseMaxBytes is the most bytes the recorded line of one input of a Python original may take:
+// 64 MiB by default. A width or a precision of 2147483647 makes a two-billion-character result, and
+// a recording of it checks nothing a short one does not (rust-anything's
+// RUST_ANYTHING_CASE_MAX_BYTES).
+const EnvCaseMaxBytes = "GO_ANYTHING_CASE_MAX_BYTES"
+
+func caseMaxBytes() int {
+	if n, err := strconv.Atoi(strings.TrimSpace(os.Getenv(EnvCaseMaxBytes))); err == nil && n > 0 {
+		return n
+	}
+	return 64 << 20
+}
+
+// tooLarge is why an input whose answer is over the limit has no recorded line.
+const tooLarge = "its recorded line is over the size limit for one case (" + EnvCaseMaxBytes + ", 64 MiB by default)"
+
 // startupGrace is how long a driver may take to start and import the code before its first case.
 const startupGrace = 60 * time.Second
 
@@ -180,6 +196,9 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 			}
 		}
 		run := driverRun{name: name, args: args, dir: root, env: sideEnv(ctx, m, s, root), pinned: pinned, sandbox: box}
+		if s == original && m.Language == core.LangPython {
+			run.maxBytes = caseMaxBytes()
+		}
 		next, err := runDriver(ctx, run, len(cases), func(i int, o outcome) {
 			if i >= skip {
 				out[start+i-skip] = o
@@ -404,6 +423,9 @@ type driverRun struct {
 	env     []string
 	pinned  *pin.Pin
 	sandbox *process.Sandbox
+	// maxBytes is the longest recorded line the driver may answer with, 0 for any: it leaves out
+	// the input of a longer one and says so.
+	maxBytes int
 }
 
 // command is the driver's command line, in its sandbox when it has one.
@@ -412,6 +434,9 @@ func (d driverRun) command(ctx context.Context) (*exec.Cmd, error) {
 	cmd.Dir = d.dir
 	env := append(pin.Environ(os.Environ(), d.pinned), runtimeEnv()...)
 	env = append(env, d.env...)
+	if d.maxBytes > 0 {
+		env = append(env, EnvCaseMaxBytes+"="+strconv.Itoa(d.maxBytes))
+	}
 	cmd.Env = append(env, runExtras(ctx).env...)
 	if d.sandbox != nil {
 		wrapped, err := d.sandbox.Wrap(cmd)
@@ -455,7 +480,8 @@ func runDriver(ctx context.Context, run driverRun, total int, put func(int, outc
 	lines := make(chan []byte)
 	go func() {
 		sc := bufio.NewScanner(r)
-		sc.Buffer(nil, 1<<30)
+		// A driver's line also holds the arguments after the call, which record leaves out.
+		sc.Buffer(nil, max(1<<30, 4*run.maxBytes))
 		for sc.Scan() {
 			lines <- append([]byte(nil), sc.Bytes()...)
 		}
@@ -524,6 +550,14 @@ func runDriver(ctx context.Context, run driverRun, total int, put func(int, outc
 				current = int(n)
 				timer.Reset(limit)
 				continue
+			}
+			if _, ok := v.Get("too_large"); ok {
+				// The driver ends here. The next one runs only the recorded inputs again, so the
+				// call left out changes nothing the later inputs see.
+				cancel()
+				cmd.Wait()
+				put(current, outcome{Left: tooLarge})
+				return current + 1, nil
 			}
 			idx, _ := v.Get("i")
 			n, _ := idx.Int()
