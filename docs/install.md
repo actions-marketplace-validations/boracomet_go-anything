@@ -187,8 +187,8 @@ Windows is not tested: CI runs on Ubuntu and macOS only. `doctor` has Windows fi
 ## Agents
 
 `go-anything setup` registers the MCP server and, for agents that read skills, the workflow skill, with
-each coding agent it finds on the machine. The agents are Claude Code, Codex, Cursor, Gemini CLI and
-OpenCode; `--agent NAME` (repeatable) names the ones to set up. Run it with `--dry-run` first: it prints
+each coding agent it finds on the machine. The agents are Claude Code, Codex, Cursor, Gemini CLI,
+OpenCode and VS Code with GitHub Copilot (`vscode`); `--agent NAME` (repeatable) names the ones to set up. Run it with `--dry-run` first: it prints
 each change and writes nothing.
 
 We ran `setup --dry-run` on the machine and then `setup` against a scratch home folder, to see what it
@@ -202,6 +202,21 @@ For each agent that was set up, it wrote:
 | Cursor | `~/.cursor/mcp.json`, under `mcpServers` | none: Cursor reads no skill folder here |
 | Gemini CLI | `~/.gemini/settings.json` | none |
 | OpenCode | `~/.config/opencode/opencode.json` | `~/.config/opencode/skills/go-anything/` |
+| VS Code (GitHub Copilot) | `~/.copilot/mcp-config.json`, under `mcpServers` | `~/.copilot/skills/go-anything/` |
+
+VS Code's Copilot agent and the Copilot CLI read the same folder: `$COPILOT_HOME`, or `~/.copilot` when
+that is not set. This is the place VS Code's
+[MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) names
+for new servers (read on 2026-12-22). A session of the older Local agent, which VS Code removes in
+February 2027, reads the profile's own `mcp.json` instead, and `setup` does not write that file. Add the
+server there with VS Code's command:
+
+```sh
+code --add-mcp '{"name":"go-anything","type":"stdio","command":"go-anything","args":["mcp"]}'
+```
+
+A Gemini CLI, OpenCode or Copilot file that holds comments is left as it is, because writing it back would
+lose them: `setup` prints the entry to paste and exits 2.
 
 The entry runs the binary by its absolute path with the argument `mcp`, for example:
 

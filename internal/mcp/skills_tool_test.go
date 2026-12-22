@@ -18,7 +18,7 @@ func TestMCPSkillsToolListGetAndErrors(t *testing.T) {
 		req(7, "tools/call", `{"name":"skills","arguments":{"action":"bogus"}}`),
 	)
 
-	// Default action and explicit action=list both return all 16 skills.
+	// Default action and explicit action=list both return every skill.
 	for _, id := range []string{"1", "2"} {
 		res := resultOf(t, got[id])
 		if res["isError"] == true {

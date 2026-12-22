@@ -60,7 +60,7 @@ command as `run`, `app_wire` takes `unit`). The verdict tools, `gate`, `diff`, `
 the verdict says no. `analyze`, `obligations` and `obligations_check` answer with a summary view when their
 complete result is over 32,768 bytes: `delivery.next` is the call of the `result` tool that reads the rest (`pointer`,
 `match`, `offset`, `limit`), and `detail: "complete"` gives everything at once. `go-anything setup` registers the server and this skill with Claude Code,
-Codex, Cursor, Gemini CLI and OpenCode; restart the agent afterwards. If the MCP tools are not
+Codex, Cursor, Gemini CLI, OpenCode and VS Code (GitHub Copilot); restart the agent afterwards. If the MCP tools are not
 available, use the CLI.
 
 ## 0. Rules first
