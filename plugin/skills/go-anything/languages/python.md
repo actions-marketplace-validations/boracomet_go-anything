@@ -23,7 +23,9 @@ wrong. What `bridge` printed for a scratch module of this kind:
 - A parameter the body changes in place (`xs: list` with `xs.append(1)`) is a pointer
   (`*[]goany.Value`), and a function that prints takes `stdout *strings.Builder` last.
 - Kept in Python, each with its reason: `*args`, `**kwargs`, generators, a parameter the function
-  calls, a function that reads `os.environ`, and a class with a public attribute.
+  calls, a function that reads `os.environ`, a function whose return hint names a class of its own
+  file, and a class with a public attribute. Without a return hint such a function is bridged and
+  callers would get a `dict`: keep it in Python yourself.
 
 Classes and methods cross the bridge as [SKILL.md](../SKILL.md#classes-and-methods) says.
 
