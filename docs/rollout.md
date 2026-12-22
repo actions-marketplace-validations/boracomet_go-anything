@@ -63,6 +63,13 @@ exercised by the tests in this repository:
 If the Go module fails to load, the block falls back to the original; `GO_ANYTHING_MODE=new` makes
 that an error instead, which is what you want in a test and not in production.
 
+Files and rows the port has already written stay as the port wrote them. After a switch back the
+original reads them, and `app replay` does not check that: every case starts from the same files. For
+a CLI recorded with `--fresh`, `go-anything app handoff . --build <binary>` tries both directions with
+the recorded cases ([what it covers](whole-apps.md#check-that-both-versions-read-each-others-files)).
+For a server, for data it cannot reach and for a longer history, try both directions by hand on a
+copy of the data before a command or route that writes goes live.
+
 ## Rehearse before anything moves
 
 1. Run the way back once: `enable`, then `disable`, and check that `git diff` shows nothing.

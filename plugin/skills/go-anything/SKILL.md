@@ -484,8 +484,13 @@ rather than a port of one function.
   bindings, gofmt, go vet and go test, nothing that starts the original), replayed with the
   original's files moved away, then copied back. It refuses and lists the blockers otherwise; waiving
   or attesting an obligation is the user's decision, never yours.
-- Side effects (outbound HTTP, mail, a database) are not recorded yet: an app whose answers depend
-  on them is not checked by these cases.
+- Before a CLI command that writes files goes live, run `go-anything app handoff <repo> --build
+  <binary>`: the build reads what the original wrote, and the original reads what the build wrote (a
+  rollback). First run it without `--build`, which must find no difference. Tell the user which
+  writes it lists as not checked.
+- For email, webhooks or API calls, record with `--effects http,smtp`, `--effect-env VAR=KIND` for the
+  app's own settings and `--effect-response` for canned HTTP answers; for a database, `--db-reset` and
+  `--db-dump`. Without them a build that forgets a mail or a row still passes these cases.
 
 ### Rules for a whole app
 

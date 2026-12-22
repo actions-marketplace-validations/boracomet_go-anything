@@ -220,6 +220,37 @@ go-anything app wire . textkit                          # 100% again, lower fall
   wired unit back to the original. Wire the app's own name as a command for argv that names no
   command (no arguments, unknown commands, usage errors).
 
+## Check that both versions read each other's files
+
+Every case of `app replay` starts from the same files, so no case reads what another build wrote.
+`app handoff` does that, for a CLI whose data is in the folder the cases run in (`--fresh`):
+
+```sh
+go-anything app handoff .                                  # the original against itself: no difference
+go-anything app handoff . --build go/app/bin/tcli          # both directions
+```
+
+- Each recorded case that writes runs in the original and in the build. The recorded cases then
+  read what is left, with the other program: the build reads the original's files (a rollout one
+  command at a time), and the original reads the build's files (a rollback). Exit code, standard
+  output, standard error and what reaches the sinks of `--effects` must be what the original
+  answers to its own files.
+- Only pairs where the original's answer shows the write count: it answers the same case another
+  way on the starting files. The output names the writes no recorded case reads back: nothing was
+  checked for those.
+- The original writes and reads twice, more than a second apart, so a clock is a wildcard here too,
+  and a difference is reported only when it comes back in a second run from the start. One that
+  does not come back is left out of the count and named.
+- It exits 1 on a difference, or when the build does not exit as the original did on a write, and
+  stops with an error when nothing was handed over. It uses at most 100 writes, 3,000 reads to find
+  the pairs and 500 pairs, and says when it left some out.
+- It finds only what the recorded cases can show. A port that cannot read a negative number is
+  found when some case writes one: add it with `--inputs`. One write is followed by one read, so a
+  longer history, two programs running at once, servers and data outside the folder are not
+  covered. With `--db-reset` it refuses.
+
+It is a command only: there is no MCP tool for it.
+
 ## Keep up with the original
 
 The original keeps changing after the port starts. `app drift` checks both sides at once:
