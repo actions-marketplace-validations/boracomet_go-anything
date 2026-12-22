@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/boracomet/go-anything/internal/agentruns"
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/bridge"
 	"github.com/boracomet/go-anything/internal/build"
@@ -24,7 +25,6 @@ import (
 	"github.com/boracomet/go-anything/internal/fromtests"
 	"github.com/boracomet/go-anything/internal/gate"
 	"github.com/boracomet/go-anything/internal/harness"
-	"github.com/boracomet/go-anything/internal/process"
 	"github.com/boracomet/go-anything/internal/profile"
 	"github.com/boracomet/go-anything/internal/recording"
 	"github.com/boracomet/go-anything/internal/state"
@@ -288,6 +288,12 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 		}
 	}
 	round := 0
+	recordRun := func(e agentruns.Entry) {
+		e.Function, e.Language = pick.Function, string(m.Language)
+		if err := agentruns.Record(moduleDir, opts.Version, e); err != nil {
+			say("the agent's usage could not be recorded: " + err.Error())
+		}
+	}
 	previousKey := ""
 	needPort := len(stubs(moduleDir)) > 0
 	portFile := filepath.Join(moduleDir, core.PortFile)
@@ -311,13 +317,11 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 			}
 			round++
 			say(fmt.Sprintf("handing the port to `%s` (turn %d of %d)", opts.Agent, round, rounds))
-			cmd, err := AgentCommand(opts.Agent)
-			if err != nil {
-				return nil, err
+			st, used, err := handOver(opts.Agent, moduleDir, prompt, opts.Progress)
+			used.Round = round
+			if used.Agent != "" {
+				recordRun(used)
 			}
-			cmd.Dir = moduleDir
-			cmd.Stdout, cmd.Stderr = opts.Progress, opts.Progress
-			st, err := process.StatusWithInput(cmd, []byte(prompt), process.Tests)
 			if err != nil {
 				return nil, err
 			}
@@ -365,6 +369,9 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 		needPort = true
 	}
 
+	if round > 0 {
+		recordRun(agentruns.Entry{Finished: true})
+	}
 	rows, err := harness.Bench(ctx, moduleDir, core.BenchOptions{MinMs: 200})
 	if err != nil {
 		return nil, err

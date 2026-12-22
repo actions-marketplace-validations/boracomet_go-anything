@@ -53,10 +53,10 @@ needed only for the language you port. When a step fails because a tool is missi
 `app_record`, `app_replay`, `app_drift`, `app_front_door`, `app_wire` and `app_lift`, and for a new app `new` and
 `spec_check` (they take the app's folder as `dir`). A tool's arguments are the CLI's
 flags with underscores (`float_tolerance` for `--float-tolerance`). The path argument of a
-per-module tool is called `module`; it is `root` for `analyze`, `bridge`, `rules`, `profile` and
-`go` (`bridge` also takes `unit`; `profile` and `go` take the workload as `command`, the words after
+per-module tool is called `module`; it is `root` for `analyze`, `bridge`, `rules`, `profile`, `worth_it` and
+`go` (`bridge` also takes `unit`; `profile`, `worth_it` and `go` take the workload as `command`, the words after
 `--`), and `repo` for `map`, `log`, `obligations`, `obligations_check`, `obligations_fallbacks`, `app_record`, `app_replay`, `app_drift`, `app_front_door`, `app_wire` and `app_lift` (`app_record` takes the original's
-command as `run`, `app_wire` takes `unit`). The verdict tools, `gate`, `diff`, `app_replay` and `spec_check`, answer with an error result when
+command as `run`, `app_wire` takes `unit`). The verdict tools, `gate`, `diff`, `equiv`, `app_replay` and `spec_check`, answer with an error result when
 the verdict says no. `analyze`, `obligations` and `obligations_check` answer with a summary view when their
 complete result is over 32,768 bytes: `delivery.next` is the call of the `result` tool that reads the rest (`pointer`,
 `match`, `offset`, `limit`), and `detail: "complete"` gives everything at once. `go-anything setup` registers the server and this skill with Claude Code,
@@ -92,6 +92,12 @@ When the user wants a program faster rather than a whole migration, start from a
 go-anything profile <repo> -- python3 app.py          # hot functions, their callers, loops to batch
 go-anything go <repo> --agent claude -- python3 app.py
 ```
+
+Not sure a port is worth it? `go-anything worth-it <repo> -- python3 app.py` (`worth_it`) runs the
+user's workload once and says how much faster the whole run could get at most. Say that it is a
+ceiling when you quote it. It adds a realistic range and a token cost only when at least five ports are on record;
+when it says "not enough evidence", say that and give no figure of your own. Ask before you run a command you
+found in the repository.
 
 `profile` runs a real workload under the language's own profiler, for Python, TypeScript/JavaScript,
 Ruby and Java; it refuses C, Rust, PHP, Swift, Kotlin, C# and PowerShell workloads before running them.
@@ -448,7 +454,12 @@ sure you are:
 
 - `go-anything coverage <module>` (`coverage`) lists input gaps, such as a threshold of the original no case sits on.
 - `go-anything mutate <module>` (`mutate`) plants small mistakes in a copy of the port. For each survivor add a
-  case with `record --inputs`, or say why the change is equivalent.
+  case with `record --inputs`, or say why the change is equivalent. `--hunt` looks for an input that tells each
+  survivor apart and prints the command that records it.
+- When you change a port that already passes, for example to make it faster, run `go-anything equiv <module> --base
+  <commit>` (`equiv`), or `--reference <file or folder>` with the old port. It shows an input where the two differ.
+  A match is with the old port only, so run `diff` and `gate` again. `go-anything profile <module> --hotpath` says
+  which functions inside the port take the time.
 - `go-anything confidence <module>` (`confidence`) and `go-anything next <module or repo>` (`next`) read the saved
   evidence and name one step. `go-anything app report <repo>` (`app_report`) puts the whole app on one page.
 - `go-anything explain <topic>` (`explain`) is a short guide to a Go mistake ports make.

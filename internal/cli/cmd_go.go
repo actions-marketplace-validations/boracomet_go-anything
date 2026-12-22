@@ -36,6 +36,9 @@ matches, gate passes and the port is not slower as its callers call it.
 Without --agent it writes TASK.md and stops: port port/port.go as it says and run the same
 command again; every finished step is kept.
 
+With --agent claude or --agent codex, the tokens each turn took are kept in go/agent-runs.jsonl,
+next to the audit log: counts and model names, never the prompt or the answer.
+
   go-anything go . --agent claude -- python3 app.py
   go-anything go . -- node bench.mjs
   go-anything go . -- ruby bench.rb`,

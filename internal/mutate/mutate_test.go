@@ -267,3 +267,34 @@ func TestMutateMarksCompileErrorsAsInvalidNotSurvived(t *testing.T) {
 		t.Fatalf("expected 2 invalid and passed=false, got %+v", rep)
 	}
 }
+
+// A changed port that never returns is stopped on its own limit and counted as inconclusive, as a
+// case past its time limit is; the changes after it are still tested.
+func TestAMutantThatNeverReturnsDoesNotUseUpTheOthersTime(t *testing.T) {
+	defer func(d time.Duration) { minReplay = d }(minReplay)
+	minReplay = 20 * time.Millisecond
+	calls := 0
+	h := fakeHarness{
+		diffFn: func(ctx context.Context, _ string, _ core.DiffOptions) (*core.DiffReport, error) {
+			calls++
+			switch calls {
+			case 2: // the first changed port
+				<-ctx.Done()
+				return nil, ctx.Err()
+			case 3:
+				return &core.DiffReport{Total: 2, Matched: 1, TimedOut: 1, Mismatches: []core.Mismatch{{Kind: "no response"}}}, nil
+			}
+			return &core.DiffReport{Total: 2, Matched: 2}, nil
+		},
+	}
+	rep, err := Run(context.Background(), Options{ModuleDir: makeModule(t, samplePort), Limit: 5, Timeout: time.Minute, Harness: h, NoSave: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.TimedOut || rep.Tested != 5 || rep.Inconclusive != 2 || rep.Survived != 3 || rep.Passed {
+		t.Fatalf("%s", Text(rep))
+	}
+	if first, second := rep.Mutants[0], rep.Mutants[1]; !strings.HasPrefix(first.Detail, "timed out: its replay was stopped after") || second.Detail != "timed out on 1 of 2 recorded cases" {
+		t.Errorf("%q, %q", first.Detail, second.Detail)
+	}
+}

@@ -7,7 +7,6 @@ import (
 	"math"
 	"math/rand/v2"
 	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,8 +15,8 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/explore"
 	"github.com/boracomet/go-anything/internal/jsonv"
-	"github.com/boracomet/go-anything/internal/lang/ts"
 	"github.com/boracomet/go-anything/internal/recording"
+	"github.com/boracomet/go-anything/internal/shrink"
 )
 
 // HeldOutCases is how many fresh inputs per function (and as many perturbed recorded ones) the
@@ -389,11 +388,7 @@ func signaturesOf(m *core.Manifest, root string) signatures {
 	for _, e := range m.Exports {
 		types, ok := byFile[e.File]
 		if !ok && root != "" && m.Language == core.LangTS {
-			if text, err := os.ReadFile(filepath.Join(root, e.File)); err == nil {
-				for _, t := range ts.TypesInScope(root, e.File, string(text)) {
-					types = append(types, recording.LocalType{Name: t.Name, Text: t.Text, Alias: t.Alias})
-				}
-			}
+			types = recording.TypesOf(m, root, e.File)
 			byFile[e.File] = types
 		}
 		out[e.Name] = signature{e.Params, types, ranges[e.Name]}
@@ -575,136 +570,10 @@ func perturbedInputs(m *core.Manifest, sigs signatures, cases []core.Case, n int
 	return out
 }
 
-// fitsSignature: every argument is a value of its parameter's declared type, with the types the
-// unit declares in scope (rust-anything's `call_conforms`). A rest parameter and arguments beyond
-// the declared ones are not judged; an optional parameter also takes null and undefined.
+// fitsSignature: every argument is a value of its parameter's declared type (recording.Fits, which
+// the shrinker of internal/shrink uses too).
 func fitsSignature(params []core.Param, args []jsonv.Value, types []recording.LocalType) bool {
-	for i, a := range args {
-		if i >= len(params) || params[i].Rest {
-			continue
-		}
-		if params[i].Optional && (a.Kind() == jsonv.Null || isMarker(a, "$undefined")) {
-			continue
-		}
-		if !fitsShape(recording.ParseShape(params[i].TSType), a, types, 0) {
-			return false
-		}
-	}
-	return true
-}
-
-func isMarker(v jsonv.Value, key string) bool {
-	if v.Kind() != jsonv.Object {
-		return false
-	}
-	m := v.Members()
-	return len(m) == 1 && m[0].Key == key
-}
-
-// isAnyMarker: v is one of the record codec's markers (`{"$undefined": true}`, `{"$num": "NaN"}`,
-// `{"$utf16": [..]}`), an object of one key that starts with `$`.
-func isAnyMarker(v jsonv.Value) bool {
-	m := v.Members()
-	return v.Kind() == jsonv.Object && len(m) == 1 && strings.HasPrefix(m[0].Key, "$")
-}
-
-// fitsShape: v is a value of the type `s`, as far as the type says (rust-anything's `conforms`).
-// A type this does not model (`unknown`, a library type, a name not in scope) accepts anything;
-// deeper than a few levels nothing is judged.
-func fitsShape(s recording.Shape, v jsonv.Value, types []recording.LocalType, depth int) bool {
-	if depth > 8 {
-		return true
-	}
-	next := depth + 1
-	undefined := isMarker(v, "$undefined")
-	switch s.Kind {
-	case recording.ShAny, recording.ShBytes, recording.ShPath:
-		return true
-	case recording.ShUnion:
-		if len(s.Items) == 0 {
-			return true
-		}
-		for _, item := range s.Items {
-			if fitsShape(item, v, types, next) {
-				return true
-			}
-		}
-		return false
-	case recording.ShRef:
-		r := recording.ResolveShapeIn(s.Str, s.Items, types)
-		return r.Kind == recording.ShAny || fitsShape(r, v, types, next)
-	case recording.ShUndefined:
-		return undefined
-	case recording.ShNull:
-		return v.Kind() == jsonv.Null
-	}
-	if undefined {
-		return false
-	}
-	switch s.Kind {
-	case recording.ShStr:
-		return v.Kind() == jsonv.String || isMarker(v, "$utf16")
-	case recording.ShNum:
-		return v.Kind() == jsonv.Number || isMarker(v, "$num") || isMarker(v, "$float")
-	case recording.ShInt:
-		return v.Kind() == jsonv.Number || isMarker(v, "$int") || isMarker(v, "$num")
-	case recording.ShBool:
-		return v.Kind() == jsonv.Bool
-	case recording.ShLitStr:
-		return v.Kind() == jsonv.String && v.Str() == s.Str
-	case recording.ShLitBool:
-		return v.Kind() == jsonv.Bool && v.Bool() == s.Bool
-	case recording.ShLitNum:
-		f, ok := v.Float()
-		return ok && f == s.Num
-	case recording.ShArray:
-		if v.Kind() != jsonv.Array {
-			return false
-		}
-		for _, item := range v.Items() {
-			if !fitsShape(*s.Elem, item, types, next) {
-				return false
-			}
-		}
-		return true
-	case recording.ShTuple:
-		if v.Kind() != jsonv.Array {
-			return false
-		}
-		for i, item := range v.Items() {
-			if i < len(s.Items) && !fitsShape(s.Items[i], item, types, next) {
-				return false
-			}
-		}
-		return true
-	case recording.ShObject:
-		if v.Kind() != jsonv.Object || isAnyMarker(v) {
-			return false
-		}
-		absent := jsonv.ObjectValue(jsonv.Member{Key: "$undefined", Value: jsonv.BoolValue(true)})
-		for _, p := range s.Props {
-			if x, ok := v.Get(p.Name); ok {
-				if !fitsShape(p.Shape, x, types, next) {
-					return false
-				}
-			} else if !p.Optional && !fitsShape(p.Shape, absent, types, next) {
-				return false
-			}
-		}
-		if s.Index != nil {
-			for _, m := range v.Members() {
-				named := false
-				for _, p := range s.Props {
-					named = named || p.Name == m.Key
-				}
-				if !named && !fitsShape(*s.Index, m.Value, types, next) {
-					return false
-				}
-			}
-		}
-		return true
-	}
-	return true
+	return recording.Fits(params, args, types)
 }
 
 // splitmix is SplitMix64, to turn a seed into a salt.
@@ -845,8 +714,17 @@ func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleD
 	if len(ms) > 0 {
 		first = showCall(inputs[min(ms[0].Index, len(inputs)-1)]) + ": " + ms[0].Detail
 	}
+	took := secs()
+	if len(ms) > 0 {
+		replay := func(ctx context.Context, cases []core.Case) (*core.DiffReport, error) {
+			return h.Replay(ctx, moduleDir, cases, core.DiffOptions{KnownDiffs: true, NodeArgs: opts.NodeArgs})
+		}
+		if s := shrink.Failing(ctx, m, root, inputs[min(ms[0].Index, len(inputs)-1)], ms[0], replay); s != nil {
+			first += "\nsmaller: " + showCall(s.Case) + ": " + s.Detail + " (" + s.Text() + ")"
+		}
+	}
 	detail := fmt.Sprintf("%d of %d inputs the recording does not hold differ from the original; shortest: %s\n%s inputs differ%s (seed %d, %.1fs)%s",
-		failed, rep.Total, first, failedKinds, explained, seed, secs(), leftOut)
+		failed, rep.Total, first, failedKinds, explained, seed, took, leftOut)
 	for _, mm := range ms[min(1, len(ms)):min(5, len(ms))] {
 		detail += "\nalso: " + showCall(inputs[min(mm.Index, len(inputs)-1)]) + ": " + mm.Detail
 	}

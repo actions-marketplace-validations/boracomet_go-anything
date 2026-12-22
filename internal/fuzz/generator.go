@@ -110,7 +110,7 @@ func fromGenerator(ctx context.Context, m *core.Manifest, command string, seed u
 	}
 	out := make([]core.Case, len(inputs))
 	for i, in := range inputs {
-		out[i] = core.Case{Fn: in.Fn, Args: in.Args, Kwargs: in.Kwargs}
+		out[i] = core.Case{Fn: in.Fn, Args: in.Args, Kwargs: in.Kwargs, Class: in.Class, Ctor: in.Ctor, Calls: in.Calls}
 	}
 	return out, nil
 }

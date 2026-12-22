@@ -147,7 +147,11 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 	// runs them again first, its answers to them unused, so the code's state is what one process
 	// running every input in order gives it (rust-anything's `record_cases`).
 	var replay []recording.Input
+	stops := -1 // the first driver is no restart
 	for start := 0; start < len(inputs); {
+		if stops++; tooManyStops(ctx, stops) {
+			return nil, fmt.Errorf("a port ended its process or ran past the time limit on more than %d inputs", stops-1)
+		}
 		given := append(append([]recording.Input(nil), replay...), inputs[start:]...)
 		skip := len(replay)
 		cases := make([]map[string]any, 0, len(given))

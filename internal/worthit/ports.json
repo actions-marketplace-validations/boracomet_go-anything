@@ -1,0 +1,41 @@
+[
+  {
+    "language": "python", "speedup": 0.17, "counts": false, "loaded_machine": true,
+    "what": "the 4 functions of demo/py-textkit together, called once per item",
+    "why": "one figure for 4 functions, not one per function",
+    "source": "docs/STATUS.md", "quote": "about 6x slower on `demo/py-textkit`"
+  },
+  {
+    "language": "ts", "speedup": 0.42, "counts": false, "loaded_machine": true,
+    "what": "the 4 functions of demo/ts-textkit together, called once per item",
+    "why": "one figure for 4 functions, not one per function",
+    "source": "docs/STATUS.md", "quote": "about 2.4x on `demo/ts-textkit`"
+  },
+  {
+    "language": "ts", "speedup": 1.9, "counts": false, "loaded_machine": true,
+    "what": "ESLint's cli.execute against demo/real-world/eslint-go, in one process",
+    "why": "a whole program without a bridge, not a function",
+    "source": "demo/real-world/eslint-go/README.md", "quote": "| 2,207 ms | 1,135 ms | 1.9x |"
+  },
+  {
+    "language": "ts", "speedup": 13.8, "counts": false, "loaded_machine": true,
+    "what": "prettier <file> against demo/real-world/prettier-go, one process per file",
+    "why": "a whole program, and the start of Node is in it",
+    "source": "demo/real-world/prettier-go/README.md", "quote": "Prettier **5,007 ms**, Go **363 ms**, **13.8x**"
+  },
+  {
+    "language": "php", "speedup": 2.8, "counts": true, "loaded_machine": true,
+    "what": "GET /api/articles of demo/real-world/laravel-go, in one process, without a bridge",
+    "source": "demo/real-world/laravel-go/README.md", "quote": "| 779 µs | 279 µs | 2.8x |"
+  },
+  {
+    "language": "php", "speedup": 3.3, "counts": true, "loaded_machine": true,
+    "what": "GET /api/articles/{slug} of demo/real-world/laravel-go, in one process, without a bridge",
+    "source": "demo/real-world/laravel-go/README.md", "quote": "| 474 µs | 143 µs | 3.3x |"
+  },
+  {
+    "language": "php", "speedup": 6.4, "counts": true, "loaded_machine": true,
+    "what": "GET /api/tags of demo/real-world/laravel-go, in one process, without a bridge",
+    "source": "demo/real-world/laravel-go/README.md", "quote": "| 246 µs | 38.5 µs | 6.4x |"
+  }
+]

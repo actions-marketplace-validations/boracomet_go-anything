@@ -505,6 +505,9 @@ func (o *Outcome) Report() *core.DiffReport {
 		key := mismatch.Hash(s.Args)
 		if _, missing := s.Actual.Get("missing"); missing {
 			key = ""
+			if why, _ := s.Actual.Get("why"); strings.HasPrefix(why.Str(), "timed out") {
+				r.TimedOut++
+			}
 		}
 		r.Mismatches = append(r.Mismatches, core.Mismatch{Case: key,
 			Index: s.Index, Fn: s.Fn, Where: s.At.Channel, Path: s.At.PathText(), Kind: s.At.Kind,

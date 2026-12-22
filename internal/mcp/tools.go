@@ -636,7 +636,7 @@ func verdictFailed(name string, value jsonv.Value) (failed, has bool) {
 		return ok && v.Kind() == jsonv.Bool && v.Bool() == want
 	}
 	switch name {
-	case "gate", "selftest", "mutate":
+	case "gate", "selftest", "mutate", "equiv":
 		// A gate that passed only with known failures reports `passed: false` so nothing reads
 		// it as done, but it is not a failed gate: `result` says what it is.
 		if r, ok := value.Get("result"); ok && strings.HasPrefix(r.Str(), "passed with ") {
