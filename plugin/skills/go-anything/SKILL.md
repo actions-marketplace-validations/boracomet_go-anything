@@ -435,6 +435,9 @@ sure you are:
   a test database first. "not checked" is not a pass.
 - `go-anything skills` (`skills`) lists task guides (HTTP services, partial updates, queues, ...): read the one that
   fits before you port.
+- `go-anything brief <module>` (CLI only) is one screen about a port module, for when you come to one you did not
+  bridge: every export with its signature on both sides, what is kept and why, how results are compared, the
+  recorded cases and errors, whether the recording is stale, the last diff and the stubs left. It runs nothing.
 - `go-anything cases <module>` (`cases`) counts what was recorded and what threw, without printing values.
   `go-anything contract <module>` (`contract`) gives one SHA-256 for a recording, so two machines check the same one.
 - For a server: `app capture` (`app_capture`), `app inspect` (`app_inspect`), `app shadow` (`app_shadow`),

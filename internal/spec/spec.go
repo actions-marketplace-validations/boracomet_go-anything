@@ -136,8 +136,9 @@ var NotOffered = []Pending{}
 
 // NoTool lists the commands that have no tool on purpose, as in rust-anything: a tool that sets
 // up the agent's own configuration, or reports on the machine, or clears build output is the
-// person's decision, not the agent's.
-var NoTool = []string{"setup", "mcp", "doctor", "clean", "help", "completion"}
+// person's decision, not the agent's. `brief` prints for a person what `cases`, `confidence`
+// and `report` give as data.
+var NoTool = []string{"setup", "mcp", "doctor", "clean", "brief", "help", "completion"}
 
 // detailParam is the `detail` argument of the tools whose answer has a summary view (the result
 // budget, package delivery): `analyze`, `obligations` and `obligations_check`.
