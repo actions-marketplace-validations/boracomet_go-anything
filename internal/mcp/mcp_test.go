@@ -127,7 +127,7 @@ var wantTools = []string{"analyze", "bridge", "refresh", "record", "explore", "b
 	"bench", "fuzz", "shadow", "map", "result", "obligations", "obligations_check", "obligations_fallbacks", "log", "rules", "package", "gate", "selftest", "app_record", "app_replay",
 	"app_lift", "app_drift", "app_front_door", "app_wire", "new", "spec_check",
 	"skills", "deps", "security", "app_capture", "app_inspect", "app_shadow", "app_shadow_replay", "app_client_check",
-	"mutate", "confidence", "next", "app_report", "explain", "cases", "contract", "coverage"}
+	"mutate", "confidence", "next", "app_report", "explain", "cases", "contract", "projects", "coverage"}
 
 func TestInitializeAndToolList(t *testing.T) {
 	got := session(t, Config{},
@@ -169,7 +169,7 @@ func TestInitializeAndToolList(t *testing.T) {
 	}
 	// What reads and what writes.
 	hint := func(tool, h string) bool { return byName[tool]["annotations"].(map[string]any)[h].(bool) }
-	for _, n := range []string{"analyze", "map", "log"} {
+	for _, n := range []string{"analyze", "map", "log", "projects"} {
 		if !hint(n, "readOnlyHint") || hint(n, "openWorldHint") {
 			t.Fatalf("%s should only read", n)
 		}
