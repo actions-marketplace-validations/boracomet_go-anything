@@ -17,7 +17,7 @@ import (
 )
 
 // SwapDir holds the recording while a changed one stands in its place (Swap), relative to the
-// port module. The one file in it is the recording itself, moved there, and is named after the
+// port module. The one file in it is the recording itself, not a copy, and is named after the
 // digest of the text that replaced it.
 const SwapDir = ".go-anything/canary-restore"
 
@@ -25,8 +25,7 @@ const SwapDir = ".go-anything/canary-restore"
 const besideFile = ".go-anything/cases.before-canary.jsonl"
 
 // Swap puts text in the place of the recording, for a replay that must see changed answers, and
-// returns the function that puts the recording back. The recording is moved, not copied: it comes
-// back as the same file. The caller holds the recording lock (ctx comes from LockRecording).
+// returns the function that puts the recording back, as the same file. The caller holds the recording lock (ctx comes from LockRecording).
 //
 // Whatever ends the run, the recording comes back: Ctrl-C, SIGTERM and SIGHUP put it back before
 // they end the process, and a run that is killed leaves it in SwapDir, where the next command that
@@ -50,18 +49,24 @@ func Swap(ctx context.Context, moduleDir string, text []byte) (putBack func() er
 	}
 	kept := filepath.Join(dir, swapName(text))
 
-	var once sync.Once
+	var mu sync.Mutex
+	var back bool
 	var failed error
 	done := make(chan struct{})
 	restore := func() error {
-		once.Do(func() {
-			close(done)
-			failed = errors.Join(os.Rename(kept, path), os.RemoveAll(dir))
-			if now, err := os.ReadFile(path); failed == nil && (err != nil || !bytes.Equal(now, before)) {
-				// Something wrote to the file while it was kept: only what the replay ran could.
-				failed = errors.Join(fmt.Errorf("%s was written to during the replay; it is put back as it was", core.CasesFile), os.WriteFile(path, before, 0o644))
-			}
-		})
+		mu.Lock()
+		defer mu.Unlock()
+		if back {
+			return failed
+		}
+		back = true
+		close(done)
+		failed = os.Rename(kept, path)
+		if now, err := os.ReadFile(path); err != nil || !bytes.Equal(now, before) {
+			// Only what the replay ran could write to the recording or remove the kept one.
+			failed = errors.Join(failed, fmt.Errorf("%s was written to during the replay; it is put back as it was", core.CasesFile), os.WriteFile(path, before, 0o644))
+		}
+		failed = errors.Join(failed, os.RemoveAll(dir))
 		return failed
 	}
 
@@ -71,7 +76,12 @@ func Swap(ctx context.Context, moduleDir string, text []byte) (putBack func() er
 	}
 	caught := make(chan os.Signal, 1)
 	signal.Notify(caught, stops...)
-	if err := os.Rename(path, kept); err != nil {
+	// A second name for the file, so that at every moment there is a cases.jsonl to read; a file
+	// system without links gets a move.
+	if err = os.Link(path, kept); err != nil {
+		err = os.Rename(path, kept)
+	}
+	if err != nil {
 		signal.Stop(caught)
 		return nil, errors.Join(err, os.Remove(next), os.RemoveAll(dir))
 	}
@@ -90,7 +100,14 @@ func Swap(ctx context.Context, moduleDir string, text []byte) (putBack func() er
 			}
 		}
 	}()
-	if err := os.Rename(next, path); err != nil {
+	mu.Lock()
+	if back { // a signal came first
+		err = errors.New("interrupted")
+	} else {
+		err = os.Rename(next, path)
+	}
+	mu.Unlock()
+	if err != nil {
 		return nil, errors.Join(err, restore(), os.Remove(next))
 	}
 	return restore, nil
@@ -128,6 +145,9 @@ func recoverSwapped(moduleDir string) (string, error) {
 		}
 		kept := filepath.Join(dir, e.Name())
 		now, err := os.ReadFile(path)
+		if old, oldErr := os.ReadFile(kept); err == nil && oldErr == nil && bytes.Equal(now, old) {
+			continue // the run ended before the changed recording was in place, or after it was gone
+		}
 		if err == nil && swapName(now) != e.Name() {
 			// Someone wrote a recording since (a checkout, an editor): theirs stays.
 			if err := os.Rename(kept, filepath.Join(moduleDir, filepath.FromSlash(besideFile))); err != nil {

@@ -246,3 +246,24 @@ func TestAPortThatWritesToTheRecordingDoesNotChangeIt(t *testing.T) {
 	}
 	wantRestored(t, dir)
 }
+
+// A port that removes the kept recording does not get rid of it.
+func TestAPortThatRemovesTheKeptRecordingDoesNotLoseIt(t *testing.T) {
+	dir := swapModule(t)
+	ctx, unlock, err := LockRecording(context.Background(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer unlock()
+	putBack, err := Swap(ctx, dir, []byte(changedText))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(dir, filepath.FromSlash(SwapDir))); err != nil {
+		t.Fatal(err)
+	}
+	if err := putBack(); err == nil {
+		t.Error("the removal went unnoticed")
+	}
+	wantRestored(t, dir)
+}
