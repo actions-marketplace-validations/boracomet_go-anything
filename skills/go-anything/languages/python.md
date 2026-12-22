@@ -45,10 +45,15 @@ Classes and methods cross the bridge as [SKILL.md](../SKILL.md#classes-and-metho
   crosses as an `{"$int": "digits"}` marker; a `goany.Value` carries it as its literal text
   (`Value.Literal()`, read it with `new(big.Int).SetString(lit, 10)`). An `int64` parameter takes it
   when it fits, and the wrapper answers `TypeError: argument 'a': integer ... does not fit int64`
-  when it does not. Use `math/big` where results can grow, or a range check that fails loudly, and
-  record the choice. When the user decides `int64` is enough for the real inputs, one line in
-  `known-diffs.jsonl` says so for the whole function:
-  `{"fn": "add", "when": "int-beyond-i64", "reason": "..."}`, with no `args` or `actual`.
+  when it does not. `record` tries 2^63, -2^63-1 and 2^64 in every `int` parameter, so `diff` fails
+  until you choose: write `*big.Int` for the parameter (and the result, where it can grow) in
+  `port.go` and run `refresh`, or, when the user decides `int64` is enough for the real inputs, add
+  one line per function to `known-diffs.jsonl`:
+  `{"fn": "add", "when": "int-beyond-int64", "reason": "..."}`, with no `args` or `actual`. It
+  accepts a refused integer and a result beyond `int64`, never a wrong answer. `gate` then needs
+  `--accept-known-diffs N`.
+- **Enum members.** A result that is an `IntEnum` or `StrEnum` member is recorded as the member, not
+  as its value: a port that returns `2` for `Level.HIGH` fails `diff`. Leave that function in Python.
 - **bool is an int.** `True + 1` is `2` and `isinstance(True, int)` is true. Dict keys `1`, `1.0` and
   `True` are one key.
 - **Strings.** `len`, indexes and slices count code points: `len("café")` is 4 and

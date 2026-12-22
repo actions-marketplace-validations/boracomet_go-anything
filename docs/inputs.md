@@ -13,12 +13,19 @@ full in [the wire](wire.md); the language type mappings are in [types](types.md)
    recording again draws the same calls.
 2. **Traps**: semantic trap values of a parameter's type, one parameter at a time, the other
    arguments as in the first generated call. String parameters of a function in a file that uses
-   regular expressions also get regex traps. `record` prints how many cases came from the
-   traps.
+   regular expressions also get regex traps. A Python `int` parameter also gets 2^63, -2^63-1 and
+   2^64, which an `int64` cannot hold. `record` prints how many cases came from the traps.
 3. **Your inputs**: the lines of `--inputs <file>`, and with `--from-tests -- <command>` every call
    the original's own test suite makes to the unit's functions.
 4. **Classes**: scenarios for each class, plus, for TS/JS and Python, the states `--explore-states`
    reaches.
+
+In Python, a constant compared with `ord(c)` gives the characters around it, and an argument after a
+left-out default is passed by name (`tail("a", limit=3)`).
+
+An input whose recorded line would be over 64 MiB (`GO_ANYTHING_CASE_MAX_BYTES`), such as a string
+padded to a width of 2147483647, is dropped: `record` lists it and fails unless `--allow-dropped`
+accepts it.
 
 `--cases 0` records nothing unless `--inputs` or `--from-tests` gives cases. When the string
 argument of an `--inputs` line holds JSON (or base64 of JSON), `record` also makes calls with one
@@ -64,7 +71,8 @@ A class scenario: construct, then call methods in turn.
   array of `{"method": name, "args": [..]}`, each method must belong to the class.
 
 Values JSON cannot hold are the markers below, in `args`, `kwargs`, `ctor` and `calls` alike.
-`record` prints how many cases came from the file.
+`record` prints how many cases came from the file, and warns when one of them looks like personal
+data or a key ([privacy](privacy.md#what-is-refused-or-redacted)).
 
 ## What `record --messages` costs
 

@@ -32,6 +32,12 @@ to its first line and 120 characters.
   API_KEY or PRIVATE_KEY (values of 8 or more characters), because `cases.jsonl` is meant to be
   committed. The old recording stays when it holds none; otherwise it is removed too. Only the
   variable's name and the functions that hold it are printed, never the value.
+- **Personal data in your inputs.** `record` warns when an argument from `--inputs` or `--from-tests`
+  looks like an email address, a card number (its network's prefix and check digit), a private key or
+  an access key, and `fuzz --journal --keep` when a call it keeps does. The warning names the line in
+  `cases.jsonl` and the function, never the value. Nothing is refused: replace a real one with a
+  made-up value (addresses at `example.com` are not reported) and record again. Only common forms
+  of these four are looked for, so no warning proves nothing. `app record` does not look.
 - **Mismatches as shapes.** To share a failing diff or replay without the data in it, use
   `diff --redact` or `app replay --redact` (`redact: true` over MCP): mismatches come out as
   shapes only (types, lengths, names, and unsalted FNV-64 hashes of values). The hash is not

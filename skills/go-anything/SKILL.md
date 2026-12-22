@@ -273,9 +273,13 @@ bug fix that follows a passing `gate`, or a value Go cannot hold, such as a lone
 the user's yes first. Then add one line per case to `<module>/known-diffs.jsonl`:
 `{"fn", "args", "actual", "reason"}`, with `fn`, `args` and `actual` copied from `diff --json`. The
 case then passes only with exactly that result, and `gate` fails once it no longer differs: remove
-the line then. For a Python port that keeps `int` as `int64`,
-`{"fn", "when": "int-beyond-i64", "reason"}` covers every mismatch of that function whose original
-result is an int beyond `int64`. A mismatch whose result fits still fails.
+the line then. `record` tries integers beyond `int64` in every Python `int` parameter. Take
+`*big.Int` in `port.go` and run `refresh`, or, when the user says such values never reach the
+function, one line `{"fn", "when": "int-beyond-int64", "reason"}` accepts that difference: the
+original's result is an int beyond `int64`, or the port refused one. Any other mismatch still fails.
+
+When `record` warns that supplied inputs look like personal data or a key, tell the user which lines
+it named and do not commit the recording before they answer.
 
 If `gate` says the recording is stale, the original changed: record again before you port further.
 After you pull upstream changes, run `go-anything map <repo>`: every port it marks changed needs

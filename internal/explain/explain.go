@@ -87,9 +87,10 @@ var topics = []Topic{
 		Summary: "Go int64/uint64 arithmetic wraps silently on overflow, unlike Python's unbounded int or explicit overflow errors.",
 		Mistake: "Adding, multiplying, shifting, or negating `math.MinInt64` in Go wraps silently in two's complement " +
 			"without panicking or returning an error. Bit shifts by a negative count panic, and shifts >= bit width yield 0.",
-		Fix: "Use `math/big.Int` when the original accepts arbitrary-precision integers, or guard arithmetic with explicit " +
+		Fix: "Use `math/big.Int` when the original accepts arbitrary-precision integers (in a port of Python, `*big.Int` " +
+			"parameters and results cross the bridge after `refresh`), or guard arithmetic with explicit " +
 			"bounds checks (or `math/bits` overflow helpers) that return the original's error class. Document any deliberate " +
-			"64-bit boundary in `known-diffs.jsonl` with `int-beyond-i64` only when reviewed.",
+			"64-bit boundary in `known-diffs.jsonl` with `int-beyond-int64` only when reviewed.",
 		WhatToTest: []string{
 			"Test boundary values: 0, -1, 1, `math.MaxInt32`, `math.MinInt32`, `math.MaxInt64`, `math.MinInt64`, and values just past them.",
 			"Test negation of `math.MinInt64` and multiplication of large operands near `math.MaxInt64`.",
