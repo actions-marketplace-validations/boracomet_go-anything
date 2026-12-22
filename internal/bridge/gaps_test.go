@@ -120,3 +120,14 @@ func TestSeveralDefaultExportsAllStay(t *testing.T) {
 		t.Errorf("%+v kept %+v notes %q", out.Manifest.Exports, out.Manifest.Kept, out.Notes)
 	}
 }
+
+// A `return` at the top level ends a CommonJS file; it is a syntax error that stops an ES module.
+func TestATopLevelReturnStopsOnlyAnESModule(t *testing.T) {
+	const source = "exports.f = (s) => s\nif (exports.g) return\n"
+	if _, err := bridgeJS(t, "a.js", map[string]string{"package.json": "{}", "a.js": source}); err != nil {
+		t.Errorf("CommonJS: %v", err)
+	}
+	if _, err := bridgeJS(t, "a.js", map[string]string{"package.json": `{"type":"module"}`, "a.js": source}); err == nil || !strings.Contains(err.Error(), "1 parse error") {
+		t.Errorf("an ES module: %v", err)
+	}
+}

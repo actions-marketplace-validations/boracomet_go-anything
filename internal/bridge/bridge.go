@@ -24,6 +24,7 @@ import (
 	"github.com/boracomet/go-anything/internal/analyze"
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/lang/ts"
 	"github.com/boracomet/go-anything/internal/recording"
 	"github.com/boracomet/go-anything/internal/risks"
 	"github.com/boracomet/go-anything/internal/syntax"
@@ -848,7 +849,7 @@ func parseErrors(root string, ux *core.UnitExports, unit string) int {
 		if err != nil {
 			continue
 		}
-		if tree.HasError() {
+		if tree.HasError() || LangOfFile(f) == core.LangTS && ts.StrayReturn(root, f, string(src)) > 0 {
 			n++
 		}
 		tree.Close()

@@ -146,7 +146,7 @@ func Run(root string, opts Options) (*Report, error) {
 		if lossy {
 			notUTF8 = append(notUTF8, file.Path)
 		}
-		f := an.Scan(file.Path, text)
+		f := scan(an, root, file.Path, text)
 		if f == nil {
 			f = &lang.FileFacts{}
 		}
@@ -218,6 +218,19 @@ func countCPlusPlus(root string) (cpp, c int) {
 		}
 	}
 	return cpp, c
+}
+
+// rootScanner is a language whose reading of a file also needs the folder it is in (a TS/JS file's
+// package.json says how Node loads it).
+type rootScanner interface {
+	ScanIn(root, path, text string) *lang.FileFacts
+}
+
+func scan(an lang.Analyzer, root, path, text string) *lang.FileFacts {
+	if s, ok := an.(rootScanner); ok {
+		return s.ScanIn(root, path, text)
+	}
+	return an.Scan(path, text)
 }
 
 // readSource reads a source file. A file that is not UTF-8 (Latin-1 Java, UTF-16 PowerShell
@@ -381,6 +394,8 @@ type unitBuild struct {
 	parseErrFile []int
 	directTests  int
 	fanIn        int
+	// unfollowedRequires are the places that load a file whose path the scan does not work out.
+	unfollowedRequires []string
 }
 
 type riskHits struct {
@@ -496,6 +511,9 @@ func build(root string, an lang.Analyzer, ws *lang.Workspace, facts []*lang.File
 		unit.parseErrors += f.ParseErrors
 		if f.ParseErrors > 0 {
 			unit.parseErrFile = append(unit.parseErrFile, i)
+		}
+		for _, line := range f.UnfollowedRequires {
+			unit.unfollowedRequires = append(unit.unfollowedRequires, fmt.Sprintf("%s:%d", file.Path, line))
 		}
 		for _, p := range f.Platforms {
 			unit.platforms[p] = true
@@ -852,7 +870,7 @@ func score(u int, ctx *scoreCtx) UnitReport {
 			notes = append(notes, "Uses dynamic code (eval, code built at runtime or computed imports).")
 		}
 		status = Blocked
-	case readiness < 50.0 || unit.parseErrors > 0 || highHits > maxReadyHighHits:
+	case readiness < 50.0 || unit.parseErrors > 0 || highHits > maxReadyHighHits || len(unit.unfollowedRequires) > 0:
 		if highHits > maxReadyHighHits && readiness >= 50.0 && unit.parseErrors == 0 {
 			notes = append(notes, fmt.Sprintf("%d places use constructs of high risk (string offsets, "+
 				"regex features, hash order, ...): port it with care, or in smaller pieces.", highHits))
@@ -862,6 +880,10 @@ func score(u int, ctx *scoreCtx) UnitReport {
 		status = Ready
 	}
 	reasons := append([]string(nil), notes...)
+	if at := unit.unfollowedRequires; len(at) > 0 {
+		notes = append(notes, fmt.Sprintf("`require` builds its path when the file loads in a way analyze does not follow (`%s`): "+
+			"check which file it loads by hand.", strings.Join(at, "`, `")))
+	}
 	if unit.parseErrors > 0 {
 		notes = append(notes, fmt.Sprintf("%s: results for this unit are partial.",
 			count(unit.parseErrors, "parse error")))
@@ -903,7 +925,9 @@ func score(u int, ctx *scoreCtx) UnitReport {
 			strings.Join(names, ", "), plural(len(names), "it", "them")))
 	case len(unit.deps) == 0 && !keep:
 		if len(unit.wsDeps) == 0 {
-			notes = append(notes, "Leaf: imports no other unit.")
+			if len(unit.unfollowedRequires) == 0 {
+				notes = append(notes, "Leaf: imports no other unit.")
+			}
 		} else {
 			var names []string
 			for _, d := range sortedKeys(unit.wsDeps) {
