@@ -3,7 +3,11 @@
 What changed for a user of go-anything, newest first. What was run to check each change is in
 [docs/STATUS.md](docs/STATUS.md). Back to the [README](README.md).
 
-## Unreleased
+## 0.5.1 (2026-12-22)
+
+Two old bugs: a Python function that returns an instance of a class passed `gate` although its callers would get a `dict`, and now stays in Python or is refused; and `gate` refused every unit with a class. Also the fixes rust-anything made on 2026-12-22.
+
+**A port that passed `gate` in 0.5.0 can fail now**, when a recorded Python result was an instance of a class, or when a class raises without a recorded failing case. Each point below says what to do.
 
 Units with a bridged class (Python, TypeScript and JavaScript):
 
@@ -15,7 +19,7 @@ Units with a bridged class (Python, TypeScript and JavaScript):
 - `api` says that the build checks the constructor and methods of a class. It said nothing checked them yet.
 - `report` counts the scenarios of a class the Go module lacks in the fallback share.
 
-Fixes rust-anything made on 2026-12-22, where this port had the same gap ([docs/parity-6.3.md](docs/parity-6.3.md)):
+Python originals, and fixes rust-anything made on 2026-12-22 where this port had the same gap ([docs/parity-6.3.md](docs/parity-6.3.md)):
 
 - Python: a function that takes an instance of an `Enum` or a class of its own file stays in Python, and `bridge` says so. It used to be bridged, and every recorded input was a failing call (`'str' object has no attribute 'name'`). `@dataclass` and `TypedDict` parameters still cross. A unit bridged before keeps its list until `bridge --force`.
 - Python: a function that returns an instance of a class of its own file stays in Python, and `bridge` says so (rust-anything 4d49891, 52a7026 and bcc32c9, 2026-12-13). It used to be bridged, a port that returned the recorded plain data passed `gate`, and after `enable` its callers got a `dict` instead of a `Point`. A returned `@dataclass`, `Enum` or `NamedTuple` counts, also inside a list, an `Optional` or a type alias. A `TypedDict` still crosses, unless one of its fields holds such an instance.

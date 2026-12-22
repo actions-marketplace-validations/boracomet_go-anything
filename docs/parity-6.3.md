@@ -24,7 +24,7 @@ one: a fix that is not named here may be missing. Back to [parity 6.2](parity-6.
 
 ## Upstream fixes of 2026-12-22
 
-Four fixes upstream made the day after f7624f8. They came here after 0.5.0.
+Four fixes upstream made the day after f7624f8. They came here in 0.5.1.
 
 | Upstream | Here | Note |
 | --- | --- | --- |
