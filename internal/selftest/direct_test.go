@@ -189,11 +189,20 @@ func compare(tol float64, wantOK *jsonv.Value, wantErr *string, got map[string]j
 }
 
 func (h directHarness) Diff(ctx context.Context, moduleDir string, opts core.DiffOptions) (*core.DiffReport, error) {
-	s, err := h.specOf(moduleDir)
+	cases, err := core.ReadCases(moduleDir)
 	if err != nil {
 		return nil, err
 	}
-	cases, err := core.ReadCases(moduleDir)
+	return h.against(ctx, moduleDir, cases, knownDiffs(moduleDir))
+}
+
+// ReplayAgainst compares the port with the answers the cases hold, known differences left out.
+func (h directHarness) ReplayAgainst(ctx context.Context, moduleDir string, cases []core.Case, opts core.DiffOptions) (*core.DiffReport, error) {
+	return h.against(ctx, moduleDir, cases, func(core.Case, map[string]jsonv.Value) bool { return false })
+}
+
+func (h directHarness) against(ctx context.Context, moduleDir string, cases []core.Case, known func(core.Case, map[string]jsonv.Value) bool) (*core.DiffReport, error) {
+	s, err := h.specOf(moduleDir)
 	if err != nil {
 		return nil, err
 	}
@@ -201,7 +210,6 @@ func (h directHarness) Diff(ctx context.Context, moduleDir string, opts core.Dif
 	if err != nil {
 		return nil, err
 	}
-	known := knownDiffs(moduleDir)
 	tol := toleranceOf(moduleDir)
 	rep := &core.DiffReport{Total: len(cases)}
 	for i, c := range cases {

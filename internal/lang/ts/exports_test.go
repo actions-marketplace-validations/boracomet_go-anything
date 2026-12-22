@@ -239,7 +239,7 @@ func TestReadsCommonJSExports(t *testing.T) {
 			"const value = 1\n"+
 			"module.exports = { lintText, getWidth: width, value, other: () => 1 };\n"+
 			"module.exports.helper = helper;\n")
-	if got := names(found); !reflect.DeepEqual(got, []string{"lintText", "getWidth", "helper"}) {
+	if got := names(found); !reflect.DeepEqual(got, []string{"lintText", "getWidth", "other", "helper"}) {
 		t.Fatalf("names %v", got)
 	}
 	if !found[0].IsAsync || len(found[0].Params) != 2 {

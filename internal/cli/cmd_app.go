@@ -282,6 +282,9 @@ func appReplayCmd() *cobra.Command {
 			if len(out.Failures) > 0 {
 				return Verdict("%d of %d cases differ", len(out.Failures), out.Total)
 			}
+			if saved := app.SavePassingBuild(opts, out); saved != "" {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Saved this build for `%s gate` without --build: %s\n", core.Name, saved)
+			}
 			return nil
 		},
 	}

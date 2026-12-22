@@ -237,6 +237,23 @@ job when one fails:
     version: v0.1.0
 ```
 
+On a pull request, `base` also fails the job when the branch weakens what the gate checks
+([Changes to what the gate checks](how-it-works.md#changes-to-what-the-gate-checks)):
+
+```yaml
+- uses: actions/checkout@v4
+- uses: boracomet/go-anything@v0.1.0
+  with:
+    modules: go/my-port-go
+    base: ${{ github.event.pull_request.base.sha }}
+    accept-trust-changes: ${{ vars.GO_ANYTHING_ACCEPTED }}
+```
+
+The action fetches the base commit when a shallow checkout does not have it. `accept-trust-changes`
+takes the SHA-256 the check prints under its list, once somebody has read it. Keep it in a repository
+variable, as here, and not in the workflow file: a branch can edit that file. These two inputs need a
+`version` of go-anything that has `gate --base`.
+
 ## Development
 
 ```sh

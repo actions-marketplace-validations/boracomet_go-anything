@@ -44,7 +44,7 @@ folder such as `go/textkit-go`; `<repo>` is the original's repository.
 | Bench | `go-anything bench [module] [--min-ms N] [--json] [--node-arg ARG]` | Times the recorded cases on the original and on the port, crossing included. `--min-ms` is the time measured per function and side (200 by default). A function whose cases do not all match is timed but left out of the verdict. |
 | Fuzz | `go-anything fuzz [module] [--cases N] [--seed N] [--time S] [--keep[=mismatches\|all]] [--generator CMD] [--explore-states N] [--explore-depth N] [--json]` | Runs inputs the recording does not hold, from a new seed, through both sides; each class's states are explored again with values drawn from the round's seed. `--keep` appends the mismatching cases to `cases.jsonl`. Exits 1 when a fresh case differs. |
 | Shadow | `go-anything shadow <module> [--out FILE] [--json]` | Writes a drop-in module with the original's names. It returns the original's result and compares the port with it. Without `--out` it writes `<module>/shadow/`. |
-| 6. Gate | `go-anything gate [module] [--held-out-cases N] [--held-out-seed N] [--accept-known-diffs N] [--accept-dropped N] [--accept-smaller-recording] [--json] [--json-events] [--node-arg ARG]` | Runs every check a port must pass before it ships, listed in the next section. Exits 0 when all pass and 1 when one fails. |
+| 6. Gate | `go-anything gate [module] [--held-out-cases N] [--held-out-seed N] [--accept-known-diffs N] [--accept-dropped N] [--accept-smaller-recording] [--accept-missing-baseline REASON] [--base REF [--accept-trust-changes SHA256]] [--build COMMAND] [--json] [--json-events] [--node-arg ARG]` | Runs every check a port must pass before it ships, listed in the next section. Exits 0 when all pass and 1 when one fails. |
 | Selftest | `go-anything selftest [--lang python\|ts] [--only ID] [--keep] [--strict] [--json]` | Plants wrong ports and tampers with a recording in a scratch folder, and requires `diff` or `gate` to refuse each one and to pass a correct port ([Does the checking work?](#does-the-checking-work)). |
 | Enable | `go-anything enable <module> [--only FUNC ...] [--partial] [--force] [--json]` | Puts one marked block in each original source file of the unit, so every caller gets the Go port. Refuses while a recorded case differs; `--partial` switches on the functions whose cases all match, `--only` the named ones, and `--force` goes past a failing check and says so in the output and the audit log. |
 | Disable | `go-anything disable <module> [--json]` | Removes the block `enable` put in, so the original's files are byte for byte what they were. |
@@ -226,18 +226,23 @@ empties the cache every Go project on the machine shares, so it needs `--force`.
 ## What `bridge` decides
 
 `bridge` reads the unit through the source language's plugin and sorts its exports into what can cross
-the bridge and what stays in the original. An export that stays is listed with its reason, and the
-module re-exports the original for it, so callers still work. Running `bridge` on the Python and
-TypeScript fixtures used for [types](types.md) printed these:
+the bridge and what stays in the original. An export that stays is listed with its reason and
+its place, and the module re-exports the original for it, so callers still work. A Python file and a
+TypeScript file with one export of each kind printed these:
 
 ```text
-Stays in the original: t_rest (takes `*args`)
-Stays in the original: t_kwargs (takes `**kwargs`)
-Stays in the original: tFn (takes or returns a function)
-Stays in the original: tRegex (takes or returns a RegExp)
-Stays in the original: tGen (uses `Generator`, a lazy iterator)
-Stays in the original: jFn (calls its parameter `f`: a function value cannot cross the bridge)
-Stays in the original: Counter (class: public attribute `n`)
+Stays in the original: t_rest (takes `*args`) at t.py:5
+Stays in the original: t_kwargs (takes `**kwargs`) at t.py:9
+Stays in the original: Counter (class: public attribute `n`) at t.py:13
+```
+
+```text
+Stays in the original: tFn (takes or returns a function) at t.ts:4
+Stays in the original: tRegex (takes or returns a RegExp) at t.ts:5
+Stays in the original: tGen (generator: returns a lazy iterator) at t.ts:6
+Stays in the original: cached (made by calling `memo` when the module loads, so it may be a function) at t.ts:7
+Stays in the original: api (an object that can hold functions) at t.ts:8
+Note: Constants are not ported: `LIMIT`. Read them from the original.
 ```
 
 The rules, as they show in those lines:
@@ -247,6 +252,12 @@ The rules, as they show in those lines:
   in Go (`NewDoubler` and `(*Doubler).Apply` in the fixture that was checked).
 - **TypeScript and JavaScript**: functions that take or return functions, RegExp and generators stay.
   A JavaScript function that calls a parameter stays as well.
+  So does a CommonJS function that uses `this`, the object it is called on.
+- **CommonJS** exports are read in every form: `exports.f = ..`, `module.exports.f = ..`,
+  `module.exports = { f, g(s) {..} }` and `module.exports = f`. The last is one function, and so is the
+  generated module: its port is `Default`. `enable` switches a function by the name it has inside the
+  file, so one given straight to its export (`exports.f = (s) => ..`) is refused, with the way out;
+  the `shadow` module carries it.
 - **Types** come from the language's annotations and hints. The mapping, row by row, is in
   [types](types.md).
 - **Exports you want to keep**: `bridge --keep "<name>: <reason>"` keeps an export in the original.
@@ -320,7 +331,24 @@ What each check refuses, in short:
 - **spawns**: the port's own files start no other program (`os/exec`, a shell, `syscall.Exec`).
 - **tests**: the count of tests and assertions is saved when `gate` passes; fewer, or more skipped,
   fail the next run.
-- **error cases**: each function that fails in the original has a recorded failing case.
+- **tests baseline**: that count is in `.go-anything/tests.json`, which is not committed. Where the last
+  gate had the file and it is gone now, the gate fails until it is restored or
+  `--accept-missing-baseline "<reason>"` accepts the loss, with the reason in the audit log. A fresh
+  clone has no last gate either, so there it is only a note.
+- **trust changes**, with `--base REF`: see
+  [Changes to what the gate checks](#changes-to-what-the-gate-checks).
+- **error cases**: each function that fails in the original has a recorded failing case. An error path
+  that no recorded call reached is a warning with its file and line, a line to complete for
+  `record --inputs`, and the command that waives it. For TypeScript, JavaScript and Python; a path
+  whose message the check cannot read is counted as not known.
+- **side effects**: each direct call of the original's exports that changes a file, uses the network or
+  starts a program is a warning with its file and line, because `behavior` compares results and
+  output only. It reads the unit's own file, and follows a method called on a new object and a class
+  or function exported under another name. A call inside a dependency or behind a variable is not
+  seen. It reads TypeScript, JavaScript and Python; for the other languages the line says that
+  nothing looked.
+- **function results**: a recorded result that is itself a function fails, since nothing compares it. One
+  that holds a function inside an object or an array is a warning.
 - **panics**: the port does not `panic` where the original returns an error, and does not drop an error
   (the check type-checks the port to tell a dropped error from a comma-ok form).
 - **build**: the module builds.
@@ -330,6 +358,12 @@ What each check refuses, in short:
   measured by running the original under a coverage tool.
 - **api**: the port exports the functions the original exports.
 - **behavior**: every recorded case matches.
+- **canary**: after `behavior` passes, up to 8 recorded calls per function (200 in all) are replayed with a
+  changed expected answer. A port that matches a changed answer returns what the replay expects
+  instead of computing it, and fails. The changed recording stands in the place of `cases.jsonl`
+  while the port runs, and the original comes back also when the run is interrupted; after a kill, the
+  next command that reads the recording puts it back. Only a plain string, number or boolean is
+  changed, so a function that returns only lists, objects or errors is left out and counted.
 - **held-out**: after `behavior` passes, `gate` runs inputs the recording does not hold, through the
   original and the port, and a difference fails it. Each TS/JS or Python class is explored again
   with values drawn from the seed, and the runs the recording does not hold are counted as
@@ -338,7 +372,15 @@ What each check refuses, in short:
 - **accepted diffs**: the entries of `known-diffs.jsonl` are the differences a person accepted. Their
   count must be given with `--accept-known-diffs N`, so new entries are read before they pass.
 
+A warning does not fail the gate: the exit status is 0, `passed` is true, and the check has
+`"warning": true` in `gate --json`.
+
 `gate` appends one line to `go/audit.jsonl` every time it runs, passed or failed, and `log` prints them.
+
+`gate --summary-file FILE` appends the result as Markdown to a file outside the module, such as
+GitHub's `$GITHUB_STEP_SUMMARY`: the verdict, counts and the names of the checks that failed or
+warned. Inputs, results and the text of the checks are left out, since a page has more readers than a
+log. A name that comes from the port is escaped.
 
 ## A larger port by decision
 
@@ -431,10 +473,33 @@ Some flags make a green result weaker than an exact match. None is silent: the f
 | Error messages not compared | the default; `record --no-messages` after `--messages` | A port that raises the right class with the wrong message passes |
 | Known differences | lines in `known-diffs.jsonl`; `gate --accept-known-diffs N` for new ones | Every failing case could be listed as "known" |
 | Inputs `record` could not record | `record --allow-dropped N`; `gate --accept-dropped N` | A case whose result cannot be encoded is not tested |
+| A tests baseline that is gone | `gate --accept-missing-baseline "<reason>"` | Tests removed since the last passing gate go unseen |
+| What a branch changed in the checks | `gate --base REF --accept-trust-changes SHA256` | The list may hold a removed test or a replaced dependency |
 | A smaller recording | `gate --accept-smaller-recording` | Re-recording fewer cases passes more easily |
 | Past `enable`'s checks | `enable --force` | Printed, and written to `go/audit.jsonl` with the check it skipped |
 | No held-out inputs | `gate --held-out-cases 0` | A port that matches only the recorded cases passes |
 | A larger port | a `[[size]]` decision in `go/obligations-decisions.toml`, with its ADR | A port that re-implements what a library provides passes `size` |
+
+## Changes to what the gate checks
+
+Everything the gate judges a port by is in the repository, so a branch can weaken its own judge.
+`gate --base REF` reads the same files out of that commit, straight from git's objects (nothing is
+checked out, and the index is not touched), and fails on each change that makes it easier to pass or
+that changes what it compares with:
+
+- fewer recorded cases, exports, tests or assertions, a recorded case with another answer, a larger
+  float tolerance, a comparison that was turned off;
+- a test a plain `go test` may leave out: a new build constraint, a name such as `x_linux_test.go`, a
+  folder that starts with `_`, a new `t.Skip`, a changed `TestMain`;
+- a new known difference, known failure or waiver, and a new marker that allows a recorded literal, a
+  started program, or a finding of staticcheck;
+- a changed original, `go.mod` (a requirement, a `replace`, the Go version), `go.sum`, `go.work`,
+  `vendor/` or `staticcheck.conf`.
+
+Work that is not finished is not a change of this kind: a port that got better, more cases and more
+tests pass in silence. The list ends with its SHA-256, and `--accept-trust-changes <SHA-256>` accepts
+that list and no other: one more change and it counts for nothing. A module the base does not have
+only warns, with what it starts with. A base that cannot be read fails, with the `git fetch` to run.
 
 ## Not built yet
 

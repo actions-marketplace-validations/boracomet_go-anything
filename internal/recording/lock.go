@@ -53,6 +53,11 @@ func LockRecording(ctx context.Context, moduleDir string) (context.Context, func
 	if err != nil {
 		return ctx, nil, err
 	}
+	// Whoever held the lock is gone: a recording it had swapped away is put back before it is read.
+	if _, err := recoverSwapped(moduleDir); err != nil {
+		unlock()
+		return ctx, nil, err
+	}
 	h, _ := ctx.Value(heldKey{}).(held)
 	next := held{lockKey(moduleDir): true}
 	for k := range h {
@@ -63,5 +68,13 @@ func LockRecording(ctx context.Context, moduleDir string) (context.Context, func
 
 // TryLockRecording takes the lock without waiting: locked is false when another run holds it.
 func TryLockRecording(moduleDir string) (unlock func(), locked bool, err error) {
-	return tryFileLock(filepath.Join(moduleDir, filepath.FromSlash(LockFile)))
+	unlock, locked, err = tryFileLock(filepath.Join(moduleDir, filepath.FromSlash(LockFile)))
+	if err != nil || !locked {
+		return unlock, locked, err
+	}
+	if _, err := recoverSwapped(moduleDir); err != nil {
+		unlock()
+		return nil, false, err
+	}
+	return unlock, true, nil
 }

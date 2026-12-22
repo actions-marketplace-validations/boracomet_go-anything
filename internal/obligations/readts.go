@@ -764,6 +764,10 @@ func (w *tsWalk) functionOwner(n *sitter.Node) string {
 	case "assignment_expression":
 		if r := p.ChildByFieldName("right"); r != nil && r.Id() == n.Id() {
 			left := p.ChildByFieldName("left")
+			// `module.exports = function (s) { ... }` is the export named `default`.
+			if left != nil && w.isModuleExports(left) {
+				return "default"
+			}
 			if left != nil && left.Kind() == "member_expression" {
 				if o := left.ChildByFieldName("object"); o != nil {
 					if _, ok := w.exportsRef(o); ok {
@@ -783,6 +787,11 @@ func (w *tsWalk) functionOwner(n *sitter.Node) string {
 					}
 				}
 			}
+		}
+	case "export_statement":
+		// `export default (s) => { ... }`
+		if v := p.ChildByFieldName("value"); v != nil && v.Id() == n.Id() && hasToken(p, "default") {
+			return "default"
 		}
 	case "pair":
 		if v := p.ChildByFieldName("value"); v != nil && v.Id() == n.Id() {
