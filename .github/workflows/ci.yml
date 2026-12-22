@@ -12,14 +12,17 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: test (${{ matrix.os }})
+  # The suite in parts that run at the same time (scripts/test-part.sh); `test` below is the check
+  # the branch protection asks for, and passes only when every part passed on both systems.
+  part:
+    name: ${{ matrix.part }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 100
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        part: [selftest-harness, selftest-parity, harness, commands, servers, rest]
     steps:
       - uses: actions/checkout@v4
 
@@ -41,6 +44,7 @@ jobs:
           java-version: "25"
 
       - name: gofmt
+        if: matrix.part == 'rest'
         run: |
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then
@@ -50,14 +54,35 @@ jobs:
           fi
 
       - name: go vet
+        if: matrix.part == 'rest'
         run: go vet ./...
 
+      - name: The matrix runs every part
+        if: matrix.part == 'rest'
+        run: |
+          for part in $(scripts/test-part.sh list | tr -d '[]"' | tr ',' ' '); do
+            grep -Eq "part: \\[.*\\b$part\\b" .github/workflows/ci.yml || { echo "::error::ci.yml does not run the part $part"; exit 1; }
+          done
+
       - name: go test
-        # The suite records and replays real servers and toolchains; on a hosted runner one package
-        # can take longer than go test's default of ten minutes. selftest plants wrong ports in
+        # The suite records and replays real servers and toolchains. selftest plants wrong ports in
         # every language the runner has a toolchain for (the macOS image has the JDK, .NET and
-        # pwsh), which alone takes about half an hour.
-        run: go test -timeout 75m ./...
+        # pwsh), which alone takes about twenty minutes a run.
+        run: scripts/test-part.sh ${{ matrix.part }}
+
+  test:
+    name: test (${{ matrix.os }})
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - name: Every part passed
+        run: |
+          echo "parts: ${{ needs.part.result }}"
+          test "${{ needs.part.result }}" = success
 
   demos:
     # The two ports under demo/ taken through build, diff, gate and their unchanged callers.
