@@ -342,21 +342,39 @@ func nonNilStrings(s []string) []string {
 // declaratorEntry reads `const name = (...) => ...` (or a function expression).
 func (f *file) declaratorEntry(path string, d *sitter.Node, doc *JsDoc, exportedAs string) (exportedFn, bool) {
 	nameNode := d.ChildByFieldName("name")
-	val := d.ChildByFieldName("value")
-	if nameNode == nil || nameNode.Kind() != "identifier" || val == nil {
+	if nameNode == nil || nameNode.Kind() != "identifier" {
 		return exportedFn{}, false
 	}
+	name := f.text(nameNode)
+	if exportedAs != "" {
+		name = exportedAs
+	}
+	return f.valueEntry(path, name, d.ChildByFieldName("value"), doc)
+}
+
+// valueEntry reads a function given as a value: an arrow function, a function expression, or a
+// method of an object literal. ok is false for any other value.
+func (f *file) valueEntry(path, name string, val *sitter.Node, doc *JsDoc) (exportedFn, bool) {
+	if val == nil {
+		return exportedFn{}, false
+	}
+	code := f.text(val)
 	var generator bool
 	switch val.Kind() {
 	case "arrow_function":
 	case "function_expression":
 	case "generator_function":
 		generator = true
+	case "method_definition":
+		generator = hasChildKind(val, "*")
+		// `f(s) {..}`: the function starts at its parameters, the name before them is a key.
+		if p := val.ChildByFieldName("parameters"); p != nil {
+			code = string(f.src[p.StartByte():val.EndByte()])
+		}
 	default:
 		return exportedFn{}, false
 	}
 	params := f.functionParams(val, doc)
-	code := f.text(val)
 	var annotated string
 	if rt := val.ChildByFieldName("return_type"); rt != nil {
 		annotated = f.annotation(rt)
@@ -373,10 +391,6 @@ func (f *file) declaratorEntry(path string, d *sitter.Node, doc *JsDoc, exported
 	}
 	returns := inferredReturns(annotated, code, generator, blockBody)
 	mutates, prints := observedEffects(params, code)
-	name := f.text(nameNode)
-	if exportedAs != "" {
-		name = exportedAs
-	}
 	return exportedFn{
 		Export: core.Export{
 			Name: name, File: path, Line: line(val), Params: nonNilParams(params), Returns: returns,
@@ -418,7 +432,6 @@ type localDef struct {
 func (f *file) functions(path, source string, declarations bool) []lang.Fn {
 	var out []lang.Fn
 	local := map[string]localDef{}
-	type listed struct{ local, exported string }
 	var lists []listed
 	for _, st := range named(f.root()) {
 		doc := leadingDoc(source, int(st.StartByte()))
@@ -432,25 +445,7 @@ func (f *file) functions(path, source string, declarations bool) []lang.Fn {
 				if declarations || hasChildKind(st, "type") || st.ChildByFieldName("source") != nil {
 					continue
 				}
-				for _, clause := range named(st) {
-					if clause.Kind() != "export_clause" {
-						continue
-					}
-					for _, spec := range named(clause) {
-						if spec.Kind() != "export_specifier" || hasChildKind(spec, "type") {
-							continue
-						}
-						nameNode := spec.ChildByFieldName("name")
-						if nameNode == nil {
-							continue
-						}
-						exp := f.text(nameNode)
-						if a := spec.ChildByFieldName("alias"); a != nil {
-							exp = f.text(a)
-						}
-						lists = append(lists, listed{f.text(nameNode), exp})
-					}
-				}
+				lists = append(lists, f.exportList(st)...)
 				continue
 			}
 			if decl.Kind() == "ambient_declaration" {
@@ -471,12 +466,6 @@ func (f *file) functions(path, source string, declarations bool) []lang.Fn {
 							out = append(out, e)
 						}
 					}
-				}
-			}
-		case "expression_statement":
-			if !declarations {
-				for _, l := range f.commonJSExports(st) {
-					lists = append(lists, listed{l[0], l[1]})
 				}
 			}
 		case "function_declaration", "generator_function_declaration":
@@ -509,69 +498,43 @@ func (f *file) functions(path, source string, declarations bool) []lang.Fn {
 			out = append(out, e)
 		}
 	}
+	if !declarations {
+		out = append(out, f.commonFunctions(path, source, local)...)
+	}
+	for i := range out {
+		if out[i].Blocker == "" && !identifierName(out[i].Name) {
+			out[i].Blocker = NotAName
+		}
+	}
 	return out
 }
 
-func (f *file) isModuleExports(n *sitter.Node) bool {
-	if n == nil || n.Kind() != "member_expression" {
-		return false
-	}
-	p, o := n.ChildByFieldName("property"), n.ChildByFieldName("object")
-	return p != nil && f.text(p) == "exports" && o != nil && o.Kind() == "identifier" && f.text(o) == "module"
-}
+// listed is one entry of an export list: `local as exported`.
+type listed struct{ local, exported string }
 
-// commonJSExports lists (local, exported) pairs of a CommonJS assignment: `module.exports =
-// { a, b: c }`, `module.exports.name = f`, `exports.name = f`.
-func (f *file) commonJSExports(st *sitter.Node) [][2]string {
-	if len(named(st)) == 0 {
-		return nil
-	}
-	assign := named(st)[0]
-	if assign.Kind() != "assignment_expression" {
-		return nil
-	}
-	left, right := assign.ChildByFieldName("left"), assign.ChildByFieldName("right")
-	if left == nil || right == nil || left.Kind() != "member_expression" {
-		return nil
-	}
-	prop, obj := left.ChildByFieldName("property"), left.ChildByFieldName("object")
-	var exported string
-	moduleExports := false
-	switch {
-	case f.isModuleExports(left):
-		moduleExports = true
-	case f.isModuleExports(obj) || (obj != nil && obj.Kind() == "identifier" && f.text(obj) == "exports"):
-		exported = f.text(prop)
-	default:
-		return nil
-	}
-	switch {
-	case !moduleExports && right.Kind() == "identifier":
-		return [][2]string{{f.text(right), exported}}
-	case moduleExports && right.Kind() == "object":
-		var out [][2]string
-		for _, p := range named(right) {
-			switch p.Kind() {
-			case "shorthand_property_identifier":
-				out = append(out, [2]string{f.text(p), f.text(p)})
-			case "pair":
-				key, val := p.ChildByFieldName("key"), p.ChildByFieldName("value")
-				if key == nil || val == nil || val.Kind() != "identifier" {
-					continue
-				}
-				switch key.Kind() {
-				case "property_identifier":
-					out = append(out, [2]string{f.text(val), f.text(key)})
-				case "string":
-					if s, ok := f.stringValue(key); ok {
-						out = append(out, [2]string{f.text(val), s})
-					}
+// exportList reads the entries of `export { a, b as c }`, types left out.
+func (f *file) exportList(st *sitter.Node) []listed {
+	var out []listed
+	for _, clause := range named(st) {
+		if clause.Kind() != "export_clause" {
+			continue
+		}
+		for _, spec := range named(clause) {
+			nameNode := spec.ChildByFieldName("name")
+			if spec.Kind() != "export_specifier" || hasChildKind(spec, "type") || nameNode == nil {
+				continue
+			}
+			exp := f.text(nameNode)
+			if a := spec.ChildByFieldName("alias"); a != nil {
+				exp = f.text(a)
+				if s, ok := f.stringValue(a); ok {
+					exp = s
 				}
 			}
+			out = append(out, listed{f.text(nameNode), exp})
 		}
-		return out
 	}
-	return nil
+	return out
 }
 
 // constructorField is an assignment to a field of `this`, not to a private (`#x`) one.

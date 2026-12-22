@@ -79,6 +79,9 @@ type Outcome struct {
 	Result string `json:"result"`
 	// Failed names the checks that failed.
 	Failed []string `json:"failed"`
+	// TestsBaseline: the module had a tests baseline when the gate ended, so one missing at the
+	// next gate in this folder was deleted.
+	TestsBaseline bool `json:"tests_baseline,omitempty"`
 	// Behavior is the recorded cases the behavior check matched.
 	Behavior *audit.Count `json:"behavior,omitempty"`
 	Checks   []Check      `json:"checks"`

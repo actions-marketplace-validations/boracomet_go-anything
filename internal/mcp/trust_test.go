@@ -23,6 +23,7 @@ func TestArgumentsThatGoPastACheckAreLeftToTheUser(t *testing.T) {
 		{"gate", `"accept_known_failures":31337`, "accept-known-failures"},
 		{"gate", `"accept_smaller_recording":true`, "accept-smaller-recording"},
 		{"gate", `"accept_dropped":1`, "accept-dropped"},
+		{"gate", `"accept_missing_baseline":"reason 31337"`, "accept-missing-baseline"},
 		{"enable", `"force":true`, "force"},
 		{"bridge", `"unit":"a.ts","force":true`, "force"},
 	} {

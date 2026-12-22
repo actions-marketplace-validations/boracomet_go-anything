@@ -176,6 +176,7 @@ func Compute(root string, ledger *obligations.Ledger) (*Evidence, error) {
 		return nil, err
 	}
 	units := newUnitIndex(sources.Units, ledger)
+	units.root = root
 	cli := newCLIIndex(ledger, sources.CLI)
 	http := newRoutesIndex(ledger, sources.HTTP, sources.Config)
 

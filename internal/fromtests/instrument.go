@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/core"
+	tslang "github.com/boracomet/go-anything/internal/lang/ts"
 )
 
 // backupSuffix names the copy of a TS/JS file a capture takes before it appends its block.
@@ -133,8 +134,9 @@ func writeKeepingMode(path string, data []byte) error {
 }
 
 // instrumentJS appends the capture block to each file of the unit that declares an exported
-// function, wrapping those functions; an export that is not a function declaration cannot be
-// wrapped and is named in skipped. Close the restorer to put the files back.
+// function, wrapping those functions; an export of an ES module that is not a function declaration
+// cannot be wrapped and is named in skipped (a CommonJS module's exports are properties, which can).
+// Close the restorer to put the files back.
 func instrumentJS(root string, exports []core.Export, skipped *[]string) (*restorer, error) {
 	type fileNames struct {
 		rel   string
@@ -181,14 +183,22 @@ func instrumentJS(root string, exports []core.Export, skipped *[]string) (*resto
 		if strings.Contains(text, captureHead) {
 			return fail(fmt.Errorf("%s still has the capture block of a `record --from-tests` run that was stopped: remove it, then run again", path))
 		}
+		declares := func(name string) bool {
+			return regexp.MustCompile(`\bfunction\s*\*?\s*` + regexp.QuoteMeta(name) + `\s*[<(]`).MatchString(text)
+		}
 		var wrappable []string
+		if tslang.IsCommonJS(path, text) {
+			for _, name := range f.names {
+				wrappable = append(wrappable, wrapCommonJS(path, text, name, declares))
+			}
+			f.names = nil
+		}
 		for _, name := range f.names {
-			declared := regexp.MustCompile(`\bfunction\s*\*?\s*` + regexp.QuoteMeta(name) + `\s*[<(]`).MatchString(text)
-			if !declared {
+			if !declares(name) {
 				*skipped = append(*skipped, fmt.Sprintf("%s (%s): not a function declaration, so its binding cannot be wrapped", name, f.rel))
 				continue
 			}
-			wrappable = append(wrappable, name)
+			wrappable = append(wrappable, fmt.Sprintf("  %s = __gaWrap('%s', %s)\n", name, name, name))
 		}
 		if len(wrappable) == 0 {
 			continue
@@ -206,4 +216,23 @@ func instrumentJS(root string, exports []core.Export, skipped *[]string) (*resto
 		}
 	}
 	return r, nil
+}
+
+// wrapCommonJS is the statement that wraps an export of a CommonJS file where its callers read it,
+// on `module.exports`: the function has its place there by the time the capture block runs, so
+// changing the name it has in the file would reach only the calls inside the file, which it does too.
+func wrapCommonJS(path, text, name string, declares func(string) bool) string {
+	local, _, err := tslang.CommonJSBinding(path, text, name)
+	inside := ""
+	if err == nil && declares(local) {
+		inside = "; " + local + " = to"
+	}
+	whole := false
+	for _, e := range tslang.ExportedFunctions(path, text) {
+		whole = whole || e.Name == name && e.WholeModule
+	}
+	if whole {
+		return "  { const from = module.exports; const to = __gaWrap('" + name + "', from); if (to !== from) { for (const key of globalThis.Reflect.ownKeys(from)) try { globalThis.Object.defineProperty(to, key, globalThis.Object.getOwnPropertyDescriptor(from, key)) } catch {} module.exports = to }" + inside + " }\n"
+	}
+	return "  { const to = __gaWrap('" + name + "', module.exports['" + name + "']); try { module.exports['" + name + "'] = to } catch {}" + inside + " }\n"
 }
