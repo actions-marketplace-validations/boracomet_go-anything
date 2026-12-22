@@ -49,8 +49,7 @@ func TestSkillsListAndShowCLI(t *testing.T) {
 	if err := json.Unmarshal([]byte(jsonOut), &listed); err != nil {
 		t.Fatalf("parse json list: %v", err)
 	}
-	// skills_test.go compares the catalog with the folders; 16 is what the first release had.
-	if want := len(skills.Names()); len(listed.Skills) != want || want < 16 {
+	if want := len(skills.Catalog()); want < 16 || len(listed.Skills) != want {
 		t.Fatalf("got %d skills, want %d (at least 16)", len(listed.Skills), want)
 	}
 

@@ -176,7 +176,19 @@ func TestValidateSkillDocCatchesPlantedBugs(t *testing.T) {
 
 func checkMarkdownLinks(baseDir, path, text string) []string {
 	var broken []string
-	for _, part := range strings.Split(text, "](")[1:] {
+	// Go code is not Markdown: `run[T any](ctx` in a code block is no link.
+	var prose []string
+	inCode := false
+	for _, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "```") {
+			inCode = !inCode
+			continue
+		}
+		if !inCode {
+			prose = append(prose, line)
+		}
+	}
+	for _, part := range strings.Split(strings.Join(prose, "\n"), "](")[1:] {
 		target, _, found := strings.Cut(part, ")")
 		if !found || strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") || strings.HasPrefix(target, "#") {
 			continue
@@ -225,6 +237,10 @@ func TestSkillLinksAndDocsSkillsMd(t *testing.T) {
 	// Planted bug: a broken relative link must be caught.
 	if got := checkMarkdownLinks("port-cli", "planted.md", "see [nope](../does-not-exist/SKILL.md)"); len(got) == 0 {
 		t.Fatal("expected checkMarkdownLinks to catch a broken relative link")
+	}
+	after := "```go\nfunc run[T any](ctx string)\n```\nsee [nope](../does-not-exist/SKILL.md)"
+	if got := checkMarkdownLinks("port-cli", "planted.md", after); len(got) != 1 {
+		t.Fatalf("expected the one broken link after a code block, got %v", got)
 	}
 
 	// Planted bugs in the table: each must be named.
