@@ -285,8 +285,13 @@ func bodyText(body []byte) string {
 func (s *Sinks) serveHTTP(c net.Conn) {
 	c.SetReadDeadline(time.Now().Add(ioTimeout))
 	r := bufio.NewReader(c)
-	line, err := r.ReadString('\n')
-	if line == "" && err != nil {
+	budget := maxHead
+	line, err := readLine(r, &budget)
+	if errors.Is(err, errLineTooLong) {
+		refuse(c, headTooLarge)
+		return
+	}
+	if err != nil {
 		return
 	}
 	fields := strings.Fields(line)
@@ -299,16 +304,17 @@ func (s *Sinks) serveHTTP(c net.Conn) {
 	}
 	var headers [][2]string
 	for {
-		h, err := r.ReadString('\n')
+		h, err := readLine(r, &budget)
+		if errors.Is(err, errLineTooLong) {
+			refuse(c, headTooLarge)
+			return
+		}
 		h = strings.TrimRight(h, "\r\n")
-		if h == "" {
+		if err != nil || h == "" {
 			break
 		}
 		if k, v, ok := strings.Cut(h, ":"); ok {
 			headers = append(headers, [2]string{strings.ToLower(strings.TrimSpace(k)), strings.TrimSpace(v)})
-		}
-		if err != nil {
-			break
 		}
 	}
 	header := func(name string) (string, bool) {
@@ -325,32 +331,10 @@ func (s *Sinks) serveHTTP(c net.Conn) {
 		io.WriteString(c, "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
 		return
 	}
-	var body []byte
-	if te, _ := header("transfer-encoding"); strings.EqualFold(te, "chunked") {
-		for {
-			size, err := r.ReadString('\n')
-			if size == "" && err != nil {
-				break
-			}
-			hex, _, _ := strings.Cut(strings.TrimSpace(size), ";")
-			n, err := strconv.ParseUint(hex, 16, 63)
-			if err != nil || n == 0 || len(body)+int(n) > maxBody {
-				break
-			}
-			chunk := make([]byte, n+2)
-			if _, err := io.ReadFull(r, chunk); err != nil {
-				break
-			}
-			body = append(body, chunk[:n]...)
-		}
-	} else if cl, ok := header("content-length"); ok {
-		if n, err := strconv.ParseUint(cl, 10, 63); err == nil {
-			capped := min(int(n), maxBody)
-			buf := make([]byte, capped)
-			if _, err := io.ReadFull(r, buf); err == nil {
-				body = buf
-			}
-		}
+	body, refused := readBody(r, header)
+	if refused != "" {
+		refuse(c, refused)
+		return
 	}
 	var matched *ResponseRule
 	for i := range s.config.HTTPResponses {

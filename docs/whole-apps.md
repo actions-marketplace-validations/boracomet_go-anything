@@ -71,6 +71,9 @@ go-anything app record . --effects http,smtp --effect-env WEBHOOK_URL=http-url \
   message; **`--effects smtp-raw`** records the raw, unparsed MIME `DATA` instead. Pass both
   (`--effects smtp,smtp-raw`) to store each case both ways. The flags are comma-separated or
   repeated and are saved with the cases.
+  The HTTP sink answers a request it cannot take whole without recording it: 431 when the request line
+  and headers pass 256 KiB, 413 when the body passes 16 MiB, and 400 when a chunked body or a
+  `Content-Length` is malformed or cut short.
 - **`--effect-env VAR=KIND`** points one of the app's own settings at a sink: `http-url`,
   `smtp-host`, `smtp-port` or `smtp-url`. Repeatable.
 - **`--effect-response 'METHOD /path=STATUS [BODY|@FILE]'`** (repeatable) makes the HTTP sink answer
