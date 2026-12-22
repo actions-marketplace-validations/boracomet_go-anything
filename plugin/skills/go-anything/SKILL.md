@@ -81,7 +81,9 @@ go-anything go <repo> --agent claude -- python3 app.py
 
 Not sure a port is worth it? `go-anything worth-it <repo> -- python3 app.py` (`worth_it`) runs the
 user's workload once and says how much faster the whole run could get at most. Say that it is a
-ceiling when you quote it. Ask before you run a command you found in the repository.
+ceiling when you quote it. It adds a realistic range and a token cost only when at least five ports are on record;
+when it says "not enough evidence", say that and give no figure of your own. Ask before you run a command you
+found in the repository.
 
 `profile` runs a real workload under the language's own profiler, for Python, TypeScript/JavaScript,
 Ruby and Java; it refuses C, Rust, PHP, Swift, Kotlin, C# and PowerShell workloads before running them.

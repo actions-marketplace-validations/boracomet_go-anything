@@ -31,6 +31,12 @@ on the shares of this run: how much faster the whole run could get if a function
 project's own code, took no time at all. A real port lands below them, and the cost of crossing
 the bridge is not in them.
 
+A realistic range (10th percentile, median and 90th) comes from ports that were timed: this
+project's own, and the ones that bench timed under go/ in the repository, crossing included. It is
+given from five recorded functions of the language on; below that the answer is "not enough
+evidence", with what is missing. The same goes for what a port costs in tokens, which go --agent
+records in go/agent-runs.jsonl.
+
 Nothing is ported or written. The exit status is 0 whatever the answer is.`,
 		Example: `  go-anything worth-it . -- node bench.mjs
   go-anything worth-it . --target 2 --json -- python3 bench.py`,

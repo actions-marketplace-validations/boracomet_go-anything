@@ -43,9 +43,12 @@ type Report struct {
 	Best       *Candidate  `json:"best"`
 	Candidates []Candidate `json:"candidates"`
 	// NotCounted says what the ceilings leave out.
-	NotCounted string          `json:"not_counted"`
-	Next       string          `json:"next"`
-	Profile    *profile.Report `json:"profile"`
+	NotCounted string `json:"not_counted"`
+	// Realistic and Tokens rest on ports that were finished and measured, or say that too few were.
+	Realistic *Realistic      `json:"realistic"`
+	Tokens    *Tokens         `json:"tokens"`
+	Next      string          `json:"next"`
+	Profile   *profile.Report `json:"profile"`
 }
 
 // notCounted: the figures are docs/STATUS.md's for `bench`, which measures with the crossing.
@@ -122,6 +125,7 @@ func assess(folder, shown string, p *profile.Report, analysis *analyze.Report, t
 		}
 		r.Why += " " + label + ": " + why
 	}
+	r.Realistic, r.Tokens = realistic(folder, p.Language, m, r.Best), tokens(folder)
 	r.Next = next(r, shown, notPortable != "")
 	return r
 }
@@ -224,6 +228,7 @@ func (r *Report) Markdown() string {
 	}
 	if r.Verdict == WorthACloserLook || r.Verdict == OnlyALargerPort {
 		fmt.Fprintf(&b, "\n%s\n", r.NotCounted)
+		r.evidence(&b)
 	}
 	fmt.Fprintf(&b, "\nNext: %s\n", r.Next)
 	return b.String()

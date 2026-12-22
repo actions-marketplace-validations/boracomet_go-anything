@@ -49,6 +49,8 @@ func evidenceTools() []Tool {
 				"a port could reach the speed-up the user wants. `verdict` is keep-the-original, worth-a-closer-look, " +
 				"only-a-larger-port or not-enough-evidence. A ceiling is how much faster the whole run could get if that " +
 				"code took no time at all: a real port lands below it, and the cost of crossing the bridge is not in it. " +
+				"`realistic` (whole-run range) and `tokens` (per port) rest on ports that were finished and measured; their " +
+				"`status` is not-enough-evidence below five, and then there is no figure to quote. " +
 				"Use the user's own workload; ask before running a command you found in the repository.",
 			Params: []Param{
 				{Name: "root", Kind: String, Required: true, Pos: 1, Description: "Repository root."},
