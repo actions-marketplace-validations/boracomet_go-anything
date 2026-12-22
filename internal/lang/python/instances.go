@@ -151,13 +151,18 @@ func parameterClass(def *sitter.Node, s src, classes map[string]bool, aliases ma
 	return ""
 }
 
-// returnedClass is the first class of classes that a function's return hint names, or "".
+// returnedClass is the first class of classes that the return hint of a function or method names,
+// or "". The type parameters of the method's class (`class Box[Size]`) hide a class as its own do.
 func returnedClass(def *sitter.Node, s src, classes map[string]bool, aliases map[string]pyAlias) string {
 	hint := syntax.Field(def, "return_type")
 	if hint == nil {
 		return ""
 	}
-	return hintClass(s.text(hint), classes, aliases, typeParameterNames(def, s), nil)
+	hidden := map[string]bool{}
+	for n := def; n != nil; n = n.Parent() {
+		maps.Copy(hidden, typeParameterNames(n, s))
+	}
+	return hintClass(s.text(hint), classes, aliases, hidden, nil)
 }
 
 // hintClass is the first class of classes that a type hint names, through the file's aliases and

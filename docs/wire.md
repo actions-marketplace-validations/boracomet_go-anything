@@ -89,7 +89,8 @@ module's `package.json`; `build` installs it).
 A class of the unit crosses the bridge unless the language plugin found a reason it cannot,
 and then it stays in the original with that reason, as `class: <reason>` in `kept`: it inherits
 from another class, has public attributes or fields, special methods, accessors, static or
-async methods, a constructor or method with a parameter or result that cannot cross, or a method
+async methods, a constructor or method with a parameter or result that cannot cross (in Python also
+a keyword-only parameter, or a returned instance of a class of the file), or a method
 that changes an argument or prints (a scenario's recording keeps what each step returned, not
 what it did besides, so such a method could not be checked). `bridge --keep Name` keeps one by
 hand.

@@ -37,7 +37,7 @@ Four fixes upstream made the day after f7624f8. They came here after 0.5.0.
 
 | Upstream | Here | Note |
 | --- | --- | --- |
-| 4d49891, 52a7026, bcc32c9 (2026-12-13): Python functions that return an instance of the module's class stay | have | The commits' rules about classes are still missing here: a keyword-only parameter of a constructor or method, and a public attribute set outside `__init__`. A returned `TypedDict` crosses here, because it is a dict, unless a field holds an instance; upstream keeps every one. An alias written without `TypeAlias` (`Users = list[User]`) is read here too |
+| 4d49891, 52a7026, bcc32c9 (2026-12-13): Python functions that return an instance of the module's class stay, and so do classes with a keyword-only parameter of a constructor or method, or a public attribute set by any method | have | A method that returns another class of the file keeps its class in Python here; upstream refuses only the class itself and `Self`. Attribute writes upstream does not read count too: `self.a, self.b = ...`, `for self.a in ...`, `with ... as self.a`, `object.__setattr__` and `self.__dict__.update(...)`. A write of a private name through `self.__dict__` (`self.__dict__["_a"] = ...`) does not count here. A returned `TypedDict` crosses here, because it is a dict, unless a field holds an instance; upstream keeps every one. An alias written without `TypeAlias` (`Users = list[User]`) is read here too |
 
 ## Left out
 

@@ -246,8 +246,9 @@ the port:
 
 A class of the unit crosses the bridge unless `bridge` says why it stays (it inherits from another
 class, has public attributes or fields, special methods, accessors, static or async methods, a
-parameter or result that cannot cross, or a method that changes an argument or prints). Use
-`--keep Name` on `bridge` to keep one by hand.
+parameter or result that cannot cross, in Python also a keyword-only parameter or a returned instance
+of a class of the file, or a method that changes an argument or prints). Use `--keep Name` on `bridge`
+to keep one by hand.
 
 In `port.go` a class is a Go type with a constructor and one method per method of the original:
 
