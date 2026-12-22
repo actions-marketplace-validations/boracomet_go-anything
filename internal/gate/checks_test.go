@@ -500,7 +500,7 @@ func dll() { syscall.LoadLibrary("x.dll") }
 var repoEnv = "GO_ANYTHING_REPO"
 `)
 	m, _ := core.ReadManifest(mod)
-	c := runtimeCheck(mod, m, loadFiles(t, mod), fixtureCases(t, mod))
+	c := runtimeCheck(mod, m, loadFiles(t, mod), fixtureCases(t, mod), "")
 	_ = repo
 	if c.Status != Fail {
 		t.Fatalf("%+v", c)
@@ -517,7 +517,7 @@ func TestRuntimeEmbedOfOriginalSourceOrADataFileFullOfRecordedValuesIsRefused(t 
 	writeFile(t, filepath.Join(mod, "port", "table.txt"), "hello there\nhello there!\n617.25\n1234.5\n")
 	writeFile(t, filepath.Join(mod, "port", "e.go"), "package port\n\nimport _ \"embed\"\n\n//go:embed table.txt\nvar table string\n\n//go:embed original.py\nvar src string\n")
 	m, _ := core.ReadManifest(mod)
-	c := runtimeCheck(mod, m, loadFiles(t, mod), fixtureCases(t, mod))
+	c := runtimeCheck(mod, m, loadFiles(t, mod), fixtureCases(t, mod), "")
 	for _, want := range []string{"embeds `table.txt`, which holds 4 recorded values", "embeds `original.py`, source in the original's language"} {
 		if !strings.Contains(c.Detail, want) {
 			t.Errorf("not found: %s\n%s", want, c.Detail)
@@ -532,7 +532,7 @@ func TestRuntimeReadsAPathDependencyLikeThePort(t *testing.T) {
 	writeFile(t, filepath.Join(dep, "h.go"), "package helper\n\nimport \"os/exec\"\n\nfunc Run() { _ = exec.Command(\"python3\") }\n")
 	writeFile(t, filepath.Join(mod, "go.mod"), "module textkit_go\n\ngo 1.25\n\nrequire helper v0.0.0\n\nreplace helper => ../helper\n")
 	m, _ := core.ReadManifest(mod)
-	c := runtimeCheck(mod, m, loadFiles(t, mod), fixtureCases(t, mod))
+	c := runtimeCheck(mod, m, loadFiles(t, mod), fixtureCases(t, mod), "")
 	if c.Status != Fail || !strings.Contains(c.Detail, "starts a program") || !strings.Contains(c.Detail, "path dependency ../helper is read like the port") {
 		t.Errorf("%+v", c)
 	}
@@ -542,7 +542,7 @@ func TestRuntimeInTestCodeOnlyNotes(t *testing.T) {
 	_, mod := newPort(t)
 	writeFile(t, filepath.Join(mod, "port", "x_test.go"), "package port\n\nimport \"os/exec\"\n\nvar _ = exec.Command\n")
 	m, _ := core.ReadManifest(mod)
-	c := runtimeCheck(mod, m, loadFiles(t, mod), fixtureCases(t, mod))
+	c := runtimeCheck(mod, m, loadFiles(t, mod), fixtureCases(t, mod), "")
 	if c.Status != Pass || !strings.Contains(c.Detail, "in tests (not part of the port that runs)") {
 		t.Errorf("%+v", c)
 	}
@@ -607,12 +607,17 @@ func TestAPIWantsTheStdoutParameterWhereTheOriginalPrintsAndOnlyThere(t *testing
 	}
 }
 
-func TestAPINotesClassesItDoesNotCheckYet(t *testing.T) {
+func TestAPISaysTheBuildChecksTheClasses(t *testing.T) {
 	_, mod := newPort(t)
 	m, _ := core.ReadManifest(mod)
-	m.Classes = []core.Class{{Name: "Counter"}}
-	if c := apiCheck(m, loadFiles(t, mod)); c.Status != Pass || !strings.Contains(c.Detail, "1 class in the manifest not checked yet") {
-		t.Errorf("%+v", c)
+	for want, classes := range map[string][]core.Class{
+		"; 1 class left to the build, which fails when a constructor or method is missing": {{Name: "Counter"}},
+		"; 2 classes left to the build": {{Name: "Counter"}, {Name: "Other"}},
+	} {
+		m.Classes = classes
+		if c := apiCheck(m, loadFiles(t, mod)); c.Status != Pass || !strings.Contains(c.Detail, want) {
+			t.Errorf("%+v", c)
+		}
 	}
 }
 

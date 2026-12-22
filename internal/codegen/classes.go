@@ -31,6 +31,9 @@ func receiverName(goType string) string {
 	return string(unicode.ToLower(r[0]))
 }
 
+// ConstructorGoName is the Go function that ports the constructor of the class name.
+func ConstructorGoName(name string) string { return "New" + GoExported(name) }
+
 // PlanClasses maps every class of the manifest to its Go type, refusing names that collide
 // with each other or with the functions, and methods the generated side cannot carry: a method
 // that changes an argument or prints is recorded by its results only, so it cannot be checked.
@@ -46,7 +49,7 @@ func PlanClasses(m *core.Manifest) ([]Class, error) {
 	var out []Class
 	for _, c := range m.Classes {
 		goName := GoExported(c.Name)
-		cl := Class{Class: c, GoName: goName, NewName: "New" + goName, Recv: receiverName(goName)}
+		cl := Class{Class: c, GoName: goName, NewName: ConstructorGoName(c.Name), Recv: receiverName(goName)}
 		for _, n := range []string{cl.GoName, cl.NewName} {
 			if other, dup := taken[n]; dup {
 				return nil, fmt.Errorf("class `%s` needs the Go name %s, which %s has: keep one of them in the original (bridge --keep)", c.Name, n, other)

@@ -72,8 +72,18 @@ func bits(f float64) uint64 { return math.Float64bits(f + 0.0) }
 func loadRecorded(cases []core.Case) *recorded {
 	r := &recorded{strings: map[string]bool{}, numbers: map[uint64]bool{}}
 	for _, c := range cases {
-		for _, a := range c.Args {
-			r.add(a)
+		// A function's arguments, or what a class scenario constructs with and what each step answered.
+		for _, vs := range [][]jsonv.Value{c.Args, c.Ctor, c.Results} {
+			for _, v := range vs {
+				r.add(v)
+			}
+		}
+		for _, call := range c.Calls {
+			for _, m := range call.Members() {
+				if m.Key != "method" { // a name, like "fn" and "class", and no recorded value
+					r.add(m.Value)
+				}
+			}
 		}
 		for _, v := range []*jsonv.Value{c.Kwargs, c.OK, c.ArgsAfter, c.KwargsAfter} {
 			if v != nil {
@@ -85,7 +95,7 @@ func loadRecorded(cases []core.Case) *recorded {
 		}
 		for _, m := range c.Extra {
 			switch m.Key {
-			case "class", "module", "error", "error_type":
+			case "module", "error", "error_type":
 				continue
 			}
 			r.add(m.Value)
@@ -96,35 +106,71 @@ func loadRecorded(cases []core.Case) *recorded {
 
 var numberRE = regexp.MustCompile(`-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?`)
 
-// numbersIn counts the distinct recorded numbers text spells out, leaving out short and
-// well-known ones as `literals` does: a data file embedded in the port can be a table of
-// results.
-func (r *recorded) numbersIn(text string) int {
-	seen := map[uint64]bool{}
+// valuesIn counts the distinct recorded values text holds, short and well-known numbers left out
+// as `literals` does: a data file embedded in the port can be a table of results. A value the
+// original's own source spells out is the unit's data and no recorded answer (a catalog generated
+// from the original's maps), so each one is left out on its own (rust-anything #2858). A recorded
+// string that spells a recorded number counts as that number, once.
+func (r *recorded) valuesIn(text, original string) int {
+	numbers := map[uint64]bool{}
 	for _, n := range numberRE.FindAllString(text, -1) {
 		if significantDigits(n) < minDigits || wellKnown(n) {
 			continue
 		}
 		f, err := strconv.ParseFloat(n, 64)
-		if err != nil {
+		if err != nil || !r.numbers[bits(f)] || numbers[bits(f)] {
 			continue
 		}
-		if r.numbers[bits(f)] {
-			seen[bits(f)] = true
+		if !spelledIn(original, strings.TrimPrefix(n, "-")) {
+			numbers[bits(f)] = true
 		}
 	}
-	return len(seen)
+	held := 0
+	for s := range r.strings {
+		// The string's own spelling is looked up, not its number's: `1.5e6` is not `1500000`.
+		if !strings.Contains(text, s) || spelledIn(original, s) {
+			continue
+		}
+		if f, err := strconv.ParseFloat(s, 64); err == nil && r.numbers[bits(f)] {
+			numbers[bits(f)] = true
+		} else {
+			held++
+		}
+	}
+	return held + len(numbers)
 }
 
-// stringsIn counts the recorded strings text contains.
-func (r *recorded) stringsIn(text string) int {
-	n := 0
-	for s := range r.strings {
-		if strings.Contains(text, s) {
-			n++
-		}
+// spelledIn reports whether source spells value out as a whole token, as it is or escaped as in a
+// JSON string.
+func spelledIn(source, value string) bool {
+	if containsToken(source, value) {
+		return true
 	}
-	return n
+	quoted := jsonv.StringValue(value).String()
+	escaped := quoted[1 : len(quoted)-1]
+	return escaped != value && containsToken(source, escaped)
+}
+
+// containsToken reports whether text holds token with no letter, digit, `_` or `$` right before
+// or after it: `3.4567` is not in `123.4567`, nor `format_helper` in `format_helper_v2`.
+func containsToken(text, token string) bool {
+	inToken := func(c byte) bool {
+		return c == '_' || c == '$' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+	}
+	if token == "" {
+		return false
+	}
+	for from := 0; ; {
+		i := strings.Index(text[from:], token)
+		if i < 0 {
+			return false
+		}
+		start, end := from+i, from+i+len(token)
+		if (start == 0 || !inToken(text[start-1])) && (end == len(text) || !inToken(text[end])) {
+			return true
+		}
+		from = start + 1
+	}
 }
 
 // significantDigits are the digits of a number literal that carry information: no leading or

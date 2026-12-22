@@ -246,8 +246,9 @@ the port:
 
 A class of the unit crosses the bridge unless `bridge` says why it stays (it inherits from another
 class, has public attributes or fields, special methods, accessors, static or async methods, a
-parameter or result that cannot cross, or a method that changes an argument or prints). Use
-`--keep Name` on `bridge` to keep one by hand.
+parameter or result that cannot cross, in Python also a keyword-only parameter or a returned instance
+of a class of the file, or a method that changes an argument or prints). Use `--keep Name` on `bridge`
+to keep one by hand.
 
 In `port.go` a class is a Go type with a constructor and one method per method of the original:
 
@@ -410,7 +411,9 @@ them), the recording (stale, edited, missing `recorded-from.json`, smaller
 than at the last passing gate), accepted diffs, and held-out inputs: fresh and perturbed inputs the
 recording does not hold, run through the original and the port, with the seed printed so a failure
 can be replayed (`--held-out-seed`). A recorded result that is a function fails `function results`:
-nothing compares it. A missing `go.sum` and `govulncheck` findings only warn. Read
+nothing compares it. A Python result that is an instance of a class fails `instance results`: callers
+would get a `dict` or a plain tuple, so bridge again with `--force --keep <function>`; do not go past it
+with `enable --force` unless the user says so. For a unit that is already on it warns. A missing `go.sum` and `govulncheck` findings only warn. Read
 the verdict of each check; do not loosen one to get a pass.
 
 **A warning names what no comparison covers.** The gate passes with it; do not report it as covered.

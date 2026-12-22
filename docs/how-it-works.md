@@ -248,7 +248,8 @@ Note: Constants are not ported: `LIMIT`. Read them from the original.
 
 The rules, as they show in those lines:
 
-- **Python**: `*args`, `**kwargs` and generators stay in Python. A class with a public attribute stays;
+- **Python**: `*args`, `**kwargs` and generators stay in Python. A class stays when one of its methods sets a
+  public attribute, takes a keyword-only parameter or returns an instance of a class of the file;
   a class whose state is private and whose members are methods crosses, as a constructor and methods
   in Go (`NewDoubler` and `(*Doubler).Apply` in the fixture that was checked).
 - **TypeScript and JavaScript**: functions that take or return functions, RegExp and generators stay.
@@ -338,10 +339,11 @@ What each check refuses, in short:
   clone has no last gate either, so there it is only a note.
 - **trust changes**, with `--base REF`: see
   [Changes to what the gate checks](#changes-to-what-the-gate-checks).
-- **error cases**: each function that fails in the original has a recorded failing case. An error path
-  that no recorded call reached is a warning with its file and line, a line to complete for
-  `record --inputs`, and the command that waives it. For TypeScript, JavaScript and Python; a path
-  whose message the check cannot read is counted as not known.
+- **error cases**: each function that fails in the original has a recorded failing case; the constructor
+  and the methods of a class count as functions. An error path that no recorded call reached is a
+  warning with its file and line, a line to complete for `record --inputs`, and the command that waives
+  it. For TypeScript, JavaScript and Python; a path whose message the check cannot read is counted as
+  not known.
 - **side effects**: each direct call of the original's exports that changes a file, uses the network or
   starts a program is a warning with its file and line, because `behavior` compares results and
   output only. It reads the unit's own file, and follows a method called on a new object and a class
@@ -350,6 +352,11 @@ What each check refuses, in short:
   nothing looked.
 - **function results**: a recorded result that is itself a function fails, since nothing compares it. One
   that holds a function inside an object or an array is a warning.
+- **instance results** (Python): a recorded result that is or holds an instance of a class fails: callers
+  of the port get plain data instead, a `dict` or, for a named tuple, a plain tuple. `record` names the
+  functions and classes. The way out is `bridge --force --keep <function>`. For a unit that is already on
+  it is a warning. `enable` asks the same of the functions it is about to switch on: it refuses them
+  without `--force`, and `--partial` leaves them in the original.
 - **panics**: the port does not `panic` where the original returns an error, and does not drop an error
   (the check type-checks the port to tell a dropped error from a comma-ok form).
 - **build**: the module builds.

@@ -3,7 +3,41 @@
 What changed for a user of go-anything, newest first. What was run to check each change is in
 [docs/STATUS.md](docs/STATUS.md). Back to the [README](README.md).
 
-## Unreleased
+## 0.5.1 (2026-12-22)
+
+Two old bugs: a Python function that returns an instance of a class passed `gate` although its callers would get a `dict`, and now stays in Python or is refused; and `gate` refused every unit with a class. Also the fixes rust-anything made on 2026-12-22.
+
+**A port that passed `gate` in 0.5.0 can fail now**, when a recorded Python result was an instance of a class, or when a class raises without a recorded failing case. Each point below says what to do.
+
+Units with a bridged class (Python, TypeScript and JavaScript):
+
+- `gate` and `enable` find the scenarios `record` wrote for a class. Both refused every such unit with "no recorded case for Counter: a port nothing checks proves nothing", in 0.4.1, 0.4.2 and 0.5.0. No new recording is needed.
+- The coverage line of `record` and `gate` counts the lines the scenarios ran. The body of a class read as never run, and a unit with only classes as not measured.
+- **A port of a class can fail `gate` now**: `literals` and `runtime` also look for the values its scenarios recorded, so a port that spells the answers out is refused, as one of a function is.
+- **`gate` refuses more units with a class**: `error cases` and `panics` read the constructor and the methods too, by the name the original gives them (`Tally.__init__`, `Tally.add`). One that raises and has no recorded failing case fails `error cases`; before, the line said "the original fails on purpose nowhere". A panic or a dropped error in the Go of one that fails in the original fails `panics`, and stops `enable`. Record an input that makes it fail (`record <module> --inputs <file>`), or return an error.
+- `enable` lists a class it leaves in the original. A unit with only classes ended in "nothing to switch on in counter-go: " and nothing after it.
+- `api` says that the build checks the constructor and methods of a class. It said nothing checked them yet.
+- `report` counts the scenarios of a class the Go module lacks in the fallback share.
+
+Python originals, and fixes rust-anything made on 2026-12-22 where this port had the same gap ([docs/parity-6.3.md](docs/parity-6.3.md)):
+
+- Python: a function that takes an instance of an `Enum` or a class of its own file stays in Python, and `bridge` says so. It used to be bridged, and every recorded input was a failing call (`'str' object has no attribute 'name'`). `@dataclass` and `TypedDict` parameters still cross. A unit bridged before keeps its list until `bridge --force`.
+- Python: a function that returns an instance of a class of its own file stays in Python, and `bridge` says so (rust-anything 4d49891, 52a7026 and bcc32c9, 2026-12-13). It used to be bridged, a port that returned the recorded plain data passed `gate`, and after `enable` its callers got a `dict` instead of a `Point`. A returned `@dataclass`, `Enum` or `NamedTuple` counts, also inside a list, an `Optional` or a type alias. A `TypedDict` still crosses, unless one of its fields holds such an instance.
+  - **Units bridged before:** a unit that is on stays on, so its callers keep getting the `dict`, and `gate` warns (`instance results`, next point). For one that is not on, `gate` fails. Run `bridge <repo> <unit> --force`: from then on callers get the class again. Then `build`, `record`, `gate --accept-smaller-recording` (the function's cases are gone) and `enable`.
+- Python: a returned instance that no hint of the file tells about is now seen when the original runs: no return hint, a class from another file, `namedtuple("Pair", "a")`, a `Counter`, `Decimal` or `datetime`. Such a function is still bridged, and a port that returned the recorded plain data passed `gate`, so after `enable` callers got a `dict`, or a plain tuple for a named one. rust-anything reads only the hints.
+  - `record` names each function or method and the class, and keeps them in `recorded-from.json` (`instances`).
+  - **`gate` can fail now** on the new check `instance results`, and `enable` refuses to switch such a function on without `--force`; `--partial` leaves it in the original. For a unit that is already on, `gate` only warns and nothing is switched off.
+  - What to do: `bridge <repo> <unit> --force --keep <function>`. From then on callers get the class again, also when the unit was on. Then `build`, `record`, `gate` (with `--accept-smaller-recording` if a gate passed before) and `enable`.
+  - **Recordings made before** show most of these already. A named tuple or a `Counter` is seen only after the next `record`; `gate` has a note when a function returned a tuple.
+  - `go` stops before it hands such a function to an agent: no port can pass.
+- Python: three more kinds of class stay in Python, each with its reason from `bridge`. All three used to be bridged:
+  - A method that returns an instance of another class of the file (`def size(self) -> Size`), also inside a list, an `Optional` or a type alias: callers of the bridged class got a `dict`. rust-anything still bridges these.
+  - A keyword-only parameter of the constructor or of a public method (`def __init__(self, *, size: int)`): every recorded scenario that passed it was a `TypeError`. Keyword-only parameters of functions still cross.
+  - A public attribute set by any method, not only by a plain `self.name = ...` in `__init__`: `self.name += ...`, `self.a, self.b = ...`, `setattr(self, "name", ...)` or a write through `self.__dict__`. The bridged class had no such attribute.
+  - **Units bridged before:** `gate` fails on `instance results` (above) when a recorded method returned an instance, and only warns when the unit is on. The other two change nothing by themselves. `enable` never switches a class, so code that imports the original always had the real one; code that imports the wrapper package keeps the `dict`, or the missing attribute. Run `bridge <repo> <unit> --force`: from then on the wrapper hands out the original's class. Then `build`, `record`, `gate --accept-smaller-recording` (the class's scenarios are gone) and `enable`.
+- `gate`'s `runtime` check, also before `enable`, no longer counts a value of a `//go:embed` file that the original's source spells out, such as a catalog generated from the original's own table. A table of recorded answers the original never spells out still fails.
+- `gate` reads an original saved as UTF-16 as text, so what it spells out is found.
+- A function, method or class whose name starts with a letter that has no upper case (`名前`, `नाम`) gets a Go name with an `X` in front (`X名前`), in every source language. Before, `build` failed with `undefined: port.名前`.
 
 ## 0.5.0 (2026-12-22)
 

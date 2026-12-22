@@ -9,9 +9,9 @@ rough size. What runs today is in [docs/STATUS.md](docs/STATUS.md); decisions al
 For whoever picks this up next, human or agent. Read this, then [docs/STATUS.md](docs/STATUS.md),
 [CLAUDE.md](CLAUDE.md) and [PLAN.md](PLAN.md).
 
-- **Last release:** v0.5.0. It brings what rust-anything had up to its commit f7624f8 (2026-12-21) and
-  this port lacked, 36 more migration guides, `evals/`, the changelog and the README translations. See
-  [CHANGELOG.md](CHANGELOG.md).
+- **Last release:** v0.5.1. It fixes Python functions and classes whose callers got plain data, and
+  `gate` refusing units with a class, and has upstream's fixes of 2026-12-22. v0.5.0 brought what
+  rust-anything had up to its commit f7624f8 (2026-12-21). See [CHANGELOG.md](CHANGELOG.md).
 - **How to release:** once CI on `main` is green, `git tag -a vX.Y.Z <sha> -m "go-anything vX.Y.Z"` and push the
   tag. The release workflow builds and publishes the GitHub release; the Homebrew tap and the
   Scoop bucket pick it up within the hour with workflows of their own, and npm publishes only once it

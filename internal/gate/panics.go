@@ -25,6 +25,7 @@ type failSite struct {
 // funcInfo is one function of the port: its name and what it calls by name.
 type funcInfo struct {
 	name  string
+	full  string // `Type.name` for a method, else name
 	file  *goFile
 	decl  *ast.FuncDecl
 	calls map[string]bool
@@ -41,7 +42,10 @@ func collectFuncs(files []*goFile) []*funcInfo {
 			if !ok || fd.Body == nil {
 				continue
 			}
-			fi := &funcInfo{name: fd.Name.Name, file: f, decl: fd, calls: map[string]bool{}}
+			fi := &funcInfo{name: fd.Name.Name, full: fd.Name.Name, file: f, decl: fd, calls: map[string]bool{}}
+			if t := receiverType(fd); t != "" {
+				fi.full = t + "." + fi.name
+			}
 			ast.Inspect(fd.Body, func(n ast.Node) bool {
 				if call, ok := n.(*ast.CallExpr); ok {
 					switch fun := call.Fun.(type) {
@@ -59,20 +63,49 @@ func collectFuncs(files []*goFile) []*funcInfo {
 	return out
 }
 
+// receiverType is the name of the type a method belongs to; "" for a function.
+func receiverType(fd *ast.FuncDecl) string {
+	if fd.Recv == nil || len(fd.Recv.List) == 0 {
+		return ""
+	}
+	t := fd.Recv.List[0].Type
+	for {
+		switch x := t.(type) {
+		case *ast.StarExpr:
+			t = x.X
+		case *ast.ParenExpr:
+			t = x.X
+		case *ast.IndexExpr:
+			t = x.X
+		case *ast.IndexListExpr:
+			t = x.X
+		case *ast.Ident:
+			return x.Name
+		default:
+			return ""
+		}
+	}
+}
+
 // panicSites finds the panics and dropped errors in files that a function named in failing
 // reaches, and counts the `// INFALLIBLE:` reasons that excused some. The functions are linked
 // by name, as the reference links them: a method and a function of one name are one node, which
-// errs towards reporting. A site is excused by a comment with a reason on its line or in the
-// comment lines directly above; text in a string and test files change nothing.
+// errs towards reporting. A name in failing with its type (`Tally.Add`) starts at that method
+// alone, so a method of the same name on another type is not blamed for it; when the type has no
+// such method of its own (an embedded or an aliased type holds it), every method of the name is
+// read. A site is excused by a comment with a reason on its line or in the comment lines directly
+// above; text in a string and test files change nothing.
 func panicSites(files []*goFile, failing map[string]bool, dr *drops) (sites []failSite, excused, bare int) {
 	funcs := collectFuncs(files)
 	calls := map[string]map[string]bool{}
 	for _, f := range funcs {
-		if calls[f.name] == nil {
-			calls[f.name] = map[string]bool{}
-		}
-		for c := range f.calls {
-			calls[f.name][c] = true
+		for _, name := range []string{f.name, f.full} {
+			if calls[name] == nil {
+				calls[name] = map[string]bool{}
+			}
+			for c := range f.calls {
+				calls[name][c] = true
+			}
 		}
 	}
 	reached := map[string]string{}
@@ -82,7 +115,11 @@ func panicSites(files []*goFile, failing map[string]bool, dr *drops) (sites []fa
 	}
 	sort.Strings(entries)
 	for _, entry := range entries {
-		todo := []string{entry}
+		start := entry
+		if _, method, ok := strings.Cut(entry, "."); ok && calls[entry] == nil {
+			start = method
+		}
+		todo := []string{start}
 		for len(todo) > 0 {
 			name := todo[len(todo)-1]
 			todo = todo[:len(todo)-1]
@@ -96,9 +133,13 @@ func panicSites(files []*goFile, failing map[string]bool, dr *drops) (sites []fa
 		}
 	}
 	for _, fi := range funcs {
-		from, ok := reached[fi.name]
+		function := fi.full
+		from, ok := reached[fi.full]
 		if !ok {
-			continue
+			function = fi.name
+			if from, ok = reached[fi.name]; !ok {
+				continue
+			}
 		}
 		f := fi.file
 		report := func(pos ast.Node, what string) {
@@ -111,7 +152,7 @@ func panicSites(files []*goFile, failing map[string]bool, dr *drops) (sites []fa
 			if isBare {
 				bare++
 			}
-			sites = append(sites, failSite{f.Rel, line, what, fi.name, from})
+			sites = append(sites, failSite{f.Rel, line, what, function, from})
 		}
 		ast.Inspect(fi.decl.Body, func(n ast.Node) bool {
 			switch x := n.(type) {

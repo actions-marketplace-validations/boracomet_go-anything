@@ -247,10 +247,10 @@ The repository is also an action that builds each port module and runs `gate` on
 job when one fails:
 
 ```yaml
-- uses: boracomet/go-anything@v0.5.0
+- uses: boracomet/go-anything@v0.5.1
   with:
     modules: go/my-port-go
-    version: v0.5.0
+    version: v0.5.1
 ```
 
 On a pull request, `base` also fails the job when the branch weakens what the gate checks
@@ -258,7 +258,7 @@ On a pull request, `base` also fails the job when the branch weakens what the ga
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: boracomet/go-anything@v0.5.0
+- uses: boracomet/go-anything@v0.5.1
   with:
     modules: go/my-port-go
     base: ${{ github.event.pull_request.base.sha }}

@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/core"
-	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/obligations/evidence"
 	"github.com/boracomet/go-anything/internal/obligations/standing"
 )
@@ -83,17 +82,16 @@ func recordingNotOpened(moduleDir string) string {
 	return ""
 }
 
-// exportsWithoutCase are the exports and classes of the manifest that no recorded case calls.
+// exportsWithoutCase are the exports and classes of the manifest that no recorded case calls; a
+// scenario is a case of its class. The `recording` and `coverage` checks and `enable`'s preflight
+// all ask here, so they cannot disagree.
 func exportsWithoutCase(m *core.Manifest, cases []core.Case) []string {
 	haveFn, haveClass := map[string]bool{}, map[string]bool{}
 	for _, c := range cases {
-		if c.Fn != "" {
+		if c.IsScenario() {
+			haveClass[c.Class] = true
+		} else {
 			haveFn[c.Fn] = true
-		}
-		for _, mem := range c.Extra {
-			if mem.Key == "class" && mem.Value.Kind() == jsonv.String {
-				haveClass[mem.Value.Str()] = true
-			}
 		}
 	}
 	var missing []string

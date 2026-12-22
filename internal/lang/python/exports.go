@@ -2,7 +2,9 @@ package python
 
 import (
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -53,6 +55,8 @@ func fileExports(path string, source []byte) ([]lang.Fn, []lang.Class) {
 	modB := moduleBindings(root, s)
 	containers := moduleContainerNames(root, s)
 	aliases := collectTypeAliases(root, s)
+	taken, returned, dicts := instanceClasses(root, s)
+	inReturn := returnAliases(root, s, aliases, dicts)
 	var fns []lang.Fn
 	var classes []lang.Class
 	for _, item := range syntax.NamedChildren(root) {
@@ -62,6 +66,13 @@ func fileExports(path string, source []byte) ([]lang.Fn, []lang.Class) {
 			f, ok := function(path, def, s, decorators, false, modB, containers, aliases)
 			if !ok {
 				continue
+			}
+			if f.Blocker == "" {
+				if c := parameterClass(def, s, taken, aliases); c != "" {
+					f.Blocker = fmt.Sprintf("takes an instance of `%s`, which would cross as plain data, not as the class", c)
+				} else if c := returnedClass(def, s, returned, inReturn); c != "" {
+					f.Blocker = fmt.Sprintf("returns an instance of `%s`, which would cross as plain data, not as the class", c)
+				}
 			}
 			parser := false
 			if rt := syntax.Field(def, "return_type"); rt != nil && strings.HasSuffix(s.text(rt), "ArgumentParser") {
@@ -74,7 +85,7 @@ func fileExports(path string, source []byte) ([]lang.Fn, []lang.Class) {
 				fns = append(fns, f)
 			}
 		case "class_definition":
-			c, ok := class(path, def, s, decorators, modB, containers, aliases)
+			c, ok := class(path, def, s, decorators, modB, containers, aliases, returned, inReturn)
 			if !ok {
 				continue
 			}
@@ -666,7 +677,10 @@ func parameters(node *sitter.Node, s src, method bool, aliases map[string]pyAlia
 	return params, blocker
 }
 
-func class(path string, node *sitter.Node, s src, decorators []string, modB importedBindings, containers map[string]bool, aliases map[string]pyAlias) (lang.Class, bool) {
+// class reads one class: its constructor and public methods, and why it stays in Python when it
+// does. returned and inReturn are the classes and aliases a method's return hint is read with, as a
+// function's is.
+func class(path string, node *sitter.Node, s src, decorators []string, modB importedBindings, containers map[string]bool, aliases map[string]pyAlias, returned map[string]bool, inReturn map[string]pyAlias) (lang.Class, bool) {
 	nameNode, bodyNode := syntax.Field(node, "name"), syntax.Field(node, "body")
 	if nameNode == nil || bodyNode == nil {
 		return lang.Class{}, false
@@ -687,13 +701,28 @@ func class(path string, node *sitter.Node, s src, decorators []string, modB impo
 	if len(decorators) > 0 {
 		blockers = append(blockers, fmt.Sprintf("decorated with `@%s`", decorators[0]))
 	}
+	if _, nested, _ := instanceClasses(bodyNode, s); len(nested) > 0 {
+		maps.Copy(nested, returned)
+		returned = nested
+	}
 	constructor := []core.Param{}
 	var methods []lang.Fn
+	// The public attributes the methods set, each with the method the reason names.
+	setBy := map[string]string{}
 	for _, item := range syntax.NamedChildren(bodyNode) {
 		decos, def := unwrapDecorated(item, s)
 		switch def.Kind() {
 		case "function_definition":
 			methodName := s.text(syntax.Field(def, "name"))
+			if body := syntax.Field(def, "body"); body != nil {
+				for _, w := range publicAttributeWrites(body, s) {
+					if w.name == "" {
+						blockers = append(blockers, fmt.Sprintf("`%s` writes attributes through `%s`", methodName, w.through))
+					} else if _, ok := setBy[w.name]; !ok || methodName == "__init__" {
+						setBy[w.name] = methodName
+					}
+				}
+			}
 			switch {
 			case methodName == "__init__":
 				pn := syntax.Field(def, "parameters")
@@ -705,22 +734,9 @@ func class(path string, node *sitter.Node, s src, decorators []string, modB impo
 				if blocker != "" {
 					blockers = append(blockers, blocker)
 				}
-				// `self.name = ...` with a public name: callers can read the attribute.
-				// Nested classes and functions have their own `self` and do not block the outer class.
-				if body := syntax.Field(def, "body"); body != nil {
-					syntax.Walk(body, func(n *sitter.Node) bool {
-						if n != body && (n.Kind() == "class_definition" || n.Kind() == "function_definition") {
-							return false
-						}
-						if n.Kind() == "assignment" {
-							if l := syntax.Field(n, "left"); l != nil {
-								if attr, ok := strings.CutPrefix(s.text(l), "self."); ok && !strings.HasPrefix(attr, "_") && !strings.Contains(attr, ".") {
-									blockers = append(blockers, fmt.Sprintf("public attribute `%s`", attr))
-								}
-							}
-						}
-						return true
-					})
+				// `record` passes a class's arguments by position, so every scenario would be a TypeError.
+				if p := keywordOnlyParam(params); p != "" {
+					blockers = append(blockers, fmt.Sprintf("constructor takes a keyword-only parameter `%s`", p))
 				}
 			case strings.HasPrefix(methodName, "__") && strings.HasSuffix(methodName, "__"):
 				blockers = append(blockers, fmt.Sprintf("special method `%s`", methodName))
@@ -735,11 +751,13 @@ func class(path string, node *sitter.Node, s src, decorators []string, modB impo
 				if f.IsAsync || f.IsGenerator {
 					blockers = append(blockers, fmt.Sprintf("async or generator method `%s`", f.Name))
 				}
-				for _, w := range lang.Words(f.Returns) {
-					if w == name || w == "Self" {
-						blockers = append(blockers, fmt.Sprintf("method `%s` returns an instance", f.Name))
-						break
-					}
+				if slices.ContainsFunc(lang.Words(f.Returns), func(w string) bool { return w == name || w == "Self" }) {
+					blockers = append(blockers, fmt.Sprintf("method `%s` returns an instance", f.Name))
+				} else if c := returnedClass(def, s, returned, inReturn); c != "" {
+					blockers = append(blockers, fmt.Sprintf("method `%s` returns an instance of `%s`, which would cross as plain data, not as the class", f.Name, c))
+				}
+				if p := keywordOnlyParam(f.Params); p != "" && f.Blocker == "" {
+					f.Blocker = fmt.Sprintf("takes a keyword-only parameter `%s`", p)
 				}
 				methods = append(methods, f)
 			}
@@ -756,6 +774,13 @@ func class(path string, node *sitter.Node, s src, decorators []string, modB impo
 				break
 			}
 		}
+	}
+	for attr, method := range setBy {
+		b := fmt.Sprintf("public attribute `%s`", attr)
+		if method != "__init__" {
+			b += fmt.Sprintf(" set by `%s`", method)
+		}
+		blockers = append(blockers, b)
 	}
 	sort.Strings(blockers)
 	blockers = dedup(blockers)
@@ -783,6 +808,16 @@ func class(path string, node *sitter.Node, s src, decorators []string, modB impo
 		}
 	}
 	return c, true
+}
+
+// keywordOnlyParam is the first keyword-only parameter of params, or "".
+func keywordOnlyParam(params []core.Param) string {
+	for _, p := range params {
+		if p.KeywordOnly {
+			return p.Name
+		}
+	}
+	return ""
 }
 
 func isAlnum(r rune) bool {

@@ -9,7 +9,8 @@ inputs.json is {"sources": [unit files], "cases": [{"fn", "module", "args", "kwa
 "module", "ctor", "calls"}]}. Before a call it writes {"start": i}; after it {"i": i, "ok" |
 "error", "args_after", "kwargs_after", "stdout", "now"}, or for a class scenario {"i": i,
 "results": [one {"ok"} or {"error"} per step, the constructor first], "state" when "snapshot"
-asked for it}. In bench mode it times the cases on the original and on the port and writes one line,
+asked for it}. Either has "instances" when a result held one (`instances_in`): the class names, or for
+a scenario {method: the class names}. In bench mode it times the cases on the original and on the port and writes one line,
 {"rows": [{"fn", "cases", "original_ns", "go_ns", "speedup"}]}. Values use the record codec (go-anything's docs/wire.md). Written by
 go-anything; it is rust-anything's DRIVER_PY with the comparison moved to Go.
 """
@@ -204,6 +205,27 @@ def error_text(e):
     return well_formed_text(f"{type(e).__name__}: {e}")
 
 
+def instances_in(v):
+    """The classes of the values in a result that the port's wrapper does not give back as that
+    class (its `_dec`): callers get an instance as a dict and a named tuple as a plain tuple. The
+    recording cannot tell all of them: a named tuple is a `$tuple` there, and a dict can look like
+    an instance. What an instance holds is not looked at."""
+    found, seen, left = set(), set(), [v]
+    while left:
+        v = left.pop()
+        kind = type(v)
+        if kind in (type(None), bool, int, float, str, bytes, bytearray, memoryview) or issubclass(kind, pathlib.PurePath):
+            continue
+        if kind not in (list, tuple, set, frozenset, dict):
+            found.add(kind.__name__)
+        elif id(v) not in seen:
+            seen.add(id(v))
+            left.extend(v)
+            if kind is dict:
+                left.extend(v.values())
+    return sorted(found)
+
+
 def required_count(fn):
     try:
         params = inspect.signature(fn).parameters.values()
@@ -272,6 +294,7 @@ def run_scenario(mod, c):
     results = []
     snapshot = c.get("snapshot")
     state = {}
+    instances = {}
     try:
         instance = cls(*call_args(c["ctor"], cls))
         results.append({"ok": True})
@@ -288,6 +311,8 @@ def run_scenario(mod, c):
                 method = getattr(instance, call["method"])
                 out = method(*call_args(call["args"], method))
                 results.append({"ok": enc(out)})
+                for name in instances_in(out):
+                    instances.setdefault(call["method"], set()).add(name)
             except (KeyboardInterrupt, SystemExit):
                 raise
             except BaseException as e:  # noqa: BLE001
@@ -295,6 +320,8 @@ def run_scenario(mod, c):
         if snapshot == len(c["calls"]):
             state["state"] = fields_of(instance, c.get("ignore"))
     del instance
+    if instances:
+        state["instances"] = {method: sorted(names) for method, names in instances.items()}
     return {"results": results, **state}
 
 
@@ -315,6 +342,9 @@ def run_case(mod, c):
             if inspect.iscoroutine(out):
                 out = asyncio.run(out)
             result = {"ok": enc(out)}
+            instances = instances_in(out)
+            if instances:
+                result["instances"] = instances
     except (KeyboardInterrupt, SystemExit):
         raise
     except BaseException as e:  # noqa: BLE001
@@ -341,7 +371,7 @@ def emit(line, limit=0):
     least one byte and at most four, so only a long line is measured."""
     text = json.dumps(line, ensure_ascii=False)
     if limit and 4 * len(text) > limit:
-        kept = json.dumps({k: v for k, v in line.items() if k != "now"}, ensure_ascii=False)
+        kept = json.dumps({k: v for k, v in line.items() if k not in ("now", "instances")}, ensure_ascii=False)
         if len(kept) > limit or len(kept.encode("utf-8", "surrogatepass")) > limit:
             return False
     OUT.write(text + "\n")

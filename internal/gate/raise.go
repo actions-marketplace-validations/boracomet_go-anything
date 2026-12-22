@@ -3,6 +3,7 @@ package gate
 import (
 	sitter "github.com/tree-sitter/go-tree-sitter"
 
+	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/syntax"
 )
 
@@ -29,6 +30,22 @@ func raiseRowsFor(lang Language, fn *sitter.Node, src []byte) []int {
 		return true
 	})
 	return rows
+}
+
+// ConstructorNamer is a Language whose classes `bridge` takes across the bridge.
+type ConstructorNamer interface {
+	// ConstructorName is the name a class of the language gives its constructor.
+	ConstructorName() string
+}
+
+// constructorName is what the constructor of a class is called in an original of lang; "" for a
+// language whose classes stay in the original.
+func constructorName(lang core.Lang) string {
+	l, _ := Languages.Lookup(lang)
+	if n, ok := l.(ConstructorNamer); ok {
+		return n.ConstructorName()
+	}
+	return ""
 }
 
 // FunctionFinder is a Language whose function definitions have node kinds of their own (Ruby's

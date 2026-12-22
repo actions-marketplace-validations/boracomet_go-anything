@@ -89,7 +89,8 @@ module's `package.json`; `build` installs it).
 A class of the unit crosses the bridge unless the language plugin found a reason it cannot,
 and then it stays in the original with that reason, as `class: <reason>` in `kept`: it inherits
 from another class, has public attributes or fields, special methods, accessors, static or
-async methods, a constructor or method with a parameter or result that cannot cross, or a method
+async methods, a constructor or method with a parameter or result that cannot cross (in Python also
+a keyword-only parameter, or a returned instance of a class of the file), or a method
 that changes an argument or prints (a scenario's recording keeps what each step returned, not
 what it did besides, so such a method could not be checked). `bridge --keep Name` keeps one by
 hand.
@@ -439,6 +440,12 @@ compiler named by `CC` or `cc`, `ruby`, `java -version`, `php`, `dotnet`, `pwsh`
 was made under `node` (v22.11.0) and this run uses `node` (v24.1.0): a mismatch may come from the
 runtime rather than the port". A recording without `runtime`, or a machine where the runtime does
 not run, gets no note. Both fields are additive: older readers ignore them.
+
+`instances` is for Python: the functions and methods whose results held an instance that the wrapper
+does not give back as its class, with the classes: `{"pair": ["Pair"], "Box.size": ["Size"]}`, `{}` when
+none did. The driver takes them from the live values, because `cases.jsonl` cannot tell: a named tuple is
+a `$tuple` there, and a dict such as `{"$date": "2026-01-02"}` looks like a date. A recording without the
+field was made before it was kept, or in another language; `gate` then reads the marks in `cases.jsonl`.
 
 ## known-diffs.jsonl
 

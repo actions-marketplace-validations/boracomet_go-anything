@@ -265,6 +265,7 @@ func Enable(moduleDir string, opts Options) (*Switched, error) {
 	for _, k := range m.Kept {
 		out.Skipped = append(out.Skipped, k.Name+": kept in the original")
 	}
+	out.Skipped = append(out.Skipped, classesKept(m)...)
 	out.Skipped = append(out.Skipped, opts.ExtraSkipped...)
 	if selected != nil {
 		for _, e := range m.Exports {
@@ -328,6 +329,15 @@ func Enable(moduleDir string, opts Options) (*Switched, error) {
 		return nil, err
 	}
 	return commit(r, "enable", out, edits)
+}
+
+// classesKept are the classes of the unit, which no switch turns on: callers keep the original's.
+func classesKept(m *core.Manifest) []string {
+	var out []string
+	for _, c := range m.Classes {
+		out = append(out, c.Name+": a class, kept in the original (enable switches functions only)")
+	}
+	return out
 }
 
 func hasExport(m *core.Manifest, name string) bool {
