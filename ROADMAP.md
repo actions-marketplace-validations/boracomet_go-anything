@@ -182,6 +182,49 @@ cases.
   original today.
 - When Go 1.28 is released (February 2027), raise the minimum Go version from 1.25 to 1.27.
 
+### 11. Which lines of the port never ran (small)
+
+`coverage` says which lines of the original the recording misses, not which lines of the port. Go can
+instrument the shared library itself. Tried on 2026-12-22: `go build -cover -coverpkg=./port
+-buildmode=c-shared` builds py-textkit's library, and it writes no counters by itself when the host
+process ends, so the generated side needs one exported call into `runtime/coverage`. Done when `gate`
+notes each line of `port/` that no recorded or held-out case ran.
+
+### 12. Goroutine leaks and data races in the gate (small)
+
+A Go port can answer every case and still leak a goroutine per call or race under load; the original
+(one thread of Node or Python) could do neither, and nothing checks it today. Go 1.27 made the
+goroutine leak profile a regular `runtime/pprof` profile. Done when `gate` fails a port that leaves a
+goroutine blocked after its call and one that `go test -race` or concurrent replays catch, each
+planted in `selftest`.
+
+### 13. What happens when a dependency fails (medium)
+
+`app record --effects` compares what the app sends when everything answers. Record the same requests
+while the outside service refuses, answers 500 or is slow, and compare the port's status, retries and
+time limit. Teams that rewrite services build this by hand:
+[Checkly](https://www.checklyhq.com/blog/agentic-rewrite-nodejs-to-go/) ran Toxiproxy beside its replay harness.
+
+### 14. Queue workers (large)
+
+`app record` knows CLIs and HTTP servers; many Node and Python services are consumers. A third kind:
+messages in, side effects and acknowledgements out, against a local stand-in, starting with one
+protocol (Redis lists and streams, or SQS over HTTP). `obligations` lists every queue and topic the
+original names, because that is where rewrites go wrong: Checkly's harness modelled 3 retry queues,
+production had 18 per region, and retries failed on the first deploy.
+
+### 15. Cases from real traffic (medium)
+
+`app capture` records local HTTP traffic. Turn a capture, or a browser's HAR file, into recorded cases:
+drop secrets, collapse requests of the same shape into one scenario each, and say how many requests
+each scenario stands for. Goes with item 8.
+
+### 16. FastAPI and Express from their own API description (medium)
+
+A first step of item 9 that needs no new front door: FastAPI serves its OpenAPI document, and many
+Express apps ship one. Read it into `obligations`, so request and response fields, not only routes, need
+a recorded case.
+
 ## Rough size
 
 Items 1 to 4 together are about a day of work; 5 and 6 about a day; 7 to 10 several days. They are
