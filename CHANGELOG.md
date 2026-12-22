@@ -61,6 +61,8 @@ New commands and options:
 - `setup` and `skills install` support VS Code with GitHub Copilot (`--agent vscode`), and no longer fail on a commented settings file that needs no change.
 - 36 more migration guides (52 in all): deciding what to port, language pitfalls, retries, server-sent events, WebSockets, Kafka consumers, editors, media and more. Their Go code is compiled and run by tests.
 
+Security: the released binaries are built with the newest Go. Up to v0.4.2 they were built with Go 1.25.0, whose standard library has 45 known vulnerabilities that `govulncheck` finds reachable from this program (0 with Go 1.27.5, checked on 2026-12-22). With `go install`, the Go version on your machine decides.
+
 For contributors: the CI runs the suite in parts at the same time (`scripts/test-part.sh`), `evals/` measures what the skill changes for an agent, and [ROADMAP.md](ROADMAP.md) has six new items.
 
 ## 0.4.2 (2026-12-17)
