@@ -199,6 +199,11 @@ it (2026-12-05):
   sqlite3, after moving the ported `go/app` to the latest `go.laravel.com` from the module proxy
   (`LARAVEL_GO_VERSION` in check.sh). `LARAVEL_GO_VERSION=latest sh check.sh` passed locally
   (58/58 at every step, on v0.2.0, the latest) on 2026-12-05; the workflow itself has not run yet.
+- **The weekly `laravel-go-latest` runs from 2026-12-05 to 2026-12-22 were green and had not passed.** The
+  step's last command hid the check's exit status. Each run passed 0 of 58 cases on ubuntu, because the
+  recorded database dump held three lines that ubuntu's `sqlite3` does not print. The dump leaves them out
+  now, the 58 cases were recorded again (only those lines changed), and the job fails when the check
+  fails. `check.sh` passed all five steps on macOS on 2026-12-22.
 - ROADMAP 6: `setup` run in a Laravel app (`laravel.Detect`: composer.json requires
   `laravel/framework`, with `artisan` or `routes/*.php`) ends its output with a pointer to Laravel
   Go's own agent skills (the `.agents/skills` folder of github.com/laravel/go; JSON

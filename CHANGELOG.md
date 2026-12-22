@@ -63,6 +63,8 @@ New commands and options:
 
 Security: the released binaries are built with the newest Go. Up to v0.4.2 they were built with Go 1.25.0, whose standard library has 45 known vulnerabilities that `govulncheck` finds reachable from this program (0 with Go 1.27.5, checked on 2026-12-22). With `go install`, the Go version on your machine decides.
 
+Corrected: the weekly check of the Laravel demo against the newest Laravel Go was green on GitHub without passing, from 2026-12-05 on ([docs/STATUS.md](docs/STATUS.md)). The demo itself passes; its recording depended on the version of `sqlite3`.
+
 For contributors: the CI runs the suite in parts at the same time (`scripts/test-part.sh`), `evals/` measures what the skill changes for an agent, and [ROADMAP.md](ROADMAP.md) has six new items.
 
 ## 0.4.2 (2026-12-17)
