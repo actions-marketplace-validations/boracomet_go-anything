@@ -4,12 +4,16 @@ package gate
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	modversion "golang.org/x/mod/module"
+	"golang.org/x/mod/zip"
 
 	"github.com/boracomet/go-anything/internal/app"
 	"github.com/boracomet/go-anything/internal/audit"
@@ -241,6 +245,60 @@ func TestTheObligationsARepositoryKeepsAreChecked(t *testing.T) {
 	if fix := checkOf(t, out, "obligations").Fix; !strings.Contains(fix, "obligations . --check") {
 		t.Errorf("fix: %s", fix)
 	}
+}
+
+func TestAnOpenObligationFailsAHandWrittenPort(t *testing.T) {
+	repo, _ := handPort(t)
+	writeFile(t, filepath.Join(repo, "app.py"), "import argparse\n\np = argparse.ArgumentParser()\np.add_argument(\"--loud\", action=\"store_true\")\np.add_argument(\"name\")\nprint(p.parse_args().name)\n")
+	writeFile(t, filepath.Join(repo, filepath.FromSlash(standing.DecisionsFile)), "")
+	found, err := standing.Check(repo)
+	if err != nil || !found.Blocks() {
+		t.Fatalf("the fixture leaves nothing open: %v %+v", err, found)
+	}
+	wantRefused(t, gateHand(t, repo, handBuild), "obligations", fmt.Sprintf("%d open, as `obligations --check` counts them", found.BlockingCount()))
+}
+
+// A dependency edited in the module cache builds and tests like the real one: only `go mod verify`
+// tells. The dependency comes from a proxy in a folder, so nothing is downloaded.
+func TestAnEditedDependencyFailsAHandWrittenPort(t *testing.T) {
+	repo, module := handPort(t)
+	const dep = "example.com/dep"
+	src, proxy, cache := t.TempDir(), t.TempDir(), t.TempDir()
+	gomod := "module " + dep + "\n\ngo 1.24\n"
+	writeFile(t, filepath.Join(src, "go.mod"), gomod)
+	writeFile(t, filepath.Join(src, "dep.go"), "// Package dep is a dependency.\npackage dep\n\n// Word is a word.\nconst Word = \"hello\"\n")
+	at := filepath.Join(proxy, filepath.FromSlash(dep), "@v")
+	writeFile(t, filepath.Join(at, "v1.0.0.mod"), gomod)
+	writeFile(t, filepath.Join(at, "v1.0.0.info"), `{"Version":"v1.0.0"}`)
+	archive, err := os.Create(filepath.Join(at, "v1.0.0.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := zip.CreateFromDir(archive, modversion.Version{Path: dep, Version: "v1.0.0"}, src); err != nil {
+		t.Fatal(err)
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GOPROXY", "file://"+proxy)
+	t.Setenv("GONOSUMDB", "*")
+	t.Setenv("GOMODCACHE", cache)
+	t.Setenv("GOFLAGS", "-modcacherw")
+	writeFile(t, filepath.Join(module, "go.mod"), "module example.com/greet\n\ngo 1.24\n\nrequire "+dep+" v1.0.0\n")
+	writeFile(t, filepath.Join(module, "greet", "greet.go"), strings.Replace(strings.Replace(handLib, "package greet\n", "package greet\n\nimport \""+dep+"\"\n", 1), `"hello"`, "dep.Word", 1))
+	if out, err := (ExecRunner{}).Run(context.Background(), module, nil, "go", "mod", "tidy"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if c := modVerifyCheck(context.Background(), ExecRunner{}, module); c.Status != Pass {
+		t.Fatalf("as downloaded: %+v", c)
+	}
+	if err := os.Chmod(filepath.Join(cache, filepath.FromSlash(dep)+"@v1.0.0", "dep.go"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	edit(t, cache, dep+"@v1.0.0/dep.go", func(s string) string { return s + "\n// Edited.\n" })
+	out := gateHand(t, repo, handBuild)
+	wantRefused(t, out, "go mod verify", "modified")
+	wantPassed(t, out, "go test")
 }
 
 func TestABuildOlderThanThePortIsSaid(t *testing.T) {
