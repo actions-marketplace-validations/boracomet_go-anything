@@ -122,7 +122,7 @@ func newSkillsInstallCmd() *cobra.Command {
 		Use:   "install [name...]",
 		Short: "Install migration skills into coding agents' skills folders or --dir",
 		Long: `Install the named migration skills (or all of them when no names are given) into each
-detected skill-capable coding agent (claude, codex, opencode), the agents named with --agent,
+detected skill-capable coding agent (claude, codex, opencode, vscode), the agents named with --agent,
 or a custom directory with --dir. Existing files that differ from the embedded skill are never
 overwritten unless --force is passed.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -143,12 +143,13 @@ overwritten unless --force is passed.`,
 				}
 			}
 			rep, err := setup.InstallSkills(setup.InstallSkillsOptions{
-				Home:   home,
-				Agents: agents,
-				Dir:    dir,
-				Names:  args,
-				DryRun: dryRun,
-				Force:  force,
+				Home:        home,
+				CopilotHome: copilotHome(),
+				Agents:      agents,
+				Dir:         dir,
+				Names:       args,
+				DryRun:      dryRun,
+				Force:       force,
 			})
 			if err != nil {
 				return err
@@ -162,7 +163,7 @@ overwritten unless --force is passed.`,
 		},
 	}
 	f := cmd.Flags()
-	f.StringArrayVar(&agentNames, "agent", nil, "agent to install skills for (claude, codex, opencode; repeatable); every present skill-capable agent by default")
+	f.StringArrayVar(&agentNames, "agent", nil, "agent to install skills for (claude, codex, opencode, vscode; repeatable); every present skill-capable agent by default")
 	f.StringVar(&dir, "dir", "", "install skills directly into this directory (<dir>/<name>/SKILL.md)")
 	f.BoolVar(&dryRun, "dry-run", false, "show what would change without writing any files")
 	f.BoolVar(&force, "force", false, "overwrite existing skill files that differ from the embedded copy")
