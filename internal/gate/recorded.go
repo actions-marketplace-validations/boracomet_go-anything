@@ -72,8 +72,18 @@ func bits(f float64) uint64 { return math.Float64bits(f + 0.0) }
 func loadRecorded(cases []core.Case) *recorded {
 	r := &recorded{strings: map[string]bool{}, numbers: map[uint64]bool{}}
 	for _, c := range cases {
-		for _, a := range c.Args {
-			r.add(a)
+		// A function's arguments, or what a class scenario constructs with and what each step answered.
+		for _, vs := range [][]jsonv.Value{c.Args, c.Ctor, c.Results} {
+			for _, v := range vs {
+				r.add(v)
+			}
+		}
+		for _, call := range c.Calls {
+			for _, m := range call.Members() {
+				if m.Key != "method" { // a name, like "fn" and "class", and no recorded value
+					r.add(m.Value)
+				}
+			}
 		}
 		for _, v := range []*jsonv.Value{c.Kwargs, c.OK, c.ArgsAfter, c.KwargsAfter} {
 			if v != nil {
@@ -85,7 +95,7 @@ func loadRecorded(cases []core.Case) *recorded {
 		}
 		for _, m := range c.Extra {
 			switch m.Key {
-			case "class", "module", "error", "error_type":
+			case "module", "error", "error_type":
 				continue
 			}
 			r.add(m.Value)

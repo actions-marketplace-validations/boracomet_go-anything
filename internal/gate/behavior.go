@@ -83,7 +83,7 @@ func apiCheck(m *core.Manifest, files []*goFile) Check {
 		detail = "the manifest lists no exports"
 	}
 	if len(m.Classes) > 0 {
-		detail += fmt.Sprintf("; %s in the manifest not checked yet (classes are not in this version)", count(len(m.Classes), "class"))
+		detail += fmt.Sprintf("; %d %s left to the build, which fails when a constructor or method is missing or does not fit the manifest's types", len(m.Classes), plural(len(m.Classes), "class", "classes"))
 	}
 	return pass("api", detail)
 }

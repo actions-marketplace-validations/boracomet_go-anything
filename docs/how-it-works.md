@@ -338,10 +338,11 @@ What each check refuses, in short:
   clone has no last gate either, so there it is only a note.
 - **trust changes**, with `--base REF`: see
   [Changes to what the gate checks](#changes-to-what-the-gate-checks).
-- **error cases**: each function that fails in the original has a recorded failing case. An error path
-  that no recorded call reached is a warning with its file and line, a line to complete for
-  `record --inputs`, and the command that waives it. For TypeScript, JavaScript and Python; a path
-  whose message the check cannot read is counted as not known.
+- **error cases**: each function that fails in the original has a recorded failing case; the constructor
+  and the methods of a class count as functions. An error path that no recorded call reached is a
+  warning with its file and line, a line to complete for `record --inputs`, and the command that waives
+  it. For TypeScript, JavaScript and Python; a path whose message the check cannot read is counted as
+  not known.
 - **side effects**: each direct call of the original's exports that changes a file, uses the network or
   starts a program is a warning with its file and line, because `behavior` compares results and
   output only. It reads the unit's own file, and follows a method called on a new object and a class

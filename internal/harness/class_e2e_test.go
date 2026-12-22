@@ -286,3 +286,25 @@ func recordedLine(cases []core.Case, want string) bool {
 	}
 	return false
 }
+
+// Coverage runs the scenarios too: it once ran the functions' cases alone, and every line of a
+// class's methods read as never run.
+func TestCoverageCountsTheLinesTheScenariosRan(t *testing.T) {
+	for _, c := range []struct{ fixture, unit, inputs, runtime string }{
+		{"python", "src/textkit/stack.py", pyScenarios, "python3"},
+		{"ts", "src/stats.ts", tsScenarios, "node"},
+	} {
+		t.Run(c.fixture, func(t *testing.T) {
+			need(t, c.runtime)
+			dir, m := classModule(t, c.fixture, c.unit, c.inputs)
+			root, err := m.OriginalRoot(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cov, err := harness.Coverage(context.Background(), dir, []string{filepath.Join(root, c.unit)}, nil)
+			if err != nil || cov == nil || cov.Lines == 0 || cov.Reached != cov.Lines {
+				t.Fatalf("coverage: %+v, %v, want every line of %s", cov, err, c.unit)
+			}
+		})
+	}
+}

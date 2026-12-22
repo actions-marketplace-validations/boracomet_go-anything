@@ -1,6 +1,7 @@
 package enable
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -154,5 +155,20 @@ func TestParitySelectMatchingHandlesPartialAndOnlyModes(t *testing.T) {
 	_, _, err = SelectMatching(m, d, none, nil)
 	if err == nil || !strings.Contains(err.Error(), "no functions in util-go have all recorded cases matching") {
 		t.Errorf("nothing matches: %v", err)
+	}
+}
+
+func TestPerFunctionCountsAScenarioForItsClass(t *testing.T) {
+	dir := t.TempDir()
+	cases := `{"fn":"f","args":[],"ok":1,"post":true}
+{"class":"Counter","ctor":[],"calls":[],"results":[{"ok":true}]}
+{"class":"Counter","ctor":[1],"calls":[],"results":[{"ok":true}]}
+`
+	if err := os.WriteFile(filepath.Join(dir, core.CasesFile), []byte(cases), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	counts, err := PerFunction(dir, &harness.Outcome{Total: 3, Passed: 2, Failed: 1, Mismatches: []harness.Shown{{Fn: "Counter"}}})
+	if want := (Counts{"f": {1, 1}, "Counter": {1, 2}}); err != nil || !maps.Equal(counts, want) {
+		t.Errorf("counts = %v, %v, want %v", counts, err, want)
 	}
 }

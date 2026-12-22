@@ -25,8 +25,8 @@ a later milestone or round, or blocked on another area).
 | `runtime` (starts a process, loads a library, embeds the original or the recording, reaches outside the crate, `build.rs`) | `runtime` (os/exec and the other ways to start a process, `plugin`, embedded interpreters and WebAssembly runtimes, `//go:embed` of the recording, paths that reach the recording or leave the module, lookups of where the module lives) | same, with Go's spellings |
 | `spawns` (`// SPAWNS:` counts only if the original starts processes) | `spawns` | same |
 | `tests` (counts tests, assertions, `#[ignore]`; baseline in `.rust-anything/tests.json`) | `tests` (`func TestX`, `t.Run`, `t.Errorf` and the other failing calls, `t.Skip`; baseline in `.go-anything/tests.json`) | same; Go has no `should_panic` |
-| `error cases` (every export that fails on purpose has a recorded failing case) | `error cases`, found in the syntax tree of the function (tree-sitter) instead of by lines | differs: a `throw` in a comment, string or other function is never counted; same detail strings |
-| `panics` (`unwrap`, `expect`, `panic!` where the original returns an error; `// INFALLIBLE:`) | `panics`: `panic(` and a dropped `error` (type-checked), through the calls an export reaches | differs: the Go counterpart is wider (a dropped `error` is the `unwrap` of Go) |
+| `error cases` (every export that fails on purpose has a recorded failing case) | `error cases`, found in the syntax tree of the function (tree-sitter) instead of by lines | differs: a `throw` in a comment, string or other function is never counted; the constructor and the methods of a class are read too (`Tally.__init__`, `Tally.add`), the reference reads functions only; same detail strings |
+| `panics` (`unwrap`, `expect`, `panic!` where the original returns an error; `// INFALLIBLE:`) | `panics`: `panic(` and a dropped `error` (type-checked), through the calls an export reaches | differs: the Go counterpart is wider (a dropped `error` is the `unwrap` of Go), and follows the constructor and the methods of a class that fail in the original |
 | `lockfile` (Cargo.lock matches; warning only) | `go.sum` (warning only) | same |
 | `advisories` (`cargo deny`/`cargo audit`; warning only) | `govulncheck` (warning only) | same |
 | `build` (`harness::build`, last 15 lines, `spawn_fix`) | `build` through `core.Harness`, last 15 lines, "install `x`, or run `go-anything doctor`" when a tool did not start | same |
@@ -89,10 +89,9 @@ turns the row into `UNEXPECTED` if the gap ever closes.
 ## 4. Left for round 2 or later
 
 - `batch` and `batch_check.rs` (batches): round 2.
-- Anything about classes in `gate` (`api`, the per-export `coverage`, error cases of methods):
-  round 2. The Go code reads a class from the manifest and a recorded case that has a `class`
-  member; once `core.Case` has the scenario fields (classes, in the bridge area) `exportsWithoutCase`
-  and `verifyRecording` should read `Case.Class` instead of the member.
+- Classes in `gate`: `api` does not compare their signatures (the build fails on a wrong one) and
+  `coverage` asks for a case per class, not per method. The recorded scenarios, `error cases` and
+  `panics` are read since 2026-12-22.
 - The `[[waive]]` and `[[attest]]` tables of the decisions file and the obligation ids of
   `coverage`: M4.
 - `lifted` (`app lift`): M4.

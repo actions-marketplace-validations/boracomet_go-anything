@@ -10,10 +10,26 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 )
 
-// recordedErrors are the names of the functions with at least one recorded case that failed.
-func recordedErrors(cases []core.Case) map[string]bool {
+// recordedErrors are the names of the functions with at least one recorded case that failed. A
+// class scenario says it step by step: the first result is the constructor's, each later one that
+// of the method called there. The names are those RaiseSites gives (`Class.method`).
+func recordedErrors(lang core.Lang, cases []core.Case) map[string]bool {
 	out := map[string]bool{}
 	for _, c := range cases {
+		if c.IsScenario() {
+			for i, step := range c.Results {
+				if _, failed := step.Get("error"); !failed {
+					continue
+				}
+				if i == 0 {
+					out[c.Class+"."+constructorName(lang)] = true
+				} else if i <= len(c.Calls) {
+					method, _ := c.Calls[i-1].Get("method")
+					out[c.Class+"."+method.Str()] = true
+				}
+			}
+			continue
+		}
 		failed := c.Error != nil
 		for _, m := range c.Extra {
 			if m.Key == "panic" {
@@ -53,7 +69,7 @@ func errorCasesCheck(raised []RaiseSite, readErr error, lang core.Lang, cases []
 		return fail("error cases", detail)
 	}
 	first := firstRaises(raised)
-	failed := recordedErrors(cases)
+	failed := recordedErrors(lang, cases)
 	var unreached []string
 	for _, r := range first {
 		if !failed[r.Export] {
@@ -74,17 +90,27 @@ func errorCasesCheck(raised []RaiseSite, readErr error, lang core.Lang, cases []
 }
 
 // failingExports are the Go names of the exports that fail in the original: a recorded case
-// threw, or the source raises. The `panics` check looks at everything they reach.
+// threw, or the source raises. A class adds its constructor (`NewTally`) and its methods, each
+// with its type (`Tally.Add`). The `panics` check looks at everything they reach.
 func failingExports(m *core.Manifest, raised []RaiseSite, cases []core.Case) map[string]bool {
-	failed := recordedErrors(cases)
-	raises := map[string]bool{}
+	fails := recordedErrors(m.Language, cases)
 	for _, r := range raised {
-		raises[r.Export] = true
+		fails[r.Export] = true
 	}
 	out := map[string]bool{}
 	for _, e := range m.Exports {
-		if failed[e.Name] || raises[e.Name] {
+		if fails[e.Name] {
 			out[codegen.ExportGoName(m, e.Name)] = true
+		}
+	}
+	for _, c := range m.Classes {
+		if fails[c.Name+"."+constructorName(m.Language)] {
+			out[codegen.ConstructorGoName(c.Name)] = true
+		}
+		for _, e := range c.Methods {
+			if fails[c.Name+"."+e.Name] {
+				out[codegen.GoExported(c.Name)+"."+codegen.GoExported(e.Name)] = true
+			}
 		}
 	}
 	return out

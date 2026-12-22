@@ -225,7 +225,7 @@ func TestParityPanicsOutsideTestsAndMarkersAreFound(t *testing.T) {
 		}
 		cases = append(cases, cs)
 	}
-	got := sortedKeys(recordedErrors(cases))
+	got := sortedKeys(recordedErrors(core.LangPython, cases))
 	wantRaises(t, got, "b", "c")
 }
 
