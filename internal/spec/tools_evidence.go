@@ -7,7 +7,8 @@ func evidenceTools() []Tool {
 			Hints: Hints{Idempotent: true, OpenWorld: true},
 			Description: "Plant small deliberate AST changes in a temporary copy of the Go port (comparison operators, " +
 				"+/-1, negation, constants, dropped early returns), build each mutant, and replay the recording against it. " +
-				"Refuses to start unless the unchanged port builds and passes diff. Bounded by limit and timeout, " +
+				"Refuses to start unless the unchanged port builds and passes diff. A mutant that hangs is stopped and " +
+				"counted as inconclusive. Bounded by limit and timeout, " +
 				"deterministic by seed, and never modifies the user's port files.",
 			Params: []Param{
 				moduleParam(),

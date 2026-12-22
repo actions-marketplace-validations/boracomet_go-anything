@@ -17,33 +17,61 @@ import (
 	"github.com/boracomet/go-anything/internal/mutate"
 )
 
-// The original writes its threshold so that `record` does not see it: the recording has no input
-// near it, and a port that is off by one passes. A hunt has to find the threshold in the port, and
-// the inputs it writes have to close the hole once they are recorded with the original.
-func TestAHuntClosesTheHoleInARecording(t *testing.T) {
+// finished is a built port module with a recording of the one-file Python original.
+func finished(t *testing.T, original, port string) string {
+	t.Helper()
 	measuretest.Need(t, "go", "python3")
 	repo := t.TempDir()
-	if err := os.WriteFile(filepath.Join(repo, "sizes.py"), []byte("def big(n: int) -> bool:\n    return n > 10 ** 3 + 7\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(repo, "sizes.py"), []byte(original), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	out, err := bridge.Bridge(bridge.Options{Root: repo, Unit: "sizes.py"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, mod := context.Background(), out.ModuleDir
-	if _, err := harness.Record(ctx, mod, harness.RecordOptions{Cases: 5}); err != nil {
+	if _, err := harness.Record(context.Background(), out.ModuleDir, harness.RecordOptions{Cases: 5}); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(mod, core.PortFile), []byte("package port\n\nfunc Big(n int64) (bool, error) {\n\treturn n > 1007, nil\n}\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(out.ModuleDir, core.PortFile), []byte("package port\n\n"+port), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	h, err := core.TheHarness()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := h.Build(ctx, mod); err != nil {
+	if err := h.Build(context.Background(), out.ModuleDir); err != nil {
 		t.Fatal(err)
 	}
+	return out.ModuleDir
+}
+
+// The step of the loop changed to 0 never returns, on every text that is not empty. With a case
+// limit of 10 seconds for each of them it used up any --timeout, and nothing else was tested.
+func TestAChangedLoopThatNeverEndsLeavesTimeForTheOthers(t *testing.T) {
+	mod := finished(t, "def size(text: str) -> int:\n    n = 0\n    while n < len(text):\n        n += 1\n    return n\n",
+		"func Size(text string) (int64, error) {\n\truns := []rune(text)\n\tn := 0\n\tfor n < len(runs) {\n\t\tn += 1\n\t}\n\treturn int64(n), nil\n}\n")
+	rep, err := mutate.Run(context.Background(), mutate.Options{ModuleDir: mod})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopped := 0
+	for _, m := range rep.Mutants {
+		if m.Status == mutate.StatusInconclusive && strings.HasPrefix(m.Detail, "timed out") {
+			stopped++
+		}
+	}
+	if stopped == 0 || rep.TimedOut || rep.Tested != rep.Candidates || rep.Killed == 0 {
+		t.Errorf("%s", mutate.Text(rep))
+	}
+}
+
+// The original writes its threshold so that `record` does not see it: the recording has no input
+// near it, and a port that is off by one passes. A hunt has to find the threshold in the port, and
+// the inputs it writes have to close the hole once they are recorded with the original.
+func TestAHuntClosesTheHoleInARecording(t *testing.T) {
+	ctx := context.Background()
+	mod := finished(t, "def big(n: int) -> bool:\n    return n > 10 ** 3 + 7\n",
+		"func Big(n int64) (bool, error) {\n\treturn n > 1007, nil\n}\n")
 	before, err := os.ReadFile(filepath.Join(mod, core.CasesFile))
 	if err != nil {
 		t.Fatal(err)

@@ -170,7 +170,9 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 	if err := h.Build(ctx, tmpDir); err != nil {
 		return nil, fmt.Errorf("unchanged port did not build (fix it before mutation testing): %w", err)
 	}
+	replaying := time.Now()
 	baseRep, err := h.Diff(ctx, tmpDir, core.DiffOptions{NodeArgs: opts.NodeArgs})
+	unchanged := time.Since(replaying)
 	if err != nil {
 		return nil, fmt.Errorf("unchanged port failed diff (fix it before mutation testing): %w", err)
 	}
@@ -214,7 +216,7 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 			return hunt.hunt(ctx, tmpDir)
 		}
 		runCtx, cancel := context.WithTimeout(ctx, left)
-		m, hitDeadline, err := runTrial(ctx, runCtx, h, tmpDir, edit, baseRep.Total, opts.NodeArgs, survived)
+		m, hitDeadline, err := runTrial(ctx, runCtx, h, tmpDir, edit, baseRep.Total, unchanged, opts.NodeArgs, survived)
 		cancel()
 		if err != nil {
 			return nil, err
@@ -286,7 +288,13 @@ func selectDeterministic(candidates []Edit, limit int, seed uint64) []Edit {
 	return shuffled
 }
 
-func runTrial(parentCtx, runCtx context.Context, h core.Harness, tmpDir string, edit Edit, totalCases int, nodeArgs []string, survived func() *Hunt) (Mutant, bool, error) {
+// A changed port that never returns must not use up the time of the others: its replay gets
+// replayTimes the time the unchanged port took, and at least minReplay.
+const replayTimes = 5
+
+var minReplay = 5 * time.Second
+
+func runTrial(parentCtx, runCtx context.Context, h core.Harness, tmpDir string, edit Edit, totalCases int, unchanged time.Duration, nodeArgs []string, survived func() *Hunt) (Mutant, bool, error) {
 	targetPath := filepath.Join(tmpDir, filepath.FromSlash(edit.File))
 	origBytes, err := os.ReadFile(targetPath)
 	if err != nil {
@@ -319,7 +327,10 @@ func runTrial(parentCtx, runCtx context.Context, h core.Harness, tmpDir string, 
 		return m, false, nil
 	}
 
-	diffRep, err := h.Diff(runCtx, tmpDir, core.DiffOptions{NodeArgs: nodeArgs})
+	limit := max(replayTimes*unchanged, minReplay)
+	replayCtx, stop := context.WithTimeout(runCtx, limit)
+	defer stop()
+	diffRep, err := h.Diff(replayCtx, tmpDir, core.DiffOptions{NodeArgs: nodeArgs})
 	if err != nil {
 		if parentCtx.Err() != nil {
 			return Mutant{}, false, parentCtx.Err()
@@ -329,6 +340,14 @@ func runTrial(parentCtx, runCtx context.Context, h core.Harness, tmpDir string, 
 		}
 		m.Status = StatusInconclusive
 		m.Detail = "replay could not be completed"
+		if errors.Is(replayCtx.Err(), context.DeadlineExceeded) {
+			m.Detail = fmt.Sprintf("timed out: its replay was stopped after %.1fs, and the unchanged port's took %.1fs", limit.Seconds(), unchanged.Seconds())
+		}
+		return m, false, nil
+	}
+	if diffRep != nil && diffRep.TimedOut > 0 {
+		m.Status = StatusInconclusive
+		m.Detail = fmt.Sprintf("timed out on %d of %d recorded cases", diffRep.TimedOut, totalCases)
 		return m, false, nil
 	}
 	if diffRep != nil && diffRep.OK() {

@@ -46,6 +46,9 @@ operators, +/-1, negation, constants, dropped early returns), builds each mutant
 the recording against it. Refuses to start unless the unchanged port builds and passes diff.
 Never modifies the user's port files.
 
+A change that makes the port hang is stopped after five times the time the unchanged port takes
+for the recording (5 seconds at least) and counted as inconclusive, not as killed.
+
 --hunt then looks for an input that tells each surviving change from the port (TS/JS and Python
 ports), makes it smaller, and prints the command that records those inputs with the original. The
 recording is not changed.`,
