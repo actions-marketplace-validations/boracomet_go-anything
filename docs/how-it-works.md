@@ -226,18 +226,23 @@ empties the cache every Go project on the machine shares, so it needs `--force`.
 ## What `bridge` decides
 
 `bridge` reads the unit through the source language's plugin and sorts its exports into what can cross
-the bridge and what stays in the original. An export that stays is listed with its reason, and the
-module re-exports the original for it, so callers still work. Running `bridge` on the Python and
-TypeScript fixtures used for [types](types.md) printed these:
+the bridge and what stays in the original. An export that stays is listed with its reason and
+its place, and the module re-exports the original for it, so callers still work. A Python file and a
+TypeScript file with one export of each kind printed these:
 
 ```text
-Stays in the original: t_rest (takes `*args`)
-Stays in the original: t_kwargs (takes `**kwargs`)
-Stays in the original: tFn (takes or returns a function)
-Stays in the original: tRegex (takes or returns a RegExp)
-Stays in the original: tGen (uses `Generator`, a lazy iterator)
-Stays in the original: jFn (calls its parameter `f`: a function value cannot cross the bridge)
-Stays in the original: Counter (class: public attribute `n`)
+Stays in the original: t_rest (takes `*args`) at t.py:5
+Stays in the original: t_kwargs (takes `**kwargs`) at t.py:9
+Stays in the original: Counter (class: public attribute `n`) at t.py:13
+```
+
+```text
+Stays in the original: tFn (takes or returns a function) at t.ts:4
+Stays in the original: tRegex (takes or returns a RegExp) at t.ts:5
+Stays in the original: tGen (generator: returns a lazy iterator) at t.ts:6
+Stays in the original: cached (made by calling `memo` when the module loads, so it may be a function) at t.ts:7
+Stays in the original: api (an object that can hold functions) at t.ts:8
+Note: Constants are not ported: `LIMIT`. Read them from the original.
 ```
 
 The rules, as they show in those lines:
@@ -247,6 +252,12 @@ The rules, as they show in those lines:
   in Go (`NewDoubler` and `(*Doubler).Apply` in the fixture that was checked).
 - **TypeScript and JavaScript**: functions that take or return functions, RegExp and generators stay.
   A JavaScript function that calls a parameter stays as well.
+  So does a CommonJS function that uses `this`, the object it is called on.
+- **CommonJS** exports are read in every form: `exports.f = ..`, `module.exports.f = ..`,
+  `module.exports = { f, g(s) {..} }` and `module.exports = f`. The last is one function, and so is the
+  generated module: its port is `Default`. `enable` switches a function by the name it has inside the
+  file, so one given straight to its export (`exports.f = (s) => ..`) is refused, with the way out;
+  the `shadow` module carries it.
 - **Types** come from the language's annotations and hints. The mapping, row by row, is in
   [types](types.md).
 - **Exports you want to keep**: `bridge --keep "<name>: <reason>"` keeps an export in the original.

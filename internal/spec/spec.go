@@ -180,7 +180,7 @@ func Tools() []Tool {
 		{
 			Name: "analyze", Title: "Analyze repository", Command: []string{"analyze"}, JSON: true,
 			Hints:   Hints{ReadOnly: true, Idempotent: true},
-			CLIOnly: []string{"out"},
+			CLIOnly: []string{"out", "sarif"},
 			Description: "Map a repository (Python or TypeScript/JavaScript): units, port order (waves), readiness, " +
 				"risks with file:line, the bridge each unit needs, and where to start: the best first ports.",
 			Params: []Param{

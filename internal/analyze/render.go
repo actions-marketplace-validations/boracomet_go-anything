@@ -18,7 +18,7 @@ func (r *Report) Markdown(title string) string {
 	s := r.Summary
 	namesLanguage := true
 	for _, warning := range r.Warnings {
-		if strings.HasPrefix(warning, "no source files of a supported language") {
+		if strings.HasPrefix(warning, noSourceFiles) {
 			namesLanguage = false
 		}
 	}
