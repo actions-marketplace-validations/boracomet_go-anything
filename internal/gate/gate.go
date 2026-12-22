@@ -12,6 +12,7 @@ import (
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/explore"
+	"github.com/boracomet/go-anything/internal/exportgaps"
 	"github.com/boracomet/go-anything/internal/fuzz"
 	"github.com/boracomet/go-anything/internal/knownfail"
 )
@@ -163,6 +164,7 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 	}
 	repoRoot, _ := m.OriginalRoot(moduleDir)
 	add(sizeCheck(files, m, sources, srcErr, repoRoot, &out.Notes))
+	out.Notes = append(out.Notes, exportgaps.GateNote(repoRoot, m)...)
 	if haveCases && casesErr == nil {
 		add(literalsCheck(files, cases, original.String()))
 	}

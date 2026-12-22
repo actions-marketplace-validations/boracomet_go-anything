@@ -175,7 +175,16 @@ func IndexCJS(m *core.Manifest) ([]byte, error) {
 	// What stays in the original is served from it, loaded when first used. The getters have the
 	// form Node's CommonJS export scanner recognizes, so `import { name }` finds them too.
 	files := map[string]int{}
+	defaults := 0
 	for _, k := range m.Kept {
+		if k.Name == "default" {
+			defaults++
+		}
+	}
+	for _, k := range m.Kept {
+		if k.Name == "default" && defaults > 1 { // one name cannot give several files' defaults
+			continue
+		}
 		if _, ok := files[k.File]; !ok {
 			files[k.File] = len(files)
 			file := jsStr(filepath.ToSlash(filepath.Join(m.Root, k.File)))

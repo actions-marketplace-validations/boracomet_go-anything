@@ -52,6 +52,10 @@ type Options struct {
 	// AsJSON lists type parameters to bridge as JSON values (`unknown`), for a generic export the
 	// app only fills with data.
 	AsJSON []string
+
+	// notes is what Bridge found beside the exports Scaffold gets: printed with the outcome, and in
+	// the refusal of a unit with nothing to port.
+	notes []string
 }
 
 // Outcome is what Bridge wrote.
@@ -134,6 +138,7 @@ func Bridge(opts Options) (*Outcome, error) {
 		return nil, fmt.Errorf("unit `%s` has %s (a syntax error, or a file that is not UTF-8): its export list may miss functions that follow the error. Fix the syntax or save the file as UTF-8 (run `%s analyze` to see where), or pass --force to bridge only what was read",
 			opts.Unit, count(broken, "parse error"), core.Name)
 	}
+	opts.notes = accountFor(root, opts.Lang, ux)
 	out, err := Scaffold(opts, ux)
 	if err != nil {
 		return nil, err
@@ -456,7 +461,7 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 		Kind: kind, ModuleName: name, Exports: []core.Export{}, Classes: []core.Class{},
 		Kept: []core.Kept{}, Batches: []core.Batch{},
 	}
-	var notes []string
+	notes := slices.Clone(opts.notes)
 	for _, e := range ux.Exports {
 		substituteJSON(&e, opts.AsJSON)
 		if reason := keepReason(keep, e); reason != "" {
@@ -504,12 +509,7 @@ func Scaffold(opts Options, ux *core.UnitExports) (*Outcome, error) {
 		m.Kept = append(m.Kept, k)
 	}
 	if len(m.Exports) == 0 && len(m.Classes) == 0 {
-		why := make([]string, 0, len(m.Kept))
-		for _, k := range m.Kept {
-			why = append(why, fmt.Sprintf("%s (%s)", k.Name, k.Reason))
-		}
-		return nil, fmt.Errorf("unit %s has no function or class that can cross the bridge (%d kept in the original): every export must stay in the original: %s",
-			opts.Unit, len(m.Kept), strings.Join(why, ", "))
+		return nil, nothingCrosses(opts.Unit, m.Kept, opts.notes)
 	}
 	if _, err := codegen.PlanClasses(m); err != nil {
 		return nil, err
@@ -582,7 +582,13 @@ func checkDefined(unit string, keepList []string, ux *core.UnitExports) error {
 	for _, c := range ux.Classes {
 		defined = append(defined, def{c.Name, at(c.File, c.Line)})
 	}
+	defaults := 0
 	for _, k := range ux.Kept {
+		if k.Reason == multiDefault {
+			if defaults++; defaults > 1 { // they all stay, so none replaces another
+				continue
+			}
+		}
 		defined = append(defined, def{k.Name, at(k.File, k.Line)})
 	}
 	sort.SliceStable(defined, func(i, j int) bool {
