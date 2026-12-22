@@ -203,6 +203,9 @@ func (s *Server) run(ctx context.Context, name string, args map[string]any) (jso
 	if err := validateToolArgs(name, args); err != nil {
 		return jsonv.Value{}, err
 	}
+	if err := s.refuseLoosening(tool, args); err != nil {
+		return jsonv.Value{}, err
+	}
 	if name == "obligations_check" {
 		// An open registry is the normal answer, not an error (the command exits 1 for it), and the
 		// answer carries more than the command prints: read in-process.

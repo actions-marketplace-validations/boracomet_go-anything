@@ -25,12 +25,17 @@ func init() {
 }
 
 func newMCPCmd(root *cobra.Command) *cobra.Command {
-	return &cobra.Command{
+	var allowLoosening bool
+	cmd := &cobra.Command{
 		Use:   "mcp",
 		Short: "Serve every step as MCP tools over stdio",
 		Long: `Serve every step (analyze, bridge, record, diff, gate, ...) as an MCP tool over stdio, with the
 workflow skill as prompts and resources. Each tool runs the command of the same name, so the
-tools and the command line cannot disagree. ` + mcp.EnvCommandTimeout + ` (seconds) stops a call that runs longer.`,
+tools and the command line cannot disagree. ` + mcp.EnvCommandTimeout + ` (seconds) stops a call that runs longer.
+
+An argument that goes past a check (force of bridge and enable, accept_* of gate) is refused with
+the code owner_decision_required, so the agent asks you. --allow-loosening lets the agent decide.
+The same options on the command line are not limited.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			exe, err := os.Executable()
@@ -46,14 +51,17 @@ tools and the command line cannot disagree. ` + mcp.EnvCommandTimeout + ` (secon
 				timeout = time.Duration(secs) * time.Second
 			}
 			server := mcp.New(mcp.Config{
-				Exe:        exe,
-				Version:    Version,
-				HasCommand: commandExists(root),
-				Timeout:    timeout,
+				Exe:            exe,
+				Version:        Version,
+				HasCommand:     commandExists(root),
+				AllowLoosening: allowLoosening,
+				Timeout:        timeout,
 			})
 			return server.Serve(cmd.InOrStdin(), cmd.OutOrStdout())
 		},
 	}
+	cmd.Flags().BoolVar(&allowLoosening, "allow-loosening", false, "let an agent pass force and accept_* by itself, instead of being told to ask you")
+	return cmd
 }
 
 // commandExists says whether a command path is registered on the root.

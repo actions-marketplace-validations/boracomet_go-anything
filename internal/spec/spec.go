@@ -933,7 +933,7 @@ func Tools() []Tool {
 	tools = append(tools, extrasTools()...)
 	tools = append(tools, coverageTools()...)
 	tools = append(tools, driftTools()...)
-	return tools
+	return withOwnerNotes(tools)
 }
 
 func withTolerance(description string) []Param {

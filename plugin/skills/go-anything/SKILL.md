@@ -56,8 +56,11 @@ flags with underscores (`float_tolerance` for `--float-tolerance`). The path arg
 per-module tool is called `module`; it is `root` for `analyze`, `bridge`, `rules`, `profile` and
 `go` (`bridge` also takes `unit`; `profile` and `go` take the workload as `command`, the words after
 `--`), and `repo` for `map`, `log`, `obligations`, `obligations_check`, `obligations_fallbacks`, `app_record`, `app_replay`, `app_drift`, `app_front_door`, `app_wire` and `app_lift` (`app_record` takes the original's
-command as `run`, `app_wire` takes `unit`). The verdict tools, `gate`, `diff`, `app_replay` and `spec_check`, answer with an error result when
-the verdict says no. `analyze`, `obligations` and `obligations_check` answer with a summary view when their
+command as `run`, `app_wire` takes `unit`). The verdict tools, `gate`, `diff`, `drift`, `app_replay` and `spec_check`, answer with an error result when
+the verdict says no. The `accept_*` arguments of
+`gate` and every `force` go past a check, so the server answers `owner_decision_required`: ask the user,
+and say what it covers. They can run the command themselves or start the server as
+`go-anything mcp --allow-loosening`. `analyze`, `obligations` and `obligations_check` answer with a summary view when their
 complete result is over 32,768 bytes: `delivery.next` is the call of the `result` tool that reads the rest (`pointer`,
 `match`, `offset`, `limit`), and `detail: "complete"` gives everything at once. `go-anything setup` registers the server and this skill with Claude Code,
 Codex, Cursor, Gemini CLI and OpenCode; restart the agent afterwards. If the MCP tools are not
