@@ -174,7 +174,7 @@ func TestExampleVerifyIdleWork(t *testing.T) {
 		t.Errorf("merged %q", got)
 	}
 
-	// What each batcher does with one item after an idle hour and a half second.
+	// What each batcher does with two items, the first after an idle hour and a half second.
 	type flushed struct {
 		at    time.Duration
 		items int
@@ -191,7 +191,9 @@ func TestExampleVerifyIdleWork(t *testing.T) {
 				})
 			}()
 			time.Sleep(time.Hour + 500*time.Millisecond)
-			in <- "item"
+			in <- "first"
+			time.Sleep(600 * time.Millisecond)
+			in <- "second"
 			time.Sleep(10 * time.Second)
 			close(in)
 			wg.Wait()
@@ -215,7 +217,7 @@ func TestExampleVerifyIdleWork(t *testing.T) {
 			}
 		}
 	}
-	want := []flushed{{time.Hour + 1500*time.Millisecond, 1}}
+	want := []flushed{{time.Hour + 1500*time.Millisecond, 2}} // the second item does not start the wait again
 	if calls := run(broken); len(calls) < 3600 {
 		t.Fatalf("expected the ticker to work through the idle hour, it flushed %d times", len(calls))
 	}
@@ -582,7 +584,7 @@ func TestExamplePortPluginContracts(t *testing.T) {
 	for _, tc := range []struct {
 		host, wanted string
 		want         bool
-	}{{"1.10", "1.9", true}, {"1.9", "1.10", false}, {"2.0", "1.4", false}, {"1.4", "1.4", true}} {
+	}{{"1.10", "1.9", true}, {"1.9", "1.10", false}, {"2.5", "1.4", false}, {"1.4", "1.4", true}} {
 		if brokenVersion(tc.host, tc.wanted) != tc.want {
 			wrong++
 		}
@@ -776,6 +778,9 @@ func TestExampleVerifyAudioCuts(t *testing.T) {
 	}
 	if got := frameAt(29, 100, 100); got != 29 {
 		t.Errorf("0.29 s at 100 Hz is frame %d", got)
+	}
+	if got := frameAt(1, 24, 44100); got != 1838 { // 1837.5
+		t.Errorf("1/24 s at 44100 Hz is frame %d, want the half rounded up to 1838", got)
 	}
 	// One second in 24 parts at 44100 Hz: 1837.5 frames each.
 	var cuts []int64
