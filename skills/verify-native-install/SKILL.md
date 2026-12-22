@@ -1,6 +1,6 @@
 ---
 name: verify-native-install
-description: Verify that a Go shared library or binary installs and starts on every machine the original ran on - architecture, libc, missing compiler, code signing and the fallback. Use when shipping a port as an npm package, a wheel or a downloaded binary, or when it fails with "no such file", "exec format error" or "Killed: 9".
+description: Verify that a Go shared library or binary installs and starts on every machine the original ran on - architecture, libc, missing compiler, code signing and the fallback. Use when shipping a port as an npm package, a wheel or a downloaded binary, or when it fails with "no such file", "exec format error" or "killed".
 ---
 
 # Verify Native Install (Architecture, libc, Signing, Fallback)

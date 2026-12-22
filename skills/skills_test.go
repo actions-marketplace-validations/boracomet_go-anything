@@ -71,6 +71,10 @@ func validateSkillDoc(folderName, text string) error {
 	if len(desc) > 1024 {
 		return fmt.Errorf("%s: description exceeds 1024 bytes (%d)", folderName, len(desc))
 	}
+	// An agent reads the header as YAML, where ": " or " #" ends an unquoted value.
+	if strings.Contains(desc, ": ") || strings.Contains(desc, " #") {
+		return fmt.Errorf("%s: description is not plain YAML text: %q", folderName, desc)
+	}
 	if !strings.Contains(strings.ToLower(desc), "use ") {
 		return fmt.Errorf("%s: description does not say when to use it: %q", folderName, desc)
 	}
@@ -121,6 +125,10 @@ func TestValidateSkillDocCatchesPlantedBugs(t *testing.T) {
 	tooShort := "---\nname: tiny\ndescription: Use when testing.\n---\n# Tiny\n"
 	if err := validateSkillDoc("tiny", tooShort); err == nil {
 		t.Error("expected <60 line skill to fail")
+	}
+	notYAML := strings.Replace(valid.Content, "description: ", "description: Use for this: ", 1)
+	if err := validateSkillDoc("port-cli", notYAML); err == nil {
+		t.Error("expected a description with a colon and a space to fail")
 	}
 	missingSection := strings.Replace(valid.Content, "## Checklist", "## Notes", 1)
 	if err := validateSkillDoc("port-cli", missingSection); err == nil {
