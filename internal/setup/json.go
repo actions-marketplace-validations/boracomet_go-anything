@@ -17,7 +17,7 @@ func readJSONObject(path string) (jsonv.Value, error) {
 }
 
 // readJSONCObject is readJSONObject for a file that may hold comments and trailing commas (Gemini
-// CLI and OpenCode settings). commented says the file has comments, which writing it back would
+// CLI, OpenCode and GitHub Copilot settings). commented says the file has comments, which writing it back would
 // lose; trailing commas alone are read and written out as plain JSON.
 func readJSONCObject(path string, tolerant bool) (doc jsonv.Value, commented bool, err error) {
 	data, rerr := os.ReadFile(path)
@@ -268,9 +268,10 @@ func objectMembers(existing jsonv.Value, had bool) jsonv.Value {
 	return jsonv.ObjectValue()
 }
 
-// jsonServer is the `mcpServers` entry of a JSON settings file (Claude Code, Cursor, Gemini CLI).
+// jsonServer is the `mcpServers` entry of a JSON settings file (Claude Code, Cursor, Gemini CLI,
+// VS Code with GitHub Copilot).
 func jsonServer(a Agent, path string, run Launcher, opts Options, stdioType bool) (Change, error) {
-	doc, commented, err := readJSONCObject(path, a == Gemini)
+	doc, commented, err := readJSONCObject(path, a == Gemini || a == VSCode)
 	if err != nil {
 		return Change{}, err
 	}
@@ -289,6 +290,9 @@ func jsonServer(a Agent, path string, run Launcher, opts Options, stdioType bool
 			entry = set(entry, "env", jsonv.ObjectValue())
 		}
 		entry, _ = without(entry, "url")
+		if a == VSCode {
+			entry = copilotEntry(entry)
+		}
 		return entry
 	})
 	if commented {
@@ -346,8 +350,12 @@ func opencodeServer(a Agent, path string, run Launcher, opts Options) (Change, e
 }
 
 // pasteEntry is the change for a file with comments: it is left as it is, and the entry to add
-// by hand is given (a removal has nothing to paste).
+// by hand is given (a removal has nothing to paste). A file that needs no change is reported as
+// any other: an entry pasted by hand is `unchanged` on the next run, not a failure for ever.
 func pasteEntry(a Agent, path, action string, servers jsonv.Value, opts Options) Change {
+	if action == "unchanged" || action == "absent" {
+		return Change{Agent: a, File: path, Action: action}
+	}
 	c := Change{Agent: a, File: path, Action: "skipped"}
 	if entry, ok := servers.Get(Name); ok && action != "removed" && action != "absent" {
 		c.Paste = pretty(jsonv.ObjectValue(jsonv.Member{Key: Name, Value: entry}))

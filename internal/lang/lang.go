@@ -198,7 +198,14 @@ func UnitID(pkg Package, file string) string {
 	}
 	rel := file
 	if base != "" {
-		rel = file[len(base)+1:]
+		rest, under := strings.CutPrefix(file, base+"/")
+		if under {
+			rel = rest
+		} else {
+			// A file beside the only package (`Cli.java` next to `original/pom.xml`) has no
+			// package of its own: its folder in the repository is its unit.
+			base = ""
+		}
 	}
 	i := strings.LastIndex(rel, "/")
 	if i < 0 {

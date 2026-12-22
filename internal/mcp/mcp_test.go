@@ -127,7 +127,7 @@ var wantTools = []string{"analyze", "bridge", "refresh", "record", "explore", "b
 	"bench", "fuzz", "shadow", "map", "result", "obligations", "obligations_check", "obligations_fallbacks", "log", "rules", "package", "gate", "selftest", "app_record", "app_replay",
 	"app_lift", "app_drift", "app_front_door", "app_wire", "new", "spec_check",
 	"skills", "deps", "security", "app_capture", "app_inspect", "app_shadow", "app_shadow_replay", "app_client_check",
-	"mutate", "equiv", "worth_it", "confidence", "next", "app_report", "explain", "cases", "contract", "coverage"}
+	"mutate", "equiv", "worth_it", "confidence", "next", "app_report", "explain", "cases", "contract", "projects", "coverage"}
 
 func TestInitializeAndToolList(t *testing.T) {
 	got := session(t, Config{},
@@ -169,7 +169,7 @@ func TestInitializeAndToolList(t *testing.T) {
 	}
 	// What reads and what writes.
 	hint := func(tool, h string) bool { return byName[tool]["annotations"].(map[string]any)[h].(bool) }
-	for _, n := range []string{"analyze", "map", "log"} {
+	for _, n := range []string{"analyze", "map", "log", "projects"} {
 		if !hint(n, "readOnlyHint") || hint(n, "openWorldHint") {
 			t.Fatalf("%s should only read", n)
 		}
@@ -304,6 +304,24 @@ func TestCommandLineEncoding(t *testing.T) {
 	got, err = commandLine(gate, args)
 	if err != nil || strings.Join(got, " ") != "gate --held-out-seed=18446744073709551615 --json -- m" {
 		t.Fatalf("%v %v", got, err)
+	}
+}
+
+func TestAnEmptyListClearsASettingThatHasANoOption(t *testing.T) {
+	s := &Server{}
+	tool, _ := s.tool("app_record")
+	for arguments, want := range map[string]string{
+		`{"repo":"r","dumped":["data/app.db"]}`: "app record --dumped=data/app.db --json r",
+		`{"repo":"r","dumped":[]}`:              "app record --no-dumped --json r",
+		`{"repo":"r","normalize":[]}`:           "app record --json r",
+	} {
+		args, err := parseArguments(json.RawMessage(arguments))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := commandLine(tool, args); err != nil || strings.Join(got, " ") != want {
+			t.Errorf("%s: %q, %v, want %q", arguments, got, err, want)
+		}
 	}
 }
 

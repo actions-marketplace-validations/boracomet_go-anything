@@ -413,6 +413,9 @@ func encode(p spec.Param, v any) ([]string, error) {
 		if p.Required && len(words) == 0 {
 			return nil, fmt.Errorf("`%s` must be a non-empty array of strings", p.Name)
 		}
+		if p.Negatable && len(words) == 0 {
+			return []string{"--no-" + p.Flag}, nil // `[]` clears what is saved
+		}
 		return words, nil
 	}
 	return nil, fmt.Errorf("`%s` has a type this server cannot send", p.Name)

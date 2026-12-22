@@ -321,6 +321,9 @@ Read-only.
 | `repo` | string | yes | Repository root. |
 | `lang` | string |  | Source language; detected from the repository when omitted. |
 | `evidence` | boolean |  | Return the evidence (go-anything/evidence@1) instead of the ledger: each obligation linked to the recorded cases that exercise it, and the ones no case exercises with a candidate input. |
+| `package` | string[] |  | List only these packages (name or folder), as `analyze` plans them. go/obligations-source.toml gives the scope when omitted; without either everything is listed. The result's `scope` says what was left out. |
+| `include` | string[] |  | List only files matching these gitignore-style patterns. |
+| `exclude` | string[] |  | Leave out files matching these gitignore-style patterns. |
 | `detail` | string |  | How much to give. `auto` (the default): the complete result when its JSON fits the delivery budget (32,768 bytes, about 11,000 tokens; GO_ANYTHING_RESULT_BUDGET_BYTES sets it, 0 turns it off), otherwise its summary view with `delivery` facts, the complete result being kept for the `result` tool. `summary`: the summary view whatever the size. `complete`: everything in one answer whatever the size. |
 
 ## Check what blocks the lift
@@ -455,6 +458,7 @@ Runs the original's code or commands.
 | `effect_response` | string[] |  | Canned responses for the HTTP effect sink: "METHOD /path=STATUS [BODY\|@FILE]" (e.g. "POST /v1/charges=201 @fixtures/charge.json", "POST /hooks/*=500"). Matched in order with `*` wildcards, falling back to `200 {}`. Enables the outbound HTTP effect; saved for replay. |
 | `db_reset` | string |  | Shell command that resets the database before each case (each start for servers), run in the folder the case runs in; a script it names by a relative path with a script extension (.py, .sh, .js, .ts, .rb, .php, .pl, .ps1, .bat, .cmd, .sql and similar) is the repository's, other relative paths are the case folder's. Cases then run one at a time. |
 | `db_dump` | string |  | Shell command that prints the database's state (e.g. `sqlite3 app.db .dump`), run after each case or request in the folder the case runs in, and recorded with the effects. |
+| `dumped` | string[] |  | CLIs: SQLite files the cases write (`data/app.db`, relative to the folder the case runs in), compared by what `db_dump` prints instead of byte for byte, since another SQLite version writes another header for the same rows. It drops a comparison: ask the user before setting it. Needs `db_dump`; refused when that does not show what the cases changed in the file. `dumped` in the result lists the files, and in `dump_unchanged` the cases whose write the dump did not show. Saved. Pass `[]` to compare the bytes again. |
 | `float_tolerance` | number |  | Numeric output: numbers match when they differ by at most this times the larger magnitude (absolute below 1), e.g. 1e-9. Saved with the cases; 0 removes it. Above 1e-6 needs allow_large_tolerance: it forgives differences that are not rounding. |
 | `allow_large_tolerance` | boolean |  | Allow a float_tolerance above 1e-6. |
 | `stderr` | string |  | CLIs: how standard error is compared when a case fails with the exit code the original failed with. `exact` (the default) compares it byte for byte; `status-only` only asks that the build prints some error text where the original did (and none where it did not). Replaces the saved mode when passed. The result's `saved` says what was saved. |
@@ -784,6 +788,19 @@ Runs the original's code or commands.
 | --- | --- | --- | --- |
 | `module` | string |  | Port module folder; the current folder when omitted. |
 | `check` | string |  | SHA-256 from the original-side check; requires a built port. |
+
+## List projects
+
+Tool `projects` · CLI `go-anything projects`
+
+List the projects in one or more folders, to see where to look first. Reads only: it runs no project code, writes nothing and sends nothing. A project is a folder with `.git` or a project file (package.json, pyproject.toml, pom.xml...); nothing inside one is listed apart, and links are not followed. Each has its language, commit, unit counts from `analyze` (without vendor and node_modules), `start_here` (the best first ports), the number of units ported, `commands` found in its files (suggestions: ask the user before you run one) and the `next` step. The counts say nothing about speed: only `profile` of a real workload does. `skipped` names what was not looked at, and why; `complete` is false when a limit left something out. The list holds local paths: keep it on the user's machine.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `folder` | string[] | yes | Folders to look in. |
+| `depth` | integer |  | How many folders deep to look (default 3). |
 
 ## Find gaps in recorded inputs
 

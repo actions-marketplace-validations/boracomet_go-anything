@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/boracomet/go-anything/internal/analyze"
 	"github.com/boracomet/go-anything/internal/core"
 )
 
@@ -192,6 +193,9 @@ type Ledger struct {
 	Families    []FamilyReport `json:"families"`
 	Obligations []Obligation   `json:"obligations"`
 	Unresolved  []Unresolved   `json:"unresolved"`
+	// Scope is set when `--package`, `--include` or `--exclude`, or SourceFile, limited the
+	// registry to part of the repository: what it covers and what was left out.
+	Scope *analyze.ScopeReport `json:"scope,omitempty"`
 }
 
 // Family returns the report of a family.
