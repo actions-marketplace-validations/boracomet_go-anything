@@ -31,6 +31,7 @@ const notData = "throw new Error('not data')"
 // holes stay `undefined`. A class instance is still captured as its own fields.
 var jsCaptureEnc = [][2]string{
 	{"return { $function: v.name }", notData},
+	{"'$function' in plain", "false"},
 	{"return { $symbol: String(v.description) }", notData},
 	{"return { $cycle: true }", notData},
 	{"return { $regexp: String(v) }", notData},
