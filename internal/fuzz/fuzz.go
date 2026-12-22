@@ -22,6 +22,7 @@ import (
 	"github.com/boracomet/go-anything/internal/explore"
 	"github.com/boracomet/go-anything/internal/harness"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/personaldata"
 	"github.com/boracomet/go-anything/internal/recording"
 )
 
@@ -87,6 +88,9 @@ type Outcome struct {
 	Explored int `json:"explored,omitempty"`
 	// Journal is set by `--journal`: what the journal held and how much of it was compared.
 	Journal *Journal `json:"journal,omitempty"`
+	// PersonalData are the journal's calls kept by --keep that look like personal data or a key;
+	// nil when none do, which proves nothing.
+	PersonalData *personaldata.Found `json:"personal_data,omitempty"`
 }
 
 // RandomSeed is a seed from the clock, below a billion, so it is short to read and to type.

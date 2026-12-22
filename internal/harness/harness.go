@@ -24,6 +24,7 @@ import (
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/knownfail"
 	"github.com/boracomet/go-anything/internal/mismatch"
+	"github.com/boracomet/go-anything/internal/personaldata"
 	"github.com/boracomet/go-anything/internal/pin"
 	"github.com/boracomet/go-anything/internal/recording"
 	"github.com/boracomet/go-anything/internal/state"
@@ -166,6 +167,9 @@ type RecordOutcome struct {
 	// and BoundariesOver how many constants were left out because a function has too many.
 	BoundariesMissed []recording.Untested
 	BoundariesOver   int
+	// PersonalData are the supplied inputs that look like personal data or a key; nil when none
+	// do, which proves nothing.
+	PersonalData *personaldata.Found
 }
 
 // MostlyThrew warns when most cases threw: the generated inputs probably do not fit the
@@ -291,6 +295,7 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 	}
 	var buf bytes.Buffer
 	var recorded []core.Case
+	supplied := map[int]core.Case{} // by line of cases.jsonl
 	for i, in := range plan.Inputs {
 		r := results[i]
 		if r.Left != "" {
@@ -314,6 +319,9 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 		out.Cases++
 		out.PerFunction[in.Name()]++
 		recorded = append(recorded, c)
+		if in.Supplied {
+			supplied[len(recorded)] = c
+		}
 		buf.Write(c.Line())
 		buf.WriteByte('\n')
 	}
@@ -334,6 +342,7 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 	if err := m.Write(moduleDir); err != nil {
 		return nil, err
 	}
+	out.PersonalData = personaldata.Check(supplied, personaldata.Supplied)
 	from := recording.RecordedFrom{
 		Generated: len(plan.Inputs), Dropped: len(out.Dropped),
 		FileSHA256: snapshot.Digests, Runtime: recording.RuntimeOf(m.Language),

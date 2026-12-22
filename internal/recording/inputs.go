@@ -29,6 +29,10 @@ type Input struct {
 	// Ignore are fields left out of that state.
 	Snapshot *int
 	Ignore   []string
+
+	// Supplied is an input a person gave (ParseInputs), not one made here: a warning about
+	// personal data looks at these.
+	Supplied bool
 }
 
 // Name is the function, or the class of a scenario.
@@ -236,6 +240,7 @@ func ParseInputs(m *core.Manifest, text []byte, at func(int) string) ([]Input, e
 			if err != nil {
 				return nil, fmt.Errorf("%s: %s", at(i+1), err)
 			}
+			in.Supplied = true
 			out = append(out, in)
 			continue
 		}
@@ -255,7 +260,7 @@ func ParseInputs(m *core.Manifest, text []byte, at func(int) string) ([]Input, e
 		if !ok || args.Kind() != jsonv.Array {
 			return nil, fmt.Errorf(`%s: "args" must be an array of arguments`, at(i+1))
 		}
-		in := Input{Fn: name, Args: args.Items()}
+		in := Input{Fn: name, Args: args.Items(), Supplied: true}
 		if kw, ok := v.Get("kwargs"); ok && kw.Kind() != jsonv.Null {
 			// Any kwargs but null or {} is refused on a language without keyword arguments first,
 			// whatever its shape, then a shape other than an object (rust-anything's

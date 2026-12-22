@@ -55,5 +55,8 @@ func (o *Outcome) finishText(b *strings.Builder) string {
 		}
 		fmt.Fprintf(b, "Kept %d %s in %s: the next diff and gate check them\n", o.Kept, noun, o.Recording)
 	}
+	if o.PersonalData != nil {
+		fmt.Fprintf(b, "Warning: %s.\n", o.PersonalData.Warning)
+	}
 	return b.String()
 }
