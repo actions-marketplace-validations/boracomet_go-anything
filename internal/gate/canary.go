@@ -153,7 +153,9 @@ func matching(ctx context.Context, port expecter, moduleDir string, cases []core
 }
 
 // listedDiff: known-diffs.jsonl accepts another answer for this call, by its arguments or, for an
-// entry with a `when`, for its whole function.
+// entry with a `when`, because an integer outside int64 is in its arguments or its answer. The
+// function's other calls are not excused by such an entry, so they stay canaries (rust-anything
+// leaves the whole function out): one line per function is how a port of Python keeps int64.
 func listedDiff(known []jsonv.Value, c core.Case) bool {
 	args := append([]jsonv.Value(nil), c.Args...)
 	if kw := nonEmptyKwargs(c); kw != nil {
@@ -164,8 +166,11 @@ func listedDiff(known []jsonv.Value, c core.Case) bool {
 		if fn, _ := e.Get("fn"); fn.Str() != c.Fn {
 			continue
 		}
-		if _, whole := e.Get("when"); whole {
-			return true
+		if _, class := e.Get("when"); class {
+			if recording.HoldsIntBeyondInt64(jsonv.ArrayValue(args...)) || c.OK != nil && recording.HoldsIntBeyondInt64(*c.OK) {
+				return true
+			}
+			continue
 		}
 		if of, _ := e.Get("args"); normKey(of) == shown {
 			return true
