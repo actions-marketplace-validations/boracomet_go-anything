@@ -565,10 +565,10 @@ func Diff(ctx context.Context, moduleDir string, o core.DiffOptions) (*Outcome, 
 			return nil, err
 		}
 	} else {
-		if err := checkBuilt(moduleDir, m); err != nil {
+		if err := checkFresh(moduleDir, m); err != nil {
 			return nil, err
 		}
-		if err := checkFresh(moduleDir, m); err != nil {
+		if err := checkBuilt(moduleDir, m); err != nil {
 			return nil, err
 		}
 	}

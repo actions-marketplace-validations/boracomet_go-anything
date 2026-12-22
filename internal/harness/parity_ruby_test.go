@@ -92,6 +92,9 @@ func TestParityRubyDiffReportsMissingWrapperTargetEvenIfTheErrorTypeMatches(t *t
 	if err := m.Write(dir); err != nil {
 		t.Fatal(err)
 	}
+	if err := build.Record(dir); err != nil {
+		t.Fatal(err)
+	}
 	d, err := harness.Diff(context.Background(), dir, core.DiffOptions{})
 	if err != nil {
 		t.Fatal(err)

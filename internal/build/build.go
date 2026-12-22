@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/boracomet/go-anything/internal/builtfrom"
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/process"
@@ -55,7 +56,8 @@ func (e *Error) Error() string {
 }
 
 // Build builds the port module's shared library (or the WebAssembly module of a wasm bridge),
-// and installs koffi for a TS/JS wrapper when it is missing. It returns the library's path.
+// installs koffi for a TS/JS wrapper when it is missing, and records what the library was built
+// from (builtfrom.Host). It returns the library's path.
 func Build(ctx context.Context, moduleDir string) (string, error) {
 	moduleDir, err := filepath.Abs(moduleDir)
 	if err != nil {
@@ -73,14 +75,20 @@ func Build(ctx context.Context, moduleDir string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil {
 		return "", err
 	}
+	compile := func() error { return goBuild(ctx, moduleDir, m, out) }
+	finish := func() error { return setup.AfterBuild(ctx, moduleDir, m) }
+	installed := func() (map[string]string, error) { return digests(libraries(moduleDir, m)) }
+	if err := builtfrom.Run(ctx, moduleDir, builtfrom.Host, envOf(m), compile, finish, installed); err != nil {
+		return "", err
+	}
+	return out, nil
+}
+
+// goBuild compiles the module into the library out.
+func goBuild(ctx context.Context, moduleDir string, m *core.Manifest, out string) error {
 	cmd := exec.CommandContext(ctx, "go", "build", "-buildmode=c-shared", "-trimpath", "-o", out, ".")
 	cmd.Dir = moduleDir
-	cmd.Env = append(os.Environ(), "CGO_ENABLED=1", "GOWORK=off", "GOFLAGS=-mod=mod")
-	if m.Kind == core.BridgeWasm {
-		// A WASI reactor: -buildmode=c-shared on wasip1 exports _initialize and the
-		// //go:wasmexport functions of main_wasip1.go; cgo is off, so main.go is left out.
-		cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0", "GOWORK=off", "GOFLAGS=-mod=mod")
-	}
+	cmd.Env = builtfrom.Env(envOf(m))
 	var output bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &output, &output
 	// The library is dated when its build started: a source saved while go compiled is then newer
@@ -91,20 +99,14 @@ func Build(ctx context.Context, moduleDir string) (string, error) {
 	if err := cmd.Run(); err != nil {
 		var exit *exec.ExitError
 		if !errors.As(err, &exit) {
-			return "", process.StartError(cmd, err)
+			return process.StartError(cmd, err)
 		}
 		if output.Len() == 0 {
-			return "", fmt.Errorf("go build: %w", err)
+			return fmt.Errorf("go build: %w", err)
 		}
-		return "", &Error{Step: "go build", Output: output.String()}
+		return &Error{Step: "go build", Output: output.String()}
 	}
-	if err := os.Chtimes(out, started, started); err != nil {
-		return "", err
-	}
-	if err := setup.AfterBuild(ctx, moduleDir, m); err != nil {
-		return "", err
-	}
-	return out, nil
+	return os.Chtimes(out, started, started)
 }
 
 // Setup is what a language's wrapper needs in the port module besides the library, installed

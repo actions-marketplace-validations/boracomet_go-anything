@@ -110,7 +110,10 @@ func (p *plan) scratchModule(scratch, moduleName string) error {
 	if err := os.MkdirAll(filepath.Dir(lib), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(lib, nil, 0o644)
+	if err := os.WriteFile(lib, nil, 0o644); err != nil {
+		return err
+	}
+	return build.Record(scratch)
 }
 
 // scratchWheel unpacks the wheel's module into scratch/python/, where the harness imports the

@@ -29,10 +29,10 @@ func DiffExact(ctx context.Context, moduleDir string, o core.DiffOptions) (*Outc
 	if len(cases) == 0 {
 		return nil, fmt.Errorf("no recorded cases to compare; run `%s record %s` first", core.Name, moduleDir)
 	}
-	if err := checkBuilt(moduleDir, m); err != nil {
+	if err := checkFresh(moduleDir, m); err != nil {
 		return nil, err
 	}
-	if err := checkFresh(moduleDir, m); err != nil {
+	if err := checkBuilt(moduleDir, m); err != nil {
 		return nil, err
 	}
 	opts, err := options(m, o)

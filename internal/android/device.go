@@ -28,6 +28,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/boracomet/go-anything/internal/builtfrom"
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 )
@@ -93,9 +94,9 @@ func (d *Device) ABI() (Abi, error) {
 	return ParseAbi(d.abi)
 }
 
-// Library is the port's library built for the device's ABI, refused when it is missing or older
-// than the port's sources (newer reports whether a source is newer than a file).
-func (d *Device) Library(moduleDir string, m *core.Manifest, newer func(moduleDir, built string) bool) (string, error) {
+// Library is the port's library built for the device's ABI, refused when it is missing or not
+// recorded as built from the port's sources as they are now (builtfrom.AndroidStale).
+func (d *Device) Library(moduleDir string, m *core.Manifest) (string, error) {
 	a, err := d.ABI()
 	if err != nil {
 		return "", err
@@ -109,8 +110,12 @@ func (d *Device) Library(moduleDir string, m *core.Manifest, newer func(moduleDi
 	if !isFile(lib) {
 		return "", fmt.Errorf("no %s for the device ABI %s; %s", lib, a, again)
 	}
-	if newer(moduleDir, lib) {
-		return "", fmt.Errorf("%s is older than the port's sources, so diff would test the previous port; %s", lib, again)
+	why, err := builtfrom.AndroidStale(moduleDir, string(a), lib)
+	if err != nil {
+		return "", err
+	}
+	if why != "" {
+		return "", fmt.Errorf("%s %s, so diff would not test the current port; %s", lib, why, again)
 	}
 	return lib, nil
 }

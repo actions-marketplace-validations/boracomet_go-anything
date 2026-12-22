@@ -60,7 +60,7 @@ func (p *plan) wheel() error {
 	if err := p.goFiles(); err != nil {
 		return err
 	}
-	p.hostLibrary(filepath.ToSlash(wrapperPath))
+	p.hostLibrary()
 	workflow, note := p.workflow(wheelsWorkflow)
 	p.files = append(p.files, workflow)
 	p.notes = append(p.notes, note)
