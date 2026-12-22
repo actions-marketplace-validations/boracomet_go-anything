@@ -133,6 +133,20 @@ func TestNestedProjectsAreListedOnceAndDepthIsRespected(t *testing.T) {
 	f.named(f.list(standard, 2, f.dir, f.at("a/b")), "api", "deep", "deeper", "git-only", "shop")
 }
 
+// Installed code that no ignore rule hides is not the project's.
+func TestInstalledCodeIsNotCounted(t *testing.T) {
+	f := newFolder(t)
+	f.python("shop", "shop/vendor/dep", "shop/lib/vendor/dep", "shop/node_modules/dep")
+	f.write("only/setup.cfg", "")
+	f.write("only/vendor/dep/text.py", lev)
+	list := f.list(standard, DefaultDepth)
+	f.named(list, "shop")
+	f.skips(list, f.at("only"), "no source files outside node_modules and vendor")
+	if p := list.Projects[0]; p.Units != (Units{Ready: 1}) || !reflect.DeepEqual(p.StartHere, []string{"text.py"}) {
+		t.Errorf("%+v", p)
+	}
+}
+
 func TestAProjectThatCannotBeReadDoesNotStopTheOthers(t *testing.T) {
 	f := newFolder(t)
 	f.python("good")

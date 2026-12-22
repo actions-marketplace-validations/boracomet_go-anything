@@ -62,7 +62,8 @@ type Skipped struct {
 	Why  string `json:"why"`
 }
 
-// Units counts a project's units by the status `analyze` gives them, demos included.
+// Units counts a project's units by the status `analyze` gives them, demos included and installed
+// code left out.
 type Units struct {
 	Ready   int `json:"ready"`
 	Caution int `json:"caution"`
@@ -246,6 +247,9 @@ func (s *search) isProject(dir string, entries []fs.DirEntry) bool {
 // neverSource are the folders that hold installed or built code, as `walk` skips them.
 var neverSource = map[string]bool{"node_modules": true, "vendor": true, "target": true, "dist": true, "build": true, "__pycache__": true}
 
+// installed is code of others that `analyze` plans when no ignore rule hides it.
+var installed = []string{"node_modules/", "vendor/"}
+
 // isAppData is whether the folder holds what programs keep for a person, not what they work on:
 // large, and on macOS reading it asks for permissions.
 func (s *search) isAppData(dir, name string) bool {
@@ -295,12 +299,22 @@ func inspect(root string, maxFiles int) (p *Project, err error) {
 			p, err = nil, fmt.Errorf("the analysis stopped on a bug in %s: `%s analyze %s` shows it", core.Name, core.Name, app.ShellQuote(root))
 		}
 	}()
-	files, err := sources(root, maxFiles)
+	files, hasInstalled, err := sources(root, maxFiles)
 	if err != nil {
 		return nil, err
 	}
-	report, err := analyze.Run(root, analyze.Options{})
+	var opts analyze.Options
+	if hasInstalled {
+		opts.Scope.Exclude = installed
+	}
+	report, err := analyze.Run(root, opts)
 	if err != nil {
+		if hasInstalled {
+			if _, whole := analyze.Run(root, analyze.Options{}); whole != nil {
+				return nil, whole
+			}
+			return nil, errors.New("no source files outside node_modules and vendor")
+		}
 		return nil, err
 	}
 	if report.Summary.SourceFiles == 0 && report.Summary.Units == 0 {
@@ -333,10 +347,15 @@ func inspect(root string, maxFiles int) (p *Project, err error) {
 }
 
 // sources lists the project's files, or says that there are too many to analyze here.
-func sources(root string, max int) ([]string, error) {
+// hasInstalled is whether it holds installed code that no ignore rule hides.
+func sources(root string, max int) (files []string, hasInstalled bool, err error) {
 	n := 0
-	files, err := walk.Files(root, func(rel string, isDir bool) bool {
-		if n > max || isDir && neverSource[filepath.Base(rel)] {
+	files, err = walk.Files(root, func(rel string, isDir bool) bool {
+		if n > max {
+			return false
+		}
+		if base := filepath.Base(rel); isDir && neverSource[base] {
+			hasInstalled = hasInstalled || base == "node_modules" || base == "vendor"
 			return false
 		}
 		if !isDir {
@@ -345,12 +364,12 @@ func sources(root string, max int) ([]string, error) {
 		return true
 	})
 	if err != nil {
-		return nil, fmt.Errorf("the folder could not be read: %s", cause(err))
+		return nil, false, fmt.Errorf("the folder could not be read: %s", cause(err))
 	}
 	if n > max {
-		return nil, fmt.Errorf("more than %d files, too many to analyze in a list: run `%s analyze %s`", max, core.Name, app.ShellQuote(root))
+		return nil, false, fmt.Errorf("more than %d files, too many to analyze in a list: run `%s analyze %s`", max, core.Name, app.ShellQuote(root))
 	}
-	return files, nil
+	return files, hasInstalled, nil
 }
 
 func inGit(dir string) bool {
