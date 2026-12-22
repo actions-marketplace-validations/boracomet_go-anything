@@ -452,6 +452,7 @@ func heldOutInputsIn(m *core.Manifest, root string, cases []core.Case, n int, se
 	sigs := signaturesOf(m, root)
 	found := &recording.Boundaries{}
 	if root != "" {
+		recording.MarkPositionalOnly(m, root)
 		found = recording.FindBoundaries(m, root)
 	}
 	have := map[string]bool{}

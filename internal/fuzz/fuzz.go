@@ -142,6 +142,7 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 	if err != nil {
 		return nil, err
 	}
+	recording.MarkPositionalOnly(m, root)
 	found := recording.FindBoundaries(m, root)
 	out := &Outcome{Seed: seed, Missing: []string{}, Mismatches: []jsonv.Value{}, Recording: filepath.Join(moduleDir, core.CasesFile)}
 	var keep strings.Builder

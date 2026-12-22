@@ -1,9 +1,45 @@
 package recording
 
 import (
+	"path/filepath"
+
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/lang"
+	"github.com/boracomet/go-anything/internal/lang/python"
 )
+
+// MarkPositionalOnly sets PositionalOnly on the Python parameters before a `/`, as the original's
+// source under root has them. A manifest written before `bridge` kept that does not say it, and a
+// call that names such a parameter is refused by the original and taken by the port's wrapper.
+func MarkPositionalOnly(m *core.Manifest, root string) {
+	if m.Language != core.LangPython {
+		return
+	}
+	read := map[string][]lang.Fn{}
+	for i := range m.Exports {
+		e := &m.Exports[i]
+		fns, seen := read[e.File]
+		if !seen {
+			if text, err := lang.ReadSource(filepath.Join(root, filepath.FromSlash(e.File))); err == nil {
+				fns, _ = python.FileExports(e.File, text)
+			}
+			read[e.File] = fns
+		}
+		for _, f := range fns {
+			if f.Name != e.Name {
+				continue
+			}
+			for _, p := range f.Params {
+				for j := range e.Params {
+					if p.PositionalOnly && e.Params[j].Name == p.Name {
+						e.Params[j].PositionalOnly = true
+					}
+				}
+			}
+		}
+	}
+}
 
 // splitKeywordOnly moves Python keyword-only arguments (after `*`) from args into kwargs; an
 // omitted (undefined) one is left out.

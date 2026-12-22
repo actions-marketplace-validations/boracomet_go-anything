@@ -1,6 +1,8 @@
 package recording
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/boracomet/go-anything/internal/core"
@@ -83,5 +85,36 @@ func TestJoinedReadsBackEveryCallShapeTheSplitWrites(t *testing.T) {
 	kw := parsed(t, `{"nope":1}`)
 	if _, ok := joined(core.LangPython, f.Params, parsed(t, `["x"]`).Items(), &kw); ok {
 		t.Error("an argument no parameter has was joined")
+	}
+}
+
+// A manifest from before `bridge` kept the slash: the source says it.
+func TestPositionalOnlyParametersAreReadFromTheSource(t *testing.T) {
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "cut.py"), []byte("def cut(text: str, limit: int = 3, end: str = \".\", /, sep: str = \"\") -> str:\n    return text[:limit] + end + sep\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m := &core.Manifest{Language: core.LangPython, Unit: "cut.py", Exports: []core.Export{{Name: "cut", File: "cut.py", Returns: "string", Params: []core.Param{
+		{Name: "text", TSType: "string"}, {Name: "limit", TSType: "int", Optional: true},
+		{Name: "end", TSType: "string", Optional: true}, {Name: "sep", TSType: "string", Optional: true},
+	}}}}
+	g, err := Plan(m, root, 40, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []bool{true, true, true, false} {
+		if got := m.Exports[0].Params[i].PositionalOnly; got != want {
+			t.Errorf("%s: positional only %v", m.Exports[0].Params[i].Name, got)
+		}
+	}
+	for _, in := range g.Inputs {
+		if in.Kwargs == nil {
+			continue
+		}
+		for _, k := range in.Kwargs.Members() {
+			if k.Key != "sep" {
+				t.Errorf("a call names %s, which stands before the slash: %s", k.Key, in.Value())
+			}
+		}
 	}
 }

@@ -91,6 +91,7 @@ func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generat
 	if err := needSource(m); err != nil {
 		return nil, err
 	}
+	MarkPositionalOnly(m, root)
 	g := &Generated{Found: FindBoundaries(m, root)}
 	bases := map[string][][]jsonv.Value{}
 	regexFiles := map[string]bool{}
