@@ -28,7 +28,8 @@ jobs:
   check:
     name: ${{ matrix.demo }}
     needs: list
-    runs-on: ubuntu-latest
+    # ffmpeg-go's committed config.h is macOS's: its original does not compile elsewhere.
+    runs-on: ${{ contains(matrix.demo, 'ffmpeg') && 'macos-latest' || 'ubuntu-latest' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -40,7 +41,10 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: stable
+      # Not for the Laravel demo, which laravel-go-latest.yml runs without it: this action sets
+      # LD_LIBRARY_PATH for every program the job starts, sqlite3 included.
       - uses: actions/setup-python@v5
+        if: ${{ !contains(matrix.demo, 'laravel') }}
         with:
           python-version: "3.14"
       - uses: actions/setup-node@v4
@@ -60,4 +64,13 @@ jobs:
       - name: check.sh
         env:
           DEMO: ${{ matrix.demo }}
-        run: bash "$DEMO/check.sh"
+        # Without CI: Prettier colours its error messages when it is set, and the recorded ones are plain.
+        run: env -u CI bash "$DEMO/check.sh"
+      - name: replay report
+        if: failure()
+        env:
+          DEMO: ${{ matrix.demo }}
+        run: |
+          for f in "$DEMO"/go/app-cases/replay-report.md /tmp/tmp.*/app/go/app-cases/replay-report.md; do
+            if [ -f "$f" ]; then head -60 "$f"; fi
+          done
