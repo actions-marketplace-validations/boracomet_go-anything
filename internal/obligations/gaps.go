@@ -108,6 +108,24 @@ func walkRepo(root string, l core.Lang, skipsDir func(string) bool) repoFiles {
 	return out
 }
 
+// manifests declare commands for the code next to them, so an include pattern for that code need not
+// name them.
+var manifests = []string{"pyproject.toml", "setup.cfg", "setup.py"}
+
+// within keeps what a scope holds; links to folders are judged like code.
+func (rf repoFiles) within(holds func(file string, code bool) bool) repoFiles {
+	keep := func(files []string) []string {
+		var out []string
+		for _, f := range files {
+			if holds(f, !contains(manifests, path.Base(f))) {
+				out = append(out, f)
+			}
+		}
+		return out
+	}
+	return repoFiles{Files: keep(rf.Files), DirLinks: keep(rf.DirLinks), FileLinks: keep(rf.FileLinks)}
+}
+
 // langExtensions says which language an extension belongs to, for the files of another language.
 var langExtensions = []struct {
 	lang core.Lang

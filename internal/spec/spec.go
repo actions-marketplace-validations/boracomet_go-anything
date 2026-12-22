@@ -573,13 +573,19 @@ func Tools() []Tool {
 					Description: "Source language; detected from the repository when omitted."},
 				{Name: "evidence", Kind: Boolean, Flag: "evidence",
 					Description: "Return the evidence (go-anything/evidence@1) instead of the ledger: each obligation linked to the recorded cases that exercise it, and the ones no case exercises with a candidate input."},
+				{Name: "package", Kind: Strings, Flag: "package",
+					Description: "List only these packages (name or folder), as `analyze` plans them. go/obligations-source.toml gives the scope when omitted; without either everything is listed. The result's `scope` says what was left out."},
+				{Name: "include", Kind: Strings, Flag: "include",
+					Description: "List only files matching these gitignore-style patterns."},
+				{Name: "exclude", Kind: Strings, Flag: "exclude",
+					Description: "Leave out files matching these gitignore-style patterns."},
 				detailParam(),
 			},
 		},
 		{
 			Name: "obligations_check", Title: "Check what blocks the lift", Command: []string{"obligations"}, Fixed: []string{"--check"}, JSON: true,
 			Hints:   Hints{ReadOnly: true, Idempotent: true},
-			CLIOnly: []string{"lang", "write", "check", "evidence"},
+			CLIOnly: []string{"lang", "write", "check", "evidence", "package", "include", "exclude"},
 			Description: "Say what blocks app_lift in a repository: obligations no recorded case exercises, families that are not " +
 				"complete and that nobody attested, expected-output files with a `...` line, and fallbacks no case or registry " +
 				"entry explains. Returns the standing (go-anything/standing@1) plus `clear`, `lift_blockers` (one sentence per " +

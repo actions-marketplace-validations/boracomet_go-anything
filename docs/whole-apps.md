@@ -300,6 +300,21 @@ exports. An entry where no command or flag is detected gets an unresolved site s
 their detector. The file is read strictly and every fault is reported at once. `--check --lang X`
 is accepted when the file says `lang = "X"`, and points to the file otherwise.
 
+A repository that holds more than the app being ported (data scripts next to a published CLI) can
+limit the ledger: `--package` (a name or a folder), `--include` and `--exclude` (gitignore-style
+patterns), as for `analyze`. The ledger then says what it left out. `package`, `include` and
+`exclude` in `go/obligations-source.toml` do the same for `obligations`, `--check`, `app lift` and the
+summary `app record` prints; an option replaces the file's three, and `--check` takes only the scope
+the file holds, since `app lift` reads the file:
+
+```toml
+package = ["tool"]
+exclude = ["src/generated/"]
+```
+
+A file outside the scope is still read when a file inside it imports it, and so is a declared
+`entry`. Without a scope everything is listed.
+
 - `--evidence` links each obligation to the recorded cases that exercise it and lists the ones with
   no case, each with a candidate input (`--json`: schema `go-anything/evidence@1`; `--write` also
   writes `go/OBLIGATIONS.evidence.json`). Only recorded files are read and nothing runs.
