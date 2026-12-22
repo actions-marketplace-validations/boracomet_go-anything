@@ -64,6 +64,9 @@ jobs:
       - name: check.sh
         env:
           DEMO: ${{ matrix.demo }}
+          # The gate stops the held-out run after twelve of these: the Swift original takes minutes on
+          # this runner for what takes seconds on a Mac.
+          GO_ANYTHING_CASE_TIMEOUT: "60"
         # Without CI: Prettier colours its error messages when it is set, and the recorded ones are plain.
         run: env -u CI bash "$DEMO/check.sh"
       - name: replay report

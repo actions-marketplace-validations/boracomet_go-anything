@@ -27,7 +27,11 @@ func bfModule(t *testing.T) (dir, good string) {
 	need(t, "python3", "go")
 	root := pnatProject(t, "built-from", map[string]string{
 		"pyproject.toml": pnatPyproject("clamp"),
-		"clamp.py":       "def clamp(value: int, high: int) -> int:\n    return high if value > high else value\n",
+		// Both sides refuse the integers outside int64 that `record` tries.
+		"clamp.py": "def clamp(value: int, high: int) -> int:\n" +
+			"    if not (-(2**63) <= value < 2**63 and -(2**63) <= high < 2**63):\n" +
+			"        raise OverflowError(\"value and high must fit in 64 bits\")\n" +
+			"    return high if value > high else value\n",
 	})
 	dir = pnatBridge(t, root, "clamp.py", bridge.Options{Name: "clamp-go"})
 	inputs := pnatInputs(t, root, "{\"fn\":\"clamp\",\"args\":[9,5]}\n{\"fn\":\"clamp\",\"args\":[1,5]}\n")
