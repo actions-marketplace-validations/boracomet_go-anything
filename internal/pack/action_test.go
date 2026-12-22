@@ -52,10 +52,11 @@ func TestActionGateStep(t *testing.T) {
 	if err := os.WriteFile(script, []byte(step), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	summary := filepath.Join(t.TempDir(), "summary.md")
 	gate := func(modules string) (string, error) {
 		cmd := exec.Command("bash", "--noprofile", "--norc", "-eo", "pipefail", script) // how GitHub runs `shell: bash`
 		cmd.Dir = filepath.Dir(module)
-		cmd.Env = append(os.Environ(), "MODULES="+modules, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+		cmd.Env = append(os.Environ(), "MODULES="+modules, "GITHUB_STEP_SUMMARY="+summary, "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
@@ -68,9 +69,94 @@ func TestActionGateStep(t *testing.T) {
 	if err != nil || !strings.Contains(out, "::group::go-anything gate "+good) || !strings.Contains(out, "Gate passed.") || !strings.Contains(out, "::endgroup::") {
 		t.Errorf("a passing module: %v\n%s", err, out)
 	}
+	page, err := os.ReadFile(summary)
+	if err != nil || !strings.Contains(string(page), "### Go port `") || !strings.Contains(string(page), "**Gate passed.**") {
+		t.Errorf("the job summary: %v\n%s", err, page)
+	}
 	out, err = gate("missing-go\n" + good)
 	if err == nil || !strings.Contains(out, "::group::go-anything gate missing-go") ||
 		!strings.Contains(out, "::group::go-anything gate "+good) || !strings.Contains(out, "Gate passed.") {
 		t.Errorf("a failing module before a passing one: %v\n%s", err, out)
+	}
+}
+
+// actionWith runs the gate step with a go-anything that prints help for `gate --help` and
+// otherwise runs body.
+func actionWith(t *testing.T, help, body string) func(env ...string) (string, error) {
+	t.Helper()
+	step := actionStep(t, "Gate every module")
+	dir := t.TempDir()
+	files := map[string]string{
+		"step.sh":         step,
+		"bin/go-anything": "#!/bin/sh\nif [ \"$2\" = --help ]; then echo '" + help + "'; exit 0; fi\n" + body + "\n",
+	}
+	for name, text := range files {
+		path := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return func(env ...string) (string, error) {
+		cmd := exec.Command("bash", "--noprofile", "--norc", "-eo", "pipefail", filepath.Join(dir, "step.sh"))
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "PATH="+filepath.Join(dir, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"))
+		cmd.Env = append(cmd.Env, env...)
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	}
+}
+
+// The gate gets the job summary as its --summary-file; a pinned older go-anything, which has no
+// such option, is run without it, and so is a runner that names no summary.
+func TestActionWritesTheJobSummaryWhereTheVersionCan(t *testing.T) {
+	const echo = `echo "args:$*"`
+	summary := filepath.Join(t.TempDir(), "summary.md")
+	for _, c := range []struct{ name, help, env, want string }{
+		{"this version", "--json  --summary-file string", summary, "args:gate --summary-file " + summary + " -- go/a-go"},
+		{"an older version", "--json  --junit string", summary, "args:gate -- go/a-go"},
+		{"no summary", "--json  --summary-file string", "", "args:gate -- go/a-go"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			out, err := actionWith(t, c.help, echo)("MODULES=go/a-go", "GITHUB_STEP_SUMMARY="+c.env)
+			if err != nil || !strings.Contains(out, c.want+"\n") {
+				t.Errorf("want %q: %v\n%s", c.want, err, out)
+			}
+			if note := strings.Contains(out, "so the job summary stays empty"); note != (c.name == "an older version") {
+				t.Errorf("the note about the summary: %v\n%s", note, out)
+			}
+		})
+	}
+}
+
+// Text of the port reaches the log: the runner takes no command from it, and the port's tests do
+// not see the files a step hands the runner variables through.
+func TestActionKeepsThePortAwayFromTheRunner(t *testing.T) {
+	out, err := actionWith(t, "--summary-file", `echo "::set-output name=x::y"; echo "env:[$GITHUB_ENV$GITHUB_PATH$GITHUB_OUTPUT$GITHUB_STATE$GITHUB_STEP_SUMMARY]"; exit 1`)(
+		"MODULES=go/a-go go/b-go", "GITHUB_ENV=e", "GITHUB_PATH=p", "GITHUB_OUTPUT=o", "GITHUB_STATE=s", "GITHUB_STEP_SUMMARY=m")
+	if err == nil {
+		t.Errorf("both modules failed and the step passed:\n%s", out)
+	}
+	if strings.Count(out, "env:[]") != 2 {
+		t.Errorf("the gate sees the runner's files:\n%s", out)
+	}
+	stopped := ""
+	for _, line := range strings.Split(out, "\n") {
+		switch {
+		case strings.HasPrefix(line, "::stop-commands::"):
+			stopped = strings.TrimPrefix(line, "::stop-commands::")
+			if len(stopped) != 32 {
+				t.Errorf("the word that resumes commands is %q", stopped)
+			}
+		case line == "::"+stopped+"::":
+			stopped = ""
+		case strings.HasPrefix(line, "::set-output") && stopped == "":
+			t.Errorf("the runner reads a command the port printed:\n%s", out)
+		}
+	}
+	if stopped != "" || strings.Count(out, "::endgroup::") != 2 {
+		t.Errorf("commands are not read again after the gate:\n%s", out)
 	}
 }
