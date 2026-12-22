@@ -43,8 +43,9 @@ func caseTimeout() time.Duration {
 }
 
 // EnvCaseMaxBytes is the most bytes the recorded line of one input of a Python original may take:
-// 64 MiB by default. A width or a precision of 2147483647 makes a two-billion-character result, and a recording of it
-// checks nothing a short one does not (rust-anything's RUST_ANYTHING_CASE_MAX_BYTES).
+// 64 MiB by default. A width or a precision of 2147483647 makes a two-billion-character result, and
+// a recording of it checks nothing a short one does not (rust-anything's
+// RUST_ANYTHING_CASE_MAX_BYTES).
 const EnvCaseMaxBytes = "GO_ANYTHING_CASE_MAX_BYTES"
 
 func caseMaxBytes() int {
