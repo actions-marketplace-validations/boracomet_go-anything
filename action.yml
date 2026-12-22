@@ -9,6 +9,14 @@ inputs:
     description: Port module folders made by `go-anything bridge`, one per line or separated by spaces.
     required: false
     default: .
+  base:
+    description: A commit to compare with, usually the pull request's base. The step fails when the checkout weakens what the gate checks. Empty compares nothing.
+    required: false
+    default: ''
+  accept-trust-changes:
+    description: The SHA-256 of each list of changes `gate --base` printed that somebody has read and accepts, separated by spaces or lines. Set it from outside the branch under review.
+    required: false
+    default: ''
   version:
     description: The go-anything version to install with `go install`, as `go install` takes it after the @ (a tag such as v0.1.0, a branch, a commit, or latest).
     required: false
@@ -33,6 +41,8 @@ runs:
       shell: bash
       env:
         MODULES: ${{ inputs.modules }}
+        BASE: ${{ inputs.base }}
+        ACCEPT: ${{ inputs.accept-trust-changes }}
       run: |
         if [ -z "$(printf '%s' "$MODULES" | tr -d '[:space:]')" ]; then
           echo "::error::the modules input is empty, so nothing would be gated and the step would pass. Give it the port module folders made by go-anything bridge, e.g. modules: go/my-port-go"
@@ -40,9 +50,29 @@ runs:
         fi
         status=0
         set -f
+        set --
+        if [ -n "$BASE" ]; then
+          case "$BASE" in
+            -*)
+              printf '::error::the base input must be a commit, branch or tag, not %q\n' "$BASE"
+              exit 1
+              ;;
+          esac
+          if ! git rev-parse --verify --quiet "$BASE^{commit}" > /dev/null; then
+            if git fetch --no-tags --depth=1 origin "$BASE"; then
+              BASE=$(git rev-parse FETCH_HEAD)
+            else
+              printf '::warning::could not fetch %q, so the comparison with it will fail\n' "$BASE"
+            fi
+          fi
+          set -- --base "$BASE"
+          for digest in $ACCEPT; do
+            set -- "$@" --accept-trust-changes "$digest"
+          done
+        fi
         for module in $MODULES; do
           echo "::group::go-anything gate $module"
-          go-anything gate "$module" || status=1
+          go-anything gate "$@" -- "$module" || status=1
           echo "::endgroup::"
         done
         exit $status
