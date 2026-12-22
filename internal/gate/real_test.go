@@ -165,7 +165,21 @@ func bridged(t *testing.T) (repo, mod string) {
 	if err := (harness.Harness{}).Build(context.Background(), mod); err != nil {
 		t.Fatalf("build: %v", err)
 	}
+	acceptWideInts(t, mod, "clamp", "band")
 	return repo, mod
+}
+
+// acceptWideInts lists, for each function of a Python original, that its port takes int64: `record`
+// tries integers outside it. realOpts names the entries of `bridged`.
+func acceptWideInts(t *testing.T, mod string, fns ...string) {
+	t.Helper()
+	var b strings.Builder
+	for _, fn := range fns {
+		fmt.Fprintf(&b, "{\"fn\": %q, \"when\": \"int-beyond-int64\", \"reason\": \"the test's real inputs are small\"}\n", fn)
+	}
+	if err := os.WriteFile(filepath.Join(mod, core.KnownDiffsFile), []byte(b.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func realOpts() gate.Options {
@@ -174,6 +188,8 @@ func realOpts() gate.Options {
 	o.HeldOutCases = 30
 	seed := uint64(11)
 	o.HeldOutSeed = &seed
+	entries := 2 // acceptWideInts in bridged
+	o.AcceptKnownDiffs = &entries
 	return o
 }
 
@@ -226,7 +242,7 @@ func TestACorrectPortPassesEveryCheckWithTheRealHarness(t *testing.T) {
 	if !out.Passed {
 		t.Fatalf("the gate failed:\n%s", gate.Text(out))
 	}
-	for _, name := range []string{"gofmt", "go vet", "go test", "unsafe", "ported", "size", "literals", "runtime", "spawns", "tests", "error cases", "panics", "build", "recording", "api", "behavior", "held-out"} {
+	for _, name := range []string{"gofmt", "go vet", "go test", "unsafe", "ported", "size", "literals", "runtime", "spawns", "tests", "error cases", "panics", "build", "recording", "api", "behavior", "canary", "held-out", "side effects"} {
 		if c := find(t, out, name); c.Status == gate.Fail {
 			t.Errorf("%s: %s", name, c.Detail)
 		}
@@ -237,6 +253,9 @@ func TestACorrectPortPassesEveryCheckWithTheRealHarness(t *testing.T) {
 	}
 	if c := find(t, out, "behavior"); !strings.Contains(c.Detail, "recorded cases match") || out.Behavior == nil || out.Behavior.Matched != out.Behavior.Total || out.Behavior.Total == 0 {
 		t.Errorf("behavior: %s %+v", c.Detail, out.Behavior)
+	}
+	if c := find(t, out, "canary"); !strings.Contains(c.Detail, "of 3 functions replayed with a changed expected answer, and every one was reported as different") {
+		t.Errorf("canary: %s", c.Detail)
 	}
 	if c := find(t, out, "held-out"); !strings.Contains(c.Detail, "fresh and") || !strings.Contains(c.Detail, "match the original") {
 		t.Errorf("held-out: %s", c.Detail)

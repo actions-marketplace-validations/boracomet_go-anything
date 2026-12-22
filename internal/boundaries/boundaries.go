@@ -27,7 +27,7 @@ import (
 const (
 	// Version changes when the scan finds more than it did, so a recording made before that is
 	// not held to constants its `record` did not know.
-	Version = 1
+	Version = 2
 	// MaxPerFunction is how many constants of one function are kept.
 	MaxPerFunction = 24
 	// maxString is the longest compared string that is kept, in bytes.
@@ -53,7 +53,10 @@ type Constant struct {
 	Field string
 	// Length is true when the length of Param is compared: `title.length > 80`.
 	Length bool
-	Line   int
+	// CodePoint is true when the code point of a character is compared: `ord(c) < 32`. The number
+	// is that of a character, not of a text's length.
+	CodePoint bool
+	Line      int
 }
 
 // IsString reports a string constant.
@@ -73,8 +76,13 @@ func (c Constant) Subject() string {
 	if c.Field != "" {
 		s += "." + c.Field
 	}
-	if c.Length {
+	switch {
+	case c.Length:
 		s = "the length of " + s
+	case c.CodePoint && s == "":
+		s = "a code point"
+	case c.CodePoint:
+		s = "the code point of " + s
 	}
 	return s
 }
@@ -109,6 +117,9 @@ func (c Constant) HitBy(v jsonv.Value) bool {
 		// Languages count bytes, UTF-16 units or characters.
 		s, n := v.Str(), c.Number.Num().Int64()
 		return int64(len(s)) == n || int64(utf8.RuneCountInString(s)) == n || int64(len(utf16.Encode([]rune(s)))) == n
+	case c.CodePoint:
+		r, ok := c.Rune()
+		return ok && v.Kind() == jsonv.String && v.Str() == string(r)
 	case c.IsString():
 		return v.Kind() == jsonv.String && v.Str() == c.Text
 	}
@@ -130,6 +141,18 @@ func (c Constant) HitBy(v jsonv.Value) bool {
 	a, _ := r.Float64()
 	b, _ := c.Number.Float64()
 	return a == b
+}
+
+// Rune is the character a code point is; false for a number no character has.
+func (c Constant) Rune() (rune, bool) {
+	if !c.CodePoint || !c.Number.IsInt() || !c.Number.Num().IsInt64() {
+		return 0, false
+	}
+	n := c.Number.Num().Int64()
+	if n < 0 || n > utf8.MaxRune || !utf8.ValidRune(rune(n)) {
+		return 0, false
+	}
+	return rune(n), true
 }
 
 // FieldOf is a named field of an argument: a member of an object, or an attribute of a Python

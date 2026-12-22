@@ -1,6 +1,6 @@
 package skills_test
 
-// Runnable standard-library-only example tests for 10 of the 16 migration skills.
+// Runnable standard-library-only example tests for 10 of the first 16 migration skills.
 // Each test encodes the original behavior in a table, proves a broken Go port fails at least one
 // trap row, and proves the fixed Go implementation passes every row.
 

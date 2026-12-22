@@ -194,6 +194,12 @@ func value(t codegen.Type, rng *Rng) jsonv.Value {
 		return jsonv.IntValue(intValues[rng.Below(len(intValues))])
 	case codegen.Uint:
 		return uintValue(uintValues[rng.Below(len(uintValues))])
+	case codegen.Big:
+		if i := rng.Below(len(intValues) + len(wideInts)); i >= len(intValues) {
+			return wideIntValues()[i-len(intValues)]
+		} else {
+			return jsonv.IntValue(intValues[i])
+		}
 	case codegen.Float:
 		i := rng.Below(len(floatValues) + 4)
 		switch {
@@ -584,6 +590,8 @@ func TrapValues(t codegen.Type) []jsonv.Value {
 		for _, n := range []int64{-7, -1, 0, 2147483648, -2147483649, 9007199254740993, math.MaxInt64, math.MinInt64} {
 			out = append(out, jsonv.IntValue(n))
 		}
+	case codegen.Big:
+		out = append(TrapValues(codegen.Type{Kind: codegen.Int}), wideIntValues()...)
 	case codegen.Uint:
 		for _, n := range []uint64{0, 1, 4294967296, 9007199254740993, math.MaxInt64, 1 << 63, math.MaxUint64} {
 			out = append(out, uintValue(n))
@@ -601,6 +609,8 @@ func TrapValues(t codegen.Type) []jsonv.Value {
 			out = append(out, mustParse(`[]`), mustParse(`[-7,3,0,9223372036854775807,-1]`))
 		case codegen.Uint:
 			out = append(out, mustParse(`[]`), mustParse(`[7,3,0,18446744073709551615,9223372036854775808]`))
+		case codegen.Big:
+			out = append(out, mustParse(`[]`), jsonv.ArrayValue(append(mustParse(`[-7,3,0]`).Items(), wideIntValues()...)...))
 		case codegen.Float:
 			out = append(out, mustParse(`[]`), mustParse(`[0.1,0.2,-0.5,1e21]`))
 		default:

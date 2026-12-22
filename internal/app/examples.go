@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	toml "github.com/pelletier/go-toml/v2"
+
+	"github.com/boracomet/go-anything/internal/personaldata"
 )
 
 // tok is one word of a shell line, or an operator (`|`, `<`, `>`, `;`, `&` and their runs).
@@ -530,10 +532,22 @@ type namedCase struct {
 
 // readInputs reads `--inputs`: one {"name", "args", "stdin", "env", "files", "remove"} per line.
 func readInputs(path string) ([]namedCase, error) {
+	inputs, _, err := readCheckedInputs(path)
+	return inputs, err
+}
+
+// readCheckedInputs is readInputs, with what in the file looks like personal data. The file is read
+// once: it can be a pipe.
+func readCheckedInputs(path string) ([]namedCase, *personaldata.Found, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("reading %s: %w", path, err)
+		return nil, nil, fmt.Errorf("reading %s: %w", path, err)
 	}
+	inputs, err := parseInputs(path, data)
+	return inputs, personaldata.CheckInputs(data), err
+}
+
+func parseInputs(path string, data []byte) ([]namedCase, error) {
 	var out []namedCase
 	for n, line := range strings.Split(string(trimBOM(data)), "\n") {
 		if strings.TrimSpace(line) == "" {

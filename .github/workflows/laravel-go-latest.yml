@@ -54,8 +54,12 @@ jobs:
         env:
           LARAVEL_GO_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          sh demo/real-world/laravel-go/check.sh 2>&1 | tee check.out
+          status=0
+          sh demo/real-world/laravel-go/check.sh 2>&1 | tee check.out || status=$?
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           cat check.out >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"
+          # The summary is written either way; until 2026-12-22 its last echo was the step's result,
+          # so every run was green, whatever the demo said.
+          exit "$status"
         shell: bash -o pipefail {0}

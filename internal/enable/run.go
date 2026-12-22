@@ -176,8 +176,8 @@ func Log(moduleDir, command string, s *Switched, extra audit.Entry) error {
 // (gate.EnablePreflight, rust-anything's `gate::enable_preflight`): the recording is still the one
 // `record` wrote from this original, every export has recorded cases (whole: all exports go on, so
 // each needs one; false for --partial and --only), and the port does not start the original, read
-// the recording or carry its recorded answers (`literals`, `runtime`, `panics`). They fail the
-// switch-on; force goes past them, and the notes it returns say so, so the verdict and the audit
+// the recording or carry its recorded answers (`literals`, `runtime`, `panics`), and the last gate
+// of this port found no wrong answer (gate.LastGateVerdict). They fail the switch-on; force goes past them, and the notes it returns say so, so the verdict and the audit
 // log do too.
 func Guard(moduleDir string, m *core.Manifest, force, whole bool) ([]string, error) {
 	pre, err := gate.EnablePreflight(moduleDir, whole, gate.DefaultDeps())
@@ -185,6 +185,15 @@ func Guard(moduleDir string, m *core.Manifest, force, whole bool) ([]string, err
 		return nil, err
 	}
 	notes := pre.Notes
+	// The last gate of exactly this port, when it found a wrong answer: the recorded cases below
+	// can all match while inputs that were not recorded do not.
+	problem, note := gate.LastGateVerdict(moduleDir, m, Version, whole)
+	if problem != "" {
+		pre.Problems = append(pre.Problems, problem)
+	}
+	if note != "" {
+		notes = append(notes, note)
+	}
 	if len(pre.Problems) > 0 {
 		if !force {
 			return nil, fmt.Errorf("not switching %s on: `gate` fails these checks, and a unit that does not pass them says nothing about the original:\n%s\nFix them and run `%s gate %s`; `--force` switches it on anyway and records that it did",

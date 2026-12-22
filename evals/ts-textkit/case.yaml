@@ -1,0 +1,12 @@
+schema_version: "1.0"
+name: ts-textkit
+description: Move a small TypeScript text utility module's functions to Go while its caller, a JSON-lines driver, keeps working unchanged with the same behavior.
+tags: [port, typescript]
+plugins: [../../plugin]
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 150
+  timeout_seconds: 2700
+  allowed_tools: [Read, Glob, Grep, Write, Edit, Bash, Skill]

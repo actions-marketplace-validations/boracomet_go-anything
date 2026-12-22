@@ -76,6 +76,14 @@ func gofmtBinary(r Runner) string {
 // toolChecks are the checks the Go toolchain makes: gofmt, go vet, staticcheck when installed,
 // go test, and the two that only warn: go.sum and govulncheck. notes collects what did not run.
 func toolChecks(ctx context.Context, r Runner, moduleDir string, notes *[]string, add func(Check)) {
+	toolChecksOf(ctx, r, moduleDir, toolScope{files: []string{"."}, packages: []string{"./..."}}, notes, add)
+}
+
+// toolScope is what the tools are pointed at in the module's folder: the files or folders gofmt
+// reads, and the packages the go command does.
+type toolScope struct{ files, packages []string }
+
+func toolChecksOf(ctx context.Context, r Runner, moduleDir string, scope toolScope, notes *[]string, add func(Check)) {
 	run := func(name string, args ...string) (string, error) {
 		out, err := r.Run(ctx, moduleDir, nil, name, args...)
 		return string(out), err
@@ -83,7 +91,11 @@ func toolChecks(ctx context.Context, r Runner, moduleDir string, notes *[]string
 
 	// gofmt -l: a file that is not formatted is listed.
 	gofmt := gofmtBinary(r)
-	out, err := run(gofmt, "-l", ".")
+	var out string
+	var err error
+	if len(scope.files) > 0 { // without a file gofmt reads standard input
+		out, err = run(gofmt, append([]string{"-l"}, scope.files...)...)
+	}
 	switch {
 	case err != nil && !isExit(err):
 		add(Check{Name: "gofmt", Status: Fail, Detail: err.Error(), Fix: spawnFix("gofmt", err)})
@@ -96,7 +108,7 @@ func toolChecks(ctx context.Context, r Runner, moduleDir string, notes *[]string
 	}
 
 	// go vet, and staticcheck as a check of its own when it is installed.
-	out, err = run("go", "vet", "./...")
+	out, err = run("go", append([]string{"vet"}, scope.packages...)...)
 	switch {
 	case err == nil:
 		add(pass("go vet", "no findings"))
@@ -110,7 +122,7 @@ func toolChecks(ctx context.Context, r Runner, moduleDir string, notes *[]string
 		// the class `Error`: `errors.New("Error: boom")` is a correct port, and ST1005 would fail
 		// it (it lets `RangeError: ...` through, but not a class that is one capitalized word).
 		// The convention is the tool's, so the tool does not fail a port for following it.
-		out, err = run("staticcheck", "-checks", "inherit,-ST1005", "./...")
+		out, err = run("staticcheck", append([]string{"-checks", "inherit,-ST1005"}, scope.packages...)...)
 		if err == nil {
 			add(pass("staticcheck", "no findings"))
 		} else {
@@ -120,7 +132,7 @@ func toolChecks(ctx context.Context, r Runner, moduleDir string, notes *[]string
 		*notes = append(*notes, "staticcheck is not installed, so it did not run (`go install honnef.co/go/tools/cmd/staticcheck@latest`)")
 	}
 
-	out, err = run("go", "test", "./...")
+	out, err = run("go", append([]string{"test"}, scope.packages...)...)
 	if err == nil {
 		add(pass("go test", "passed"))
 	} else {
@@ -129,7 +141,7 @@ func toolChecks(ctx context.Context, r Runner, moduleDir string, notes *[]string
 
 	add(goSumCheck(ctx, r, moduleDir))
 	if r.Has("govulncheck") {
-		out, err = run("govulncheck", "./...")
+		out, err = run("govulncheck", scope.packages...)
 		if err == nil {
 			add(pass("govulncheck", "no known vulnerabilities"))
 		} else {

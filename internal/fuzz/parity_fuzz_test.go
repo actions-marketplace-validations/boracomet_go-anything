@@ -453,6 +453,7 @@ func TestParityPinnedClockAndRandomNumbersAreRecordedAndMatchedByAPythonPort(t *
 	if again := string(readCasesFile(t, mod)); again != cases {
 		t.Error("a pinned recording is not the same every time")
 	}
+	acceptWideInts(t, mod, "roll")
 	d, err := harness.Diff(context.Background(), mod, core.DiffOptions{})
 	if err != nil || d.Failed != 0 || d.Total <= 20 {
 		t.Fatalf("diff: %d of %d differ: %v %v", d.Failed, d.Total, d.Mismatches, err)
@@ -462,6 +463,9 @@ func TestParityPinnedClockAndRandomNumbersAreRecordedAndMatchedByAPythonPort(t *
 	}
 	opts := gate.DefaultOptions()
 	opts.Version = "test"
+	// The one entry of acceptWideInts covers more than a tenth of this small recording: the gate
+	// asks for the number of cases.
+	opts.AcceptKnownDiffs = &d.Accepted
 	g, err := gate.Run(context.Background(), mod, opts, gate.DefaultDeps())
 	if err != nil {
 		t.Fatal(err)

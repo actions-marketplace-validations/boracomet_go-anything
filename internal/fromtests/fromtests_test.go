@@ -378,6 +378,24 @@ func TestPythonHookDeduplicatesRepeatedCalls(t *testing.T) {
 	noRawFiles(t, dir)
 }
 
+// from_tests.rs `the_python_hook_captures_an_enum_member_argument_as_its_value`: the original is
+// called again with what the hook captured, which takes the member's value.
+func TestPythonHookCapturesAnEnumMemberArgumentAsItsValue(t *testing.T) {
+	need(t, "python3")
+	_, dir := pyUnit(t, "import enum\nfrom lib import add\n\nclass Level(enum.IntEnum):\n    HIGH = 2\n\nclass Color(str, enum.Enum):\n    RED = 'red'\n\nadd(Level.HIGH, b=Level.HIGH)\nadd(Color.RED, Color.RED)\n")
+	c, _, err := run(dir, []string{"python3", "test_lib.py"}, defaultMaxBytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Remove()
+	got := read(t, c.Inputs)
+	for _, want := range []string{`"args":[2,2]`, `"args":["red","red"]`} {
+		if !strings.Contains(strings.ReplaceAll(got, ", ", ","), want) && !strings.Contains(strings.ReplaceAll(strings.ReplaceAll(got, ", ", ","), ": ", ":"), want) {
+			t.Errorf("no %s in %s", want, got)
+		}
+	}
+}
+
 // from_tests.rs `python_hook_keeps_forked_worker_calls_once`.
 func TestPythonHookKeepsForkedWorkerCallsOnce(t *testing.T) {
 	need(t, "python3")

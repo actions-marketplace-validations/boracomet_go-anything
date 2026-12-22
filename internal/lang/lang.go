@@ -104,6 +104,9 @@ type FileFacts struct {
 	// Notes are remarks about places that are not risks, such as a parameter typed `number`
 	// that the body also tells ints from floats with.
 	Notes []Note
+	// UnfollowedRequires are the lines that load a file whose path is fixed when the source file
+	// loads, but is built in a way the scan does not work out.
+	UnfollowedRequires []int
 }
 
 // AddRisk records a risk on a line.
@@ -195,7 +198,14 @@ func UnitID(pkg Package, file string) string {
 	}
 	rel := file
 	if base != "" {
-		rel = file[len(base)+1:]
+		rest, under := strings.CutPrefix(file, base+"/")
+		if under {
+			rel = rest
+		} else {
+			// A file beside the only package (`Cli.java` next to `original/pom.xml`) has no
+			// package of its own: its folder in the repository is its unit.
+			base = ""
+		}
 	}
 	i := strings.LastIndex(rel, "/")
 	if i < 0 {

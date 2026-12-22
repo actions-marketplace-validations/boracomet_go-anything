@@ -3,7 +3,6 @@ package shadow
 import (
 	_ "embed"
 	"fmt"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -42,9 +41,7 @@ func tsShadowWith(dir, root string, m *core.Manifest, shadowDir string, limits r
 		return "", err
 	}
 	files := sources(m)
-	var imports, reexports []string
-	defaults := 0
-	defaultFrom := ""
+	var imports, reexports, specs []string
 	for i, f := range files {
 		spec := relative(shadowDir, filepath.Join(root, filepath.FromSlash(f)))
 		if !strings.HasPrefix(spec, ".") {
@@ -52,10 +49,7 @@ func tsShadowWith(dir, root string, m *core.Manifest, shadowDir string, limits r
 		}
 		imports = append(imports, fmt.Sprintf("import * as legacy%d from '%s'", i, spec))
 		reexports = append(reexports, fmt.Sprintf("export * from '%s'", spec))
-		if text, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f))); err == nil && tsDefaultExport.Match(text) {
-			defaults++
-			defaultFrom = spec
-		}
+		specs = append(specs, spec)
 	}
 	native := relative(shadowDir, filepath.Join(dir, "index.cjs"))
 	lib := codegen.LibName(m)
@@ -73,28 +67,73 @@ func tsShadowWith(dir, root string, m *core.Manifest, shadowDir string, limits r
 		"CODEC":        strings.TrimRight(codec, "\n"),
 		"EFFECTFUL":    jsonList(effectful(m)),
 	})
+	names := newTSNames(root, m, files)
+	for _, commonJS := range names.commonJS {
+		if commonJS {
+			code += tsExportedHelper
+			break
+		}
+	}
 	var b strings.Builder
 	code, helper := clearOfExports(code, m)
+	names.helper = helper
 	b.WriteString(code)
+	whole, wholeFile := "", 0 // the function a CommonJS module is, and which file that is
+	ownDefault := false
+	locals := map[string]string{}
 	for _, e := range m.Exports {
 		i := indexOf(files, e.File)
-		fmt.Fprintf(&b, "\nexport const %s: typeof legacy%d.%s = ((...args: unknown[]) => %s('%s', legacy%d.%s, args)) as any\n", e.Name, i, e.Name, helper("call"), e.Name, i, e.Name)
+		original, kind := names.original(i, e.Name), "any"
+		if !names.commonJS[i] {
+			kind = "typeof " + original
+		}
+		head, tail, local := names.declare(e.Name)
+		locals[e.Name] = local
+		fmt.Fprintf(&b, "\n%s: %s = ((...args: unknown[]) => %s('%s', %s, args)) as any\n%s", head, kind, helper("call"), e.Name, original, tail)
+		ownDefault = ownDefault || e.Name == "default"
+		if e.WholeModule {
+			whole, wholeFile = local, i
+		}
 	}
 	// What the shadow does not wrap (a constant, a type, an interface) still comes from the original
 	// through the shadow module: a name declared above wins over `export *`. A default export is
 	// re-exported when one file of the unit has it; with several, none is, since two would not load.
 	b.WriteString("\n" + strings.Join(reexports, "\n") + "\n")
-	if defaults == 1 {
-		fmt.Fprintf(&b, "export { default } from '%s'\n", defaultFrom)
+	oneDefault := !ownDefault && len(names.defaults) == 1
+	if oneDefault && !names.commonJS[names.defaults[0]] {
+		fmt.Fprintf(&b, "export { default } from '%s'\n", specs[names.defaults[0]])
 	}
 	for _, c := range m.Classes {
 		tsClass(&b, c, indexOf(files, c.File), helper)
 	}
 	for _, k := range m.Kept {
 		i := indexOf(files, k.File)
-		fmt.Fprintf(&b, "\n/** Stays in TS/JS (%s). */\nexport const %s = legacy%d.%s\n", oneLine(k.Reason), k.Name, i, k.Name)
+		// An ES module's own names pass through `export *` above, and its default export with them.
+		if k.Name == "default" && !(oneDefault && names.commonJS[i]) || !names.commonJS[i] && !codegen.JSBindable(k.Name) {
+			continue
+		}
+		head, tail, _ := names.declare(k.Name)
+		fmt.Fprintf(&b, "\n/** Stays in TS/JS (%s). */\n%s = %s\n%s", strings.ReplaceAll(oneLine(k.Reason), "*/", "* /"), head, names.original(i, k.Name), tail)
+	}
+	if whole != "" {
+		tsWhole(&b, m, whole, wholeFile, locals)
 	}
 	return b.String(), nil
+}
+
+// tsWhole gives the wrapper of a function that is a whole CommonJS module (`module.exports = f`) the
+// function's own properties, the ported ones among them wrapped, and hands it to a `require` of the
+// shadow module as the original does (Node reads the export named `module.exports` for that).
+func tsWhole(b *strings.Builder, m *core.Manifest, whole string, file int, locals map[string]string) {
+	var ported []string
+	for _, e := range m.Exports {
+		if !e.WholeModule && e.File == sources(m)[file] {
+			ported = append(ported, jsonString(e.Name)+": "+locals[e.Name])
+		}
+	}
+	fmt.Fprintf(b, "\n{\n  const own: any = { ...(legacy%d as any).default, %s }\n"+
+		"  for (const key of Reflect.ownKeys(own)) Object.defineProperty(%s, key, { value: own[key], writable: true, enumerable: true, configurable: true })\n}\n"+
+		"export { %[3]s as 'module.exports' }\n", file, strings.Join(ported, ", "), whole)
 }
 
 var tsDefaultExport = regexp.MustCompile(`(?m)^\s*export\s+default\b|^\s*export\s*\{[^}]*\bas\s+default\b`)

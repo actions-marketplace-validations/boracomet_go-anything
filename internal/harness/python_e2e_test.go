@@ -13,6 +13,7 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/harness"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/recording"
 )
 
 func pyArgs(t *testing.T, text string) []jsonv.Value {
@@ -111,10 +112,10 @@ func TestPythonEndToEnd(t *testing.T) {
 		t.Fatalf("recording lacks args_after (%v), stdout (%v) or kwargs (%v)", sawAfter, sawStdout, sawKwargs)
 	}
 
-	// The stubs build, and every case fails on the stub's panic.
+	// The stubs build, and every case that reaches one fails on its panic.
 	mustBuild(t, dir)
 	d := diff(t, dir)
-	if d.Passed != 0 || d.Failed != d.Total {
+	if refused := wideRefusals(t, dir); d.Passed != refused || d.Failed != d.Total-refused {
 		t.Fatalf("stubs passed %d of %d", d.Passed, d.Total)
 	}
 	t.Logf("stub: %s", describe(d))
@@ -157,8 +158,29 @@ except TypeError as e: print("TypeError", e)
 print("kept", t.slugify("Héllo Wörld", max_length=8))
 `
 
-// The integers Python sums past int64: the port cannot return them, and says so.
-const pyKnownDiffs = `{"fn": "total", "when": "int-beyond-i64", "reason": "Python ints are unbounded; the Go port's int64 wraps"}
+// wideRefusals counts the recorded errors of calls with an integer outside int64: an int64
+// parameter refuses it before the port runs, and a refused argument agrees with any error.
+func wideRefusals(t *testing.T, dir string) int {
+	t.Helper()
+	cases, err := core.ReadCases(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, c := range cases {
+		if c.Error != nil && (recording.HoldsIntBeyondInt64(jsonv.ArrayValue(c.Args...)) || c.Kwargs != nil && recording.HoldsIntBeyondInt64(*c.Kwargs)) {
+			n++
+		}
+	}
+	return n
+}
+
+// The integers Python sums past int64: the port cannot return them, and says so. word_counts and
+// page_count also take an integer outside int64, which the port's int64 parameter refuses, as
+// chunk does. Both spellings of the entry are read.
+const pyKnownDiffs = `{"fn": "word_counts", "when": "int-beyond-int64", "reason": "a word is never that long"}
+{"fn": "chunk", "when": "int-beyond-int64", "reason": "a list is never that long"}
+{"fn": "total", "when": "int-beyond-i64", "reason": "Python ints are unbounded; the Go port's int64 wraps"}
 {"fn": "page_count", "when": "int-beyond-i64", "reason": "Python ints are unbounded; the Go port's int64 wraps"}
 `
 

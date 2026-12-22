@@ -530,3 +530,30 @@ func TestAPathThatStartsWithTwoSlashesIsSentAsAPathNotAsAnAbsoluteURL(t *testing
 		t.Error("a // path that cannot be written as it is was sent as something else")
 	}
 }
+
+// Two servers that start together must not be given the same port: one would fail to bind while its
+// caller talks to the other. The system may choose a port again as soon as it is closed.
+func TestAPortIsGivenToOneServerOnly(t *testing.T) {
+	first, err := freePort()
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := freePort()
+	if err != nil {
+		t.Fatal(err)
+	}
+	handedOut.Delete(other)
+	choices := []int{first, first, other}
+	got, err := unusedPort(func() (int, error) {
+		port := choices[0]
+		choices = choices[1:]
+		return port, nil
+	})
+	if err != nil || got != other {
+		t.Errorf("got port %d (%v), want %d: %d belongs to a server that is starting", got, err, other, first)
+	}
+	// With nothing else to give, a port given before is better than none.
+	if again, err := unusedPort(func() (int, error) { return first, nil }); err != nil || again != first {
+		t.Errorf("%d %v", again, err)
+	}
+}

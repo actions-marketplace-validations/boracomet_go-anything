@@ -26,11 +26,12 @@ func (tsSwitch) Declared(text, name string) bool {
 }
 
 func (tsSwitch) Block(r *resolved, dir, file, base string, names []string) (string, block.Lang) {
-	return jsBlock(r, dir, names, isESM(file, base)), block.JS
+	return jsBlock(r, dir, file, base, names), block.JS
 }
 
 func (tsSwitch) SwitchedOn(blk, variable, name string) bool {
-	return assigned(blk, name+" = "+variable+"."+name)
+	// The left side is the function's name in the file, which the export's need not be.
+	return assigned(blk, "= "+variable+"."+name)
 }
 
 func (tsSwitch) Probe(ctx context.Context, r *resolved, names []string) (*exec.Cmd, string) {
@@ -69,11 +70,11 @@ func jsString(s string) string {
 // that the library and koffi are there (the WebAssembly module alone for a wasm bridge), because
 // the wrapper loads both on its first call: a module that cannot load must fall back now, not on
 // the first call a caller makes.
-func jsBlock(r *resolved, dir string, names []string, esm bool) string {
+func jsBlock(r *resolved, dir, file, base string, names []string) string {
 	start, end := markers("//", r, dir)
 	rel := relative(dir, filepath.Join(r.dir, "index.cjs"))
 	here := "__dirname"
-	if esm {
+	if isESM(file, base) {
 		here = "import.meta.dirname"
 	}
 	variable := "__goAnything_" + block.Ident(r.m.ModuleName)
@@ -86,7 +87,7 @@ func jsBlock(r *resolved, dir string, names []string, esm bool) string {
 	}
 	assign := make([]string, len(names))
 	for i, n := range names {
-		assign[i] = n + " = " + variable + "." + n
+		assign[i] = localName(file, base, n) + " = " + variable + "." + n
 	}
 	return fmt.Sprintf("%s\n"+
 		"// @ts-ignore\n"+

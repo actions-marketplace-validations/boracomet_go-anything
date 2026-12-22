@@ -71,9 +71,12 @@ jobs:
       GOARCH: ${{ matrix.goarch }}
     steps:
       - uses: actions/checkout@v4
+      # The newest Go, not go.mod's oldest: the standard library is part of the binary, and the first
+      # release of a Go line has every hole that later ones fixed.
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: stable
+          check-latest: true
       - name: Build
         shell: bash
         run: |

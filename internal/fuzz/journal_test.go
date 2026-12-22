@@ -71,6 +71,33 @@ func TestJournalReplaysOnlyStableDifferencesAndKeepsThem(t *testing.T) {
 	}
 }
 
+// A journal is an app's real calls: those --keep puts into the recording, which is meant to be
+// committed, are looked at for personal data. The warning names the line and never the value.
+func TestJournalWarnsOfPersonalDataItKeeps(t *testing.T) {
+	_, mod := bridged(t)
+	setPort(t, mod, "zzz")
+	journal := filepath.Join(t.TempDir(), "j.jsonl")
+	lines := `{"fn":"shout","args":["zzz erika@corp-mail.com"]}` + "\n" + `{"fn":"shout","args":["zzz plain"]}` + "\n"
+	if err := os.WriteFile(journal, []byte(lines), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if out := run(t, fuzz.Options{ModuleDir: mod, Cases: 1, Journal: journal}); out.PersonalData != nil {
+		t.Errorf("nothing was kept: %+v", out.PersonalData)
+	}
+	out := run(t, fuzz.Options{ModuleDir: mod, Cases: 1, Journal: journal, Keep: fuzz.KeepMismatches})
+	if out.Kept != 2 || out.PersonalData == nil || out.PersonalData.Cases != 1 {
+		t.Fatalf("%+v\n%s", out.PersonalData, out.Text())
+	}
+	kept := strings.Split(string(readCasesFile(t, mod)), "\n")
+	if line := out.PersonalData.Places[0].Line; !strings.Contains(kept[line-1], "erika@corp-mail.com") {
+		t.Errorf("line %d is not the one that holds it: %s", line, kept[line-1])
+	}
+	w := out.PersonalData.Warning
+	if !strings.Contains(out.Text(), w) || !strings.Contains(w, "1 case kept from the journal holds") || strings.Contains(w, "erika") {
+		t.Errorf("%q", w)
+	}
+}
+
 func TestJournalRefusesWhatItCannotMix(t *testing.T) {
 	_, mod := bridged(t)
 	journal := filepath.Join(t.TempDir(), "j.jsonl")

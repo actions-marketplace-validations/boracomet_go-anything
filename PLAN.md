@@ -23,8 +23,10 @@ Same behavior and same shape, written as Go:
 - One Rust module becomes one Go package of the same name, and one Rust test file becomes one
   Go test file that plants the same wrong input and expects the same refusal.
 
-Not carried over: the website, the 26 README translations, sponsors, badges, the logo and the
-consulting notices. Those belong to rust-anything and its author.
+Not carried over: the text of rust-anything's website and of its 26 README translations, sponsors,
+badges, the logo and the consulting notices. Those belong to rust-anything and its author.
+go-anything has its own site and, since 0.5.0, its own README translations
+([docs/translations.md](docs/translations.md)).
 
 `demo/real-world` is carried over in part, as ports go-anything makes itself, not as copies of
 rust-anything's: json-server first, then Prettier, each a whole app ported to Go with this

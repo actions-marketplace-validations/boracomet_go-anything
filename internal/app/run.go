@@ -51,6 +51,7 @@ type runResult struct {
 	removed        []string          // files present before the run and gone after it
 	fallback       *bool             // the build appended to GO_ANYTHING_FALLBACK_LOG
 	effects        []byte            // what reached the --effects sinks and the --db-dump; nil without them
+	probes         []dumpProbe       // the writes of --dumped files, when the run looked for them
 }
 
 // written are the files the run wrote, leaving out the case's own input files it left as they
@@ -189,15 +190,24 @@ func redactCWD(data []byte, forms []string) []byte {
 // case's removals made and its files written, the command run there in a process group of its
 // own with the case's arguments, stdin and environment, stopped with its group at timeout.
 func runCase(command []string, repo string, c *Case, timeout time.Duration, base string, fx *effects.Config, sandboxed bool) (*runResult, error) {
-	if len(command) == 0 {
-		return nil, errors.New("empty command")
-	}
 	sandbox, err := tempDir("run")
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(sandbox)
-	work := filepath.Join(sandbox, "cwd")
+	return runCaseIn(sandbox, command, repo, c, timeout, base, fx, sandboxed, false)
+}
+
+// workDir is the folder a case runs in, inside its run's temporary folder.
+const workDir = "cwd"
+
+// runCaseIn is runCase in sandbox, a new folder the caller removes: what the case left is in its
+// workDir. With probe it also dumps the --dumped files as they were before the case.
+func runCaseIn(sandbox string, command []string, repo string, c *Case, timeout time.Duration, base string, fx *effects.Config, sandboxed, probe bool) (*runResult, error) {
+	if len(command) == 0 {
+		return nil, errors.New("empty command")
+	}
+	work := filepath.Join(sandbox, workDir)
 	if err := os.MkdirAll(work, 0o755); err != nil {
 		return nil, err
 	}
@@ -221,10 +231,13 @@ func runCase(command []string, repo string, c *Case, timeout time.Duration, base
 	// The database lives where the case runs, so reset it there, before taking the snapshot that
 	// tells the case's own writes apart.
 	var sinks *effects.Sinks
+	var dumped []string
 	if fx != nil {
+		var err error
 		if sinks, err = effects.Start(fx); err != nil {
 			return nil, err
 		}
+		dumped = fx.Dumped
 		defer sinks.Close()
 		if err := sinks.Reset(work, repo); err != nil {
 			return nil, err
@@ -235,6 +248,10 @@ func runCase(command []string, repo string, c *Case, timeout time.Duration, base
 		if st, err := os.Stat(path); err == nil {
 			before[relSlash(work, path)] = stamp{st.Size(), st.ModTime()}
 		}
+	}
+	var held []heldFile
+	if probe {
+		held = holdDumped(work, dumped)
 	}
 	log := filepath.Join(sandbox, "fallback.log")
 	args := make([]string, 0, len(command)+len(c.Args))
@@ -345,8 +362,21 @@ func runCase(command []string, repo string, c *Case, timeout time.Duration, base
 	if st, err := os.Stat(log); err == nil {
 		res.fallback = ptr(st.Size() > 0)
 	}
-	if sinks != nil {
+	res.removed = foldDumped(work, dumped, res.files, res.removed)
+	switch {
+	case sinks == nil:
+	case len(held) == 0:
 		res.effects = redactCWD(sinks.Take(work, repo), forms)
+	default:
+		after := holdDumped(work, dumped)
+		text := sinks.Events() + effects.DumpHeader
+		asEffects := func(dump string) []byte { return redactCWD([]byte(text+dump), forms) }
+		dump := sinks.Dump(work, repo)
+		res.effects = asEffects(dump)
+		var err error
+		if res.probes, err = probeDumped(work, repo, sinks, res.files, held, after, dump, asEffects); err != nil {
+			return nil, err
+		}
 	}
 	return res, nil
 }

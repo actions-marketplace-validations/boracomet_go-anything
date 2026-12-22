@@ -866,10 +866,34 @@ type pyAlias struct {
 }
 
 // collectTypeAliases reads same-file module-level Python type aliases:
-// `Row: TypeAlias = list[int]` (and `typing.TypeAlias`) and Python 3.12 `type Row = list[int]`.
+// `Row: TypeAlias = list[int]` (and `typing.TypeAlias`) and Python 3.12 `type Row = list[int]`,
+// also inside `if TYPE_CHECKING:`, `try:` and other blocks of the module (rust-anything #2756). A
+// name the module binds more than once is no alias: which type it names depends on the branch.
 func collectTypeAliases(root *sitter.Node, s src) map[string]pyAlias {
 	out := map[string]pyAlias{}
-	for _, st := range syntax.NamedChildren(root) {
+	var statements []*sitter.Node
+	syntax.Walk(root, func(n *sitter.Node) bool {
+		switch n.Kind() {
+		case "function_definition", "class_definition", "lambda":
+			return false
+		case "type_alias_statement", "expression_statement":
+			statements = append(statements, n)
+			return false
+		}
+		return true
+	})
+	defer func() {
+		if len(out) == 0 {
+			return
+		}
+		bound := moduleBindingCounts(root, s)
+		for name := range out {
+			if bound[name] != 1 {
+				delete(out, name)
+			}
+		}
+	}()
+	for _, st := range statements {
 		switch st.Kind() {
 		case "type_alias_statement":
 			left := syntax.Field(st, "left")

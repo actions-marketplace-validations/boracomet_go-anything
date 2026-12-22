@@ -20,6 +20,10 @@ type failureKind struct {
 
 // failures are checked in order; the first match wins, `failed` otherwise.
 var failures = []failureKind{
+	// `force` or `accept_*` without the user's word for it (see refuseLoosening).
+	{"owner_decision_required", false, func(t string) bool {
+		return strings.HasPrefix(t, "`") && strings.Contains(t, ownerDecides) && !strings.Contains(t, "\n")
+	}, "ask the user, and wait for their answer"},
 	// An argument of the wrong type: checked first, since the value it quotes may contain text
 	// another rule matches, such as "still running after".
 	{"invalid_arguments", false, func(t string) bool {
@@ -66,11 +70,20 @@ var failures = []failureKind{
 	{"no_recording", false, func(t string) bool {
 		return strings.Contains(t, "no recorded cases") || strings.Contains(t, "holds no recorded case")
 	}, core.Name + " record {path}"},
+	// `enable` after a gate that found a wrong answer; before stale_recording, since the check it
+	// quotes may name an original that changed.
+	{"gate_failed", false, func(t string) bool {
+		return strings.HasPrefix(t, "not switching ") && strings.Contains(t, "the last `gate` of this port failed on ")
+	}, "fix what it names, then " + core.Name + " gate {path}"},
 	{"stale_recording", false, func(t string) bool { return strings.Contains(t, "changed since it was recorded") },
 		core.Name + " record {path}"},
 	{"missing_tool", false, func(t string) bool {
 		return strings.Contains(t, "not found") && strings.Contains(t, "`"+core.Name+" doctor`")
 	}, core.Name + " doctor"},
+	// A library that is not the port's as it is now (build.RequireCurrent).
+	{"stale_build", false, func(t string) bool {
+		return strings.Contains(t, "so this would not test the current port; run `"+core.Name+" build ")
+	}, core.Name + " build {path}"},
 	{"build_failed", false, func(t string) bool {
 		return strings.Contains(t, "go build") && strings.Contains(t, "failed")
 	}, "fix the compiler errors in the message, then " + core.Name + " build {path}"},

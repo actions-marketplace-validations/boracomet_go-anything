@@ -45,8 +45,11 @@ writes `shadow/<name>_shadow.py`.
   parameter the function calls, a function that reads `os.environ` and a class with a public
   attribute stay in Python.
 - **Constructs.** `raise ValueError("message")` is `errors.New("ValueError: message")`; a class
-  from the original goes by its dotted path. `Optional[T]` is `*T`. An `int` wraps at 64 bits where
-  Python's grows, so use `math/big` or a range check for the cases that need it. Strings count code
+  from the original goes by its dotted path. `Optional[T]` is `*T`. An `int` is `int64` and
+  Python's has no limit: `record` tries three integers outside `int64` per `int` parameter, so
+  take `*big.Int` and run `refresh`, or accept that one difference in `known-diffs.jsonl`
+  ([the wire](wire.md#known-diffsjsonl)). A result that is an enum member is recorded as the member,
+  not as its value, so a function that returns one stays in Python. Strings count code
   points in Python and bytes in Go. A `dict` keeps insertion order, as `goany.Map` does.
 - **Traps** include `//` and `%` rounding toward minus infinity, `ZeroDivisionError`, `round`
   halves to even, `max`/`min` with NaN, float printing, Unicode `\d`/`\w`/`\s`, `str.split`'s odd

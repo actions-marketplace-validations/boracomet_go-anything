@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/boracomet/go-anything/internal/askagain"
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/core"
 )
@@ -36,6 +37,8 @@ type Check struct {
 	Detail string
 	// Fix is the next command or edit that clears a failed check.
 	Fix string
+	// differs: held-out inputs were compared and the port's answers differ from the original's.
+	differs bool
 }
 
 // Passed reports whether the check does not fail the gate.
@@ -65,18 +68,28 @@ type Outcome struct {
 	Schema  string `json:"schema"`
 	Version string `json:"version"`
 	Module  string `json:"module"`
+	// At, Port and Library say what the verdict is about: when it was reached, the port and its
+	// recording (state.PortVersion), and the library that answered.
+	At      string `json:"at,omitempty"`
+	Port    string `json:"port,omitempty"`
+	Library string `json:"library_sha256,omitempty"`
 	Passed  bool   `json:"passed"`
 	// Result is `failed`, `passed`, or `passed with N known failures`: that last one is not a
 	// clean pass (Passed is false), and `enable` and `app lift` refuse it.
 	Result string `json:"result"`
 	// Failed names the checks that failed.
 	Failed []string `json:"failed"`
+	// TestsBaseline: the module had a tests baseline when the gate ended, so one missing at the
+	// next gate in this folder was deleted.
+	TestsBaseline bool `json:"tests_baseline,omitempty"`
 	// Behavior is the recorded cases the behavior check matched.
 	Behavior *audit.Count `json:"behavior,omitempty"`
 	Checks   []Check      `json:"checks"`
 	// KnownFailures is what known-failures.txt counted, when `--accept-known-failures` was given
 	// and the list names cases.
 	KnownFailures *KnownFailures `json:"known_failures,omitempty"`
+	// Original is what the original answers now to the recorded inputs, when it was asked again.
+	Original *askagain.Now `json:"original,omitempty"`
 	// Coverage is how much of the original the recorded cases ran, file by file, when the
 	// harness could measure it.
 	Coverage *core.Coverage `json:"coverage,omitempty"`
@@ -176,6 +189,8 @@ func Text(o *Outcome) string {
 		fmt.Fprintln(&b, "Gate passed.")
 	} else if o.KnownFailures != nil && o.Result != "failed" {
 		fmt.Fprintf(&b, "Gate %s: not a clean pass, the port is not done and `enable` and `app lift` refuse it until the list is empty.\n", o.Result)
+	} else if o.Original != nil && o.Original.Changed > 0 {
+		fmt.Fprintf(&b, "Gate failed: %s.\n", o.Original.ChangedLine())
 	} else {
 		fmt.Fprintln(&b, "Gate failed.")
 	}

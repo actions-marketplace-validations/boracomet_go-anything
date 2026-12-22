@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/boracomet/go-anything/internal/agentruns"
 	"github.com/boracomet/go-anything/internal/core"
 	_ "github.com/boracomet/go-anything/internal/harness" // installs core.Harness for gate
 	"github.com/boracomet/go-anything/internal/state"
@@ -389,5 +390,30 @@ func TestStopOnRepeatEndsAnAgentThatSendsTheSameWrongPort(t *testing.T) {
 func TestStopOnRepeatNeedsAnAgent(t *testing.T) {
 	if _, err := Run(context.Background(), Options{Root: ".", StopOnRepeat: true}); err == nil || err.Error() != "`--stop-on-repeat` needs `--agent`" {
 		t.Errorf("%v", err)
+	}
+}
+
+// The tokens the agent reports are kept per port next to the audit log: two turns, then the line
+// that says the port was finished.
+func TestTheTokensOfAPortAreRecordedNextToTheAuditLog(t *testing.T) {
+	need(t, "python3")
+	root := app(t, "python")
+	_, cmd := newAgent(t, "python", "wrong", "right")
+	bin := t.TempDir()
+	script := "#!/bin/sh\n" + cmd + "\necho '{\"type\":\"result\",\"result\":\"done\",\"num_turns\":3,\"usage\":{\"input_tokens\":100,\"output_tokens\":10}}'\n"
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	out, progress := run(t, Options{Root: root, Command: []string{"python3", "app.py"}, Agent: "claude"})
+	if !strings.Contains(progress, "done\n") {
+		t.Errorf("what the agent said is not shown:\n%s", progress)
+	}
+	ports, unknown, err := agentruns.Finished(root)
+	if err != nil || unknown != 0 || len(ports) != 1 {
+		t.Fatalf("%+v %d %v, stage %s\n%s", ports, unknown, err, out.Stage, read(t, filepath.Join(root, "go", "agent-runs.jsonl")))
+	}
+	if p := ports[0]; p.Rounds != 2 || p.Function != out.Pick.Function || p.Language != "python" || p.Tokens != (agentruns.Tokens{Input: 200, Output: 20}) {
+		t.Errorf("%+v", p)
 	}
 }

@@ -12,8 +12,11 @@ import (
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/explore"
+	"github.com/boracomet/go-anything/internal/exportgaps"
 	"github.com/boracomet/go-anything/internal/fuzz"
 	"github.com/boracomet/go-anything/internal/knownfail"
+	"github.com/boracomet/go-anything/internal/recording"
+	"github.com/boracomet/go-anything/internal/state"
 )
 
 // Options is what a caller says out loud to get past a check that fails closed. Each is printed
@@ -34,6 +37,16 @@ type Options struct {
 	// AcceptDropped (`--accept-dropped N`): `record` could not record N of the cases it generated
 	// and the caller has looked at them.
 	AcceptDropped *uint64
+	// AcceptMissingBaseline (`--accept-missing-baseline REASON`): the tests baseline is gone although
+	// the last gate here had it, and why that is meant.
+	AcceptMissingBaseline string
+	// Base (`--base REF`): also compare what the gate checks with this commit; see trust.go.
+	Base string
+	// AcceptTrustChanges (`--accept-trust-changes SHA256`): the digests of the lists `--base`
+	// printed that someone has read.
+	AcceptTrustChanges []string
+	// Build (`--build COMMAND`) runs the build of a port written by hand; see appport.go.
+	Build string
 	// NodeArgs (`--node-arg`) are extra arguments for the node processes the harness starts.
 	NodeArgs []string
 	// HeldOutCases is how many fresh inputs per function, and as many perturbed ones, the
@@ -92,18 +105,33 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 		return nil, err
 	}
 	moduleDir = abs
+	if repo, module := appPort(moduleDir); module != "" {
+		return runAppPort(ctx, repo, module, opts, deps)
+	}
+	if err := refuseDir(moduleDir); err != nil {
+		return nil, err
+	}
 	m, err := core.ReadManifest(moduleDir)
 	if err != nil {
 		return nil, err
 	}
+	if opts.Build != "" {
+		return nil, errors.New(buildForAppPorts)
+	}
 	out := &Outcome{Schema: Schema, Version: opts.Version, Module: m.ModuleName, Notes: []string{}}
-	// A `fuzz` that was killed cannot put its files back; do it before the recording is read, so
-	// every check below sees the recording as it was.
+	// Neither a gate killed during the canary's replay nor a killed `fuzz` can put its files back;
+	// do it before the recording is read, so every check below sees the recording as it was.
+	if msg, err := recording.RecoverSwapped(moduleDir); err != nil {
+		out.Notes = append(out.Notes, "the recording an interrupted `gate` had changed could not be put back: "+err.Error())
+	} else if msg != "" {
+		out.Notes = append(out.Notes, msg)
+	}
 	if msg, err := fuzz.RecoverInterrupted(moduleDir); err != nil {
 		out.Notes = append(out.Notes, "the recording could not be restored from the copy an interrupted `fuzz` left: "+err.Error())
 	} else if msg != "" {
 		out.Notes = append(out.Notes, msg)
 	}
+	out.Port = state.PortVersion(moduleDir)
 	rel := relativizer(moduleDir, m)
 	add := func(c Check) {
 		c.Detail, c.Fix = rel(c.Detail), rel(c.Fix)
@@ -163,21 +191,30 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 	}
 	repoRoot, _ := m.OriginalRoot(moduleDir)
 	add(sizeCheck(files, m, sources, srcErr, repoRoot, &out.Notes))
+	out.Notes = append(out.Notes, exportgaps.GateNote(repoRoot, m)...)
 	if haveCases && casesErr == nil {
 		add(literalsCheck(files, cases, original.String()))
 	}
 	add(runtimeCheck(moduleDir, m, files, cases))
 	add(spawnsCheck(files, original.String()))
+	known := base // what known differences and known failures are new since
+	if opts.Base != "" {
+		c, reviewed := trustCheck(moduleDir, false, opts, &out.Notes)
+		add(c)
+		if known == nil {
+			known = reviewed
+		}
+	}
 	add(testsCheck(files, base))
 	raised, raiseErr := deps.Original.RaiseSites(m, moduleDir)
-	add(errorCasesCheck(raised, raiseErr, m.Language, cases))
+	for _, c := range notComparedChecks(moduleDir, m, raised, errorCasesCheck(raised, raiseErr, m.Language, cases)) {
+		add(c)
+	}
 	if haveCases && casesErr == nil {
 		add(boundariesCheck(moduleDir, m, repoRoot, cases))
 	}
 	add(panicsCheck(moduleDir, files, failingExports(m, raised, cases)))
-	if base == nil && passedBefore(moduleDir, m.ModuleName) {
-		out.Notes = append(out.Notes, "the tests baseline is missing although this module passed gate before: tests or assertions removed since then are not noticed")
-	}
+	addIf(missingBaseline(moduleDir, moduleDir, m.ModuleName, base, opts, &out.Notes))
 	if n := markerCounts(files); n.literals+n.infallible > 0 {
 		out.Notes = append(out.Notes, fmt.Sprintf("escape hatches in the code: %d of `// %s`, %d of `// %s`", n.literals, RecordedLiteralMarker, n.infallible, InfallibleMarker))
 	}
@@ -253,9 +290,13 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 			}
 			var knownCheck *Check
 			if derr == nil {
-				judged, out.KnownFailures, knownCheck = applyKnownFailures(moduleDir, rep, base, opts, &out.Notes)
+				judged, out.KnownFailures, knownCheck = applyKnownFailures(moduleDir, rep, known, opts, &out.Notes)
 			}
 			b := behaviorCheck(moduleDir, judged, derr)
+			question := originalQuestion{h: h, moduleDir: moduleDir, m: m, opts: opts, out: out}
+			if derr == nil && !b.Passed() {
+				b = question.behavior(ctx, b)
+			}
 			if kf := out.KnownFailures; kf != nil && derr == nil {
 				if b.Passed() {
 					b.Detail = fmt.Sprintf("%s; %d more fail as listed in %s (known failures, not matches)", b.Detail, kf.KnownFailing, knownfail.File)
@@ -265,13 +306,17 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 			}
 			add(b)
 			addIf(batchCheck(ctx, moduleDir, m, cases, opts))
+			if b.Passed() {
+				add(canaryCheck(ctx, h, moduleDir, m, rep.Mismatches, opts))
+			}
 			if derr == nil {
 				out.cases(rep)
+				out.Notes = append(out.Notes, almostOnlyErrors(moduleDir, m)...)
 				if rep.Legacy > 0 {
 					out.Notes = append(out.Notes, fmt.Sprintf("legacy recording: %d of %d cases hold no post-call state and are compared by return value only; record again to compare both", rep.Legacy, rep.Total))
 				}
-				if c := acceptedDiffsCheck(moduleDir, rep.Known, rep.Total, base, opts); c != nil {
-					acceptedKnown = max(derefInt(opts.AcceptKnownDiffs), derefInt(baseAccepted(base)))
+				if c := acceptedDiffsCheck(moduleDir, rep.Known, rep.Total, known, opts); c != nil {
+					acceptedKnown = max(derefInt(opts.AcceptKnownDiffs), derefInt(baseAccepted(known)))
 					if opts.AcceptKnownDiffs != nil && c.Passed() {
 						out.Notes = append(out.Notes, fmt.Sprintf("%d known differences accepted with --accept-known-diffs", *opts.AcceptKnownDiffs))
 					}
@@ -286,7 +331,7 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 					} else {
 						c, used = heldOutCheck(ctx, h, nil, moduleDir, m, cases, opts, &out.Notes)
 					}
-					add(c)
+					add(question.heldOut(ctx, c))
 					stale = withoutLabels(stale, used)
 				}
 				addIf(staleKnownCheck(stale))
@@ -340,6 +385,8 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 				out.Notes = append(out.Notes, "warning: the baseline was not saved: "+err.Error())
 			}
 		}
+		out.TestsBaseline = readBaseline(moduleDir) != nil
+		out.stamp(moduleDir, m)
 		if err := writeJSON(filepath.Join(moduleDir, lastGateFile), out); err != nil {
 			out.Notes = append(out.Notes, "warning: "+lastGateFile+" was not written: "+err.Error())
 		}
@@ -473,6 +520,11 @@ func record(moduleDir string, opts Options, o *Outcome) error {
 	if !ok {
 		return errors.New("the folder is not a port module")
 	}
+	return recordEntry(repo, entry, opts, o)
+}
+
+// recordEntry fills entry, which says whose verdict it is, from o and appends it.
+func recordEntry(repo string, entry audit.Entry, opts Options, o *Outcome) error {
 	notes := append([]string(nil), o.Notes...)
 	if !o.Comparison.IsExact() {
 		notes = append(notes, o.Comparison.Line())

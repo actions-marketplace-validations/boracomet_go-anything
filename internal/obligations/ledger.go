@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -27,6 +28,9 @@ const shownUnresolved = 50
 type Options struct {
 	// Lang forces the source language; it is detected from the repository when empty.
 	Lang core.Lang
+	// Scope limits the registry to part of the repository; when it asks for nothing, SourceFile's
+	// does.
+	Scope analyze.Scope
 }
 
 // draft is an obligation with its place in the sources, to sort it and remove duplicates.
@@ -260,9 +264,12 @@ func Build(root string, opts Options) (*Ledger, error) {
 	if opts.Lang == "" {
 		opts.Lang = declaredSource.Lang
 	}
+	if !opts.Scope.Active() {
+		opts.Scope = declaredSource.Scope
+	}
 	// An original whose only code is an entry the walk does not see (ignored, or with no
 	// extension a plugin recognizes) has no source file for `analyze` to find.
-	report, err := analyze.Run(root, analyze.Options{Lang: opts.Lang, WholeApp: true, AllowNoFiles: len(declaredSource.Entries) > 0})
+	report, err := analyze.Run(root, analyze.Options{Lang: opts.Lang, WholeApp: true, AllowNoFiles: len(declaredSource.Entries) > 0, Scope: opts.Scope})
 	if err != nil {
 		return nil, err
 	}
@@ -281,9 +288,20 @@ func Build(root string, opts Options) (*Ledger, error) {
 			units[f] = u.ID
 		}
 	}
-	ws, err := an.Discover(root)
+	every, err := an.Discover(root)
 	if err != nil {
 		return nil, err
+	}
+	// The registry starts from what the scope holds. A file it leaves out is still read when one
+	// that is read imports it, and its package is still the repository's own, not a foreign one.
+	ws, holds := every, func(string, bool) bool { return true }
+	if opts.Scope.Active() {
+		if ws, _, err = opts.Scope.Narrow(every); err != nil {
+			return nil, err
+		}
+		if holds, err = opts.Scope.Holds(every, ws); err != nil {
+			return nil, err
+		}
 	}
 	var sources []string
 	for _, f := range ws.Files {
@@ -306,14 +324,14 @@ func Build(root string, opts Options) (*Ledger, error) {
 
 	// The package names of the repository: a folder that contains an `__init__.py`.
 	own := map[string]bool{}
-	for p := range known {
-		if dir, ok := strings.CutSuffix(p, "/__init__.py"); ok {
+	for _, f := range every.Files {
+		if dir, ok := strings.CutSuffix(f.Path, "/__init__.py"); ok {
 			own[path.Base(dir)] = true
 		}
 	}
 	res := &resolver{root: root, lang: l, skipsDir: skipsDir, declared: map[string]bool{}, workspace: map[string]bool{}, aliases: map[string]ts.PathAliases{}}
 	baseSet := map[string]bool{"": true}
-	for _, p := range ws.Packages {
+	for _, p := range every.Packages {
 		baseSet[p.SrcRoot] = true
 		res.declared[p.Name] = true
 		res.workspace[p.Name] = true
@@ -333,6 +351,7 @@ func Build(root string, opts Options) (*Ledger, error) {
 		res.bases = append(res.bases, b)
 	}
 	sort.Strings(res.bases)
+	rf = rf.within(holds)
 
 	var declared []DeclaredEntry
 	if report.WholeApp != nil {
@@ -346,6 +365,7 @@ func Build(root string, opts Options) (*Ledger, error) {
 	}
 	// The scripts and commands that the manifests declare, and the scripts with a shebang.
 	entries := entriesOf(l, root, ws, rf.Files, declared)
+	entries.Files = slices.DeleteFunc(entries.Files, func(f string) bool { return !holds(f, true) })
 
 	detectors := DetectorsFor(l)
 	inv := &inventory{recognised: map[recognisedKey]bool{}}
@@ -519,7 +539,9 @@ func Build(root string, opts Options) (*Ledger, error) {
 	if report.WholeApp == nil && hasCLI {
 		shape = "cli"
 	}
-	return assemble(inv, &app{lang: l, shape: shape, detectors: detectors, hasCLI: hasCLI, hasServer: hasServer}), nil
+	ledger := assemble(inv, &app{lang: l, shape: shape, detectors: detectors, hasCLI: hasCLI, hasServer: hasServer})
+	ledger.Scope = report.Scope
+	return ledger, nil
 }
 
 func uniq(in []string) []string {
@@ -1068,6 +1090,9 @@ func writeInRepo(root, target string, data []byte) error {
 func Text(l *Ledger) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Obligations of the original (%s, shape %s)\n\n", l.Language.DisplayName(), l.Shape)
+	if line := l.Scope.Line(); line != "" {
+		b.WriteString(line + "\n\n")
+	}
 	for _, f := range l.Families {
 		detectors := "none"
 		if len(f.Detectors) > 0 {

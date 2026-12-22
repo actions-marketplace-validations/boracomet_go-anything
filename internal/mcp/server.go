@@ -60,6 +60,9 @@ type Config struct {
 	// command does, so adding a command adds its tool by one entry in package spec and a
 	// command that is later removed takes its tool with it. Nil means every command exists.
 	HasCommand func(path []string) bool
+	// AllowLoosening lets a call go past a check with `force` or `accept_*`; without it such a
+	// call is refused with the code owner_decision_required (`mcp --allow-loosening`).
+	AllowLoosening bool
 	// Timeout stops a call that runs longer than this; zero means no limit.
 	Timeout time.Duration
 }
@@ -72,7 +75,8 @@ type Server struct {
 	outMu sync.Mutex
 
 	running   map[string]*call
-	runningMu sync.Mutex
+	active    int        // the calls that run, a cancelled one until it stopped
+	runningMu sync.Mutex // guards running and active
 }
 
 // call is one tools/call in flight.
@@ -106,8 +110,12 @@ func (s *Server) Serve(in io.Reader, out io.Writer) error {
 	var workers sync.WaitGroup
 	var calls []*call
 	for {
-		line, readErr := reader.ReadBytes('\n')
-		if text := bytes.TrimSpace(line); len(text) > 0 {
+		line, refused, readErr := readRequest(reader)
+		if errors.Is(refused, errTooLarge) {
+			s.write(errorResponse(nil, -32600, refused.Error()))
+		} else if refused != nil {
+			s.write(errorResponse(nil, -32700, refused.Error()))
+		} else if text := bytes.TrimSpace(line); len(text) > 0 {
 			s.dispatch(text, &workers, &calls)
 		}
 		if readErr != nil {
@@ -158,6 +166,10 @@ func (s *Server) dispatch(line []byte, workers *sync.WaitGroup, calls *[]*call) 
 	}
 	switch {
 	case req.Method == "tools/call" && req.hasID():
+		if refused := s.tooManyCalls(&req); refused != nil {
+			s.write(refused)
+			return
+		}
 		c := s.startCall(&req, workers)
 		*calls = append(*calls, c)
 	case req.Method == "notifications/cancelled":
@@ -204,6 +216,7 @@ func (s *Server) startCall(req *request, workers *sync.WaitGroup) *call {
 	c := &call{cancel: cancel, done: make(chan struct{})}
 	s.runningMu.Lock()
 	s.running[key] = c
+	s.active++
 	s.runningMu.Unlock()
 	workers.Add(1)
 	go func() {
@@ -217,6 +230,7 @@ func (s *Server) startCall(req *request, workers *sync.WaitGroup) *call {
 		}
 		resp := s.handleSafely(ctx, req, name)
 		s.runningMu.Lock()
+		s.active--
 		if s.running[key] == c {
 			delete(s.running, key)
 		}
@@ -520,7 +534,7 @@ func instructions() string {
 	}
 	return "Port " + orList(recorded) + " apps to Go, one verified piece at a time. Loop per unit: " +
 		"analyze -> bridge -> record -> (port port/port.go) -> build -> diff -> " + step + " -> gate. Never mark a " +
-		"port done before gate passes. Read go/RULES.md (`rules`) before porting; when the user corrects " +
+		"port done before gate passes. `owner_decision_required` means only the user may do that: ask them. Read go/RULES.md (`rules`) before porting; when the user corrects " +
 		"behavior, add it with `rules`."
 }
 

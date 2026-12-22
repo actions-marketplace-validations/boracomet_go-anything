@@ -97,6 +97,17 @@ func TestFuzzFindsWhatTheRecordingMissed(t *testing.T) {
 			t.Errorf("%q missing:\n%s", want, text)
 		}
 	}
+	// The first failing input is made as small as the bug allows: the poison alone.
+	if s := out.Smaller; s == nil {
+		if got := args.Items()[0].Str(); got != poison {
+			t.Errorf("%q was not made smaller", got)
+		}
+	} else {
+		given, _ := s.Mismatch.Get("args")
+		if got := given.Items()[0].Str(); got != poison || s.ToChars >= s.FromChars || !strings.Contains(text, "made smaller from") {
+			t.Errorf("made smaller to %q, not %q: %+v\n%s", got, poison, s, text)
+		}
+	}
 	// The same seed gives the same inputs, so the same mismatches.
 	again := run(t, fuzz.Options{ModuleDir: mod, Cases: 200, Seed: seedOf(7)})
 	if again.Cases != out.Cases || again.Failed != out.Failed || jsonv.ArrayValue(again.Mismatches...).String() != jsonv.ArrayValue(out.Mismatches...).String() {
@@ -133,6 +144,8 @@ func TestKeepAppendsCasesAndGateStillAcceptsTheRecording(t *testing.T) {
 	opts := gate.DefaultOptions()
 	opts.Version = "test"
 	opts.HeldOutCases = 20
+	one := 1 // acceptWideInts in bridged
+	opts.AcceptKnownDiffs = &one
 	g, err := gate.Run(context.Background(), mod, opts, gate.DefaultDeps())
 	if err != nil {
 		t.Fatal(err)
@@ -173,6 +186,8 @@ func TestKeepMismatchesKeepsTheCasesThePortGotWrong(t *testing.T) {
 	opts := gate.DefaultOptions()
 	opts.Version = "test"
 	opts.HeldOutCases = 0
+	one := 1 // acceptWideInts in bridged: the gate fails for the kept cases alone
+	opts.AcceptKnownDiffs = &one
 	g, err := gate.Run(context.Background(), mod, opts, gate.DefaultDeps())
 	if err != nil {
 		t.Fatal(err)

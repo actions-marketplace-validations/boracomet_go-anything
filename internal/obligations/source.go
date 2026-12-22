@@ -12,6 +12,7 @@ import (
 
 	toml "github.com/pelletier/go-toml/v2"
 
+	"github.com/boracomet/go-anything/internal/analyze"
 	"github.com/boracomet/go-anything/internal/core"
 )
 
@@ -23,18 +24,23 @@ import (
 //	entry = ["reference/src/src"]
 //	commands = ["status", "commit"]
 //	flags = ["--verbose", "commit --message"]
+//	package = ["tool"]
+//	include = ["src/**"]
+//	exclude = ["src/generated/"]
 //
 // `lang` forces the language for `obligations`, `obligations --check` and `app lift` alike.
 // `entry` lists the original's executables, from the root: each is read for its commands, flags,
 // environment and error paths even when it is ignored or has no extension, and the application
 // counts as a CLI; its functions are not exports, as nobody calls them from outside. `commands`
 // and `flags` list what the detectors cannot see (a dispatch table, `getattr`): a flag is written
-// alone (global) or after its command. The file is read strictly and every fault is reported at
+// alone (global) or after its command. `package`, `include` and `exclude` limit the registry to part
+// of the repository, as `analyze --package`, `--include` and `--exclude` limit the plan; without
+// them it covers everything. The file is read strictly and every fault is reported at
 // once: a wrong entry would make the registry read nothing and call it empty. It is
 // rust-anything's `rust/obligations-source.toml`.
 const SourceFile = "go/obligations-source.toml"
 
-var sourceKeys = []string{"lang", "entry", "commands", "flags"}
+var sourceKeys = []string{"lang", "entry", "commands", "flags", "package", "include", "exclude"}
 
 // DeclaredFlag is a flag listed in SourceFile; Command is "" for a global flag.
 type DeclaredFlag struct {
@@ -48,6 +54,8 @@ type Source struct {
 	Entries  []string
 	Commands []string
 	Flags    []DeclaredFlag
+	// Scope limits the registry to part of the repository; the zero Scope covers everything.
+	Scope analyze.Scope
 }
 
 // ReadSource reads SourceFile of the repository at root.
@@ -126,6 +134,18 @@ func parseSource(root string, data []byte) (*Source, error) {
 		}
 		if !dup {
 			src.Flags = append(src.Flags, *parsed)
+		}
+	}
+	for _, limit := range []struct {
+		key  string
+		list *[]string
+	}{{"package", &src.Scope.Packages}, {"include", &src.Scope.Include}, {"exclude", &src.Scope.Exclude}} {
+		for _, v := range sourceStrings(doc, limit.key, &faults) {
+			if v == "" {
+				faults = append(faults, fmt.Sprintf("`%s` holds an empty string", limit.key))
+			} else if !contains(*limit.list, v) {
+				*limit.list = append(*limit.list, v)
+			}
 		}
 	}
 	if len(faults) == 0 {

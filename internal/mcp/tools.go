@@ -203,6 +203,9 @@ func (s *Server) run(ctx context.Context, name string, args map[string]any) (jso
 	if err := validateToolArgs(name, args); err != nil {
 		return jsonv.Value{}, err
 	}
+	if err := s.refuseLoosening(tool, args); err != nil {
+		return jsonv.Value{}, err
+	}
 	if name == "obligations_check" {
 		// An open registry is the normal answer, not an error (the command exits 1 for it), and the
 		// answer carries more than the command prints: read in-process.
@@ -412,6 +415,9 @@ func encode(p spec.Param, v any) ([]string, error) {
 		}
 		if p.Required && len(words) == 0 {
 			return nil, fmt.Errorf("`%s` must be a non-empty array of strings", p.Name)
+		}
+		if p.Negatable && len(words) == 0 {
+			return []string{"--no-" + p.Flag}, nil // `[]` clears what is saved
 		}
 		return words, nil
 	}
@@ -633,7 +639,7 @@ func verdictFailed(name string, value jsonv.Value) (failed, has bool) {
 		return ok && v.Kind() == jsonv.Bool && v.Bool() == want
 	}
 	switch name {
-	case "gate", "selftest", "mutate":
+	case "gate", "selftest", "mutate", "equiv":
 		// A gate that passed only with known failures reports `passed: false` so nothing reads
 		// it as done, but it is not a failed gate: `result` says what it is.
 		if r, ok := value.Get("result"); ok && strings.HasPrefix(r.Str(), "passed with ") {
@@ -659,6 +665,8 @@ func verdictFailed(name string, value jsonv.Value) (failed, has bool) {
 		return boolean("lifted", false), true
 	case "app_drift":
 		return boolean("drifted", true), true
+	case "drift":
+		return boolean("drifted", true) || number(value, "unstable") > 0, true
 	case "go":
 		stage, _ := value.Get("stage")
 		switch stage.Str() {

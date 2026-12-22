@@ -40,6 +40,16 @@ func DumpFailure(effects []byte) string {
 	return ""
 }
 
+// HasDump is whether a case's effects text holds a `--db-dump`.
+func HasDump(effects []byte) bool {
+	for _, l := range strings.Split(string(effects), "\n") {
+		if strings.TrimSuffix(l, "\r") == "db" {
+			return true
+		}
+	}
+	return false
+}
+
 // DumpFailureReason is the reason in a DumpFailure line, without its frame.
 func DumpFailureReason(line string) string {
 	return strings.TrimSuffix(strings.TrimPrefix(line, "(db dump failed: "), ")")
@@ -171,6 +181,12 @@ type Config struct {
 	HTTPResponses []ResponseRule `json:"http_responses,omitempty"`
 	DBReset       *string        `json:"db_reset,omitempty"`
 	DBDump        *string        `json:"db_dump,omitempty"`
+	// Dumped are SQLite files a CLI's cases write, relative to the folder the case runs in: what
+	// DBDump prints is compared instead of their bytes (`app record --dumped`).
+	Dumped []string `json:"dumped,omitempty"`
+	// NamedDumped: `--dumped` or `--no-dumped` was given (not saved), so Dumped replaces the
+	// saved list, an empty one included.
+	NamedDumped bool `json:"-"`
 	// NamedKinds: `--effects` named the kinds (not saved). `--effect-env` turns a sink on too,
 	// but that is inferred, not a request to replace the saved kinds.
 	NamedKinds bool `json:"-"`
@@ -180,7 +196,9 @@ type Config struct {
 var EnvKinds = []string{"http-url", "smtp-host", "smtp-port", "smtp-url"}
 
 // IsEmpty: nothing is recorded.
-func (c *Config) IsEmpty() bool { return !c.HTTP && !c.SMTP && c.DBDump == nil }
+func (c *Config) IsEmpty() bool {
+	return !c.HTTP && !c.SMTP && c.DBDump == nil && len(c.Dumped) == 0
+}
 
 // Serial: cases share a database, so they run one at a time.
 func (c *Config) Serial() bool { return c != nil && (c.DBReset != nil || c.DBDump != nil) }
@@ -247,14 +265,29 @@ func FromArgs(kinds, env, responses []string, repo, dbReset, dbDump string) (*Co
 	return c, nil
 }
 
+// WithDumped adds what `--dumped` (its paths) or `--no-dumped` (none) asks for to the flags'
+// configuration, which may be nil.
+func WithDumped(given *Config, paths []string) *Config {
+	c := &Config{}
+	if given != nil {
+		*c = *given
+	}
+	c.Dumped, c.NamedDumped = paths, true
+	return c
+}
+
 // Merge merges field by field: a flag replaces only what it names, so recording again with one
 // effect flag keeps the others saved before.
 func Merge(saved, given *Config) *Config {
 	if saved == nil || given == nil {
-		if saved != nil {
-			return saved
+		one := saved
+		if one == nil {
+			one = given
 		}
-		return given
+		if one == nil || !one.keep() {
+			return nil
+		}
+		return one
 	}
 	out := *saved
 	out.Env = map[string]string{}
@@ -285,7 +318,10 @@ func Merge(saved, given *Config) *Config {
 	if given.DBDump != nil {
 		out.DBDump = given.DBDump
 	}
-	out.NamedKinds = false
+	if given.NamedDumped {
+		out.Dumped = given.Dumped
+	}
+	out.NamedKinds, out.NamedDumped = false, false
 	if !out.keep() {
 		return nil
 	}

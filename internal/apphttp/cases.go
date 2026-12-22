@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/boracomet/go-anything/internal/app"
+	"github.com/boracomet/go-anything/internal/personaldata"
 )
 
 func str(s string) *string { return &s }
@@ -276,10 +277,22 @@ type namedReq struct {
 // "body_base64" | "body_file"} per line, a body_file relative to the inputs file or the
 // repository.
 func readInputs(path, repo string) ([]namedReq, error) {
+	inputs, _, err := readCheckedInputs(path, repo)
+	return inputs, err
+}
+
+// readCheckedInputs is readInputs, with what in the file looks like personal data. The file is read
+// once: it can be a pipe.
+func readCheckedInputs(path, repo string) ([]namedReq, *personaldata.Found, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("reading %s: %w", path, err)
+		return nil, nil, fmt.Errorf("reading %s: %w", path, err)
 	}
+	inputs, err := parseInputs(path, repo, data)
+	return inputs, personaldata.CheckInputs(data), err
+}
+
+func parseInputs(path, repo string, data []byte) ([]namedReq, error) {
 	var out []namedReq
 	for n, line := range strings.Split(strings.TrimPrefix(string(data), "\uFEFF"), "\n") {
 		if strings.TrimSpace(line) == "" {

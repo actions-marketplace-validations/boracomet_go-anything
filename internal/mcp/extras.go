@@ -24,6 +24,12 @@ func validateProfileArgs(args map[string]any) error {
 	if cmdVal == nil {
 		hasCmd = false
 	}
+	if on, _ := args["hotpath"].(bool); on {
+		if hasCmd || hasPprof || args["strip_prefix"] != nil || args["lang"] != nil {
+			return errors.New("`hotpath` cannot be combined with `command`, `pprof`, `strip_prefix` or `lang`: it replays the recorded cases of the port module `root`")
+		}
+		return nil
+	}
 	if hasPprof {
 		if hasCmd {
 			return errors.New("`pprof` cannot be combined with `command`. Give one or the other.")

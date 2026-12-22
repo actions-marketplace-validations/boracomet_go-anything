@@ -8,6 +8,7 @@ import (
 	"math"
 	"regexp"
 	"regexp/syntax"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,6 +32,7 @@ type Normalizers struct {
 	tolerance  *float64
 	floatFiles map[string]int
 	unordered  map[string][]string
+	dumped     []string // the --dumped files: compared by the --db-dump, not by their bytes
 	// stderrStatusOnly: a case that fails with the original's exit code only needs some error
 	// text where the original printed some (`app record --stderr status-only`).
 	stderrStatusOnly bool
@@ -39,6 +41,9 @@ type Normalizers struct {
 // NewNormalizers reads the normalizers of a configuration.
 func NewNormalizers(c *Config) (*Normalizers, error) {
 	n := &Normalizers{floatFiles: map[string]int{}, unordered: c.Unordered, stderrStatusOnly: c.StderrStatusOnly()}
+	if c.Effects != nil {
+		n.dumped = c.Effects.Dumped
+	}
 	type source struct{ name, pattern string }
 	var sources []source
 	for _, name := range c.Normalize {
@@ -139,6 +144,9 @@ func (n *Normalizers) floatFile(path string) (int, bool) {
 	w, ok := n.floatFiles[path]
 	return w, ok
 }
+
+// isDumped is whether a written file is compared by the `--db-dump`, not by its bytes.
+func (n *Normalizers) isDumped(path string) bool { return slices.Contains(n.dumped, path) }
 
 func (n *Normalizers) isUnordered(caseName, field string) bool {
 	for _, f := range n.unordered[caseName] {

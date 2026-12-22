@@ -174,7 +174,16 @@ func marshal(e Entry) ([]byte, error) {
 // stays readable; nothing already in the file changes. The file is locked from that check to
 // the write, so another process's line cannot come between them.
 func Append(repo string, e Entry) error {
-	path := filepath.Join(repo, filepath.FromSlash(File))
+	line, err := marshal(e)
+	if err != nil {
+		return err
+	}
+	return AppendLine(filepath.Join(repo, filepath.FromSlash(File)), line)
+}
+
+// AppendLine appends one line, given with its newline, to a file of lines the way Append does,
+// for the other append-only records of go/.
+func AppendLine(path string, line []byte) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return fmt.Errorf("creating %s: %w", filepath.Dir(path), err)
 	}
@@ -188,10 +197,6 @@ func Append(repo string, e Entry) error {
 		return fmt.Errorf("locking %s: %w", path, err)
 	}
 	defer unlock()
-	line, err := marshal(e)
-	if err != nil {
-		return err
-	}
 	if info, err := f.Stat(); err == nil && info.Size() > 0 {
 		var last [1]byte
 		if _, err := f.ReadAt(last[:], info.Size()-1); err != nil && err != io.EOF {

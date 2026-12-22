@@ -35,6 +35,10 @@ func crosses(h *profile.Hot) bool {
 
 func eligible(h *profile.Hot) bool { return crosses(h) && !h.MostlyWaits() }
 
+// Accepts says whether `go` would port a hot function: a portable unit exports it, it can cross
+// the bridge and takes arguments, and it does not mostly wait.
+func Accepts(h *profile.Hot) bool { return eligible(h) }
+
 // choose is the function to port: the first hot one (most time, so the outermost loop) that is
 // exported by a portable unit, can cross the bridge, and takes arguments to record; or the one
 // named by `--function`.

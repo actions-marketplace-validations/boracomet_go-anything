@@ -120,6 +120,9 @@ type fakeHarness struct {
 	replay   func(inputs []core.Case) (*core.DiffReport, error)
 	// replayCtx, when set, answers Replay instead of replay and sees the context.
 	replayCtx func(ctx context.Context, inputs []core.Case) (*core.DiffReport, error)
+	// against answers ReplayAgainst; nil is a port that computes its results, so every case given
+	// (each holds a changed answer) is a mismatch.
+	against   func(moduleDir string, cases []core.Case) (*core.DiffReport, error)
 	builds    int
 	replayed  []core.Case
 	diffCalls int
@@ -178,6 +181,22 @@ func (h *fakeHarness) Replay(ctx context.Context, moduleDir string, inputs []cor
 		return h.replay(inputs)
 	}
 	return &core.DiffReport{Total: len(inputs), Matched: len(inputs)}, nil
+}
+
+func (h *fakeHarness) ReplayAgainst(ctx context.Context, moduleDir string, cases []core.Case, opts core.DiffOptions) (*core.DiffReport, error) {
+	if h.against != nil {
+		return h.against(moduleDir, cases)
+	}
+	return allDifferent(cases), nil
+}
+
+// allDifferent is the report of a replay in which no case matched.
+func allDifferent(cases []core.Case) *core.DiffReport {
+	rep := &core.DiffReport{Total: len(cases)}
+	for i, c := range cases {
+		rep.Mismatches = append(rep.Mismatches, core.Mismatch{Index: i, Fn: c.Fn, Where: "return"})
+	}
+	return rep
 }
 
 // missingHarness is what TheHarness answers before the harness area is merged.

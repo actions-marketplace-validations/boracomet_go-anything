@@ -239,11 +239,12 @@ func TestParityHarnessTheJSCodecKeepsMarkerShapedDataAndTypedArrays(t *testing.T
 	script := codec + `
 const assert = (ok, what) => { if (!ok) { console.error(what); process.exit(1) } }
 const round = v => dec(JSON.parse(JSON.stringify(enc(v))))
-const plain = [{ $date: '2024-01-01T00:00:00.000Z' }, { $undefined: true }, { $bigint: '7' }, { $map: [['a', 1]] }, { $set: [1, 2] }, { $object: 1 }]
+const plain = [{ $date: '2024-01-01T00:00:00.000Z' }, { $undefined: true }, { $bigint: '7' }, { $map: [['a', 1]] }, { $set: [1, 2] }, { $object: 1 }, { $function: 'f' }]
 for (const v of plain) assert(JSON.stringify(round(v)) === JSON.stringify(v), 'plain ' + JSON.stringify(v))
 const wide = dec({ $date: '2024-01-01T00:00:00.000Z', tz: 'UTC' })
 assert(wide.tz === 'UTC' && typeof wide.$date === 'string', 'sibling keys are data')
 assert(round(new Date(0)) instanceof Date, 'dates still decode')
+assert(JSON.stringify(enc({ $function: 'f' })) !== JSON.stringify(enc(function f () {})), 'data is told apart from a function')
 for (const T of [Float64Array, Float32Array, Int32Array, Uint8ClampedArray, BigInt64Array]) {
   const v = T === BigInt64Array ? new T([1n, -2n]) : new T([1, 2])
   const back = round(v)

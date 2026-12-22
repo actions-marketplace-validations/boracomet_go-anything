@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/boracomet/go-anything/internal/analyze"
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/measuretest"
@@ -346,5 +347,21 @@ func TestAUnitThatStaysInTheOriginalIsNotWorkToDo(t *testing.T) {
 		if !strings.Contains(empty, want) {
 			t.Errorf("%q missing:\n%s", want, empty)
 		}
+	}
+}
+
+// `projects` counts ports without the plan `map` makes, and says which units they cover.
+func TestPortedCountsLikeTheMap(t *testing.T) {
+	repo, mod := demo(t, "py-textkit")
+	units := []analyze.UnitReport{{ID: "textkit.py", Files: []string{"textkit.py"}}, {ID: "other.py", Files: []string{"other.py"}}}
+	n, covered := portmap.Ported(repo, units)
+	if n != mustMap(t, repo).PortedUnits() || n == 0 {
+		t.Errorf("%d ported, the map says %d", n, mustMap(t, repo).PortedUnits())
+	}
+	if !covered["textkit.py"] || covered["other.py"] {
+		t.Errorf("%v", covered)
+	}
+	if n, _ := portmap.Ported(mod, units); n != 0 {
+		t.Errorf("a port module counts %d ports of itself", n)
 	}
 }

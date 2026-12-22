@@ -22,6 +22,7 @@ import (
 	"github.com/boracomet/go-anything/internal/explore"
 	"github.com/boracomet/go-anything/internal/harness"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/personaldata"
 	"github.com/boracomet/go-anything/internal/recording"
 )
 
@@ -78,6 +79,9 @@ type Outcome struct {
 	Missing []string `json:"missing"`
 	// Mismatches are the first ones: {fn, args, expected, actual, at}.
 	Mismatches []jsonv.Value `json:"mismatches"`
+	// Smaller is the first mismatch on a smaller input that shows the same difference, when one was
+	// found.
+	Smaller *Smaller `json:"smaller,omitempty"`
 	// Kept counts the cases appended to cases.jsonl (--keep).
 	Kept      int    `json:"kept"`
 	Recording string `json:"recording"`
@@ -87,6 +91,9 @@ type Outcome struct {
 	Explored int `json:"explored,omitempty"`
 	// Journal is set by `--journal`: what the journal held and how much of it was compared.
 	Journal *Journal `json:"journal,omitempty"`
+	// PersonalData are the journal's calls kept by --keep that look like personal data or a key;
+	// nil when none do, which proves nothing.
+	PersonalData *personaldata.Found `json:"personal_data,omitempty"`
 }
 
 // RandomSeed is a seed from the clock, below a billion, so it is short to read and to type.
@@ -138,6 +145,7 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 	if err != nil {
 		return nil, err
 	}
+	recording.MarkPositionalOnly(m, root)
 	found := recording.FindBoundaries(m, root)
 	out := &Outcome{Seed: seed, Missing: []string{}, Mismatches: []jsonv.Value{}, Recording: filepath.Join(moduleDir, core.CasesFile)}
 	var keep strings.Builder
@@ -148,6 +156,8 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 	more := func(since time.Time) bool { return time.Since(since) < budget }
 	started := time.Now()
 	emptyRounds, unrecorded := 0, 0
+	var failing *core.Case // the first failing input, and what differs on it
+	var differs core.Mismatch
 
 	roundErr := func() error {
 		for {
@@ -223,12 +233,16 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 					out.Missing = append(out.Missing, name)
 				}
 			}
-			failing := map[int]bool{}
+			fails := map[int]bool{}
 			for _, mm := range rep.Mismatches {
-				failing[mm.Index] = true
+				fails[mm.Index] = true
+			}
+			if failing == nil && len(rep.Mismatches) > 0 {
+				differs = rep.Report().Mismatches[0]
+				failing = &fresh[differs.Index]
 			}
 			for k, c := range rep.Recorded {
-				if opts.Keep == KeepAll || (opts.Keep == KeepMismatches && failing[rep.Positions[k]]) {
+				if opts.Keep == KeepAll || (opts.Keep == KeepMismatches && fails[rep.Positions[k]]) {
 					keep.Write(c.Line())
 					keep.WriteByte('\n')
 					out.Kept++
@@ -264,6 +278,9 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 	}
 	if err := appendKept(moduleDir, keep.String(), opts.Environ); err != nil {
 		return nil, err
+	}
+	if failing != nil {
+		out.Smaller = smaller(ctx, moduleDir, m, root, *failing, differs, opts.NodeArgs)
 	}
 	return out, nil
 }
@@ -342,6 +359,9 @@ func canon(v jsonv.Value, b *strings.Builder) {
 		b.WriteString(v.String())
 	}
 }
+
+// CaseID is the structural identity of a call: two lines with the same one call the same thing.
+func CaseID(c core.Case) string { return caseID(c) }
 
 // caseID is the structural identity of a call, to leave out what the recording (or an earlier
 // round) holds. Positional arguments and keyword arguments stay apart, so calls with different

@@ -1104,3 +1104,64 @@ func ImportPprof(root, pprofPath string, l core.Lang, stripPrefix string, stdin 
 	}
 	return importPprofProfile(canonRoot, prof, l, stripPrefix)
 }
+
+// Frame is a function on a stack of a pprof profile, at the line it was at.
+type Frame struct {
+	Function string
+	File     string
+	Line     int
+	// Start is the line the function begins on, 0 when the profile does not say.
+	Start int
+}
+
+// Stack is a sample: its frames, the innermost first, inlined ones included, and its value.
+type Stack struct {
+	Frames []Frame
+	Value  int64
+}
+
+// Stacks reads the samples of one type ("cpu", "alloc_space") of a pprof profile.
+func Stacks(r io.Reader, sampleType string) ([]Stack, error) {
+	p, err := readPprof(r)
+	if err != nil {
+		return nil, err
+	}
+	text := func(i int64) string {
+		if i < 0 || i >= int64(len(p.strings)) {
+			return ""
+		}
+		return p.strings[i]
+	}
+	at := -1
+	for i, t := range p.types {
+		if text(t.kind) == sampleType {
+			at = i
+		}
+	}
+	if at < 0 {
+		return nil, fmt.Errorf("the profile has no %s samples", sampleType)
+	}
+	functions := map[uint64]pprofFunction{}
+	for _, f := range p.functions {
+		functions[f.id] = f
+	}
+	locations := map[uint64][]Frame{}
+	for _, l := range p.locations {
+		for _, ln := range l.lines {
+			f := functions[ln.function]
+			locations[l.id] = append(locations[l.id], Frame{Function: text(f.name), File: text(f.filename), Line: int(ln.line), Start: int(f.start)})
+		}
+	}
+	var out []Stack
+	for _, s := range p.samples {
+		if at >= len(s.values) || s.values[at] == 0 {
+			continue
+		}
+		stack := Stack{Value: s.values[at]}
+		for _, id := range s.locations {
+			stack.Frames = append(stack.Frames, locations[id]...)
+		}
+		out = append(out, stack)
+	}
+	return out, nil
+}

@@ -146,10 +146,11 @@ def main():
     if save:
         emit = driver.emit
 
-        def emit_and_save(line):
-            emit(line)
+        def emit_and_save(line, *limit):
+            written = emit(line, *limit)
             if "i" in line:
                 save()
+            return written
 
         driver.emit = emit_and_save
     driver.main()

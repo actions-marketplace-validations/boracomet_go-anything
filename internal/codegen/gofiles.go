@@ -48,6 +48,13 @@ func GeneratedGoFiles(m *core.Manifest) (map[string][]byte, error) {
 	if len(m.Classes) > 0 {
 		files["goany/objects.go"] = Objects
 	}
+	big, err := needsBigInt(m)
+	if err != nil {
+		return nil, err
+	}
+	if big {
+		files["goany/bigint.go"] = BigIntFile
+	}
 	if len(m.Batches) > 0 {
 		batch, err := BatchGo(m)
 		if err != nil {
@@ -91,7 +98,7 @@ func PortGo(m *core.Manifest) ([]byte, error) {
 // port against what the original recorded.
 package port
 `)
-	needStrings, needGoany := false, false
+	needStrings, needGoany, needBig := false, false, namesBigInt(funcs, classes)
 	all := append([]Func(nil), funcs...)
 	for _, c := range classes {
 		all = append(append(all, c.Ctor), c.Methods...)
@@ -103,12 +110,15 @@ package port
 			needGoany = needGoany || usesGoany(p.Type)
 		}
 	}
-	if needStrings || needGoany {
+	if needStrings || needGoany || needBig {
 		b.WriteString("\nimport (\n")
+		if needBig {
+			b.WriteString("\t\"math/big\"\n")
+		}
 		if needStrings {
 			b.WriteString("\t\"strings\"\n")
 		}
-		if needStrings && needGoany {
+		if (needStrings || needBig) && needGoany {
 			b.WriteString("\n")
 		}
 		if needGoany {

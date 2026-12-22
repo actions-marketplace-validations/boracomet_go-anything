@@ -25,12 +25,17 @@ func init() {
 }
 
 func newMCPCmd(root *cobra.Command) *cobra.Command {
-	return &cobra.Command{
+	var allowLoosening bool
+	cmd := &cobra.Command{
 		Use:   "mcp",
 		Short: "Serve every step as MCP tools over stdio",
 		Long: `Serve every step (analyze, bridge, record, diff, gate, ...) as an MCP tool over stdio, with the
 workflow skill as prompts and resources. Each tool runs the command of the same name, so the
-tools and the command line cannot disagree. ` + mcp.EnvCommandTimeout + ` (seconds) stops a call that runs longer.`,
+tools and the command line cannot disagree. ` + mcp.EnvCommandTimeout + ` (seconds) stops a call that runs longer.
+
+An argument that goes past a check (force of bridge and enable, accept_* of gate) is refused with
+the code owner_decision_required, so the agent asks you. --allow-loosening lets the agent decide.
+The same options on the command line are not limited.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			exe, err := os.Executable()
@@ -46,14 +51,17 @@ tools and the command line cannot disagree. ` + mcp.EnvCommandTimeout + ` (secon
 				timeout = time.Duration(secs) * time.Second
 			}
 			server := mcp.New(mcp.Config{
-				Exe:        exe,
-				Version:    Version,
-				HasCommand: commandExists(root),
-				Timeout:    timeout,
+				Exe:            exe,
+				Version:        Version,
+				HasCommand:     commandExists(root),
+				AllowLoosening: allowLoosening,
+				Timeout:        timeout,
 			})
 			return server.Serve(cmd.InOrStdin(), cmd.OutOrStdout())
 		},
 	}
+	cmd.Flags().BoolVar(&allowLoosening, "allow-loosening", false, "let an agent pass force and accept_* by itself, instead of being told to ask you")
+	return cmd
 }
 
 // commandExists says whether a command path is registered on the root.
@@ -64,12 +72,24 @@ func commandExists(root *cobra.Command) func([]string) bool {
 	}
 }
 
+// copilotHome is COPILOT_HOME, the folder GitHub Copilot reads instead of ~/.copilot, or "".
+func copilotHome() string {
+	dir := os.Getenv("COPILOT_HOME")
+	if dir == "" {
+		return ""
+	}
+	if abs, err := filepath.Abs(dir); err == nil {
+		return abs
+	}
+	return dir
+}
+
 func newSetupCmd() *cobra.Command {
 	var agentNames []string
 	var remove, dryRun, noBackup, asJSON bool
 	cmd := &cobra.Command{
 		Use:   "setup",
-		Short: "Register go-anything with your coding agents (Claude Code, Codex, Cursor, Gemini CLI, OpenCode)",
+		Short: "Register go-anything with your coding agents (Claude Code, Codex, Cursor, Gemini CLI, OpenCode, VS Code)",
 		Long: `Register the MCP server and, where the agent reads skills, the workflow skill with each coding agent
 found on this machine (or the ones named with --agent). Your other settings are kept: only the
 go-anything entries are added or replaced, a changed file is saved as <file>.go-anything.bak first,
@@ -101,7 +121,7 @@ the entries out.`,
 			}
 			wd, _ := os.Getwd()
 			report, err := setup.Setup(setup.Options{
-				Home: home, Agents: agents, Command: exe, Remove: remove, DryRun: dryRun, Backup: !noBackup, Version: Version, Dir: wd,
+				Home: home, CopilotHome: copilotHome(), Agents: agents, Command: exe, Remove: remove, DryRun: dryRun, Backup: !noBackup, Version: Version, Dir: wd,
 			})
 			out := cmd.OutOrStdout()
 			if report == nil {
@@ -122,7 +142,7 @@ the entries out.`,
 		},
 	}
 	f := cmd.Flags()
-	f.StringArrayVar(&agentNames, "agent", nil, "agent to set up (claude, codex, cursor, gemini, opencode; repeatable); every agent found by default")
+	f.StringArrayVar(&agentNames, "agent", nil, "agent to set up (claude, codex, cursor, gemini, opencode, vscode; repeatable); every agent found by default")
 	f.BoolVar(&remove, "remove", false, "take the go-anything entries out again")
 	f.BoolVar(&dryRun, "dry-run", false, "show what would change, write nothing")
 	f.BoolVar(&noBackup, "no-backup", false, "change settings files in place without saving a .go-anything.bak copy first")

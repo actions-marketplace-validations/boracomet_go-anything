@@ -236,6 +236,10 @@ type unitIndex struct {
 	siblings map[ownerKey][]sibling
 	// python: Python cases record the error in the form `Type: message`.
 	python bool
+	// root is the repository, to read the names a file exports its functions under; "" follows no
+	// other name than the function's own.
+	root   string
+	public map[string]map[string][]string
 }
 
 func newUnitIndex(crates []UnitModule, ledger *obligations.Ledger) *unitIndex {
@@ -389,7 +393,13 @@ func (x *unitIndex) error(o obligations.Obligation) Verdict {
 	}
 	var candidate *string
 	if owner != "(module)" {
-		candidate = strPtr(errorCandidate(owner, statement))
+		called, covering := owner, x.covering(file, o.Unit)
+		if class, method, ok := strings.Cut(owner, "."); ok {
+			called = x.className(covering, file, class) + "." + method
+		} else if names := x.calledAs(covering, file, owner); len(names) > 0 {
+			called = names[0]
+		}
+		candidate = strPtr(errorCandidate(called, statement))
 	}
 	uncovered := func(note string) Verdict { return Uncovered(note, candidate) }
 	if owner == "(module)" {
@@ -446,6 +456,7 @@ func (x *unitIndex) failures(o obligations.Obligation, file, owner string) (*see
 	covering := x.covering(file, o.Unit)
 	out := &seen{opaque: map[string]bool{}}
 	if class, method, ok := strings.Cut(owner, "."); ok {
+		class = x.className(covering, file, class)
 		classes := classesOf(covering, file, class)
 		listed := false
 		for _, k := range classes {
@@ -465,21 +476,16 @@ func (x *unitIndex) failures(o obligations.Obligation, file, owner string) (*see
 		}
 		return out, ""
 	}
-	bridged := false
-	for _, c := range covering {
-		for _, f := range c.Manifest.Exports {
-			if sameFile(f.File, file) && f.Name == owner {
-				bridged = true
-			}
-		}
-	}
-	if !bridged {
+	names := x.calledAs(covering, file, owner)
+	if len(names) == 0 {
 		return nil, fmt.Sprintf("`%s` is not an exported function of a bridged unit: bind a case", owner)
 	}
 	for _, c := range covering {
 		for _, k := range c.Cases {
-			if isCall(k.Value, "fn", owner) {
-				recordOutcome(out, c.Reference(k.Line), k.Value, x.python)
+			for _, name := range names {
+				if isCall(k.Value, "fn", name) {
+					recordOutcome(out, c.Reference(k.Line), k.Value, x.python)
+				}
 			}
 		}
 	}

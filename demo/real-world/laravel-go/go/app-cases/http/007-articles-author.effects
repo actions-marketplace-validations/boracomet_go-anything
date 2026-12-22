@@ -40,8 +40,6 @@ CREATE TABLE IF NOT EXISTS "favorites" ("slug" varchar not null, "user_id" varch
 INSERT INTO favorites VALUES('how-to-train-your-dragon','0191d6a0-0000-7000-8000-000000000002');
 CREATE TABLE IF NOT EXISTS "follows" ("follower_id" varchar not null, "followee_id" varchar not null, foreign key("follower_id") references "users"("id") on delete restrict on update cascade, foreign key("followee_id") references "users"("id") on delete restrict on update cascade, primary key ("follower_id", "followee_id"));
 INSERT INTO follows VALUES('0191d6a0-0000-7000-8000-000000000002','0191d6a0-0000-7000-8000-000000000001');
-PRAGMA writable_schema=ON;
-CREATE TABLE IF NOT EXISTS sqlite_sequence(name,seq);
 DELETE FROM sqlite_sequence;
 INSERT INTO sqlite_sequence VALUES('migrations',11);
 CREATE VIEW vw_favorites_count AS
@@ -77,5 +75,4 @@ CREATE INDEX "sessions_user_id_index" on "sessions" ("user_id");
 CREATE INDEX "sessions_last_activity_index" on "sessions" ("last_activity");
 CREATE INDEX "jobs_queue_index" on "jobs" ("queue");
 CREATE UNIQUE INDEX "failed_jobs_uuid_unique" on "failed_jobs" ("uuid");
-PRAGMA writable_schema=OFF;
 COMMIT;

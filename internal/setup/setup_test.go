@@ -103,7 +103,7 @@ func TestEveryAgentIsAddedKeptIdempotentAndRemoved(t *testing.T) {
 		!strings.Contains(codex, "[mcp_servers.other]") {
 		t.Fatalf("codex:\n%s", codex)
 	}
-	for _, base := range []string{".claude/skills", ".codex/skills", ".config/opencode/skills"} {
+	for _, base := range []string{".claude/skills", ".codex/skills", ".config/opencode/skills", ".copilot/skills"} {
 		if read(t, filepath.Join(home, base, "go-anything/SKILL.md")) != skills.Skill() {
 			t.Fatalf("%s: the skill is not the embedded one", base)
 		}
@@ -125,7 +125,7 @@ func TestEveryAgentIsAddedKeptIdempotentAndRemoved(t *testing.T) {
 		t.Fatal(err)
 	}
 	allActions(t, again, "unchanged")
-	if !strings.HasPrefix(Text(again), "go-anything is already set up for Claude Code, Codex, Cursor, Gemini CLI, OpenCode\n") || strings.Contains(Text(again), "Restart") {
+	if !strings.HasPrefix(Text(again), "go-anything is already set up for Claude Code, Codex, Cursor, Gemini CLI, OpenCode, VS Code (GitHub Copilot)\n") || strings.Contains(Text(again), "Restart") {
 		t.Fatalf("%s", Text(again))
 	}
 

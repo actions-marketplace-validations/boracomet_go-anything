@@ -151,6 +151,9 @@ func TestParityDiffCountsACaseWhoseFunctionIsGoneAsMissing(t *testing.T) {
 	if err := m.Write(dir); err != nil {
 		t.Fatal(err)
 	}
+	if err := build.Record(dir); err != nil {
+		t.Fatal(err)
+	}
 	d, err := Diff(context.Background(), dir, core.DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -182,6 +185,9 @@ func TestParity62PHPRequiredNullableParameterGetsNull(t *testing.T) {
 		filepath.Join(build.Dir, build.LibraryFile(m)): "",
 	})
 	if err := m.Write(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := build.Record(dir); err != nil {
 		t.Fatal(err)
 	}
 	d, err := Diff(context.Background(), dir, core.DiffOptions{})

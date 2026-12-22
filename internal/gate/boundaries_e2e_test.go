@@ -75,6 +75,9 @@ func TestAPortWithGreaterForGreaterOrEqualIsRefused(t *testing.T) {
 			if rec.Boundaries != 3 || len(rec.BoundariesMissed) != 0 {
 				t.Fatalf("record: %d cases from boundaries, missed %v", rec.Boundaries, rec.BoundariesMissed)
 			}
+			if c.lang == core.LangPython {
+				acceptWideInts(t, mod, "delivery_fee")
+			}
 			port(">=")
 			if n := diff(); n != 0 {
 				t.Fatalf("the right port differs on %d cases", n)

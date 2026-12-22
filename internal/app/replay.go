@@ -126,6 +126,8 @@ type ReplayOutcome struct {
 	Fallback  *Fallback        `json:"fallback"`
 	Report    string           `json:"report"`
 	Groups    []Group          `json:"groups,omitempty"`
+	// Dumped are the `--dumped` files: compared by the `--db-dump`, not byte for byte.
+	Dumped []string `json:"dumped,omitempty"`
 	// Notes are said on standard error: a legacy recording, read the way it always was.
 	Notes []string `json:"notes,omitempty"`
 }
@@ -455,6 +457,10 @@ func check(n *Normalizers, command []string, repo string, sp *spec, timeout time
 				problems = append(problems, problem(field, "not written\n", mismatch.At{Kind: "not written"}))
 				continue
 			}
+			// A case recorded before `--dumped` holds no dump, so its bytes are all there is.
+			if n.isDumped(path) && effects.HasDump(sp.texts[EffectsExt]) {
+				continue
+			}
 			unordered := n.isUnordered(sp.name, field)
 			if width, isFloat := n.floatFile(path); isFloat {
 				if detail := compareFloats(expected, actual, width, n.tolerance); detail != "" {
@@ -596,6 +602,9 @@ func replayCases(opts ReplayOptions) (*ReplayOutcome, error) {
 		return nil, fmt.Errorf("--timeout must be at least 1 second (saved timeout_secs in %s is 0; pass --timeout 1 or higher)", ConfigFile)
 	}
 	timeout := time.Duration(secs) * time.Second
+	if err := checkDumped(config.Effects, config.IsServer()); err != nil {
+		return nil, err
+	}
 	if opts.HTTP && !config.IsServer() {
 		return nil, fmt.Errorf("--http replays a server recording (`app record --http`), but the recording in %s is a CLI's", dir)
 	}
@@ -713,6 +722,9 @@ func replayCases(opts ReplayOptions) (*ReplayOutcome, error) {
 		results = parMap(specs, checkOne)
 	}
 	out := &ReplayOutcome{Build: command, Failures: []Failure{}, Selection: selection, Report: filepath.Join(dir, ReportFile), Notes: notes}
+	if config.Effects != nil {
+		out.Dumped = config.Effects.Dumped
+	}
 	reported := false
 	var fellBack []string
 	for i, s := range specs {
@@ -844,6 +856,9 @@ func ReportMarkdown(out *ReplayOutcome) string {
 		}
 	} else {
 		b.WriteString("Fallback rate: not reported by this build\n\n")
+	}
+	if line := DumpedReplayLine(out.Dumped); line != "" {
+		b.WriteString(line + "\n\n")
 	}
 	if len(out.Failures) == 0 {
 		if out.Selection != nil {

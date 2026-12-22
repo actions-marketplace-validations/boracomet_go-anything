@@ -197,6 +197,10 @@ func (w *World) standing() *Standing {
 			s.Blocking.Wildcards = append(s.Blocking.Wildcards, item)
 		}
 	}
+	if line := w.ledger.Scope.Line(); line != "" {
+		// First, so a clear standing is never read as the whole repository's.
+		s.Notes = append(s.Notes, obligations.SourceFile+" limits the registry to part of the repository. "+line)
+	}
 	s.Notes = append(s.Notes, w.waiverNotes(waived)...)
 	for _, j := range w.fallbacks {
 		f := fallbackFacts(j)
