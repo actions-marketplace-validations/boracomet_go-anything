@@ -664,15 +664,19 @@ func Tools() []Tool {
 		{
 			Name: "gate", Title: "Check definition of done", Command: []string{"gate"}, JSON: true,
 			Hints:   Hints{Idempotent: true, OpenWorld: true},
-			CLIOnly: []string{"json_events", "junit_from", "accept_trust_changes"},
+			CLIOnly: []string{"json_events", "junit_from", "accept_trust_changes", "summary_file"},
 			Description: "Definition of done: gofmt, go vet (and staticcheck when installed), go test, no unsafe/cgo/linkname/" +
 				"plugin in the port, no unported function left, a recorded failing case for every error path, no panic or " +
-				"dropped error where the original returns one, build, API present, recorded behavior matches, held-out " +
+				"dropped error where the original returns one, build, API present, recorded behavior matches, up to 8 recorded " +
+				"calls per function replayed with a changed answer are each reported as different (`canary`), held-out " +
 				"inputs (fresh ones from a new seed and recorded ones with one change) match the original, no recorded " +
 				"values hard-coded in the port, the port neither runs the original nor starts any other program nor reads " +
 				"the recording, no tests removed since the last passing gate, the size limit, and a recording that is the " +
 				"one `record` wrote (fingerprint present, original unchanged, no case edited, removed or dropped). " +
-				"`comparison` and `notes` say what the verdict leaned on. A failed gate sets isError and `verdict: \"fail\"`; " +
+				"`comparison` and `notes` say what the verdict leaned on. A check with `warning: true` does not fail the " +
+				"gate and names what no comparison covers: `error cases` an error path no recorded call reached, " +
+				"`side effects` a direct call that changes a file, uses the network or starts a program (TypeScript, " +
+				"JavaScript and Python). A recorded result that is a function fails `function results`. A failed gate sets isError and `verdict: \"fail\"`; " +
 				"a gate that passed only with known failures (accept_known_failures) is not an error and has " +
 				"`verdict: \"passed with N known failures\"`: the port is not done. " +
 				"A port written by hand (a Go module at go/, no go-anything.json, recorded cases in go/app-cases) is gated " +

@@ -326,7 +326,18 @@ What each check refuses, in short:
   clone has no last gate either, so there it is only a note.
 - **trust changes**, with `--base REF`: see
   [Changes to what the gate checks](#changes-to-what-the-gate-checks).
-- **error cases**: each function that fails in the original has a recorded failing case.
+- **error cases**: each function that fails in the original has a recorded failing case. An error path
+  that no recorded call reached is a warning with its file and line, a line to complete for
+  `record --inputs`, and the command that waives it. For TypeScript, JavaScript and Python; a path
+  whose message the check cannot read is counted as not known.
+- **side effects**: each direct call of the original's exports that changes a file, uses the network or
+  starts a program is a warning with its file and line, because `behavior` compares results and
+  output only. It reads the unit's own file, and follows a method called on a new object and a class
+  or function exported under another name. A call inside a dependency or behind a variable is not
+  seen. It reads TypeScript, JavaScript and Python; for the other languages the line says that
+  nothing looked.
+- **function results**: a recorded result that is itself a function fails, since nothing compares it. One
+  that holds a function inside an object or an array is a warning.
 - **panics**: the port does not `panic` where the original returns an error, and does not drop an error
   (the check type-checks the port to tell a dropped error from a comma-ok form).
 - **build**: the module builds.
@@ -336,6 +347,12 @@ What each check refuses, in short:
   measured by running the original under a coverage tool.
 - **api**: the port exports the functions the original exports.
 - **behavior**: every recorded case matches.
+- **canary**: after `behavior` passes, up to 8 recorded calls per function (200 in all) are replayed with a
+  changed expected answer. A port that matches a changed answer returns what the replay expects
+  instead of computing it, and fails. The changed recording stands in the place of `cases.jsonl`
+  while the port runs, and the original comes back also when the run is interrupted; after a kill, the
+  next command that reads the recording puts it back. Only a plain string, number or boolean is
+  changed, so a function that returns only lists, objects or errors is left out and counted.
 - **held-out**: after `behavior` passes, `gate` runs inputs the recording does not hold, through the
   original and the port, and a difference fails it. Each TS/JS or Python class is explored again
   with values drawn from the seed, and the runs the recording does not hold are counted as
@@ -344,7 +361,15 @@ What each check refuses, in short:
 - **accepted diffs**: the entries of `known-diffs.jsonl` are the differences a person accepted. Their
   count must be given with `--accept-known-diffs N`, so new entries are read before they pass.
 
+A warning does not fail the gate: the exit status is 0, `passed` is true, and the check has
+`"warning": true` in `gate --json`.
+
 `gate` appends one line to `go/audit.jsonl` every time it runs, passed or failed, and `log` prints them.
+
+`gate --summary-file FILE` appends the result as Markdown to a file outside the module, such as
+GitHub's `$GITHUB_STEP_SUMMARY`: the verdict, counts and the names of the checks that failed or
+warned. Inputs, results and the text of the checks are left out, since a page has more readers than a
+log. A name that comes from the port is escaped.
 
 ## A larger port by decision
 

@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -43,6 +44,7 @@ func newGateCmd() *cobra.Command {
 		asJSON, jsonEvents bool
 		junitPath          string
 		junitFrom          string
+		summaryPath        string
 		heldOutCases       int
 		heldOutSeed        uint64
 		acceptKnown        int
@@ -59,10 +61,20 @@ func newGateCmd() *cobra.Command {
 		Long: `Runs every check a port must pass before it ships: gofmt, go vet (and staticcheck when
 installed), go test, the unsafe audit, nothing unported, a recorded failing case for every error
 path of the original, no panic and no dropped error where the original returns one, build, API,
-behavior (every recorded case matches), held-out inputs, a recording that is not stale, altered,
+behavior (every recorded case matches), canary (up to 8 recorded calls per function, 200 in all,
+replayed with a changed expected answer: a port that matches one returns what the replay expects
+instead of computing it), held-out inputs, a recording that is not stale, altered,
 missing its recorded-from.json or smaller than at the last passing gate, coverage (every export has
 a recorded case, and how much of the original the cases ran), accepted diffs, runtime, spawns, size,
-and the cheat guard. A missing go.sum and govulncheck findings only warn.
+and the cheat guard. A recorded result that is a function fails too: nothing compares it.
+
+Warnings do not fail the gate. They name a missing go.sum, govulncheck findings, and what the
+recording did not compare: each error path of the original that no recorded call reached, with an
+input line for ` + "`record --inputs`" + `; each direct call that changes a file, uses the network or starts
+a program (TypeScript, JavaScript and Python); and recorded results that hold a function.
+
+--summary-file appends the result as Markdown to a file outside the module, such as GitHub's
+$GITHUB_STEP_SUMMARY: counts and check names, no input and no result.
 
 Every gate, passed or failed, appends a line to go/audit.jsonl in the original's repository.
 The exit status is 0 when every check passes and 1 when one fails.
@@ -92,7 +104,7 @@ replayed against that build, and ` + "`obligations --check`" + ` when the reposi
 				if len(args) > 0 {
 					return fmt.Errorf("--junit-from cannot be used with a module path")
 				}
-				for _, conflict := range append([]string{"json", "json-events", "held-out-cases", "held-out-seed", "accept-known-diffs", "accept-smaller-recording", "accept-dropped", "node-arg"}, gateReviewFlags...) {
+				for _, conflict := range append([]string{"json", "json-events", "held-out-cases", "held-out-seed", "accept-known-diffs", "accept-smaller-recording", "accept-dropped", "node-arg", "summary-file"}, gateReviewFlags...) {
 					if cmd.Flags().Changed(conflict) {
 						return fmt.Errorf("--junit-from cannot be used with --%s", conflict)
 					}
@@ -119,7 +131,7 @@ replayed against that build, and ` + "`obligations --check`" + ` when the reposi
 				moduleDir = args[0]
 			}
 			if history {
-				for _, conflict := range append([]string{"json-events", "junit", "held-out-cases", "held-out-seed", "accept-known-diffs", "accept-known-failures", "accept-smaller-recording", "accept-dropped", "node-arg"}, gateReviewFlags...) {
+				for _, conflict := range append([]string{"json-events", "junit", "held-out-cases", "held-out-seed", "accept-known-diffs", "accept-known-failures", "accept-smaller-recording", "accept-dropped", "node-arg", "summary-file"}, gateReviewFlags...) {
 					if cmd.Flags().Changed(conflict) {
 						return fmt.Errorf("--history only prints earlier runs and cannot be used with --%s", conflict)
 					}
@@ -166,9 +178,20 @@ replayed against that build, and ` + "`obligations --check`" + ` when the reposi
 					fmt.Fprintln(out, string(b))
 				}
 			}
+			var summary *gate.Summary
+			if summaryPath != "" {
+				var err error
+				if summary, err = gate.OpenSummary(summaryPath, moduleDir); err != nil {
+					return err
+				}
+			}
 			outcome, err := gate.Run(ctx, moduleDir, opts, gate.DefaultDeps())
+			var summaryErr error // reported after the result, which it must not hide
+			if summary != nil {
+				summaryErr = summary.Write(moduleDir, outcome)
+			}
 			if err != nil {
-				return err
+				return errors.Join(err, summaryErr)
 			}
 			switch {
 			case jsonEvents:
@@ -190,6 +213,9 @@ replayed against that build, and ` + "`obligations --check`" + ` when the reposi
 					return err
 				}
 			}
+			if summaryErr != nil {
+				return summaryErr
+			}
 			// A gate that passed with known failures is not a clean pass, but it is not a failed
 			// gate: the caller asked for it by name and the verdict says so.
 			if !outcome.Passed && !strings.HasPrefix(outcome.Result, "passed with ") {
@@ -203,6 +229,7 @@ replayed against that build, and ` + "`obligations --check`" + ` when the reposi
 	f.BoolVar(&jsonEvents, "json-events", false, "print each check as a JSON line as soon as it is known, then a result line")
 	f.StringVar(&junitPath, "junit", "", "write JUnit XML (check names and outcomes only, no raw inputs) to this file")
 	f.StringVar(&junitFrom, "junit-from", "", "convert a saved `gate --json` file to JUnit XML without running the gate")
+	f.StringVar(&summaryPath, "summary-file", "", "append the result as Markdown (counts and check names, no input and no result) to this file outside the module, e.g. $GITHUB_STEP_SUMMARY")
 	f.IntVar(&heldOutCases, "held-out-cases", gate.HeldOutCases, "fresh inputs per function (and as many perturbed recorded ones) the held-out check runs after behavior passes; 0 turns it off")
 	f.Uint64Var(&heldOutSeed, "held-out-seed", 0, "draw the held-out inputs from this seed, to replay a failing run")
 	f.IntVar(&acceptKnown, "accept-known-diffs", 0, "you have read the entries of known-diffs.jsonl (this many): cases they accept count as matches")

@@ -1,5 +1,5 @@
 name: go-anything gate
-description: Check on every push that your Go port still behaves like the original it replaces.
+description: Check on every push that your Go port still behaves like the original it replaces, and write the answer to the job summary.
 branding:
   icon: check-circle
   color: gray-dark
@@ -70,9 +70,24 @@ runs:
             set -- "$@" --accept-trust-changes "$digest"
           done
         fi
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          # The version input can name a go-anything from before --summary-file.
+          case "$(go-anything gate --help || true)" in
+            *--summary-file*) set -- "$@" --summary-file "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "this go-anything has no gate --summary-file, so the job summary stays empty" ;;
+          esac
+        fi
+        # What the gate prints can hold text of the port. The runner reads no command in it until
+        # the line with the random word, and the port's tests do not get the runner's files.
+        resume=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
         for module in $MODULES; do
-          echo "::group::go-anything gate $module"
-          go-anything gate "$@" -- "$module" || status=1
+          printf '::group::go-anything gate %q\n' "$module"
+          echo "::stop-commands::$resume"
+          (
+            unset GITHUB_ENV GITHUB_PATH GITHUB_OUTPUT GITHUB_STATE GITHUB_STEP_SUMMARY
+            go-anything gate "$@" -- "$module" 2>&1
+          ) || status=1
+          printf '\n::%s::\n' "$resume"
           echo "::endgroup::"
         done
         exit $status

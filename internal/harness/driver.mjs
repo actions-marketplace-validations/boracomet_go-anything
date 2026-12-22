@@ -115,7 +115,9 @@ const enc = (v, stack = []) => {
   if (v instanceof RegExp) return { $regexp: String(v) }
   if (v instanceof Error) return { $error: v.message }
   const plain = Object.fromEntries(Object.keys(v).map(k => [k, enc(v[k], next)]))
-  return looksLikeMarker(plain) ? { $object: plain } : plain
+  // A function's mark is only ever written, never read by dec: data of that shape is wrapped.
+  const functionShaped = '$function' in plain && Object.keys(plain).length === 1
+  return looksLikeMarker(plain) || functionShaped ? { $object: plain } : plain
 }
 const dec = (v) => {
   if (Array.isArray(v)) return v.map(dec)

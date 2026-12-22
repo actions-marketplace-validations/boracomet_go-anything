@@ -367,13 +367,23 @@ more, tell the user instead of dropping behavior: only they can allow a unit mor
 `go/DECISIONS.md` and a `[[size]]` entry in `go/obligations-decisions.toml`), the cheat guard `literals` (no recorded
 answers in the port), `runtime` and `spawns` (no program started, no library loaded, nothing read
 from the recording), the tests baseline (fewer tests, assertions or more skipped ones than at the
-last passing gate fail), a recorded failing case for every error path of the original, no panic or
+last passing gate fail), a recorded failing case for every function that fails, no panic or
 dropped error where the original returns an error, build, API (every export present), behavior
-(every recorded case matches), the recording (stale, edited, missing `recorded-from.json`, smaller
+(every recorded case matches), `canary` (up to 8 recorded calls per function, 200 in all, replayed
+with a changed expected answer: a port that matches one reads its answers instead of computing
+them), the recording (stale, edited, missing `recorded-from.json`, smaller
 than at the last passing gate), accepted diffs, and held-out inputs: fresh and perturbed inputs the
 recording does not hold, run through the original and the port, with the seed printed so a failure
-can be replayed (`--held-out-seed`). A missing `go.sum` and `govulncheck` findings only warn. Read
+can be replayed (`--held-out-seed`). A recorded result that is a function fails `function results`:
+nothing compares it. A missing `go.sum` and `govulncheck` findings only warn. Read
 the verdict of each check; do not loosen one to get a pass.
+
+**A warning names what no comparison covers.** The gate passes with it; do not report it as covered.
+`error cases` lists each error path of the original that no recorded call reached, with its line and
+an input line to complete: record it with `record <module> --inputs <file>`, or, when no input can
+reach it, ask the user before you waive it. `side effects` lists each direct call of the original
+that changes a file, uses the network or starts a program (TypeScript, JavaScript and Python only):
+check by hand that the port does the same, and tell the user which ones you checked.
 
 Before a pull request, `gate <module> --base <branch it goes into>` also compares what the gate checks
 with that commit and fails on each change that makes it easier to pass (fewer cases or tests, a test a
