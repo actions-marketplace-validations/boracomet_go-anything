@@ -140,7 +140,9 @@ func TestParityAskAgainARareChangedAnswerIsFoundOnEveryRun(t *testing.T) {
 			t.Errorf("seed %d failed %s", seed, failed)
 		}
 	}
-	said := u.run(t, 1, "gate", u.dir)
+	// None of the inputs seed 1 draws reaches what the package changed, so only the recorded one
+	// that does shows it.
+	said := u.run(t, 1, "gate", u.dir, "--held-out-seed", "1")
 	againHas(t, againLine(t, said, "FAIL  held-out"), "the original changed since it was recorded: 1 answer of the", "not the port")
 	againHas(t, said, "go-anything drift", "no difference was found in the port", "Gate failed: the original changed since it was recorded: 1 answer")
 	if strings.Contains(said, "make the port compute") || strings.Contains(said, "a⅞b") {

@@ -40,14 +40,38 @@ func TestActionInstallsWithGoInstall(t *testing.T) {
 	}
 }
 
-// The gate step runs with this tree's go-anything on the Python demo's module: an empty list is
+// gatedModule is a ported Python unit recorded here, with this machine's Python: gate asks the
+// original its recorded inputs again, so a recording made with another version of it (the demos')
+// passes only where the two versions answer alike.
+func gatedModule(t *testing.T, exe string) string {
+	t.Helper()
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 is not installed")
+	}
+	repo := t.TempDir()
+	put := func(name, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(repo, filepath.FromSlash(name)), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("pyproject.toml", "[project]\nname = \"slug\"\nversion = \"0.1.0\"\n")
+	put("slug.py", "def slug(text: str) -> str:\n    return \"/p/\" + text.replace(\" \", \"-\")\n")
+	run(t, repo, nil, exe, "bridge", ".", "slug.py", "--name", "slug-go", "--out", "go/slug-go")
+	run(t, repo, nil, exe, "record", "go/slug-go", "--cases", "40")
+	put("go/slug-go/port/port.go", "package port\n\nimport \"strings\"\n\nfunc Slug(text string) (string, error) {\n"+
+		"\treturn \"/p/\" + strings.ReplaceAll(text, \" \", \"-\"), nil\n}\n")
+	return filepath.Join(repo, "go", "slug-go")
+}
+
+// The gate step runs with this tree's go-anything on a module that passes: an empty list is
 // refused, every module is gated in its own group even after one fails, and the step fails when
 // any module fails.
 func TestActionGateStep(t *testing.T) {
 	step := actionStep(t, "Gate every module")
-	module := fresh(t, "py-textkit")
 	bin := t.TempDir()
 	run(t, "", nil, "go", "build", "-o", filepath.Join(bin, "go-anything"), filepath.Join("..", "..", "cmd", "go-anything"))
+	module := gatedModule(t, filepath.Join(bin, "go-anything"))
 	script := filepath.Join(t.TempDir(), "step.sh")
 	if err := os.WriteFile(script, []byte(step), 0o755); err != nil {
 		t.Fatal(err)
