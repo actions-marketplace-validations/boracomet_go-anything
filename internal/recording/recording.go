@@ -199,6 +199,10 @@ type RecordedFrom struct {
 	// Boundaries is what `record` did with the constants the original compares its input with;
 	// nil in a recording made before it tried them.
 	Boundaries *BoundaryNote `json:"boundaries,omitempty"`
+	// Instances are the functions and methods (`Class.method`) of a Python unit whose results held
+	// an instance of a class the wrapper does not give back, with the classes: empty when none
+	// did, nil in another language's recording and in one made before it was kept.
+	Instances map[string][]string `json:"instances,omitzero"`
 	// Module is the built JS module the original was run from (`record --module`), relative to the
 	// port module, so that asking the original again asks the same code; "" for the unit's source.
 	Module string `json:"module,omitempty"`

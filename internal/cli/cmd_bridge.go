@@ -402,6 +402,10 @@ module sets arguments, fields to ignore and bounds per class.`,
 			if out.PersonalData != nil {
 				fmt.Fprintf(w, "Warning: %s.\n", out.PersonalData.Warning)
 			}
+			if len(out.Instances) > 0 {
+				fmt.Fprintf(w, "Warning: `gate` and `enable` refuse what returned an instance of a class, unless it is on already:\n%s\n%s.\n",
+					gate.InstancesDetail(out.Instances), gate.InstancesFix(out.Instances))
+			}
 			if len(out.RegexFunctions) > 0 {
 				fmt.Fprintf(w, "Regex traps (non-ASCII \\w, \\b and case folding) added for: %s\n", strings.Join(out.RegexFunctions, ", "))
 			}

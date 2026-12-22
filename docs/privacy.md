@@ -17,7 +17,7 @@ a CPU limit). Your agent's model provider sees what your agent sends it, under i
 returned or threw (and stdout, and the arguments after the call when they changed). Those are real
 values the original saw, so they can hold whatever your inputs held. Review them before
 committing. `recorded-from.json` holds hashes of the original's files and of the cases, the
-runtime versions and counts. `known-diffs.jsonl` holds differences a person accepted, with their
+runtime versions, counts, and for Python the names of the classes that results had. `known-diffs.jsonl` holds differences a person accepted, with their
 reasons. `go/audit.jsonl` holds every switch and gate result with a timestamp. None of it holds a
 path of your machine that matters to a reader: the enable block and the shadow module use paths
 relative to their own files.

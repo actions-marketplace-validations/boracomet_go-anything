@@ -45,6 +45,7 @@ a later milestone or round, or blocked on another area).
 | `held-out`: skipped for a language `fuzz` is untested on | not needed: both languages that exist are run end to end | n/a until M5 |
 | `held-out`: the fix names `fuzz --seed N --keep` | names `gate --held-out-seed N` and `fuzz --cases N --keep` | differs: the fresh half of a draw is not claimed to replay under `fuzz --seed` (the two generators are not tied to one salt) |
 | `lifted` (a unit lifted into an app) | not there | lacks: `app lift` is M4 |
+| not there | `instance results` (Python): a recorded result that is an instance of a class fails, and warns when the unit is on; `enable` refuses such a function without `--force` | this port's own: the reference reads return hints only (seen at b6bc1c3, 2026-12-22) |
 | `enable_preflight`, `known_diffs_problem`, `tests_baseline` (what `enable` and `map` call) | `gate.EnablePreflight`, `gate.KnownDiffsProblem`, `gate.RecordedCasesAtLastGate` | **added in this pass**, for the switching and measure areas |
 
 ## 2. `gate`: flags, output and notes

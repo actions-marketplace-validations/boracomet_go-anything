@@ -440,6 +440,12 @@ was made under `node` (v22.11.0) and this run uses `node` (v24.1.0): a mismatch 
 runtime rather than the port". A recording without `runtime`, or a machine where the runtime does
 not run, gets no note. Both fields are additive: older readers ignore them.
 
+`instances` is for Python: the functions and methods whose results held an instance that the wrapper
+does not give back as its class, with the classes: `{"pair": ["Pair"], "Box.size": ["Size"]}`, `{}` when
+none did. The driver takes them from the live values, because `cases.jsonl` cannot tell: a named tuple is
+a `$tuple` there, and a dict such as `{"$date": "2026-01-02"}` looks like a date. A recording without the
+field was made before it was kept, or in another language; `gate` then reads the marks in `cases.jsonl`.
+
 ## known-diffs.jsonl
 
 Differences a person accepted, one per line, each with a non-empty `reason`:
