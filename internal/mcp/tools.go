@@ -659,6 +659,8 @@ func verdictFailed(name string, value jsonv.Value) (failed, has bool) {
 		return boolean("lifted", false), true
 	case "app_drift":
 		return boolean("drifted", true), true
+	case "drift":
+		return boolean("drifted", true) || number(value, "unstable") > 0, true
 	case "go":
 		stage, _ := value.Get("stage")
 		switch stage.Str() {

@@ -931,6 +931,7 @@ func Tools() []Tool {
 	tools = append(tools, evidenceTools()...)
 	tools = append(tools, extrasTools()...)
 	tools = append(tools, coverageTools()...)
+	tools = append(tools, driftTools()...)
 	return tools
 }
 

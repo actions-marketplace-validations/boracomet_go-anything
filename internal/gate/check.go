@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/boracomet/go-anything/internal/askagain"
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/core"
 )
@@ -36,6 +37,8 @@ type Check struct {
 	Detail string
 	// Fix is the next command or edit that clears a failed check.
 	Fix string
+	// differs: held-out inputs were compared and the port's answers differ from the original's.
+	differs bool
 }
 
 // Passed reports whether the check does not fail the gate.
@@ -77,6 +80,8 @@ type Outcome struct {
 	// KnownFailures is what known-failures.txt counted, when `--accept-known-failures` was given
 	// and the list names cases.
 	KnownFailures *KnownFailures `json:"known_failures,omitempty"`
+	// Original is what the original answers now to the recorded inputs, when it was asked again.
+	Original *askagain.Now `json:"original,omitempty"`
 	// Coverage is how much of the original the recorded cases ran, file by file, when the
 	// harness could measure it.
 	Coverage *core.Coverage `json:"coverage,omitempty"`
@@ -176,6 +181,8 @@ func Text(o *Outcome) string {
 		fmt.Fprintln(&b, "Gate passed.")
 	} else if o.KnownFailures != nil && o.Result != "failed" {
 		fmt.Fprintf(&b, "Gate %s: not a clean pass, the port is not done and `enable` and `app lift` refuse it until the list is empty.\n", o.Result)
+	} else if o.Original != nil && o.Original.Changed > 0 {
+		fmt.Fprintf(&b, "Gate failed: %s.\n", o.Original.ChangedLine())
 	} else {
 		fmt.Fprintln(&b, "Gate failed.")
 	}

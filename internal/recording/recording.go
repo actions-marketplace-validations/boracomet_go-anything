@@ -200,6 +200,9 @@ type RecordedFrom struct {
 	// Boundaries is what `record` did with the constants the original compares its input with;
 	// nil in a recording made before it tried them.
 	Boundaries *BoundaryNote `json:"boundaries,omitempty"`
+	// Module is the built JS module the original was run from (`record --module`), relative to the
+	// port module, so that asking the original again asks the same code; "" for the unit's source.
+	Module string `json:"module,omitempty"`
 }
 
 // SaveRecordedFrom writes recorded-from.json in one step from the fingerprint taken before the

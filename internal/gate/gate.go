@@ -256,6 +256,10 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 				judged, out.KnownFailures, knownCheck = applyKnownFailures(moduleDir, rep, base, opts, &out.Notes)
 			}
 			b := behaviorCheck(moduleDir, judged, derr)
+			question := originalQuestion{h: h, moduleDir: moduleDir, m: m, opts: opts, out: out}
+			if derr == nil && !b.Passed() {
+				b = question.behavior(ctx, b)
+			}
 			if kf := out.KnownFailures; kf != nil && derr == nil {
 				if b.Passed() {
 					b.Detail = fmt.Sprintf("%s; %d more fail as listed in %s (known failures, not matches)", b.Detail, kf.KnownFailing, knownfail.File)
@@ -286,7 +290,7 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 					} else {
 						c, used = heldOutCheck(ctx, h, nil, moduleDir, m, cases, opts, &out.Notes)
 					}
-					add(c)
+					add(question.heldOut(ctx, c))
 					stale = withoutLabels(stale, used)
 				}
 				addIf(staleKnownCheck(stale))

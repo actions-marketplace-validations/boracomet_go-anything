@@ -48,7 +48,7 @@ needed only for the language you port. When a step fails because a tool is missi
 ## MCP
 
 `go-anything mcp` serves the steps below as MCP tools of the same names: `analyze`, `bridge`,
-`refresh`, `record`, `explore`, `build`, `diff`, `profile`, `go`, `enable`, `disable`, `report`, `bench`,
+`refresh`, `record`, `explore`, `build`, `diff`, `drift`, `profile`, `go`, `enable`, `disable`, `report`, `bench`,
 `fuzz`, `shadow`, `package`, `gate`, `selftest`, `map`, `log`, `obligations`, `obligations_check`, `obligations_fallbacks` and `rules`, and for a whole app
 `app_record`, `app_replay`, `app_drift`, `app_front_door`, `app_wire` and `app_lift`, and for a new app `new` and
 `spec_check` (they take the app's folder as `dir`). A tool's arguments are the CLI's
@@ -277,7 +277,14 @@ the line then. For a Python port that keeps `int` as `int64`,
 `{"fn", "when": "int-beyond-i64", "reason"}` covers every mismatch of that function whose original
 result is an int beyond `int64`. A mismatch whose result fits still fails.
 
-If `gate` says the recording is stale, the original changed: record again before you port further.
+If `gate` says "the original changed since it was recorded", do not change the port to make it pass.
+Run `go-anything drift <module>`: it lists each input with its old and new answer and says which one
+the port gives. Show the user the list and ask whether the port should follow. If yes, record again
+with the same flags and `--inputs` file (cases that `fuzz --keep` added are lost unless that file
+holds them), `diff`, port the difference, `gate`. If not, the package, runtime or file that changed
+has to go back. `unstable` means the original varies by itself: record with `--pin-clock`, or find
+the cause.
+If `gate` says the recording is stale, the original's files changed: record again before you port further.
 After you pull upstream changes, run `go-anything map <repo>`: every port it marks changed needs
 `record`, then `diff`, and the new mismatches are what changed upstream. `go-anything map <repo> --check` exits 1 when a recording is outdated or cannot be trusted.
 

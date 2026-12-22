@@ -854,7 +854,7 @@ func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleD
 	for _, a := range opts.NodeArgs {
 		node += " --node-arg=" + shellQuote(a)
 	}
-	return Check{Name: name, Status: Fail, Detail: detail,
+	return Check{Name: name, Status: Fail, Detail: detail, differs: true,
 		Fix: fmt.Sprintf("make the port compute what the original computes: it matches the recorded cases and not these inputs, which are drawn again on every gate. Replay this draw with `%s gate %s --held-out-seed %d --held-out-cases %d%s`; `%s fuzz %s --cases %d --keep%s` adds fresh failures to the recording",
 			core.Name, moduleDir, seed, opts.HeldOutCases, node, core.Name, moduleDir, opts.HeldOutCases, node)}, used
 }

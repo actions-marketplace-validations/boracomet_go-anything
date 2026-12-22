@@ -340,6 +340,11 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 	}
 	out.BoundariesMissed, _ = plan.Found.Untested(m, recorded)
 	out.BoundariesOver = plan.Found.Dropped()
+	if mod := moduleOf(ctx); mod != "" {
+		if from.Module, err = moduleFrom(moduleDir, mod); err != nil {
+			return nil, err
+		}
+	}
 	from.Boundaries = &recording.BoundaryNote{Scan: boundaries.Version, Inputs: plan.Boundaries}
 	if opts.Cases > 0 { // with --cases 0 nothing tried them, and gate says so
 		for _, u := range out.BoundariesMissed {
