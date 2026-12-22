@@ -454,8 +454,10 @@ a different wrong result still fails. The second accepts one difference of `fn`:
 holds an int outside int64, or the port refused such an int in the arguments (`OverflowError`, or
 `TypeError: argument 'n': integer ... does not fit int64`). A port that took the argument and
 answered wrong, panicked or gave no answer still fails, and so does every mismatch without such an
-int. rust-anything's spelling, `int-beyond-i64`, is read too. An entry that no longer matches any
-mismatch is listed as stale (`gate` fails on it). Lines starting with `//` are comments.
+int. rust-anything's spelling, `int-beyond-i64`, is read too. `gate` asks for new entries by number
+(`--accept-known-diffs N`), and for the number of cases when they accept more than a tenth of the
+recording. An entry that no longer matches any mismatch is listed as stale (`gate` fails on it).
+Lines starting with `//` are comments.
 
 ## The drivers
 

@@ -13,6 +13,7 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/harness"
 	_ "github.com/boracomet/go-anything/internal/lang/python"
+	"github.com/boracomet/go-anything/internal/recording"
 )
 
 // These tests run the loop as a user does, with nothing faked: a small Python original is read by
@@ -135,8 +136,19 @@ func bridged(t *testing.T) (repo, mod string) {
 	if _, err := harness.Record(context.Background(), mod, harness.RecordOptions{Cases: 20}); err != nil {
 		t.Fatalf("record: %v", err)
 	}
+	acceptWideInts(t, mod, "clamp")
 	build(t, mod)
 	return repo, mod
+}
+
+// acceptWideInts lists that a function's port takes int64: `record` tries integers outside it, and
+// these tests are about other differences. A gate then runs with AcceptKnownDiffs 1.
+func acceptWideInts(t *testing.T, mod, fn string) {
+	t.Helper()
+	line := fmt.Sprintf("{\"fn\": %q, \"when\": %q, \"reason\": \"the test's real inputs are small\"}\n", fn, recording.IntBeyondInt64)
+	if err := os.WriteFile(filepath.Join(mod, core.KnownDiffsFile), []byte(line), 0o644); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func build(t *testing.T, mod string) {

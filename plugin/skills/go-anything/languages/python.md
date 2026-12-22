@@ -51,7 +51,8 @@ Classes and methods cross the bridge as [SKILL.md](../SKILL.md#classes-and-metho
   one line per function to `known-diffs.jsonl`:
   `{"fn": "add", "when": "int-beyond-int64", "reason": "..."}`, with no `args` or `actual`. It
   accepts a refused integer and a result beyond `int64`, never a wrong answer. `gate` then needs
-  `--accept-known-diffs N`.
+  `--accept-known-diffs N`: the entries added, or the cases they accept when those are more than a
+  tenth of the recording, as they can be in a small one.
 - **Enum members.** A result that is an `IntEnum` or `StrEnum` member is recorded as the member, not
   as its value: a port that returns `2` for `Level.HIGH` fails `diff`. Leave that function in Python.
 - **bool is an int.** `True + 1` is `2` and `isinstance(True, int)` is true. Dict keys `1`, `1.0` and

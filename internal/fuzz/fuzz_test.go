@@ -133,6 +133,8 @@ func TestKeepAppendsCasesAndGateStillAcceptsTheRecording(t *testing.T) {
 	opts := gate.DefaultOptions()
 	opts.Version = "test"
 	opts.HeldOutCases = 20
+	one := 1 // acceptWideInts in bridged
+	opts.AcceptKnownDiffs = &one
 	g, err := gate.Run(context.Background(), mod, opts, gate.DefaultDeps())
 	if err != nil {
 		t.Fatal(err)
@@ -173,6 +175,8 @@ func TestKeepMismatchesKeepsTheCasesThePortGotWrong(t *testing.T) {
 	opts := gate.DefaultOptions()
 	opts.Version = "test"
 	opts.HeldOutCases = 0
+	one := 1 // acceptWideInts in bridged: the gate fails for the kept cases alone
+	opts.AcceptKnownDiffs = &one
 	g, err := gate.Run(context.Background(), mod, opts, gate.DefaultDeps())
 	if err != nil {
 		t.Fatal(err)
