@@ -248,7 +248,8 @@ Note: Constants are not ported: `LIMIT`. Read them from the original.
 
 The rules, as they show in those lines:
 
-- **Python**: `*args`, `**kwargs` and generators stay in Python. A class with a public attribute stays;
+- **Python**: `*args`, `**kwargs` and generators stay in Python. A class stays when one of its methods sets a
+  public attribute, takes a keyword-only parameter or returns an instance of a class of the file;
   a class whose state is private and whose members are methods crosses, as a constructor and methods
   in Go (`NewDoubler` and `(*Doubler).Apply` in the fixture that was checked).
 - **TypeScript and JavaScript**: functions that take or return functions, RegExp and generators stay.

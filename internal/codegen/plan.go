@@ -146,8 +146,9 @@ func title(w string) string {
 }
 
 // GoExported is an export's Go name: `word_counts` and `wordCounts` are WordCounts, the rest of
-// each word kept as written (`parseHTTP` is ParseHTTP); a name that would not start with a
-// letter gets an X. It is the rule gate's `api` check looks the stubs up by (gate.GoName).
+// each word kept as written (`parseHTTP` is ParseHTTP); a name that would not start with an upper
+// case letter gets an X: a digit, or a letter that has no upper case (`名前` is X名前), which Go
+// does not export. It is the rule gate's `api` check looks the stubs up by (gate.GoName).
 func GoExported(name string) string {
 	ws := words(name)
 	var b strings.Builder
@@ -155,7 +156,7 @@ func GoExported(name string) string {
 		b.WriteString(title(w))
 	}
 	out := b.String()
-	if out == "" || !unicode.IsLetter([]rune(out)[0]) {
+	if out == "" || !unicode.IsUpper([]rune(out)[0]) {
 		out = "X" + out
 	}
 	return out
@@ -182,7 +183,7 @@ func ExportGoName(m *core.Manifest, name string) string {
 // cExported is a C name made exported in Go: its first letter upper-cased, the rest as written.
 func cExported(name string) string {
 	r := []rune(name)
-	if len(r) == 0 || !unicode.IsLetter(r[0]) {
+	if len(r) == 0 || !unicode.IsUpper(unicode.ToUpper(r[0])) {
 		return "X" + name
 	}
 	r[0] = unicode.ToUpper(r[0])

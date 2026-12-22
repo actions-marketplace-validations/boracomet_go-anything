@@ -13,6 +13,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/enable/block"
+	"github.com/boracomet/go-anything/internal/lang"
 	"github.com/boracomet/go-anything/internal/mismatch"
 	"github.com/boracomet/go-anything/internal/obligations"
 	"github.com/boracomet/go-anything/internal/recording"
@@ -121,7 +122,18 @@ func (o SourceOriginal) SourceFiles(m *core.Manifest, moduleDir string) ([]strin
 	return importedClosure(m.Language, root, files), nil
 }
 
-const ()
+// sourceText is the text of the original's files, one after the other, for the checks that ask what
+// the original spells out. A UTF-16 file is decoded, as `bridge` reads it.
+func sourceText(files []string) string {
+	var text strings.Builder
+	for _, p := range files {
+		if data, err := lang.ReadSource(p); err == nil {
+			text.Write(data)
+			text.WriteByte('\n')
+		}
+	}
+	return text.String()
+}
 
 // Fingerprint implements Original with recording.Fingerprint, the one `record` writes
 // recorded-from.json by.
