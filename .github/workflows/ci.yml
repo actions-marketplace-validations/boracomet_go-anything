@@ -1,4 +1,5 @@
-# Checks every push and pull request: formatting, vet and the tests, on Linux and macOS.
+# Checks every push and pull request: formatting, vet and the tests, on Linux and macOS (a push to a
+# branch that is not main: Linux only).
 # Python and Node are set up because the tests of later milestones run the original with them, and
 # a JDK of 22 or newer because the Java and Kotlin wrappers call Go through the FFM API (the
 # runners' own JDKs are older).
@@ -11,9 +12,15 @@ on:
 permissions:
   contents: read
 
+# A newer push of a branch replaces the run of the older one. main and tags always finish.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') }}
+
 jobs:
   # The suite in parts that run at the same time (scripts/test-part.sh); `test` below is the check
-  # the branch protection asks for, and passes only when every part passed on both systems.
+  # the branch protection asks for, and passes only when every part passed. Pull requests, main and
+  # tags run on both systems, a push to any other branch on Linux only.
   part:
     name: ${{ matrix.part }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -21,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON((github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
         part: [selftest-harness, selftest-parity, harness, commands, servers, rest]
     steps:
       - uses: actions/checkout@v4
@@ -77,7 +84,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: ${{ fromJSON((github.event_name == 'pull_request' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
     steps:
       - name: Every part passed
         run: |
