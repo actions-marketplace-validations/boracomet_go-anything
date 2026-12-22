@@ -33,6 +33,12 @@ Four fixes upstream made the day after f7624f8. They came here after 0.5.0.
 | 498f52a (#2855): function names that are not ASCII | have, another gap | Go is the target here, so C needs no exception: the library exports `é`. What failed was a first letter without upper case, which Go does not export |
 | d603290 (#2841): Go struct maps with defined string keys | does not apply | Go is no source language here. TypeScript and Python carry such maps, also inside an object or a dataclass. C# has the nearest gap, wider than maps: no `using` alias is read inside a record, so the function stays in C#. Kotlin, Swift and Rust read no type alias and pass no struct |
 
+## Older upstream fixes found later
+
+| Upstream | Here | Note |
+| --- | --- | --- |
+| 4d49891, 52a7026, bcc32c9 (2026-12-13): Python functions that return an instance of the module's class stay | have | The commits' rules about classes are still missing here: a keyword-only parameter of a constructor or method, and a public attribute set outside `__init__`. A returned `TypedDict` crosses here, because it is a dict, unless a field holds an instance; upstream keeps every one. An alias written without `TypeAlias` (`Users = list[User]`) is read here too |
+
 ## Left out
 
 - The plain answer at the end of `gate` (`answer`, `say`, `claims`), `outcome` and `verifier_id` in saved results.

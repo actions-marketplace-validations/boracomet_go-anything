@@ -499,8 +499,9 @@ function formats its argument: the same number can be two different Python value
 
 A member of a Python `IntEnum`, `IntFlag` or `StrEnum` equals its value, and callers also read its
 `.name`. A recording keeps the member (`{"$object": "Level", "attrs": {"_value_": 2, "_name_": "HIGH", ...}}`),
-so a port that returns `2` fails `diff`. Keep such a function in Python, or port the part that computes the
-value and let the original wrap it. Arguments captured by `record --from-tests` or a shadow's journal go
+so a port that returns `2` fails `diff`, and a port that returns the recorded object hands callers a `dict`.
+`bridge` keeps a function in Python when its return hint names a class of its own file. Without a hint, or with
+a class from another file, keep it yourself, or port the part that computes the value and let the original wrap it. Arguments captured by `record --from-tests` or a shadow's journal go
 back to the original, and keep the member's value.
 
 ### gate needs a Go at least as new as the port's go line

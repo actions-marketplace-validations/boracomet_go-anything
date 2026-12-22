@@ -1,6 +1,7 @@
 package python
 
 import (
+	"maps"
 	"strings"
 	"unicode/utf8"
 
@@ -9,33 +10,90 @@ import (
 	"github.com/boracomet/go-anything/internal/syntax"
 )
 
-// opaqueClasses are the module-level classes of a file whose instances would cross the bridge as
-// plain data and not as the class: every class but a `@dataclass`, which the recorder builds from
-// its fields, and a `TypedDict`, which is a dict at run time (rust-anything #2860). A class whose
-// bases are all TypedDicts of the file is a dict too.
-func opaqueClasses(root *sitter.Node, s src) map[string]bool {
-	out, typedDicts := map[string]bool{}, map[string]bool{}
+// instanceClasses are the module-level classes of a file whose instances would cross the bridge as
+// plain data and not as the class. returned holds every class but a `TypedDict`, which is a dict at
+// run time (rust-anything #2860), as is a class whose bases are all TypedDicts of the file. taken
+// leaves out each `@dataclass` as well: the recorder builds an argument from its fields, but no
+// wrapper builds a result. dicts are the TypedDicts, each as the text of its bases and of its
+// fields' types: the dict crosses, an instance inside it does not.
+func instanceClasses(root *sitter.Node, s src) (taken, returned map[string]bool, dicts map[string]pyAlias) {
+	taken, returned, dicts = map[string]bool{}, map[string]bool{}, map[string]pyAlias{}
+	typedDicts := map[string]bool{}
 	for _, item := range syntax.NamedChildren(root) {
 		decorators, def := unwrapDecorated(item, s)
-		name := syntax.Field(def, "name")
-		if def.Kind() != "class_definition" || name == nil {
+		nameNode := syntax.Field(def, "name")
+		if def.Kind() != "class_definition" || nameNode == nil {
 			continue
 		}
+		name := s.text(nameNode)
+		if bases := syntax.Field(def, "superclasses"); bases != nil {
+			if strings.Contains(s.text(bases), "TypedDict") || allNamed(bases, s, typedDicts) {
+				typedDicts[name] = true
+				dicts[name] = pyAlias{name: name, target: s.text(bases) + fieldTypes(def, s)}
+				continue
+			}
+		}
+		returned[name] = true
 		dataclass := false
 		for _, d := range decorators {
 			dataclass = dataclass || d == "dataclass" || strings.HasSuffix(d, ".dataclass")
 		}
-		dict := false
-		if bases := syntax.Field(def, "superclasses"); bases != nil {
-			dict = strings.Contains(s.text(bases), "TypedDict") || allNamed(bases, s, typedDicts)
-		}
-		if dict {
-			typedDicts[s.text(name)] = true
-		}
-		if !dataclass && !dict {
-			out[s.text(name)] = true
+		if !dataclass {
+			taken[name] = true
 		}
 	}
+	return taken, returned, dicts
+}
+
+// fieldTypes is the text of the types a class body gives its fields (`name: str`), each after a
+// comma.
+func fieldTypes(class *sitter.Node, s src) string {
+	var out strings.Builder
+	body := syntax.Field(class, "body")
+	if body == nil {
+		return ""
+	}
+	for _, st := range syntax.NamedChildren(body) {
+		if st.Kind() != "expression_statement" {
+			continue
+		}
+		for _, n := range syntax.NamedChildren(st) {
+			if hint := syntax.Field(n, "type"); n.Kind() == "assignment" && hint != nil {
+				out.WriteString(", " + s.text(hint))
+			}
+		}
+	}
+	return out.String()
+}
+
+// returnAliases are the names that stand for other types in a return hint: the file's type
+// aliases, the ones written without `TypeAlias` too (`Users = list[User]`; upstream reads only the
+// marked ones), and its TypedDicts. A name the module binds more than once is no alias, as in
+// collectTypeAliases.
+func returnAliases(root *sitter.Node, s src, aliases, dicts map[string]pyAlias) map[string]pyAlias {
+	out := map[string]pyAlias{}
+	syntax.Walk(root, func(n *sitter.Node) bool {
+		switch n.Kind() {
+		case "function_definition", "class_definition", "lambda":
+			return false
+		case "assignment":
+			left, right := syntax.Field(n, "left"), unwrapParens(syntax.Field(n, "right"))
+			if left == nil || right == nil || left.Kind() != "identifier" || syntax.Field(n, "type") != nil {
+				return true
+			}
+			switch right.Kind() {
+			case "identifier", "subscript", "binary_operator":
+				out[s.text(left)] = pyAlias{name: s.text(left), target: s.text(right)}
+			}
+		}
+		return true
+	})
+	if len(out) > 0 {
+		bound := moduleBindingCounts(root, s)
+		maps.DeleteFunc(out, func(name string, _ pyAlias) bool { return bound[name] != 1 })
+	}
+	maps.Copy(out, aliases)
+	maps.Copy(out, dicts)
 	return out
 }
 
@@ -91,6 +149,15 @@ func parameterClass(def *sitter.Node, s src, classes map[string]bool, aliases ma
 		}
 	}
 	return ""
+}
+
+// returnedClass is the first class of classes that a function's return hint names, or "".
+func returnedClass(def *sitter.Node, s src, classes map[string]bool, aliases map[string]pyAlias) string {
+	hint := syntax.Field(def, "return_type")
+	if hint == nil {
+		return ""
+	}
+	return hintClass(s.text(hint), classes, aliases, typeParameterNames(def, s), nil)
 }
 
 // hintClass is the first class of classes that a type hint names, through the file's aliases and
