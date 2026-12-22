@@ -208,8 +208,9 @@ func around(e core.Export, constants []boundaries.Constant, bases [][]jsonv.Valu
 	for _, base := range bases[:min(len(bases), maxBases)] {
 		for i, arg := range base {
 			changed := insideOf(arg, constants, 0)
-			if i < len(e.Params) && untyped(e.Params[i]) {
-				// No type says what the argument is: what the call gives it does.
+			if arg.Kind() == jsonv.String || i < len(e.Params) && untyped(e.Params[i]) {
+				// A text around a constant (`a=1` and a comma), and, when no type says what the
+				// argument is, values like the one the call gives it.
 				changed = append(changed, leafValues(arg, constants)...)
 			}
 			for _, v := range changed {
@@ -296,7 +297,7 @@ func leafValues(now jsonv.Value, constants []boundaries.Constant) []jsonv.Value 
 	for _, c := range constants {
 		switch {
 		case now.Kind() == jsonv.String && c.IsString():
-			out = append(out, jsonv.StringValue(c.Text))
+			out = append(out, jsonv.StringValue(c.Text), jsonv.StringValue(now.Str()+c.Text), jsonv.StringValue(c.Text+now.Str()))
 		case now.Kind() == jsonv.String && c.Length:
 			n := int(c.Number.Num().Int64())
 			for _, n := range []int{n, n - 1, n + 1} {

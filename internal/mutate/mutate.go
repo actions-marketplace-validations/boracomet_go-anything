@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/equiv"
 	"github.com/boracomet/go-anything/internal/stage"
 	"github.com/boracomet/go-anything/internal/state"
 )
@@ -52,6 +53,11 @@ type Options struct {
 	Harness core.Harness
 	// NoSave skips persisting .go-anything/last-mutate.json.
 	NoSave bool
+	// Hunt looks for an input that tells each surviving change from the port, with a time limit
+	// of its own as long as Timeout.
+	Hunt bool
+	// side is the port built in a folder, for tests.
+	side func(dir string) equiv.Side
 }
 
 // Mutant is the outcome of one single-site mutation.
@@ -64,6 +70,8 @@ type Mutant struct {
 	Status      Status `json:"status"`
 	Mismatches  int    `json:"mismatches"`
 	Detail      string `json:"detail"`
+	// Hunt is what `--hunt` found for a surviving change.
+	Hunt *Hunt `json:"hunt,omitempty"`
 }
 
 // Report is the machine-readable result of `mutate <module>`.
@@ -86,6 +94,10 @@ type Report struct {
 	Passed         bool     `json:"passed"`
 	Saved          bool     `json:"saved"`
 	Mutants        []Mutant `json:"mutants"`
+	// HuntInputs is the file with the inputs `--hunt` found, and Keep the command that records
+	// them with the original and adds them to the recording.
+	HuntInputs string `json:"hunt_inputs,omitempty"`
+	Keep       string `json:"keep,omitempty"`
 }
 
 // Run copies the port module to a temporary directory, verifies the unchanged port passes diff,
@@ -136,6 +148,13 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
+	var hunt *hunter
+	if opts.Hunt {
+		if hunt, err = newHunter(absModule, origRoot, manifest, h, opts, timeout); err != nil {
+			return nil, err
+		}
+		defer hunt.close()
+	}
 
 	tmpDir, err := os.MkdirTemp("", "go-anything-mutate-*")
 	if err != nil {
@@ -172,9 +191,7 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 	}
 
 	selected := selectDeterministic(candidates, limit, seed)
-	deadline := time.Now().Add(timeout)
-	runCtx, cancel := context.WithDeadline(ctx, deadline)
-	defer cancel()
+	left := timeout
 
 	mutants := make([]Mutant, 0, len(selected))
 	timedOut := false
@@ -183,11 +200,22 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		if time.Now().After(deadline) || runCtx.Err() != nil {
+		if left <= 0 {
 			timedOut = true
 			break
 		}
-		m, hitDeadline, err := runTrial(ctx, runCtx, h, tmpDir, edit, baseRep.Total, opts.NodeArgs)
+		started := time.Now()
+		var hunting time.Duration // not on the clock of the trials
+		survived := func() *Hunt {
+			if hunt == nil {
+				return nil
+			}
+			defer func(since time.Time) { hunting = time.Since(since) }(time.Now())
+			return hunt.hunt(ctx, tmpDir)
+		}
+		runCtx, cancel := context.WithTimeout(ctx, left)
+		m, hitDeadline, err := runTrial(ctx, runCtx, h, tmpDir, edit, baseRep.Total, opts.NodeArgs, survived)
+		cancel()
 		if err != nil {
 			return nil, err
 		}
@@ -195,6 +223,7 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 			timedOut = true
 			break
 		}
+		left -= time.Since(started) - hunting
 		mutants = append(mutants, m)
 	}
 
@@ -226,6 +255,15 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 	}
 	rep.Passed = rep.Survived == 0 && rep.Inconclusive == 0 && !rep.TimedOut && rep.Killed > 0
 
+	if hunt != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if err := hunt.save(rep); err != nil {
+			return nil, fmt.Errorf("writing the inputs the hunt found: %w", err)
+		}
+	}
+
 	// Persist under .go-anything/last-mutate.json only when the port did not change mid-run.
 	if !opts.NoSave && state.PortVersion(absModule) == portBefore {
 		rep.Saved = true
@@ -248,7 +286,7 @@ func selectDeterministic(candidates []Edit, limit int, seed uint64) []Edit {
 	return shuffled
 }
 
-func runTrial(parentCtx, runCtx context.Context, h core.Harness, tmpDir string, edit Edit, totalCases int, nodeArgs []string) (Mutant, bool, error) {
+func runTrial(parentCtx, runCtx context.Context, h core.Harness, tmpDir string, edit Edit, totalCases int, nodeArgs []string, survived func() *Hunt) (Mutant, bool, error) {
 	targetPath := filepath.Join(tmpDir, filepath.FromSlash(edit.File))
 	origBytes, err := os.ReadFile(targetPath)
 	if err != nil {
@@ -296,6 +334,7 @@ func runTrial(parentCtx, runCtx context.Context, h core.Harness, tmpDir string, 
 	if diffRep != nil && diffRep.OK() {
 		m.Status = StatusSurvived
 		m.Detail = fmt.Sprintf("survived all %d recorded cases", totalCases)
+		m.Hunt = survived() // now: the changed port is built only until the next trial
 		return m, false, nil
 	}
 	mm := 0
@@ -348,8 +387,13 @@ func Text(r *Report) string {
 	}
 	for _, m := range r.Mutants {
 		fmt.Fprintf(&b, "  %-12s %s:%d  %s (%s)\n", m.Status, m.File, m.Line, m.Description, m.Detail)
+		if m.Hunt != nil {
+			fmt.Fprintf(&b, "%15s%s\n", "", m.Hunt.text())
+		}
 	}
-	if r.Survived > 0 {
+	if r.Keep != "" {
+		fmt.Fprintf(&b, "The inputs are in %s. The recording is unchanged. To record them with the original and add them:\n  %s\n", r.HuntInputs, r.Keep)
+	} else if r.Survived > 0 {
 		fmt.Fprintln(&b, "Review surviving mutations: add recorded inputs that distinguish them, or check whether they are equivalent.")
 	}
 	return b.String()

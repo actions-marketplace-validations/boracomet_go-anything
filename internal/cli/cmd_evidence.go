@@ -35,6 +35,7 @@ func newMutateCmd() *cobra.Command {
 		seed       uint64
 		timeoutSec float64
 		nodeArgs   []string
+		hunt       bool
 		asJSON     bool
 	)
 	cmd := &cobra.Command{
@@ -43,7 +44,11 @@ func newMutateCmd() *cobra.Command {
 		Long: `Plants small deliberate AST mutations in a temporary copy of the Go port (comparison
 operators, +/-1, negation, constants, dropped early returns), builds each mutant, and replays
 the recording against it. Refuses to start unless the unchanged port builds and passes diff.
-Never modifies the user's port files.`,
+Never modifies the user's port files.
+
+--hunt then looks for an input that tells each surviving change from the port (TS/JS and Python
+ports), makes it smaller, and prints the command that records those inputs with the original. The
+recording is not changed.`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			moduleDir := "."
@@ -60,6 +65,7 @@ Never modifies the user's port files.`,
 				ModuleDir: moduleDir,
 				Limit:     limit,
 				NodeArgs:  nodeArgs,
+				Hunt:      hunt,
 			}
 			if cmd.Flags().Changed("seed") {
 				opts.Seed = &seed
@@ -98,6 +104,7 @@ Never modifies the user's port files.`,
 	f.Uint64Var(&seed, "seed", mutate.DefaultSeed, "seed for deterministic selection of mutation sites")
 	f.Float64Var(&timeoutSec, "timeout", mutate.DefaultTimeout.Seconds(), "wall-clock time limit in seconds across all mutations")
 	f.StringArrayVar(&nodeArgs, "node-arg", nil, "extra arguments for node, e.g. --node-arg=--import=tsx")
+	f.BoolVar(&hunt, "hunt", false, "look for an input that tells each surviving change from the port, for up to --timeout more seconds, and print the command that records it; the recording is not changed")
 	f.BoolVar(&asJSON, "json", false, "print the mutation report as JSON")
 	return cmd
 }
