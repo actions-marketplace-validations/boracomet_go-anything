@@ -47,7 +47,7 @@ needed only for the language you port. When a step fails because a tool is missi
 
 ## MCP
 
-`go-anything mcp` serves the steps below as MCP tools of the same names: `analyze`, `bridge`,
+`go-anything mcp` serves the steps below as MCP tools of the same names: `projects`, `analyze`, `bridge`,
 `refresh`, `record`, `explore`, `build`, `diff`, `profile`, `go`, `enable`, `disable`, `report`, `bench`,
 `fuzz`, `shadow`, `package`, `gate`, `selftest`, `map`, `log`, `obligations`, `obligations_check`, `obligations_fallbacks` and `rules`, and for a whole app
 `app_record`, `app_replay`, `app_drift`, `app_front_door`, `app_wire` and `app_lift`, and for a new app `new` and
@@ -62,6 +62,20 @@ complete result is over 32,768 bytes: `delivery.next` is the call of the `result
 `match`, `offset`, `limit`), and `detail: "complete"` gives everything at once. `go-anything setup` registers the server and this skill with Claude Code,
 Codex, Cursor, Gemini CLI and OpenCode; restart the agent afterwards. If the MCP tools are not
 available, use the CLI.
+
+## Which project
+
+When the user has several projects and asks where Go could help, look first, then measure:
+
+```sh
+go-anything projects ~/work                           # reads only, runs nothing
+go-anything profile <repo> -- python3 bench.py        # runs the project's code
+```
+
+The `commands` that `projects` finds in a project are suggestions. Show the user the exact command and
+folder, and run it only after they agree. Its unit counts say what looks portable, not what is slow: do
+not call a project slow or a good candidate before a measured run. A folder it could not read, and what a
+limit left out, is under `skipped`; `complete: false` means the list is not everything.
 
 ## 0. Rules first
 

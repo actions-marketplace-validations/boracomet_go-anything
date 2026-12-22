@@ -943,6 +943,7 @@ func Tools() []Tool {
 	tools = append(tools, appHTTPTools()...)
 	tools = append(tools, evidenceTools()...)
 	tools = append(tools, extrasTools()...)
+	tools = append(tools, projectsTools()...)
 	tools = append(tools, coverageTools()...)
 	return tools
 }
