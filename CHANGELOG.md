@@ -5,6 +5,13 @@ What changed for a user of go-anything, newest first. What was run to check each
 
 ## Unreleased
 
+Units with a bridged class (Python, TypeScript and JavaScript):
+
+- `gate` and `enable` find the scenarios `record` wrote for a class. Both refused every such unit with "no recorded case for Counter: a port nothing checks proves nothing", in 0.4.1, 0.4.2 and 0.5.0. No new recording is needed.
+- The coverage line of `record` and `gate` counts the lines the scenarios ran. The body of a class read as never run, and a unit with only classes as not measured.
+- **A port of a class can fail `gate` now**: `literals` and `runtime` also look for the values its scenarios recorded, so a port that spells the answers out is refused, as one of a function is.
+- `report` counts the scenarios of a class the Go module lacks in the fallback share.
+
 ## 0.5.0 (2026-12-22)
 
 The rest of what rust-anything had up to its commit f7624f8 (2026-12-21) and this port lacked ([docs/parity-6.3.md](docs/parity-6.3.md) says what is still left).

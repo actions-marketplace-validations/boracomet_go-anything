@@ -273,7 +273,7 @@ func guardCases(d *harness.Outcome, force bool, notes *[]string) error {
 // Counts is how many recorded cases of each function matched, and how many there are.
 type Counts map[string][2]int
 
-// PerFunction counts a diff's recorded cases by function.
+// PerFunction counts a diff's recorded cases by function; a class scenario counts for its class.
 func PerFunction(moduleDir string, d *harness.Outcome) (Counts, error) {
 	cases, err := core.ReadCases(moduleDir)
 	if err != nil {
@@ -281,10 +281,10 @@ func PerFunction(moduleDir string, d *harness.Outcome) (Counts, error) {
 	}
 	counts := Counts{}
 	for _, c := range cases {
-		n := counts[c.Fn]
+		n := counts[c.Name()]
 		n[1]++
 		n[0]++
-		counts[c.Fn] = n
+		counts[c.Name()] = n
 	}
 	for _, s := range d.Mismatches {
 		n := counts[s.Fn]
