@@ -16,6 +16,7 @@ import (
 	"github.com/boracomet/go-anything/internal/explore"
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/recording"
+	"github.com/boracomet/go-anything/internal/shrink"
 )
 
 // HeldOutCases is how many fresh inputs per function (and as many perturbed recorded ones) the
@@ -713,8 +714,17 @@ func heldOutCheck(ctx context.Context, h core.Harness, harnessErr error, moduleD
 	if len(ms) > 0 {
 		first = showCall(inputs[min(ms[0].Index, len(inputs)-1)]) + ": " + ms[0].Detail
 	}
+	took := secs()
+	if len(ms) > 0 {
+		replay := func(ctx context.Context, cases []core.Case) (*core.DiffReport, error) {
+			return h.Replay(ctx, moduleDir, cases, core.DiffOptions{KnownDiffs: true, NodeArgs: opts.NodeArgs})
+		}
+		if s := shrink.Failing(ctx, m, root, inputs[min(ms[0].Index, len(inputs)-1)], ms[0], replay); s != nil {
+			first += "\nsmaller: " + showCall(s.Case) + ": " + s.Detail + " (" + s.Text() + ")"
+		}
+	}
 	detail := fmt.Sprintf("%d of %d inputs the recording does not hold differ from the original; shortest: %s\n%s inputs differ%s (seed %d, %.1fs)%s",
-		failed, rep.Total, first, failedKinds, explained, seed, secs(), leftOut)
+		failed, rep.Total, first, failedKinds, explained, seed, took, leftOut)
 	for _, mm := range ms[min(1, len(ms)):min(5, len(ms))] {
 		detail += "\nalso: " + showCall(inputs[min(mm.Index, len(inputs)-1)]) + ": " + mm.Detail
 	}

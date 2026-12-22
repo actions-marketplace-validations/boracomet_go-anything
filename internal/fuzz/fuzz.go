@@ -78,6 +78,9 @@ type Outcome struct {
 	Missing []string `json:"missing"`
 	// Mismatches are the first ones: {fn, args, expected, actual, at}.
 	Mismatches []jsonv.Value `json:"mismatches"`
+	// Smaller is the first mismatch on a smaller input that shows the same difference, when one was
+	// found.
+	Smaller *Smaller `json:"smaller,omitempty"`
 	// Kept counts the cases appended to cases.jsonl (--keep).
 	Kept      int    `json:"kept"`
 	Recording string `json:"recording"`
@@ -148,6 +151,8 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 	more := func(since time.Time) bool { return time.Since(since) < budget }
 	started := time.Now()
 	emptyRounds, unrecorded := 0, 0
+	var failing *core.Case // the first failing input, and what differs on it
+	var differs core.Mismatch
 
 	roundErr := func() error {
 		for {
@@ -223,12 +228,16 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 					out.Missing = append(out.Missing, name)
 				}
 			}
-			failing := map[int]bool{}
+			fails := map[int]bool{}
 			for _, mm := range rep.Mismatches {
-				failing[mm.Index] = true
+				fails[mm.Index] = true
+			}
+			if failing == nil && len(rep.Mismatches) > 0 {
+				differs = rep.Report().Mismatches[0]
+				failing = &fresh[differs.Index]
 			}
 			for k, c := range rep.Recorded {
-				if opts.Keep == KeepAll || (opts.Keep == KeepMismatches && failing[rep.Positions[k]]) {
+				if opts.Keep == KeepAll || (opts.Keep == KeepMismatches && fails[rep.Positions[k]]) {
 					keep.Write(c.Line())
 					keep.WriteByte('\n')
 					out.Kept++
@@ -264,6 +273,9 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 	}
 	if err := appendKept(moduleDir, keep.String(), opts.Environ); err != nil {
 		return nil, err
+	}
+	if failing != nil {
+		out.Smaller = smaller(ctx, moduleDir, m, root, *failing, differs, opts.NodeArgs)
 	}
 	return out, nil
 }

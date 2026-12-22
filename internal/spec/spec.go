@@ -480,7 +480,8 @@ func Tools() []Tool {
 			Hints: Hints{OpenWorld: true},
 			Description: "Live differential test: generate fresh inputs from a new seed (the record generator, without the cases " +
 				"already recorded), run them through the original and the built port, and report mismatches the recording " +
-				"missed. Returns the seed to replay, counts and the first mismatches; `keep` appends mismatching (or all) " +
+				"missed. Returns the seed to replay, counts, the first mismatches and, in `smaller`, the first one on the smallest " +
+				"input the search found; `keep` appends mismatching (or all) " +
 				"fresh cases to cases.jsonl so the next diff and gate check them. Works for Python and TypeScript/JavaScript " +
 				"ports.",
 			Params: []Param{

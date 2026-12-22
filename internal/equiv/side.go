@@ -8,19 +8,13 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/harness"
-	"github.com/boracomet/go-anything/internal/mismatch"
 	"github.com/boracomet/go-anything/internal/recording"
 	"github.com/boracomet/go-anything/internal/shrink"
 )
-
-// shrinkTime is how long one mismatch is made smaller at most.
-const shrinkTime = 10 * time.Second
 
 // Side is one of the two ports.
 type Side struct {
@@ -145,7 +139,7 @@ func (s Side) Compare(ctx context.Context, ref *Answered) (*Compared, error) {
 	}
 	refused := map[int]string{}
 	for _, m := range compared.Mismatches {
-		refused[m.Index] = kindOf(inputs[m.Index], m.Fn, m.At)
+		refused[m.Index] = shrink.Kind(inputs[m.Index], m.Fn, m.At)
 	}
 	var changed, allowed []int
 	for i, a := range first {
@@ -195,20 +189,6 @@ func (s Side) Compare(ctx context.Context, ref *Answered) (*Compared, error) {
 	return out, nil
 }
 
-// kindOf names a difference by the function, the place and the kind of what differs, so that a
-// smaller input shows the same one. A step of a scenario is named by its method: its number
-// changes when an earlier call is left out.
-func kindOf(in recording.Input, fn string, at mismatch.At) string {
-	if n, ok := strings.CutPrefix(at.Channel, "call "); ok && in.Class != "" {
-		at.Channel = "constructor"
-		if i, err := strconv.Atoi(n); err == nil && i > 0 && i <= len(in.Calls) {
-			name, _ := in.Calls[i-1].Get("method")
-			at.Channel = "." + name.Str()
-		}
-	}
-	return mismatch.Groups([]mismatch.Located{{Fn: fn, At: at}})[0].ID
-}
-
 // Smaller looks for a smaller input on which the port differs from the reference in the same way
 // as on ref.Cases[d.Index], and gives that input when there is none. also, when not nil, says
 // whether a difference still is one the caller is after.
@@ -217,7 +197,7 @@ func Smaller(ctx context.Context, reference, port Side, signatures *shrink.Signa
 	if d.kind == "" || d.Answer.Left != "" {
 		return start
 	}
-	end := time.Now().Add(shrinkTime)
+	end := time.Now().Add(shrink.Limit)
 	same := func(batch []recording.Input) ([]bool, error) {
 		asked, err := reference.Answered(ctx, batch)
 		if err != nil {
