@@ -222,6 +222,8 @@ func TestAResultThatIsAFunctionFailsAndAFunctionInsideOneIsSaid(t *testing.T) {
 		t.Fatal("a function inside a result is not said")
 	}
 	wantStatus(t, *c, Warn, "`box` returned data with a function inside")
+	c = results(`{"fn":"adder","args":[1],"ok":{"$function":""}}` + "\n" + `{"fn":"box","args":[],"ok":{"on":{"$function":"on"}}}`)
+	wantStatus(t, *c, Fail, "`adder` returned a function", "`box` returned data with a function inside")
 	for _, ok := range []string{`{"n":1}`, `{"$object":{"$function":"status"}}`, `[{"$object":{"$function":"status"}}]`} {
 		if c := results(`{"fn":"box","args":[],"ok":` + ok + `}`); c != nil {
 			t.Errorf("%s: %+v", ok, c)

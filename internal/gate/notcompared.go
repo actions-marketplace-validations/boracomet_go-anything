@@ -268,17 +268,24 @@ func functionResultsCheck(recorded []evidence.UnitCase) *Check {
 			keep["--keep "+head] = true
 		}
 	}
-	switch {
-	case len(lines) > 0:
-		return &Check{Name: "function results", Status: Fail,
-			Detail: listed(lines, "\n") + "\nonly the function's name is recorded, so a port that returns any function with that name would match",
-			Fix:    "keep it in the original: bridge the unit again with `" + strings.Join(sortedKeys(keep), " ") + "`"}
-	case len(inside) > 0:
+	said := ""
+	if len(inside) > 0 {
 		quoted := sortedKeys(inside)
 		for i := range quoted {
 			quoted[i] = "`" + quoted[i] + "`"
 		}
-		c := warn("function results", listed(quoted, ", ")+" returned data with a function inside: only the function's name is recorded, so what it does is not compared")
+		said = listed(quoted, ", ") + " returned data with a function inside: only the function's name is recorded, so what it does is not compared"
+	}
+	switch {
+	case len(lines) > 0:
+		detail := listed(lines, "\n") + "\nonly the function's name is recorded, so a port that returns any function with that name would match"
+		if said != "" {
+			detail += "\n" + said
+		}
+		return &Check{Name: "function results", Status: Fail, Detail: detail,
+			Fix: "keep it in the original: bridge the unit again with `--force " + strings.Join(sortedKeys(keep), " ") + "` (port/port.go stays) and record again"}
+	case said != "":
+		c := warn("function results", said)
 		return &c
 	}
 	return nil
