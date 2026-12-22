@@ -1,0 +1,225 @@
+// Command hotpath replays recorded cases through a port without its bridge, under Go's own
+// profiler. `go-anything profile --hotpath` puts it in a private copy of the module, in place of
+// main.go; it is never part of the module itself.
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"runtime"
+	"runtime/pprof"
+	"strconv"
+	"time"
+)
+
+// hotCase is a recorded case: the requests the wrapper would send for it, and whether each was
+// answered with a value ("ok") or an error ("error"). The first request of an object makes it, and
+// the others go to it.
+type hotCase struct {
+	Requests []json.RawMessage `json:"requests"`
+	Wants    []string          `json:"wants"`
+	Object   bool              `json:"object"`
+	Class    string            `json:"class"`
+
+	// The requests decoded: what is timed is the port, not the reading of JSON.
+	calls []hotCall
+}
+
+type hotCall struct {
+	name string
+	args *goany.Args
+}
+
+func hotDecode(request []byte) hotCall {
+	v, err := goany.Parse(request)
+	if err != nil {
+		hotFail(err)
+	}
+	call := hotCall{args: &goany.Args{}}
+	for _, key := range []string{"fn", "new", "method"} {
+		if name, ok := v.Get(key); ok {
+			call.name, _ = name.AsString()
+		}
+	}
+	if args, ok := v.Get("args"); ok {
+		call.args.Positional = args.Items()
+	}
+	if kwargs, ok := v.Get("kwargs"); ok {
+		call.args.Keywords = kwargs.Members()
+	}
+	return call
+}
+
+type hotResult struct {
+	// Left is, for each case, why it is not in the profile, "" when it is.
+	Left []string `json:"left"`
+	// Rounds is how often the kept cases ran, and Case how many of the last round did.
+	Rounds  int     `json:"rounds"`
+	Partial bool    `json:"partial"`
+	Seconds float64 `json:"seconds"`
+}
+
+func hotFail(err error) {
+	fmt.Fprintln(os.Stderr, err)
+	os.Exit(1)
+}
+
+func hotServe(request []byte) []byte { return SERVE }
+
+func hotAnswer(answer []byte) (kind, handle string) {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(answer, &fields); err != nil {
+		return "panic", ""
+	}
+	if h, ok := fields["handle"]; ok {
+		return "ok", string(h)
+	}
+	for _, kind := range []string{"panic", "error"} {
+		if _, ok := fields[kind]; ok {
+			return kind, ""
+		}
+	}
+	return "ok", ""
+}
+
+// check sends a case's requests as the wrapper does and says why the case does not belong in the
+// profile, "" when it was answered as recorded.
+func (c *hotCase) check() string {
+	handle, why := "", ""
+	for i, request := range c.Requests {
+		if c.Object && i > 0 {
+			request = append(append(append([]byte(`{"handle":`), handle...), ','), request[1:]...)
+		}
+		kind, made := hotAnswer(hotServe(request))
+		if kind != c.Wants[i] && why == "" {
+			why = "different"
+			if kind == "panic" {
+				why = "panic"
+			}
+		}
+		if c.Object && i == 0 {
+			if handle = made; handle == "" {
+				return why
+			}
+		}
+	}
+	if c.Object {
+		hotServe([]byte(`{"release":` + handle + `}`))
+	}
+	return why
+}
+
+// run calls the port. A panic only now is one of a port that answers differently each time.
+func (c *hotCase) run() {
+	defer func() { _ = recover() }()
+	if !c.Object {
+		hotCallFunction(c.calls[0])
+		return
+	}
+	hotCallObject(c)
+}
+
+func hotCallFunction(c hotCall) { funcs[c.name](c.args) }
+
+OBJECTS
+
+func main() {
+	mode, in, out, result := os.Args[1], os.Args[2], os.Args[3], os.Args[4]
+	seconds, err := strconv.ParseFloat(os.Args[5], 64)
+	if err != nil {
+		hotFail(err)
+	}
+	limit, err := strconv.ParseFloat(os.Args[6], 64)
+	if err != nil {
+		hotFail(err)
+	}
+	if mode == "memory" {
+		runtime.MemProfileRate = 0
+	}
+	data, err := os.ReadFile(in)
+	if err != nil {
+		hotFail(err)
+	}
+	var cases []*hotCase
+	for _, line := range bytes.Split(bytes.TrimSpace(data), []byte("\n")) {
+		c := &hotCase{}
+		if err := json.Unmarshal(line, c); err != nil {
+			hotFail(err)
+		}
+		cases = append(cases, c)
+	}
+	for _, c := range cases {
+		for _, r := range c.Requests {
+			c.calls = append(c.calls, hotDecode(r))
+		}
+	}
+	res := hotResult{Left: make([]string, len(cases))}
+	// What a port prints is not part of the profile's output.
+	if null, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0); err == nil {
+		os.Stdout = null
+	}
+	kept := cases
+	if mode == "cpu" {
+		// Once without the profiler: which cases answer as recorded, and what the first call of a
+		// function sets up.
+		kept = nil
+		for i, c := range cases {
+			if res.Left[i] = c.check(); res.Left[i] == "" {
+				kept = append(kept, c)
+			}
+		}
+	}
+	runtime.GC()
+	f, err := os.Create(out)
+	if err != nil {
+		hotFail(err)
+	}
+	if mode == "cpu" {
+		// More often than pprof's 100 times a second. It then finds a rate set already, says so on
+		// standard error and keeps it: the profile holds the rate it was made with.
+		runtime.SetCPUProfileRate(RATE)
+		if err := pprof.StartCPUProfile(f); err != nil {
+			hotFail(err)
+		}
+	} else {
+		runtime.MemProfileRate = 1
+	}
+	began := time.Now()
+	since := func() float64 { return time.Since(began).Seconds() }
+	for len(kept) > 0 && !res.Partial {
+		for _, c := range kept {
+			if since() > limit {
+				res.Partial = true
+				break
+			}
+			c.run()
+		}
+		if !res.Partial {
+			res.Rounds++
+		}
+		if mode == "memory" || since() >= seconds {
+			break
+		}
+	}
+	res.Seconds = since()
+	if mode == "cpu" {
+		pprof.StopCPUProfile()
+	} else {
+		runtime.GC() // publishes the allocations up to here
+		if err := pprof.Lookup("allocs").WriteTo(f, 0); err != nil {
+			hotFail(err)
+		}
+	}
+	if err := f.Close(); err != nil {
+		hotFail(err)
+	}
+	said, err := json.Marshal(res)
+	if err == nil {
+		err = os.WriteFile(result, said, 0o644)
+	}
+	if err != nil {
+		hotFail(err)
+	}
+}
