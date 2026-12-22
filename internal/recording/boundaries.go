@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/boracomet/go-anything/internal/boundaries"
 	"github.com/boracomet/go-anything/internal/codegen"
@@ -66,12 +67,13 @@ func CRanges(root, unit string) map[string][]*IntRange {
 type Boundaries struct {
 	Functions map[string]boundaries.Function
 	ranges    map[string][]*IntRange
+	lang      core.Lang
 }
 
 // FindBoundaries scans the files of the unit's exports. A file that cannot be read or parsed has
 // none.
 func FindBoundaries(m *core.Manifest, root string) *Boundaries {
-	b := &Boundaries{Functions: map[string]boundaries.Function{}}
+	b := &Boundaries{Functions: map[string]boundaries.Function{}, lang: m.Language}
 	byFile := map[string][]core.Export{}
 	for _, e := range m.Exports {
 		byFile[e.File] = append(byFile[e.File], e)
@@ -119,6 +121,19 @@ func boundaryValues(t codegen.Type, p core.Param, c boundaries.Constant, r *IntR
 		v := jsonv.StringValue(c.Text)
 		return &v, nil
 	}
+	if c.CodePoint {
+		n, ok := c.Rune()
+		if t.Kind != codegen.Str && !untyped || !ok {
+			return nil, nil
+		}
+		for _, r := range []rune{n - 1, n + 1} {
+			if r >= 0 && utf8.ValidRune(r) {
+				near = append(near, jsonv.StringValue(string(r)))
+			}
+		}
+		v := jsonv.StringValue(string(n))
+		return &v, near
+	}
 	if c.Length {
 		if t.Kind != codegen.Str {
 			return nil, nil
@@ -131,7 +146,7 @@ func boundaryValues(t codegen.Type, p core.Param, c boundaries.Constant, r *IntR
 		}
 		return &v, append(near, text(n+1))
 	}
-	whole := t.Kind == codegen.Int || t.Kind == codegen.Uint
+	whole := t.Kind == codegen.Int || t.Kind == codegen.Uint || t.Kind == codegen.Big
 	if !whole && t.Kind != codegen.Float && !untyped {
 		return nil, nil
 	}
@@ -142,6 +157,10 @@ func boundaryValues(t codegen.Type, p core.Param, c boundaries.Constant, r *IntR
 				return nil
 			}
 			v := num(f)
+			return &v
+		}
+		if t.Kind == codegen.Big && x.IsInt() && !x.Num().IsInt64() {
+			v := marker("$int", jsonv.StringValue(x.Num().String()))
 			return &v
 		}
 		if !x.IsInt() || t.Kind == codegen.Uint && (x.Sign() < 0 || !x.Num().IsUint64()) || t.Kind != codegen.Uint && !x.Num().IsInt64() {
@@ -186,9 +205,9 @@ func boundaryValues(t codegen.Type, p core.Param, c boundaries.Constant, r *IntR
 func fieldValues(now jsonv.Value, c boundaries.Constant) (*jsonv.Value, []jsonv.Value) {
 	var t codegen.Type
 	switch {
-	case now.Kind() == jsonv.String && (c.IsString() || c.Length):
+	case now.Kind() == jsonv.String && (c.IsString() || c.Length || c.CodePoint):
 		t.Kind = codegen.Str
-	case now.Kind() == jsonv.Number && !c.IsString() && !c.Length:
+	case now.Kind() == jsonv.Number && !c.IsString() && !c.Length && !c.CodePoint:
 		t.Kind = codegen.Float
 		if !strings.ContainsAny(now.Literal(), ".eE") {
 			t.Kind = codegen.Int
@@ -300,8 +319,11 @@ func (b *Boundaries) Args(f core.Export, bases [][]jsonv.Value, limit int) [][]j
 func (b *Boundaries) Fresh(f core.Export, recorded []core.Case, fresh [][]jsonv.Value, limit int) [][]jsonv.Value {
 	var bases [][]jsonv.Value
 	for _, c := range recorded {
-		if c.Fn == f.Name && c.OK != nil && len(c.Args) > 0 && (c.Kwargs == nil || len(c.Kwargs.Members()) == 0) {
-			if bases = append(bases, c.Args); len(bases) == boundaryBases-1 {
+		if c.Fn != f.Name || c.OK == nil {
+			continue
+		}
+		if args, ok := joined(b.lang, f.Params, c.Args, c.Kwargs); ok && len(args) > 0 {
+			if bases = append(bases, args); len(bases) == boundaryBases-1 {
 				break
 			}
 		}

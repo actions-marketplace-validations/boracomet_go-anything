@@ -300,3 +300,36 @@ func TestGateHistoryPrintsEarlierRunsAndRunsNothing(t *testing.T) {
 		t.Error("--history ran the gate")
 	}
 }
+
+// `gate --summary-file` appends the verdict to the file, also when the gate fails; a file inside
+// the module is refused before anything runs.
+func TestGateSummaryFile(t *testing.T) {
+	withoutHarness(t)
+	mod := filepath.Join(copyFixture(t), "go", "textkit-go")
+	page := filepath.Join(t.TempDir(), "summary.md")
+	if err := os.WriteFile(page, []byte("earlier\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, stderr, status := run(t, "gate", "--summary-file", page, "--", mod); status != 1 {
+		t.Fatalf("status %d: %s", status, stderr)
+	}
+	text, err := os.ReadFile(page)
+	if err != nil || !strings.HasPrefix(string(text), "earlier\n### Go port `") || !strings.Contains(string(text), "**Gate failed.**") || !strings.Contains(string(text), "`behavior`") {
+		t.Errorf("%v\n%s", err, text)
+	}
+	if strings.Contains(string(text), mod) || strings.Contains(string(text), "harness is missing") {
+		t.Errorf("the page holds a detail:\n%s", text)
+	}
+	inside := filepath.Join(mod, "summary.md")
+	if _, stderr, status := run(t, "gate", "--summary-file", inside, mod); status == 0 || !strings.Contains(stderr, "inside the module") {
+		t.Errorf("status %d: %s", status, stderr)
+	}
+	if _, err := os.Stat(inside); err == nil {
+		t.Error("the refused file was made")
+	}
+	for _, other := range []string{"--history", "--junit-from=x.json"} {
+		if _, stderr, status := run(t, "gate", other, "--summary-file", page); status == 0 || !strings.Contains(stderr, "cannot be used with --summary-file") {
+			t.Errorf("%s: status %d: %s", other, status, stderr)
+		}
+	}
+}

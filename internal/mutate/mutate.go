@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -13,6 +12,8 @@ import (
 	"time"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/equiv"
+	"github.com/boracomet/go-anything/internal/stage"
 	"github.com/boracomet/go-anything/internal/state"
 )
 
@@ -52,6 +53,11 @@ type Options struct {
 	Harness core.Harness
 	// NoSave skips persisting .go-anything/last-mutate.json.
 	NoSave bool
+	// Hunt looks for an input that tells each surviving change from the port, with a time limit
+	// of its own as long as Timeout.
+	Hunt bool
+	// side is the port built in a folder, for tests.
+	side func(dir string) equiv.Side
 }
 
 // Mutant is the outcome of one single-site mutation.
@@ -64,6 +70,8 @@ type Mutant struct {
 	Status      Status `json:"status"`
 	Mismatches  int    `json:"mismatches"`
 	Detail      string `json:"detail"`
+	// Hunt is what `--hunt` found for a surviving change.
+	Hunt *Hunt `json:"hunt,omitempty"`
 }
 
 // Report is the machine-readable result of `mutate <module>`.
@@ -86,6 +94,10 @@ type Report struct {
 	Passed         bool     `json:"passed"`
 	Saved          bool     `json:"saved"`
 	Mutants        []Mutant `json:"mutants"`
+	// HuntInputs is the file with the inputs `--hunt` found, and Keep the command that records
+	// them with the original and adds them to the recording.
+	HuntInputs string `json:"hunt_inputs,omitempty"`
+	Keep       string `json:"keep,omitempty"`
 }
 
 // Run copies the port module to a temporary directory, verifies the unchanged port passes diff,
@@ -136,6 +148,13 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 	if err != nil {
 		return nil, err
 	}
+	var hunt *hunter
+	if opts.Hunt {
+		if hunt, err = newHunter(absModule, origRoot, manifest, h, opts, timeout); err != nil {
+			return nil, err
+		}
+		defer hunt.close()
+	}
 
 	tmpDir, err := os.MkdirTemp("", "go-anything-mutate-*")
 	if err != nil {
@@ -143,7 +162,7 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 	}
 	defer os.RemoveAll(tmpDir)
 
-	if err := copyModule(absModule, tmpDir, origRoot); err != nil {
+	if err := stage.Copy(absModule, tmpDir, origRoot); err != nil {
 		return nil, fmt.Errorf("staging temporary copy: %w", err)
 	}
 
@@ -151,7 +170,9 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 	if err := h.Build(ctx, tmpDir); err != nil {
 		return nil, fmt.Errorf("unchanged port did not build (fix it before mutation testing): %w", err)
 	}
+	replaying := time.Now()
 	baseRep, err := h.Diff(ctx, tmpDir, core.DiffOptions{NodeArgs: opts.NodeArgs})
+	unchanged := time.Since(replaying)
 	if err != nil {
 		return nil, fmt.Errorf("unchanged port failed diff (fix it before mutation testing): %w", err)
 	}
@@ -172,9 +193,7 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 	}
 
 	selected := selectDeterministic(candidates, limit, seed)
-	deadline := time.Now().Add(timeout)
-	runCtx, cancel := context.WithDeadline(ctx, deadline)
-	defer cancel()
+	left := timeout
 
 	mutants := make([]Mutant, 0, len(selected))
 	timedOut := false
@@ -183,11 +202,22 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		if time.Now().After(deadline) || runCtx.Err() != nil {
+		if left <= 0 {
 			timedOut = true
 			break
 		}
-		m, hitDeadline, err := runTrial(ctx, runCtx, h, tmpDir, edit, baseRep.Total, opts.NodeArgs)
+		started := time.Now()
+		var hunting time.Duration // not on the clock of the trials
+		survived := func() *Hunt {
+			if hunt == nil {
+				return nil
+			}
+			defer func(since time.Time) { hunting = time.Since(since) }(time.Now())
+			return hunt.hunt(ctx, tmpDir)
+		}
+		runCtx, cancel := context.WithTimeout(ctx, left)
+		m, hitDeadline, err := runTrial(ctx, runCtx, h, tmpDir, edit, baseRep.Total, unchanged, opts.NodeArgs, survived)
+		cancel()
 		if err != nil {
 			return nil, err
 		}
@@ -195,6 +225,7 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 			timedOut = true
 			break
 		}
+		left -= time.Since(started) - hunting
 		mutants = append(mutants, m)
 	}
 
@@ -226,6 +257,15 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 	}
 	rep.Passed = rep.Survived == 0 && rep.Inconclusive == 0 && !rep.TimedOut && rep.Killed > 0
 
+	if hunt != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if err := hunt.save(rep); err != nil {
+			return nil, fmt.Errorf("writing the inputs the hunt found: %w", err)
+		}
+	}
+
 	// Persist under .go-anything/last-mutate.json only when the port did not change mid-run.
 	if !opts.NoSave && state.PortVersion(absModule) == portBefore {
 		rep.Saved = true
@@ -248,7 +288,13 @@ func selectDeterministic(candidates []Edit, limit int, seed uint64) []Edit {
 	return shuffled
 }
 
-func runTrial(parentCtx, runCtx context.Context, h core.Harness, tmpDir string, edit Edit, totalCases int, nodeArgs []string) (Mutant, bool, error) {
+// A changed port that never returns must not use up the time of the others: its replay gets
+// replayTimes the time the unchanged port took, and at least minReplay.
+const replayTimes = 5
+
+var minReplay = 5 * time.Second
+
+func runTrial(parentCtx, runCtx context.Context, h core.Harness, tmpDir string, edit Edit, totalCases int, unchanged time.Duration, nodeArgs []string, survived func() *Hunt) (Mutant, bool, error) {
 	targetPath := filepath.Join(tmpDir, filepath.FromSlash(edit.File))
 	origBytes, err := os.ReadFile(targetPath)
 	if err != nil {
@@ -281,7 +327,10 @@ func runTrial(parentCtx, runCtx context.Context, h core.Harness, tmpDir string, 
 		return m, false, nil
 	}
 
-	diffRep, err := h.Diff(runCtx, tmpDir, core.DiffOptions{NodeArgs: nodeArgs})
+	limit := max(replayTimes*unchanged, minReplay)
+	replayCtx, stop := context.WithTimeout(runCtx, limit)
+	defer stop()
+	diffRep, err := h.Diff(replayCtx, tmpDir, core.DiffOptions{NodeArgs: nodeArgs})
 	if err != nil {
 		if parentCtx.Err() != nil {
 			return Mutant{}, false, parentCtx.Err()
@@ -291,11 +340,20 @@ func runTrial(parentCtx, runCtx context.Context, h core.Harness, tmpDir string, 
 		}
 		m.Status = StatusInconclusive
 		m.Detail = "replay could not be completed"
+		if errors.Is(replayCtx.Err(), context.DeadlineExceeded) {
+			m.Detail = fmt.Sprintf("timed out: its replay was stopped after %.1fs, and the unchanged port's took %.1fs", limit.Seconds(), unchanged.Seconds())
+		}
+		return m, false, nil
+	}
+	if diffRep != nil && diffRep.TimedOut > 0 {
+		m.Status = StatusInconclusive
+		m.Detail = fmt.Sprintf("timed out on %d of %d recorded cases", diffRep.TimedOut, totalCases)
 		return m, false, nil
 	}
 	if diffRep != nil && diffRep.OK() {
 		m.Status = StatusSurvived
 		m.Detail = fmt.Sprintf("survived all %d recorded cases", totalCases)
+		m.Hunt = survived() // now: the changed port is built only until the next trial
 		return m, false, nil
 	}
 	mm := 0
@@ -309,56 +367,6 @@ func runTrial(parentCtx, runCtx context.Context, h core.Harness, tmpDir string, 
 	m.Mismatches = mm
 	m.Detail = fmt.Sprintf("killed by %d of %d recorded cases", mm, totalCases)
 	return m, false, nil
-}
-
-// copyModule copies moduleDir into dstDir without .go-anything, build, or .git, and rewrites
-// go-anything.json's root field to the resolved absolute origRoot.
-func copyModule(srcDir, dstDir, origRoot string) error {
-	err := filepath.WalkDir(srcDir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(srcDir, path)
-		if err != nil {
-			return err
-		}
-		if rel == "." {
-			return nil
-		}
-		if d.IsDir() {
-			switch d.Name() {
-			case ".go-anything", "build", ".git":
-				return filepath.SkipDir
-			}
-			return os.MkdirAll(filepath.Join(dstDir, rel), 0o755)
-		}
-		if !d.Type().IsRegular() {
-			return nil
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(filepath.Join(dstDir, rel), data, 0o644)
-	})
-	if err != nil {
-		return err
-	}
-	manifestPath := filepath.Join(dstDir, core.ManifestFile)
-	data, err := os.ReadFile(manifestPath)
-	if err != nil {
-		return err
-	}
-	var raw map[string]any
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	raw["root"] = filepath.ToSlash(origRoot)
-	rewritten, err := json.MarshalIndent(raw, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(manifestPath, append(rewritten, '\n'), 0o644)
 }
 
 func saveReport(moduleDir string, rep *Report) error {
@@ -398,8 +406,13 @@ func Text(r *Report) string {
 	}
 	for _, m := range r.Mutants {
 		fmt.Fprintf(&b, "  %-12s %s:%d  %s (%s)\n", m.Status, m.File, m.Line, m.Description, m.Detail)
+		if m.Hunt != nil {
+			fmt.Fprintf(&b, "%15s%s\n", "", m.Hunt.text())
+		}
 	}
-	if r.Survived > 0 {
+	if r.Keep != "" {
+		fmt.Fprintf(&b, "The inputs are in %s. The recording is unchanged. To record them with the original and add them:\n  %s\n", r.HuntInputs, r.Keep)
+	} else if r.Survived > 0 {
 		fmt.Fprintln(&b, "Review surviving mutations: add recorded inputs that distinguish them, or check whether they are equivalent.")
 	}
 	return b.String()

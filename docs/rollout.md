@@ -63,6 +63,13 @@ exercised by the tests in this repository:
 If the Go module fails to load, the block falls back to the original; `GO_ANYTHING_MODE=new` makes
 that an error instead, which is what you want in a test and not in production.
 
+Files and rows the port has already written stay as the port wrote them. After a switch back the
+original reads them, and `app replay` does not check that: every case starts from the same files. For
+a CLI recorded with `--fresh`, `go-anything app handoff . --build <binary>` tries both directions with
+the recorded cases ([what it covers](whole-apps.md#check-that-both-versions-read-each-others-files)).
+For a server, for data it cannot reach and for a longer history, try both directions by hand on a
+copy of the data before a command or route that writes goes live.
+
 ## Rehearse before anything moves
 
 1. Run the way back once: `enable`, then `disable`, and check that `git diff` shows nothing.
@@ -86,7 +93,7 @@ its original deleted after cut-over.
 | A difference only production shows | `shadow`, `app shadow --keep`, front door fallback journals read by `obligations fallbacks` |
 | A wrong error type or message | `diff` compares the error class; `record --messages` adds the message |
 | A forgotten side effect | `app record` and `app replay` compare what the app does from the outside |
-| The recording or the checks were weakened | `gate` refuses an edited, stale or smaller recording; `selftest` plants wrong ports and expects each refused; `contract` hashes the recording and re-checks the Go bridge against it |
+| The recording or the checks were weakened | `gate` refuses an edited, stale or smaller recording, and `gate --base` names what a branch weakened; `selftest` plants wrong ports and expects each refused; `contract` hashes the recording and re-checks the Go bridge against it |
 | The original changed after it was recorded | `gate`'s recording check, `map --check`, `app drift` |
 | A correction is lost in the next unit | `rules`: later prompts carry `go/RULES.md` |
 | The port is slower as callers call it | `bench`, bridge included |

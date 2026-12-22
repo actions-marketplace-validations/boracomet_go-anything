@@ -152,6 +152,9 @@ platforms' libraries are untested until they are.
 drift from the original unnoticed. It sets Go up with `actions/setup-go`, installs go-anything with
 `go install github.com/boracomet/go-anything/cmd/go-anything@<version>` (cgo and a C compiler, which
 GitHub's runners have), then gates every module in a group of its own, going on after a failure.
+It writes each result to the job summary with `gate --summary-file`; a `version` from before that
+option is gated without a summary, and the log says so. The runner reads no workflow command in what
+a gate prints, and the port's tests do not see the files a step passes variables through.
 The runner needs the runtime of the original too (Node and Python are on GitHub's images).
 
 ```yaml

@@ -257,7 +257,7 @@ func TestAndroidDeviceRecordAndDiffJava(t *testing.T) {
 	expectAllMatch(t, d)
 	wrong := strings.Replace(onART, `"ParseException: not a digit"`, `"IllegalStateException: not a digit"`, 1)
 	writePort(t, dir, wrong)
-	if _, err := harness.Diff(ctx, dir, core.DiffOptions{}); err == nil || !strings.Contains(err.Error(), "is older than the port's sources") {
+	if _, err := harness.Diff(ctx, dir, core.DiffOptions{}); err == nil || !strings.Contains(err.Error(), "was built from other contents than the port's sources have now") {
 		t.Fatalf("a stale device library: %v", err)
 	}
 	if _, err := android.Build(context.Background(), dir, android.Options{ABIs: []string{string(abi)}}); err != nil {

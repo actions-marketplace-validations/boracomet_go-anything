@@ -31,8 +31,12 @@ import (
 // original on purpose for `Side` (it says "go" where the original says "original") and for
 // `Refuse` (it raises only below -5), so a test can tell which side answered and plant a
 // mismatch without a fake.
+//
+// The Python integers outside int64 that `record` tries are refused by both sides.
 
 const pyOriginal = `def rem(x: int) -> int:
+    if not -(2**63) <= x < 2**63:
+        raise OverflowError("x must fit in 64 bits")
     return x % 1000
 
 
@@ -51,6 +55,8 @@ def loud(s: str) -> str:
 
 
 def refuse(x: int) -> int:
+    if not -(2**63) <= x < 2**63:
+        raise OverflowError("x must fit in 64 bits")
     if x < 0:
         raise ValueError("negative")
     return x

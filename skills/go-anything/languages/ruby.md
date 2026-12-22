@@ -34,7 +34,7 @@ Only module functions cross: `def self.name`, methods after `module_function` (o
 - **nil**: `slug[0, -1]` is `nil` in Ruby, and the next method call on it raises `NoMethodError`:
   port that raise (`errors.New("NoMethodError: ...")`), not a Go panic.
 - **Numbers**: Ruby integers never overflow. Past int64 the recording holds `{"$int": "digits"}`
-  and the port wraps: list it in `known-diffs.jsonl` (`"when": "int-beyond-i64"`) or compute with
+  and the port wraps: list it in `known-diffs.jsonl` (`"when": "int-beyond-int64"`) or compute with
   `math/big`. Callers pass Integers where Floats go: `[1, 2].sum / 2` is `1`, an Integer. A
   parameter that can be either is a `goany.Value`.
 - **Symbols and hashes**: inside JSON values a Symbol is `{"$sym": "name"}` and a Hash with keys

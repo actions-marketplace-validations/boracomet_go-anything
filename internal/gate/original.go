@@ -13,13 +13,17 @@ import (
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/enable/block"
+	"github.com/boracomet/go-anything/internal/lang"
 	"github.com/boracomet/go-anything/internal/mismatch"
+	"github.com/boracomet/go-anything/internal/obligations"
 	"github.com/boracomet/go-anything/internal/recording"
 	"github.com/boracomet/go-anything/internal/syntax"
 )
 
 // RaiseSite is a place where an export of the original fails on purpose.
 type RaiseSite struct {
+	// Export is the function's name; `Class.method` in a class, whose constructor has the name the
+	// original gives it (`Tally.__init__`, `Tally.constructor`).
 	Export string
 	File   string // relative to the original's repository
 	Line   int
@@ -40,7 +44,8 @@ type Original interface {
 	// Fingerprint is the hash `record` saved in recorded-from.json (FNV-1a over the unit's
 	// files, relative path and contents, in path order) and how many files went into it.
 	Fingerprint(m *core.Manifest, moduleDir string) (hash string, files int, err error)
-	// RaiseSites lists, per export, where the original fails on purpose.
+	// RaiseSites lists, per export and per constructor and method of a class, where the original
+	// fails on purpose.
 	RaiseSites(m *core.Manifest, moduleDir string) ([]RaiseSite, error)
 }
 
@@ -117,7 +122,18 @@ func (o SourceOriginal) SourceFiles(m *core.Manifest, moduleDir string) ([]strin
 	return importedClosure(m.Language, root, files), nil
 }
 
-const ()
+// sourceText is the text of the original's files, one after the other, for the checks that ask what
+// the original spells out. A UTF-16 file is decoded, as `bridge` reads it.
+func sourceText(files []string) string {
+	var text strings.Builder
+	for _, p := range files {
+		if data, err := lang.ReadSource(p); err == nil {
+			text.Write(data)
+			text.WriteByte('\n')
+		}
+	}
+	return text.String()
+}
 
 // Fingerprint implements Original with recording.Fingerprint, the one `record` writes
 // recorded-from.json by.
@@ -163,7 +179,8 @@ func walk(n *sitter.Node, visit func(*sitter.Node) bool) {
 
 // RaiseSites implements Original: every `raise` of a Python export and every `throw` of a
 // TS/JS one, found in the syntax tree of the function the manifest points at, so a `throw` in a
-// comment, a string or another function does not count.
+// comment, a string or another function does not count. The constructor and the methods of a
+// class are looked up in that class's own body. rust-anything reads the functions only.
 func (o SourceOriginal) RaiseSites(m *core.Manifest, moduleDir string) ([]RaiseSite, error) {
 	lang, ok := Languages.Lookup(m.Language)
 	if !ok {
@@ -175,13 +192,26 @@ func (o SourceOriginal) RaiseSites(m *core.Manifest, moduleDir string) ([]RaiseS
 		return nil, err
 	}
 	var out []RaiseSite
-	byFile := map[string][]core.Export{}
+	type listed struct {
+		exports []core.Export
+		classes []core.Class
+	}
+	byFile := map[string]*listed{}
 	var order []string
-	for _, e := range m.Exports {
-		if _, ok := byFile[e.File]; !ok {
-			order = append(order, e.File)
+	in := func(file string) *listed {
+		if byFile[file] == nil {
+			byFile[file] = &listed{}
+			order = append(order, file)
 		}
-		byFile[e.File] = append(byFile[e.File], e)
+		return byFile[file]
+	}
+	for _, e := range m.Exports {
+		f := in(e.File)
+		f.exports = append(f.exports, e)
+	}
+	for _, c := range m.Classes {
+		f := in(c.File)
+		f.classes = append(f.classes, c)
 	}
 	for _, rel := range order {
 		path := filepath.Join(root, filepath.FromSlash(rel))
@@ -200,18 +230,48 @@ func (o SourceOriginal) RaiseSites(m *core.Manifest, moduleDir string) ([]RaiseS
 			return nil, err
 		}
 		lines := strings.Split(string(src), "\n")
-		funcs := functionNodesFor(lang, tree)
-		for _, e := range byFile[rel] {
-			fn := pickFunction(funcs, e)
-			if fn == nil {
-				continue
-			}
-			for _, at := range raiseRowsFor(lang, fn.node, src) {
+		add := func(name string, fn *sitter.Node) {
+			for _, at := range raiseRowsFor(lang, fn, src) {
 				text := ""
 				if at < len(lines) {
 					text = strings.TrimSpace(lines[at])
 				}
-				out = append(out, RaiseSite{Export: e.Name, File: rel, Line: at + 1, Text: text})
+				out = append(out, RaiseSite{Export: name, File: rel, Line: at + 1, Text: text})
+			}
+		}
+		funcs := functionNodesFor(lang, tree)
+		for _, e := range byFile[rel].exports {
+			if fn := pickFunction(funcs, e); fn != nil {
+				add(e.Name, fn.node)
+			}
+		}
+		classes, inside := classNodes(tree), map[string]string{}
+		if m.Language == core.LangTS && len(byFile[rel].classes) > 0 {
+			// `export { Inner as Box }`: the manifest has the name callers see.
+			for local, public := range obligations.PublicNames(root, rel) {
+				for _, name := range public {
+					inside[name] = local
+				}
+			}
+		}
+		for _, c := range byFile[rel].classes {
+			named := core.Export{Name: c.Name, Line: c.Line}
+			if local, ok := inside[c.Name]; ok {
+				named.Name = local
+			}
+			class := pickFunction(classes, named)
+			if class == nil {
+				continue
+			}
+			members := classMembers(tree, class.node)
+			ctor := constructorName(m.Language)
+			if fn := members[ctor]; fn != nil {
+				add(c.Name+"."+ctor, fn)
+			}
+			for _, e := range c.Methods {
+				if fn := members[e.Name]; fn != nil {
+					add(c.Name+"."+e.Name, fn)
+				}
 			}
 		}
 		tree.Close()
@@ -250,7 +310,7 @@ func functionNodes(tree *syntax.Tree) []funcNode {
 	return out
 }
 
-// pickFunction finds the function an export names: the one of that name whose definition is at
+// pickFunction finds the function (or the class) an export names: the one of that name whose definition is at
 // the export's line, else the nearest one (decorators and comments move the line).
 func pickFunction(funcs []funcNode, e core.Export) *funcNode {
 	var best *funcNode
@@ -269,6 +329,44 @@ func pickFunction(funcs []funcNode, e core.Export) *funcNode {
 		}
 	}
 	return best
+}
+
+// classNodes lists the named classes of a file, those inside a function or a class too.
+func classNodes(tree *syntax.Tree) []funcNode {
+	var out []funcNode
+	walk(tree.Root(), func(n *sitter.Node) bool {
+		switch n.Kind() {
+		case "class_definition", "class_declaration", "abstract_class_declaration":
+			if name := n.ChildByFieldName("name"); name != nil {
+				out = append(out, funcNode{tree.Text(name), n, int(n.StartPosition().Row)})
+			}
+		}
+		return true
+	})
+	return out
+}
+
+// classMembers are the functions written directly in the body of a class, by name: its
+// constructor and its methods, not those of a class or function inside it. The last of two
+// definitions of one name is the one that runs; Python's `@overload`s come before it.
+func classMembers(tree *syntax.Tree, class *sitter.Node) map[string]*sitter.Node {
+	out := map[string]*sitter.Node{}
+	body := class.ChildByFieldName("body")
+	if body == nil {
+		return out
+	}
+	for _, n := range syntax.NamedChildren(body) {
+		if n.Kind() == "decorated_definition" {
+			n = n.ChildByFieldName("definition")
+		}
+		if n == nil || n.Kind() != "function_definition" && n.Kind() != "method_definition" {
+			continue
+		}
+		if name := n.ChildByFieldName("name"); name != nil {
+			out[strings.Trim(tree.Text(name), `"'`)] = n
+		}
+	}
+	return out
 }
 
 // raiseRows are the 0-based rows of every `raise` or `throw` statement inside the function.

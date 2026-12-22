@@ -115,6 +115,33 @@ type wholeFile interface {
 	Partial() string
 }
 
+// binder is a Switch whose files may export a function under another name than its own (a CommonJS
+// module's `module.exports = slug`): Bind says which of the wanted exports the block can rebind,
+// out of all the port has from that file.
+type binder interface {
+	Bind(file, base string, all, wanted []string) bound
+}
+
+// bound is what bind found: the exports the block rebinds, the ones that are the same function as
+// one of those, and why the others stay.
+type bound struct {
+	swap, same, skipped, notes []string
+}
+
+func bind(sw Switch, file, base string, all, wanted []string) (b bound) {
+	if s, ok := sw.(binder); ok {
+		return s.Bind(file, base, all, wanted)
+	}
+	for _, n := range wanted {
+		if sw.Declared(base, n) {
+			b.swap = append(b.swap, n)
+		} else {
+			b.skipped = append(b.skipped, notDeclared(n, file))
+		}
+	}
+	return b
+}
+
 // Switches are the registered languages' Switch parts.
 var Switches = core.NewRegistry[Switch](core.StepEnable, func(l core.Lang, have []core.Lang) string {
 	return notInPlace(l, core.BridgeCShared, have)
@@ -238,6 +265,7 @@ func Enable(moduleDir string, opts Options) (*Switched, error) {
 	for _, k := range m.Kept {
 		out.Skipped = append(out.Skipped, k.Name+": kept in the original")
 	}
+	out.Skipped = append(out.Skipped, classesKept(m)...)
 	out.Skipped = append(out.Skipped, opts.ExtraSkipped...)
 	if selected != nil {
 		for _, e := range m.Exports {
@@ -260,17 +288,16 @@ func Enable(moduleDir string, opts Options) (*Switched, error) {
 		if restored, ok := block.Remove(text, m.ModuleName); ok {
 			base = restored
 		}
-		var swap []string
+		var wanted []string
 		for _, n := range byFile[file] {
-			if selected != nil && !selected[n] {
-				continue
-			}
-			if sw.Declared(base, n) {
-				swap = append(swap, n)
-			} else {
-				out.Skipped = append(out.Skipped, fmt.Sprintf("%s: not a plain function declaration in %s, so callers keep the original", n, file))
+			if selected == nil || selected[n] {
+				wanted = append(wanted, n)
 			}
 		}
+		found := bind(sw, file, base, byFile[file], wanted)
+		swap := found.swap
+		out.Skipped = append(out.Skipped, found.skipped...)
+		out.Notes = append(out.Notes, found.notes...)
 		if len(swap) == 0 {
 			if base != text {
 				edits = append(edits, edit{path, string(data), file0.encode(base)})
@@ -293,7 +320,7 @@ func Enable(moduleDir string, opts Options) (*Switched, error) {
 			edits = append(edits, edit{path, string(data), file0.encode(edited)})
 			out.Files = append(out.Files, path)
 		}
-		out.Functions = append(out.Functions, swap...)
+		out.Functions = append(append(out.Functions, swap...), found.same...)
 	}
 	if len(out.Functions) == 0 {
 		return nil, fmt.Errorf("nothing to switch on in %s: %s", m.ModuleName, strings.Join(out.Skipped, "; "))
@@ -302,6 +329,15 @@ func Enable(moduleDir string, opts Options) (*Switched, error) {
 		return nil, err
 	}
 	return commit(r, "enable", out, edits)
+}
+
+// classesKept are the classes of the unit, which no switch turns on: callers keep the original's.
+func classesKept(m *core.Manifest) []string {
+	var out []string
+	for _, c := range m.Classes {
+		out = append(out, c.Name+": a class, kept in the original (enable switches functions only)")
+	}
+	return out
 }
 
 func hasExport(m *core.Manifest, name string) bool {

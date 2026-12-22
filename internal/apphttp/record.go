@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/boracomet/go-anything/internal/app"
+	"github.com/boracomet/go-anything/internal/personaldata"
 )
 
 // settleHeaders are the headers a case expects, whether the original's two runs disagreed on
@@ -142,8 +143,9 @@ func (server) Record(ctx context.Context, sr app.ServerRecord) (*app.RecordOutco
 		}
 	})
 	var inputs []namedReq
+	var personal *personaldata.Found
 	if opts.Inputs != "" {
-		if inputs, err = readInputs(opts.Inputs, repo); err != nil {
+		if inputs, personal, err = readCheckedInputs(opts.Inputs, repo); err != nil {
 			return nil, err
 		}
 	}
@@ -212,7 +214,7 @@ func (server) Record(ctx context.Context, sr app.ServerRecord) (*app.RecordOutco
 		return nil, err
 	}
 	out := &app.RecordOutcome{
-		Dir: dir, Run: config.Run, Examples: counts[0], Inputs: counts[1], Traps: counts[2], TrapsDropped: trapsDropped,
+		Dir: dir, Run: config.Run, Examples: counts[0], Inputs: counts[1], PersonalData: personal, Traps: counts[2], TrapsDropped: trapsDropped,
 		Noisy: []string{}, Noise: []app.Noise{}, Unstable: []string{}, TimedOut: []string{}, Recorded: []string{},
 		SkippedExamples: skipped, Stale: []string{}, Kept: []string{},
 	}

@@ -116,7 +116,7 @@ func resolveShape(name string, args []Shape, types []LocalType) Shape {
 			return Shape{Kind: ShObject, Props: props, Index: inner.Index}
 		}
 		return inner
-	case (name == "int" || name == "uint") && len(args) == 0:
+	case (name == "int" || name == "uint" || name == "pyint") && len(args) == 0:
 		return Shape{Kind: ShInt}
 	case name == "pybytes" && len(args) == 0:
 		return Shape{Kind: ShBytes}

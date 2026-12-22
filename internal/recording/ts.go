@@ -47,7 +47,8 @@ func grammarFor(path string) (syntax.Grammar, bool) {
 var tsTries = []string{"", ".ts", ".tsx", ".mts", ".cts", ".js", ".mjs", ".cjs", "/index.ts", "/index.tsx", "/index.mts", "/index.cts", "/index.js", "/index.mjs", "/index.cjs"}
 
 // tsImports finds the relative modules a TS/JS file imports, re-exports, requires or imports
-// dynamically. Type-only imports are left out: they are erased.
+// dynamically, also by a path built from fixed parts (`path.join(__dirname, "a.js")`). Type-only
+// imports are left out: they are erased.
 func tsImports(root, file, text string) []string {
 	g, ok := grammarFor(file)
 	if !ok {
@@ -87,6 +88,7 @@ func tsImports(root, file, text string) []string {
 		}
 	}
 	walk(tree.Root())
+	specs = append(specs, tslang.BuiltRequires(file, text)...)
 	var out []string
 	var aliases *tslang.PathAliases
 	for _, spec := range specs {

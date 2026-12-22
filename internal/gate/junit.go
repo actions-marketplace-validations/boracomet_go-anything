@@ -199,7 +199,7 @@ func parseGateJSON(data []byte) ([]junitCheck, error) {
 	// Required checks match the paths internal/gate/gate.go always emits.
 	required := []string{"gofmt", "go vet", "go test", "unsafe", "ported", "size", "runtime", "spawns", "tests", "error cases", "panics"}
 	if names["lifted"] {
-		for _, id := range []string{"build", "coverage", "api", "behavior", "batch", "held-out"} {
+		for _, id := range []string{"build", "coverage", "api", "behavior", "batch", canaryName, "held-out"} {
 			if names[id] {
 				return nil, errors.New("mixed lifted and bound gate checks")
 			}
@@ -222,6 +222,9 @@ func parseGateJSON(data []byte) ([]junitCheck, error) {
 				return nil, errors.New("held-out check disagrees with replay outcome")
 			}
 		}
+	}
+	if names[canaryName] && failedSet["behavior"] {
+		return nil, errors.New("canary check disagrees with replay outcome")
 	}
 	for _, name := range required {
 		if !names[name] {

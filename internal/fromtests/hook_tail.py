@@ -78,10 +78,11 @@ def _wrap(name, orig):
         if sig is not None and not _CAPPED:
             try:
                 bound = sig.bind(*args, **kwargs)
-                case = {"fn": name, "args": enc(list(bound.args))}
+                # The case calls the original again, which takes an enum member's value.
+                case = {"fn": name, "args": enc(list(bound.args), values=True)}
                 # Keyword-only arguments, and those named after a skipped default.
                 if bound.kwargs:
-                    case["kwargs"] = {k: enc(v) for k, v in bound.kwargs.items()}
+                    case["kwargs"] = {k: enc(v, values=True) for k, v in bound.kwargs.items()}
                 line = json.dumps(case, ensure_ascii=False, allow_nan=False)
                 _record_line(name, line)
             except Exception:

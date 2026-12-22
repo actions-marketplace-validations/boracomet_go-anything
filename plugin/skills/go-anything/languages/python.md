@@ -23,7 +23,12 @@ wrong. What `bridge` printed for a scratch module of this kind:
 - A parameter the body changes in place (`xs: list` with `xs.append(1)`) is a pointer
   (`*[]goany.Value`), and a function that prints takes `stdout *strings.Builder` last.
 - Kept in Python, each with its reason: `*args`, `**kwargs`, generators, a parameter the function
-  calls, a function that reads `os.environ`, and a class with a public attribute.
+  calls, a function that reads `os.environ`, a function whose return hint names a class of its own
+  file, and a class with such a method, a public attribute or a keyword-only parameter.
+- A function or method that returns an instance no hint tells about (no hint, a class from another
+  file, a `namedtuple(...)`, a `Decimal`) is bridged, and callers would get a `dict` or a plain
+  tuple. `record` names it, and `gate` refuses it, as `enable` does a function. No port can pass:
+  bridge again with `--force --keep <function or class>`, or port the part that computes the value.
 
 Classes and methods cross the bridge as [SKILL.md](../SKILL.md#classes-and-methods) says.
 
@@ -45,10 +50,16 @@ Classes and methods cross the bridge as [SKILL.md](../SKILL.md#classes-and-metho
   crosses as an `{"$int": "digits"}` marker; a `goany.Value` carries it as its literal text
   (`Value.Literal()`, read it with `new(big.Int).SetString(lit, 10)`). An `int64` parameter takes it
   when it fits, and the wrapper answers `TypeError: argument 'a': integer ... does not fit int64`
-  when it does not. Use `math/big` where results can grow, or a range check that fails loudly, and
-  record the choice. When the user decides `int64` is enough for the real inputs, one line in
-  `known-diffs.jsonl` says so for the whole function:
-  `{"fn": "add", "when": "int-beyond-i64", "reason": "..."}`, with no `args` or `actual`.
+  when it does not. `record` tries 2^63, -2^63-1 and 2^64 in every `int` parameter, so `diff` fails
+  until you choose: write `*big.Int` for the parameter (and the result, where it can grow) in
+  `port.go` and run `refresh`, or, when the user decides `int64` is enough for the real inputs, add
+  one line per function to `known-diffs.jsonl`:
+  `{"fn": "add", "when": "int-beyond-int64", "reason": "..."}`, with no `args` or `actual`. It
+  accepts a refused integer and a result beyond `int64`, never a wrong answer. `gate` then needs
+  `--accept-known-diffs N`: the entries added, or the cases they accept when those are more than a
+  tenth of the recording, as they can be in a small one.
+- **Enum members.** A result that is an `IntEnum` or `StrEnum` member is recorded as the member, not
+  as its value: a port that returns `2` for `Level.HIGH` fails `diff`. Leave that function in Python.
 - **bool is an int.** `True + 1` is `2` and `isinstance(True, int)` is true. Dict keys `1`, `1.0` and
   `True` are one key.
 - **Strings.** `len`, indexes and slices count code points: `len("café")` is 4 and

@@ -446,6 +446,19 @@ func judge(ctx context.Context, m *module, opts Options) (*verdict, error) {
 	return v, nil
 }
 
+// judgeAgain is judge, and for PowerShell judge again, up to twice, when the refusal is a driver that
+// gave no answer: on GitHub's Ubuntu runners pwsh with the Go library loaded now and then dies of a
+// signal on a case it answers on the next run (docs/STATUS.md). That would read as a correct port
+// failing, or a documented gap closing. (A planted bug a check catches is refused for what the port
+// answered, not this.)
+func judgeAgain(ctx context.Context, m *module, s spec, opts Options) (*verdict, error) {
+	v, err := judge(ctx, m, opts)
+	for try := 0; try < 2 && err == nil && s.lang == core.LangPowerShell && driverDied(v); try++ {
+		v, err = judge(ctx, m, opts)
+	}
+	return v, err
+}
+
 func runRow(ctx context.Context, m *module, s spec, p plant, opts Options) (Row, error) {
 	row := func(st Status, by, detail string) Row {
 		return Row{Language: s.lang.DisplayName(), ID: p.id, Bug: p.bug, Status: st, By: by, Detail: detail}
@@ -465,7 +478,7 @@ func runRow(ctx context.Context, m *module, s spec, p plant, opts Options) (Row,
 		if err := write(s.good()); err != nil {
 			return Row{}, err
 		}
-		baseline, err := judge(ctx, m, opts)
+		baseline, err := judgeAgain(ctx, m, s, opts)
 		if err != nil {
 			return Row{}, err
 		}
@@ -490,18 +503,9 @@ func runRow(ctx context.Context, m *module, s spec, p plant, opts Options) (Row,
 			return Row{}, err
 		}
 	}
-	v, err := judge(ctx, m, opts)
+	v, err := judgeAgain(ctx, m, s, opts)
 	if err != nil {
 		return Row{}, err
-	}
-	// On GitHub's Ubuntu runners pwsh with the Go library loaded now and then dies of a signal on a
-	// case it answers on the next run (docs/STATUS.md). That would read as a correct port failing,
-	// or a documented gap closing; judge again, up to twice, when the refusal is a driver that gave
-	// no answer. (A planted bug a check catches is refused for what the port answered, not this.)
-	for try := 0; try < 2 && s.lang == core.LangPowerShell && driverDied(v); try++ {
-		if v, err = judge(ctx, m, opts); err != nil {
-			return Row{}, err
-		}
 	}
 	// What needs the harness is not judged without it: counting it as caught or as passed would
 	// say more than was run.

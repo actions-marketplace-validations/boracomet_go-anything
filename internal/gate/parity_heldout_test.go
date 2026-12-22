@@ -61,7 +61,7 @@ func TestParityHeldOutTSPortThatMatchesEveryRecordedCaseButNotOtherInputsFailsGa
 	if held.Status != gate.Fail {
 		t.Fatalf("the port differs on other inputs: %s", held.Detail)
 	}
-	for _, want := range []string{fmt.Sprintf("seed %d", seed), "shortest: sum3(", "expected", "got", "s)"} {
+	for _, want := range []string{fmt.Sprintf("seed %d", seed), "shortest: sum3(", "expected", "got", "s)", "\nsmaller: sum3(2.0, 2.0, 2.0): ", "made smaller from"} {
 		if !strings.Contains(held.Detail, want) {
 			t.Errorf("the held-out line lacks %q:\n%s", want, held.Detail)
 		}

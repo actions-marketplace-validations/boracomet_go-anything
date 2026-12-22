@@ -1,6 +1,7 @@
 package bridge
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"go/ast"
@@ -216,6 +217,15 @@ func AddBatches(moduleDir string, specs []string) (*Refreshed, error) {
 		}
 		r.Files = append(r.Files, filepath.ToSlash(path))
 	}
+	if _, needed := files["goany/bigint.go"]; !needed {
+		// Left from when the port took a *big.Int: unused, and gate would read it as the port's own.
+		stale := filepath.Join(moduleDir, "goany", "bigint.go")
+		if data, err := os.ReadFile(stale); err == nil && bytes.Equal(data, codegen.BigIntFile) {
+			if err := os.Remove(stale); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if err := m.Write(moduleDir); err != nil {
 		return nil, err
 	}
@@ -400,7 +410,7 @@ func refreshSignature(lang core.Lang, e *core.Export, where string, ft *ast.Func
 		if codegen.GoType(codegen.ParseType(e.Returns)) == results[0] {
 			break
 		}
-		ts, err := dialect(lang, results[0])
+		ts, err := dialectOf(lang, e.Returns, results[0])
 		if err != nil {
 			return nil, fmt.Errorf("%s: the result of %s: %w", core.PortFile, where, err)
 		}
@@ -464,7 +474,7 @@ func refreshParams(lang core.Lang, e *core.Export, where string, ft *ast.FuncTyp
 			if isPtr && (strings.HasPrefix(inner, "[]") || inner == "goany.Value") {
 				target, mutated = inner, true
 			}
-			ts, err := dialect(lang, target)
+			ts, err := dialectOf(lang, p.TSType, target)
 			if err != nil {
 				return nil, fmt.Errorf("%s: parameter %s of %s: %w", core.PortFile, params[i].name, where, err)
 			}
@@ -502,6 +512,15 @@ func refreshParams(lang core.Lang, e *core.Export, where string, ft *ast.FuncTyp
 	return changes, nil
 }
 
+// dialectOf is dialect for a type that was `was` before: a port that writes *big.Int where the stub
+// had int64 keeps the rest of the type, an optional int stays optional.
+func dialectOf(lang core.Lang, was, goType string) (string, error) {
+	if wide := codegen.WidenInts(lang, was); wide != was && codegen.GoType(codegen.ParseType(wide)) == goType {
+		return wide, nil
+	}
+	return dialect(lang, goType)
+}
+
 // dialect is a Go type of port.go in the manifest's TS-like dialect, the reverse of
 // codegen.GoType.
 func dialect(lang core.Lang, goType string) (string, error) {
@@ -520,6 +539,10 @@ func dialect(lang core.Lang, goType string) (string, error) {
 		return "unknown", nil
 	case "[]byte":
 		if t := codegen.BytesType(lang); t != "" {
+			return t, nil
+		}
+	case "*big.Int":
+		if t := codegen.BigIntType(lang); t != "" {
 			return t, nil
 		}
 	}
@@ -547,5 +570,5 @@ func dialect(lang core.Lang, goType string) (string, error) {
 		}
 		return elem + " | undefined", nil
 	}
-	return "", fmt.Errorf("%s does not cross the wire: use string, float64, int64, uint64, bool, []byte (Python), []T, *T for an optional value, *goany.Map[T] or goany.Value", goType)
+	return "", fmt.Errorf("%s does not cross the wire: use string, float64, int64, uint64, *big.Int (Python), bool, []byte (Python), []T, *T for an optional value, *goany.Map[T] or goany.Value", goType)
 }

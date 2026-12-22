@@ -34,7 +34,7 @@ Write the port module of one unit, `<root>/go/<unit>-go/`: go.mod, go-anything.j
 | `out` | string |  | The port module's folder; defaults to `<root>/go/<unit>-go`. |
 | `name` | string |  | The module name; defaults to `<unit>-go`. |
 | `kind` | string |  | TS/JS units: the C shared library loaded with koffi (default) or a WebAssembly module (GOOS=wasip1) that runs with no package. Other languages have their own bridge. |
-| `force` | boolean |  | Write the generated files of an existing port module again (port/port.go is kept). |
+| `force` | boolean |  | Write the generated files of an existing port module again (port/port.go is kept). Only the user decides this: refused unless they started the server with `--allow-loosening`. |
 | `exports` | string |  | Read the unit's exports from this JSON file instead of the language plugin: {"files", "exports", "classes", "kept"}. |
 | `keep` | string[] |  | Exports to keep in the original: `name` or `name: reason`. |
 | `batch` | string[] |  | Batch classes, `function:param`: the function runs over many `param` values kept in Go, on all cores, in one call. A `<Function>Index` type in port/port.go replaces the default per-item loop. |
@@ -145,17 +145,18 @@ Runs the original's code or commands.
 
 Tool `profile` · CLI `go-anything profile`
 
-Run a real workload (a command: a node or python3 script) under the language's profiler and rank the repository's hot functions by inclusive time, with their callers, call counts and advice: what to port together, which loops to batch, what is already compiled, and the time spent waiting on child processes, which porting does not shorten. Compiled JavaScript whose script names a source map (`//# sourceMappingURL=`, tsc's `sourceMap`) is reported at the TypeScript source and line the map gives; `source_maps` lists each such script with its sources, why one could not be used, and sources edited since the build. With `pprof`, import a local symbolized CPU profile exported by Pyroscope or Go (protobuf, optionally gzip) instead of running a workload. Profile before porting: leaf functions called one at a time are slower in Go once each call crosses the bridge.
+Run a real workload (a command: a node or python3 script) under the language's profiler and rank the repository's hot functions by inclusive time, with their callers, call counts and advice: what to port together, which loops to batch, what is already compiled, and the time spent waiting on child processes, which porting does not shorten. Compiled JavaScript whose script names a source map (`//# sourceMappingURL=`, tsc's `sourceMap`) is reported at the TypeScript source and line the map gives; `source_maps` lists each such script with its sources, why one could not be used, and sources edited since the build. With `pprof`, import a local symbolized CPU profile exported by Pyroscope or Go (protobuf, optionally gzip) instead of running a workload. With `hotpath`, `root` is a finished port module, and the profile is of the functions inside the port on its recorded cases. Profile before porting: leaf functions called one at a time are slower in Go once each call crosses the bridge.
 
 Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `root` | string | yes | Repository root. |
-| `command` | string[] |  | The workload, run in root: ["node", "bench.mjs"] or ["python3", "bench.py"]. Required unless `pprof` is given. |
+| `command` | string[] |  | The workload, run in root: ["node", "bench.mjs"] or ["python3", "bench.py"]. Required unless `pprof` or `hotpath` is given. |
 | `lang` | string |  | Source language; detected from the repository when omitted. |
 | `pprof` | string |  | Path to a regular file containing a symbolized pprof CPU profile (protobuf, optionally gzip). MCP uses stdin for JSON-RPC. Use the CLI to import from stdin. |
 | `strip_prefix` | string |  | Map this profile source directory (for example `/app`) to the repository root. Only with `pprof`. |
+| `hotpath` | boolean |  | Profile the functions inside the finished port module `root`, without the bridge: shares of the port's own time, not a comparison with the original. Not with command, pprof, strip_prefix or lang. |
 
 ## Run the hot-path loop
 
@@ -181,7 +182,7 @@ May overwrite files, runs the original's code or commands.
 
 Tool `enable` · CLI `go-anything enable`
 
-Switch a ported unit on (Python or TypeScript/JavaScript): one marked block in each original source file rebinds the unit's functions to the built Go module, for every caller, with no import changed. `GO_ANYTHING_MODE=old` or `GO_ANYTHING_UNIT_<NAME>=original` runs the original for one run. Refuses while recorded cases differ unless `force`, `partial`, or `only` names functions that match, and, as `gate` does, while the recording is stale, edited, empty or missing cases for an export; `force` goes past those too and says so in the result `notes` and the audit log.
+Switch a ported unit on (Python or TypeScript/JavaScript): one marked block in each original source file rebinds the unit's functions to the built Go module, for every caller, with no import changed. `GO_ANYTHING_MODE=old` or `GO_ANYTHING_UNIT_<NAME>=original` runs the original for one run. Refuses while recorded cases differ unless `force`, `partial`, or `only` names functions that match, and, as `gate` does, while the recording is stale, edited, empty or missing cases for an export, or while the last `gate` of exactly this port failed in `behavior`, `batch`, `canary` or `held-out`; `force` goes past those too and says so in the result `notes` and the audit log.
 
 May overwrite files.
 
@@ -190,7 +191,7 @@ May overwrite files.
 | `module` | string | yes | Folder of the port module (holds go-anything.json). |
 | `only` | string[] |  | Switch on only these exported functions. |
 | `partial` | boolean |  | Switch on only the functions whose recorded cases all match; leave the rest in the original. |
-| `force` | boolean |  | Switch it on even when a check fails. |
+| `force` | boolean |  | Switch it on even when a check fails. Only the user decides this: refused unless they started the server with `--allow-loosening`. |
 
 ## Switch a unit off
 
@@ -244,7 +245,7 @@ Runs the original's code or commands.
 
 Tool `fuzz` · CLI `go-anything fuzz`
 
-Live differential test: generate fresh inputs from a new seed (the record generator, without the cases already recorded), run them through the original and the built port, and report mismatches the recording missed. Returns the seed to replay, counts and the first mismatches; `keep` appends mismatching (or all) fresh cases to cases.jsonl so the next diff and gate check them. Works for Python and TypeScript/JavaScript ports.
+Live differential test: generate fresh inputs from a new seed (the record generator, without the cases already recorded), run them through the original and the built port, and report mismatches the recording missed. Returns the seed to replay, counts, the first mismatches and, in `smaller`, the first one on the smallest input the search found; `keep` appends mismatching (or all) fresh cases to cases.jsonl so the next diff and gate check them. Works for Python and TypeScript/JavaScript ports.
 
 Runs the original's code or commands.
 
@@ -321,6 +322,9 @@ Read-only.
 | `repo` | string | yes | Repository root. |
 | `lang` | string |  | Source language; detected from the repository when omitted. |
 | `evidence` | boolean |  | Return the evidence (go-anything/evidence@1) instead of the ledger: each obligation linked to the recorded cases that exercise it, and the ones no case exercises with a candidate input. |
+| `package` | string[] |  | List only these packages (name or folder), as `analyze` plans them. go/obligations-source.toml gives the scope when omitted; without either everything is listed. The result's `scope` says what was left out. |
+| `include` | string[] |  | List only files matching these gitignore-style patterns. |
+| `exclude` | string[] |  | Leave out files matching these gitignore-style patterns. |
 | `detail` | string |  | How much to give. `auto` (the default): the complete result when its JSON fits the delivery budget (32,768 bytes, about 11,000 tokens; GO_ANYTHING_RESULT_BUDGET_BYTES sets it, 0 turns it off), otherwise its summary view with `delivery` facts, the complete result being kept for the `result` tool. `summary`: the summary view whatever the size. `complete`: everything in one answer whatever the size. |
 
 ## Check what blocks the lift
@@ -391,18 +395,21 @@ Lay out installable packages for a port that passes gate; writes files and build
 
 Tool `gate` · CLI `go-anything gate`
 
-Definition of done: gofmt, go vet (and staticcheck when installed), go test, no unsafe/cgo/linkname/plugin in the port, no unported function left, a recorded failing case for every error path, no panic or dropped error where the original returns one, build, API present, recorded behavior matches, held-out inputs (fresh ones from a new seed and recorded ones with one change) match the original, no recorded values hard-coded in the port, the port neither runs the original nor starts any other program nor reads the recording, no tests removed since the last passing gate, the size limit, and a recording that is the one `record` wrote (fingerprint present, original unchanged, no case edited, removed or dropped). `comparison` and `notes` say what the verdict leaned on. A failed gate sets isError and `verdict: "fail"`; a gate that passed only with known failures (accept_known_failures) is not an error and has `verdict: "passed with N known failures"`: the port is not done.
+Definition of done: gofmt, go vet (and staticcheck when installed), go test, no unsafe/cgo/linkname/plugin in the port, no unported function left, a recorded failing case for every error path, no panic or dropped error where the original returns one, build, API present, recorded behavior matches, up to 8 recorded calls per function replayed with a changed answer are each reported as different (`canary`), held-out inputs (fresh ones from a new seed and recorded ones with one change) match the original, no recorded values hard-coded in the port, the port neither runs the original nor starts any other program nor reads the recording, no tests removed since the last passing gate, the size limit, and a recording that is the one `record` wrote (fingerprint present, original unchanged, no case edited, removed or dropped). `comparison` and `notes` say what the verdict leaned on. A check with `warning: true` does not fail the gate and names what no comparison covers: `error cases` an error path no recorded call reached, `side effects` a direct call that changes a file, uses the network or starts a program (TypeScript, JavaScript and Python). A recorded result that is a function fails `function results`. A Python result that is an instance of a class fails `instance results` (callers would get plain data), and only warns when the unit is on already. A failed gate sets isError and `verdict: "fail"`; a gate that passed only with known failures (accept_known_failures) is not an error and has `verdict: "passed with N known failures"`: the port is not done. A port written by hand (a Go module at go/, no go-anything.json, recorded cases in go/app-cases) is gated by its repository folder and `build`: the Go checks, `app replay` of every case, and its obligations.
 
 Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `module` | string | yes | Folder of the port module (holds go-anything.json). |
-| `accept_known_diffs` | integer |  | You have read the entries of known-diffs.jsonl (this many): cases they accept count as matches. Without it, entries added since the last passing gate, or more than a tenth of the cases, fail the gate. |
-| `accept_known_failures` | integer |  | You have read known-failures.txt: this many entries were added to it since the last passing gate (all of them when there is none). Listed cases that fail then count as known failures and the verdict reads `passed with N known failures` (`passed` false, `result` says so, `known_failures` has the counts): never a clean pass, and enable and app_lift refuse it. Without it any mismatch fails; a new mismatch outside the list fails; so does a listed case that now passes, until its line is deleted. |
+| `base` | string |  | A commit, branch or tag to compare what the gate checks with (read from git, nothing is checked out), usually where the pull request started: fails on fewer cases, tests or exports, a larger tolerance, a new accepted difference or known failure, a changed original, dependency or build setting. Show the user the list it prints; only they can accept it, on the command line. |
+| `accept_missing_baseline` | string |  | The tests baseline (.go-anything/tests.json) is gone although the last gate here had it, and why. The reason goes into the audit log. Only the user decides this: refused unless they started the server with `--allow-loosening`. |
+| `build` | string |  | Only for a port written by hand: the command that runs its build, replayed against every recorded app case. The build of the last full `app replay --build` that passed when omitted. |
+| `accept_known_diffs` | integer |  | You have read the entries of known-diffs.jsonl (this many): cases they accept count as matches. Without it, entries added since the last passing gate, or more than a tenth of the cases, fail the gate. Only the user decides this: refused unless they started the server with `--allow-loosening`. |
+| `accept_known_failures` | integer |  | You have read known-failures.txt: this many entries were added to it since the last passing gate (all of them when there is none). Listed cases that fail then count as known failures and the verdict reads `passed with N known failures` (`passed` false, `result` says so, `known_failures` has the counts): never a clean pass, and enable and app_lift refuse it. Without it any mismatch fails; a new mismatch outside the list fails; so does a listed case that now passes, until its line is deleted. Only the user decides this: refused unless they started the server with `--allow-loosening`. |
 | `history` | boolean |  | Return the passing, known-failing and failing counts of the last gate runs (.go-anything/progress.jsonl) instead of running the gate. |
-| `accept_smaller_recording` | boolean |  | The recording has fewer cases than at the last passing gate, and that is meant. |
-| `accept_dropped` | integer |  | record could not record this many generated cases and you have looked at them. |
+| `accept_smaller_recording` | boolean |  | The recording has fewer cases than at the last passing gate, and that is meant. Only the user decides this: refused unless they started the server with `--allow-loosening`. |
+| `accept_dropped` | integer |  | record could not record this many generated cases and you have looked at them. Only the user decides this: refused unless they started the server with `--allow-loosening`. |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
 | `held_out_cases` | integer |  | Fresh inputs per function (and as many perturbed recorded ones) the held-out check runs after behavior passes (default 50); 0 turns it off. |
 | `held_out_seed` | integer |  | Draw the held-out inputs from this seed to replay a failing run (the failure prints it); the clock otherwise, on every run. |
@@ -452,6 +459,7 @@ Runs the original's code or commands.
 | `effect_response` | string[] |  | Canned responses for the HTTP effect sink: "METHOD /path=STATUS [BODY\|@FILE]" (e.g. "POST /v1/charges=201 @fixtures/charge.json", "POST /hooks/*=500"). Matched in order with `*` wildcards, falling back to `200 {}`. Enables the outbound HTTP effect; saved for replay. |
 | `db_reset` | string |  | Shell command that resets the database before each case (each start for servers), run in the folder the case runs in; a script it names by a relative path with a script extension (.py, .sh, .js, .ts, .rb, .php, .pl, .ps1, .bat, .cmd, .sql and similar) is the repository's, other relative paths are the case folder's. Cases then run one at a time. |
 | `db_dump` | string |  | Shell command that prints the database's state (e.g. `sqlite3 app.db .dump`), run after each case or request in the folder the case runs in, and recorded with the effects. |
+| `dumped` | string[] |  | CLIs: SQLite files the cases write (`data/app.db`, relative to the folder the case runs in), compared by what `db_dump` prints instead of byte for byte, since another SQLite version writes another header for the same rows. It drops a comparison: ask the user before setting it. Needs `db_dump`; refused when that does not show what the cases changed in the file. `dumped` in the result lists the files, and in `dump_unchanged` the cases whose write the dump did not show. Saved. Pass `[]` to compare the bytes again. Only the user decides this: refused unless they started the server with `--allow-loosening`. |
 | `float_tolerance` | number |  | Numeric output: numbers match when they differ by at most this times the larger magnitude (absolute below 1), e.g. 1e-9. Saved with the cases; 0 removes it. Above 1e-6 needs allow_large_tolerance: it forgives differences that are not rounding. |
 | `allow_large_tolerance` | boolean |  | Allow a float_tolerance above 1e-6. |
 | `stderr` | string |  | CLIs: how standard error is compared when a case fails with the exit code the original failed with. `exact` (the default) compares it byte for byte; `status-only` only asks that the build prints some error text where the original did (and none where it did not). Replaces the saved mode when passed. The result's `saved` says what was saved. |
@@ -696,7 +704,7 @@ Read-only.
 
 Tool `mutate` · CLI `go-anything mutate`
 
-Plant small deliberate AST changes in a temporary copy of the Go port (comparison operators, +/-1, negation, constants, dropped early returns), build each mutant, and replay the recording against it. Refuses to start unless the unchanged port builds and passes diff. Bounded by limit and timeout, deterministic by seed, and never modifies the user's port files.
+Plant small deliberate AST changes in a temporary copy of the Go port (comparison operators, +/-1, negation, constants, dropped early returns), build each mutant, and replay the recording against it. Refuses to start unless the unchanged port builds and passes diff. A mutant that hangs is stopped and counted as inconclusive. Bounded by limit and timeout, deterministic by seed, and never modifies the user's port files.
 
 Runs the original's code or commands.
 
@@ -706,7 +714,40 @@ Runs the original's code or commands.
 | `limit` | integer |  | Maximum number of mutations to test (1 to 64, default 20). |
 | `seed` | integer |  | Seed for deterministic selection of mutation sites (default 1). |
 | `timeout` | number |  | Wall-clock time limit in seconds across all mutations (default 60). |
+| `hunt` | boolean |  | Then look for an input that tells each surviving change from the port (TS/JS and Python ports), for up to `timeout` more seconds. `keep` is the command that records those inputs with the original; the recording is not changed. |
 | `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+
+## Compare a port with a reference port
+
+Tool `equiv` · CLI `go-anything equiv`
+
+After changing a port that already passed, for example to make it faster: build it and a reference port in private copies, run the recorded inputs and new ones through both, and show the smallest input found on which they differ. The reference is a file, a folder or port/ at a commit; give one of `reference` and `base`. TS/JS and Python ports. A match is with the reference only, never with the original: run diff and gate for that. A difference, or an export that was not compared, sets isError.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `reference` | string |  | The reference: a Go file (it stands for the file of port/ with its name, else for port/port.go), a folder with a port's Go files, or another port module. |
+| `base` | string |  | The reference: port/ in this commit, branch or tag. Not with `reference`. |
+| `cases` | integer |  | New inputs per function (default 100), besides those around the constants of the original and of both ports. |
+| `seed` | integer |  | Seed of the new inputs (default 1). |
+| `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
+
+## Is a port worth it?
+
+Tool `worth_it` · CLI `go-anything worth-it`
+
+Before anything is ported: run a real workload once under the language's profiler and say whether a port could reach the speed-up the user wants. `verdict` is keep-the-original, worth-a-closer-look, only-a-larger-port or not-enough-evidence. A ceiling is how much faster the whole run could get if that code took no time at all: a real port lands below it, and the cost of crossing the bridge is not in it. `realistic` (whole-run range) and `tokens` (per port) rest on ports that were finished and measured; their `status` is not-enough-evidence below five, and then there is no figure to quote. Use the user's own workload; ask before running a command you found in the repository.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `root` | string | yes | Repository root. |
+| `command` | string[] | yes | The workload, run in root: ["node", "bench.mjs"] or ["python3", "bench.py"]. |
+| `target` | number |  | The speed-up of the whole run that would be worth a port, above 1 and at most 100 (default 1.3). |
+| `lang` | string |  | Source language; detected from the repository when omitted. |
 
 ## Summarize saved evidence for a port
 
@@ -782,6 +823,19 @@ Runs the original's code or commands.
 | `module` | string |  | Port module folder; the current folder when omitted. |
 | `check` | string |  | SHA-256 from the original-side check; requires a built port. |
 
+## List projects
+
+Tool `projects` · CLI `go-anything projects`
+
+List the projects in one or more folders, to see where to look first. Reads only: it runs no project code, writes nothing and sends nothing. A project is a folder with `.git` or a project file (package.json, pyproject.toml, pom.xml...); nothing inside one is listed apart, and links are not followed. Each has its language, commit, unit counts from `analyze` (without vendor and node_modules), `start_here` (the best first ports), the number of units ported, `commands` found in its files (suggestions: ask the user before you run one) and the `next` step. The counts say nothing about speed: only `profile` of a real workload does. `skipped` names what was not looked at, and why; `complete` is false when a limit left something out. The list holds local paths: keep it on the user's machine.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `folder` | string[] | yes | Folders to look in. |
+| `depth` | integer |  | How many folders deep to look (default 3). |
+
 ## Find gaps in recorded inputs
 
 Tool `coverage` · CLI `go-anything coverage`
@@ -794,6 +848,22 @@ Read-only.
 | --- | --- | --- | --- |
 | `module` | string | yes | Folder of the port module (holds go-anything.json). |
 | `intervals` | string[] |  | Ranges that matter, each `FUNCTION:INDEX:LOWER:UPPER` with the argument's index from 0: counts the recorded values inside by quarters, on the ends and outside. |
+
+## Check unit drift
+
+Tool `drift` · CLI `go-anything drift`
+
+Whether the original still gives the recorded answers: asks it every recorded input of one unit again and lists each answer that is different now in `cases`, with the input, `was`, `now` and `port` (`old`, `new`, `neither` or `both`: which of the two the built port gives; `port_not_checked` says why when it was not asked). Finds what a file check cannot: a package update, another runtime version, a data file. `drifted` is true when an answer changed; `unstable` counts inputs the original answers differently from one run to the next, which is not a change. Writes no file of the recording, so one that is out of date stays so (`recording_problems`): `record` again to follow the original. No change found means no recorded answer changed, not that the original is the same. For a whole CLI or server use `app_drift`.
+
+Runs the original's code or commands.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `resolve_from` | string |  | TS/JS: resolve npm packages the original imports from this folder's node_modules when its own tree has none installed. |
+| `sandbox` | boolean |  | Run the original as record's sandbox does: no network, its repository read-only and a CPU limit and, on Linux only, a memory limit. |
+| `all` | boolean |  | List every case, not only the first 20 (`cases_left_out` counts the rest). |
+| `node_args` | string[] |  | Extra arguments for node, e.g. ["--import=tsx"]. |
 
 ## Not offered yet
 

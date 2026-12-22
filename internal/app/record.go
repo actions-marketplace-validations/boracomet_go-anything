@@ -22,6 +22,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/mismatch"
+	"github.com/boracomet/go-anything/internal/personaldata"
 )
 
 // RecordOptions are `app record`'s flags. A nil pointer or slice keeps what was saved.
@@ -91,9 +92,11 @@ type RecordOutcome struct {
 	Examples        int      `json:"examples"`
 	Inputs          int      `json:"inputs"`
 	DuplicateInputs []string `json:"duplicate_inputs,omitempty"`
-	NoArgs          int      `json:"no_args,omitempty"`
-	Traps           int      `json:"traps"`
-	TrapsDropped    int      `json:"traps_dropped,omitempty"`
+	// PersonalData names the lines of the inputs file that look like personal data or a key.
+	PersonalData *personaldata.Found `json:"personal_data,omitempty"`
+	NoArgs       int                 `json:"no_args,omitempty"`
+	Traps        int                 `json:"traps"`
+	TrapsDropped int                 `json:"traps_dropped,omitempty"`
 	// Noisy are the cases whose two runs differed; Noise says where and how.
 	Noisy []string `json:"noisy"`
 	Noise []Noise  `json:"noise"`
@@ -113,6 +116,8 @@ type RecordOutcome struct {
 	Kept []string `json:"kept"`
 	// Config is the configuration this recording saved.
 	Config *Config `json:"-"`
+	// Dumped are the `--dumped` files, with the cases whose write the dump did not show.
+	Dumped []DumpedFile `json:"dumped,omitempty"`
 	// Saved says what `--stderr` and `--error-bodies` saved, or why one was left out.
 	Saved []string `json:"saved,omitempty"`
 }
@@ -218,6 +223,11 @@ func settle(n *Normalizers, c *Case, one, two *runResult) *recorded {
 			if data, ok := w2[other]; ok {
 				b = data
 			}
+		}
+		if n.isDumped(path) {
+			// Two runs of one SQLite can leave other bytes for the same rows.
+			rec.written[path] = a
+			continue
 		}
 		data, kind, fileBin := settleText(n, a, b)
 		if !fileBin && n.crossesLines(a, b) {
@@ -514,10 +524,12 @@ func (s *pendingSnapshot) commit() error {
 	return nil
 }
 
-// discard removes a snapshot that was not committed.
+// discard removes a snapshot that was not committed, and the cases folder when the snapshot is all
+// it held: a refused first recording leaves no empty folder that reads as a recording.
 func (s *pendingSnapshot) discard() {
 	if s.dir != "" {
 		os.RemoveAll(s.dir)
+		os.Remove(filepath.Dir(s.dest))
 		s.dir = ""
 	}
 }
@@ -674,6 +686,9 @@ func Record(opts RecordOptions) (*RecordOutcome, error) {
 			config.HTTP = json.RawMessage(`{}`)
 		}
 	}
+	if err := checkDumped(config.Effects, server); err != nil {
+		return nil, err
+	}
 	said, err := errorText(config, existing, opts, server)
 	if err != nil {
 		return nil, err
@@ -715,9 +730,10 @@ type planned struct {
 func recordCLI(repo string, config, existing *Config, norm *Normalizers, names []string, opts RecordOptions) (*RecordOutcome, error) {
 	examples := findExamples(repo, names)
 	var inputs []namedCase
+	var personal *personaldata.Found
 	if opts.Inputs != "" {
 		var err error
-		if inputs, err = readInputs(opts.Inputs); err != nil {
+		if inputs, personal, err = readCheckedInputs(opts.Inputs); err != nil {
 			return nil, err
 		}
 	}
@@ -795,8 +811,14 @@ func recordCLI(repo string, config, existing *Config, norm *Normalizers, names [
 		one, two *runResult
 		err      error
 	}
+	probe := config.Effects != nil && len(config.Effects.Dumped) > 0
 	runTwice := func(p planned) pair {
-		one, err := runCase(config.Run, repo, p.c, timeout, snapshot.path(), config.Effects, opts.Sandbox)
+		sandbox, err := tempDir("run")
+		if err != nil {
+			return pair{err: err}
+		}
+		defer os.RemoveAll(sandbox)
+		one, err := runCaseIn(sandbox, config.Run, repo, p.c, timeout, snapshot.path(), config.Effects, opts.Sandbox, probe)
 		if err != nil {
 			return pair{err: err}
 		}
@@ -813,7 +835,7 @@ func recordCLI(repo string, config, existing *Config, norm *Normalizers, names [
 		runs = parMap(plan, runTwice)
 	}
 	out := &RecordOutcome{
-		Dir: dir, Run: config.Run, Examples: counts[0], Inputs: counts[1], DuplicateInputs: duplicates,
+		Dir: dir, Run: config.Run, Examples: counts[0], Inputs: counts[1], DuplicateInputs: duplicates, PersonalData: personal,
 		Traps: counts[2], TrapsDropped: trapsDropped,
 		Noisy: []string{}, Noise: []Noise{}, Unstable: []string{}, TimedOut: []string{}, Recorded: []string{},
 		Stale: []string{}, Kept: []string{},
@@ -825,6 +847,7 @@ func recordCLI(repo string, config, existing *Config, norm *Normalizers, names [
 	}
 	var done []settled
 	var literal []string
+	var seenDumps []seenCase
 	for k, p := range plan {
 		r := runs[k]
 		if r.err != nil {
@@ -844,6 +867,18 @@ func recordCLI(repo string, config, existing *Config, norm *Normalizers, names [
 			literal = append(literal, fmt.Sprintf("%s (%s)", p.name, field))
 		}
 		done = append(done, settled{p.name, p.c, rec})
+		if probe {
+			seen := seenCase{name: p.name, probes: r.one.probes, effects: rec.effects}
+			for _, nz := range rec.noise {
+				if nz.field == EffectsExt {
+					seen.unordered, seen.wild = nz.kind == NoiseOrder, nz.kind != NoiseOrder
+				}
+			}
+			seenDumps = append(seenDumps, seen)
+		}
+	}
+	if out.Dumped, err = judgeDumped(config.Effects, norm, seenDumps); err != nil {
+		return nil, err
 	}
 	if len(literal) > 0 {
 		return nil, fmt.Errorf("the original prints `[..]` or a `...` line itself in %s, and its two runs also differ there: the recording would read that text as a wildcard. Make the runs agree (`--normalize name=regex` for the part that changes) and record again", strings.Join(literal, ", "))

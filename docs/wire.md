@@ -89,7 +89,8 @@ module's `package.json`; `build` installs it).
 A class of the unit crosses the bridge unless the language plugin found a reason it cannot,
 and then it stays in the original with that reason, as `class: <reason>` in `kept`: it inherits
 from another class, has public attributes or fields, special methods, accessors, static or
-async methods, a constructor or method with a parameter or result that cannot cross, or a method
+async methods, a constructor or method with a parameter or result that cannot cross (in Python also
+a keyword-only parameter, or a returned instance of a class of the file), or a method
 that changes an argument or prints (a scenario's recording keeps what each step returned, not
 what it did besides, so such a method could not be checked). `bridge --keep Name` keeps one by
 hand.
@@ -130,6 +131,7 @@ into `go-anything.json`, by the rules of rust-anything's `RType::from_ts`:
 | `string`, string literal unions | `string` | string, or `$utf16` (`$codepoints` from Python) |
 | `number` | `float64` | number (written with `.0` or an exponent), or `$num` |
 | `int` | `int64` | integer, or `$int` |
+| `pyint` (a Python `int` the port took as `*big.Int`, see [refresh](#refresh)) | `*big.Int`, any size; `T \| undefined` is nil for none | integer, or `$int` |
 | `uint` (a Rust `u64` or `usize`, a Swift `UInt64` or `UInt`) | `uint64`, its whole range | integer, or `$int` |
 | `boolean`, `x is T` | `bool` | boolean |
 | `pybytes` | `[]byte` | `$bytes` |
@@ -169,7 +171,7 @@ never written. It reads three things a port may change:
 - A last parameter `stdout *strings.Builder`: the function prints (`prints`).
 - Another type: read back into the dialect by the table above (`int64` is `int`, `uint64` is
   `uint`, `[]T` is `T[]`, `*T` is `T | undefined`, `*goany.Map[T]` is `Record<string, T>`,
-  `goany.Value` is `unknown`). A parameter the port takes as a `*goany.Map[T]` (where `bridge`
+  `goany.Value` is `unknown`, and in a port of Python `*big.Int` is `pyint`). A parameter the port takes as a `*goany.Map[T]` (where `bridge`
   wrote `goany.Value`) is marked `"typed": true` in the manifest, so the wire decodes the argument
   into the map (rust-anything's refresh keeps the port's own `HashMap` parameter). A Go type the
   wire does not carry (`int`, `float32`, a struct) is refused, and so is a parameter added or
@@ -420,7 +422,8 @@ not. `loosened` is what the comparison allowed when it was recorded. `generated`
 `record` ran; `dropped` the ones the original ended the run on. `record` fails when it dropped
 any and keeps the previous `cases.jsonl`, unless `--allow-dropped N` (or
 `GO_ANYTHING_ALLOW_DROPPED=N`) allows up to N; `gate` then refuses a recording that dropped any.
-Inputs the original ran too long on are neither recorded nor dropped. Which
+Inputs the original ran too long on are neither recorded nor dropped. A Python input whose recorded line
+would be over 64 MiB (`GO_ANYTHING_CASE_MAX_BYTES`) is dropped. Which
 inputs were left out, and why, is in `.go-anything/left-out.json` (`{"timed_out": [..],
 "dropped": [..]}`, each `{"fn", "args", "why"}`).
 
@@ -438,19 +441,30 @@ was made under `node` (v22.11.0) and this run uses `node` (v24.1.0): a mismatch 
 runtime rather than the port". A recording without `runtime`, or a machine where the runtime does
 not run, gets no note. Both fields are additive: older readers ignore them.
 
+`instances` is for Python: the functions and methods whose results held an instance that the wrapper
+does not give back as its class, with the classes: `{"pair": ["Pair"], "Box.size": ["Size"]}`, `{}` when
+none did. The driver takes them from the live values, because `cases.jsonl` cannot tell: a named tuple is
+a `$tuple` there, and a dict such as `{"$date": "2026-01-02"}` looks like a date. A recording without the
+field was made before it was kept, or in another language; `gate` then reads the marks in `cases.jsonl`.
+
 ## known-diffs.jsonl
 
 Differences a person accepted, one per line, each with a non-empty `reason`:
 
 ```json
 {"fn": "f", "args": [5], "actual": {"ok": 2}, "reason": "rounds half to even, as the spec says"}
-{"fn": "total", "when": "int-beyond-i64", "reason": "Python ints are unbounded; int64 wraps"}
+{"fn": "total", "when": "int-beyond-int64", "reason": "Python ints are unbounded; int64 wraps"}
 ```
 
-The first form accepts exactly that case giving exactly that `actual` (as `diff --json` prints
-it); a different wrong result still fails. The second accepts every mismatch of `fn` whose
-recorded result holds an int outside int64. An entry that no longer matches any mismatch is
-listed as stale (`gate` fails on it). Lines starting with `//` are comments.
+The first form accepts exactly that case giving exactly that `actual` (as `diff --json` prints it);
+a different wrong result still fails. The second accepts one difference of `fn`: the recorded result
+holds an int outside int64, or the port refused such an int in the arguments (`OverflowError`, or
+`TypeError: argument 'n': integer ... does not fit int64`). A port that took the argument and
+answered wrong, panicked or gave no answer still fails, and so does every mismatch without such an
+int. rust-anything's spelling, `int-beyond-i64`, is read too. `gate` asks for new entries by number
+(`--accept-known-diffs N`), and for the number of cases when they accept more than a tenth of the
+recording. An entry that no longer matches any mismatch is listed as stale (`gate` fails on it).
+Lines starting with `//` are comments.
 
 ## The drivers
 

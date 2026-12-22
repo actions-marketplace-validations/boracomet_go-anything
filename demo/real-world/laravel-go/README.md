@@ -37,7 +37,9 @@ laravel-go demo at 49fb3b2c902475373dc4251a664af1962efe9c90:
 
 Each case compares the status, the headers that matter, the body, and the whole SQLite database
 after the request (`sqlite3 database/database.sqlite .dump`), so a port that answered the same JSON
-and wrote a different row would fail. It took 33 seconds.
+and wrote a different row would fail. It took 33 seconds. The dump leaves out three lines that only
+some versions of `sqlite3` print (`PRAGMA writable_schema=ON` and `=OFF`, and the `CREATE TABLE` of
+`sqlite_sequence`): with them, the recording made on macOS passed nowhere but there.
 
 ### Route by route
 
@@ -89,7 +91,7 @@ php artisan migrate && sqlite3 database/database.sqlite < seed.sql && cp databas
 go-anything analyze --whole-app .
 go-anything app record . --http --no-traps --inputs inputs.jsonl \
   --db-reset "cp database/seeded.sqlite database/database.sqlite" \
-  --db-dump "sqlite3 database/database.sqlite .dump" \
+  --db-dump "sqlite3 database/database.sqlite .dump | grep -v -e writable_schema -e 'EXISTS sqlite_sequence'" \
   --normalize timestamps \
   --normalize 'jwt=eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+' \
   --normalize 'uuid7=0(?:19[2-9a-f]|1[a-f][0-9a-f])[0-9a-f]{4}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}' \

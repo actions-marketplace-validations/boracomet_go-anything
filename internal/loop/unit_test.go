@@ -186,11 +186,11 @@ func TestTheOtherExportsOfTheFileStayInTheOriginal(t *testing.T) {
 // go.rs `agents_run_headless_and_others_as_given`.
 func TestAgentsRunHeadlessAndOthersAsGiven(t *testing.T) {
 	claude, _ := AgentCommand("claude")
-	if claude.Args[0] != "claude" || !reflect.DeepEqual(claude.Args[1:4], []string{"-p", "--permission-mode", "acceptEdits"}) {
+	if claude.Args[0] != "claude" || !reflect.DeepEqual(claude.Args[1:6], []string{"-p", "--permission-mode", "acceptEdits", "--output-format", "json"}) {
 		t.Errorf("%q", claude.Args)
 	}
 	codex, _ := AgentCommand("codex")
-	if !reflect.DeepEqual(codex.Args[1:], []string{"exec", "--full-auto", "-"}) {
+	if !reflect.DeepEqual(codex.Args[1:], []string{"exec", "--json", "--sandbox", "workspace-write", "-"}) {
 		t.Errorf("%q", codex.Args)
 	}
 	own, _ := AgentCommand("my-agent --fast")

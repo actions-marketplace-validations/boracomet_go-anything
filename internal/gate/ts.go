@@ -14,6 +14,8 @@ type tsLanguage struct{}
 
 func (tsLanguage) RaiseKind() string { return "throw_statement" }
 
+func (tsLanguage) ConstructorName() string { return "constructor" }
+
 func (tsLanguage) CodeLines(text string) int {
 	n := 0
 	inBlock := false

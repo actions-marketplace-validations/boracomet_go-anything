@@ -44,6 +44,9 @@ machine, and it falls back to the original when the module does not load (with
 enable builds and diffs first and refuses while a recorded case differs; --partial switches on
 the functions whose cases all match, --only the ones you name, and --force goes past a failing
 check and says so in the output and in go/audit.jsonl ("forced": true, with the diff it skipped).
+It also refuses when the last gate of exactly this port found a wrong answer (behavior, batch,
+canary or held-out): fix the port and run gate again. A gate of an older version of the port does
+not count.
 
 ` + core.EnvUnitPrefix + `<NAME>=original (NAME is the module name without -go, upper case) or
 ` + core.EnvMode + `=old runs the original for one run. record, diff and gate set the first for

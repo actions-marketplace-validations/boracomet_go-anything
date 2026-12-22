@@ -341,5 +341,6 @@ func buildReport(root string, l core.Lang, command []string, functions map[key]*
 		Compiled:       compiled,
 		ChildPct:       Float(childPct),
 		ChildProcesses: childProcesses,
+		analysis:       analysis,
 	}
 }

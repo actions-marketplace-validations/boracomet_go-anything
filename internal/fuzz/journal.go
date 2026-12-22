@@ -1,6 +1,7 @@
 package fuzz
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/harness"
 	"github.com/boracomet/go-anything/internal/jsonv"
+	"github.com/boracomet/go-anything/internal/personaldata"
 	"github.com/boracomet/go-anything/internal/recording"
 )
 
@@ -99,6 +101,7 @@ func runJournal(ctx context.Context, opts Options, moduleDir string, m *core.Man
 	out.Cases, out.Failed = len(stable), len(failing)
 	out.Passed = out.Cases - out.Failed
 	var keep strings.Builder
+	var kept []core.Case
 	if opts.Keep == KeepMismatches {
 		for k, c := range first.Recorded {
 			if pos := first.Positions[k]; failing[pos] {
@@ -106,6 +109,7 @@ func runJournal(ctx context.Context, opts Options, moduleDir string, m *core.Man
 					keep.Write(c.Line())
 					keep.WriteByte('\n')
 					out.Kept++
+					kept = append(kept, c)
 				}
 			}
 		}
@@ -113,7 +117,27 @@ func runJournal(ctx context.Context, opts Options, moduleDir string, m *core.Man
 	if err := appendKept(moduleDir, keep.String(), opts.Environ); err != nil {
 		return nil, err
 	}
+	if len(kept) > 0 {
+		if out.PersonalData, err = keptPersonalData(moduleDir, kept); err != nil {
+			return nil, err
+		}
+	}
 	return out, nil
+}
+
+// keptPersonalData looks for personal data in the calls just appended to cases.jsonl: they are the
+// app's real ones.
+func keptPersonalData(moduleDir string, kept []core.Case) (*personaldata.Found, error) {
+	data, err := os.ReadFile(filepath.Join(moduleDir, core.CasesFile))
+	if err != nil {
+		return nil, err
+	}
+	first := bytes.Count(data, []byte("\n")) - len(kept) + 1
+	lines := map[int]core.Case{}
+	for i, c := range kept {
+		lines[first+i] = c
+	}
+	return personaldata.Check(lines, personaldata.Journal), nil
 }
 
 // journalText is what Text says about a journal run, in place of the seed line.

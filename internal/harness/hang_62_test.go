@@ -34,6 +34,9 @@ func TestParity62RubyPortThatLoopsOnOneCaseTimesOutAndNamesIt(t *testing.T) {
 	if err := m.Write(dir); err != nil {
 		t.Fatal(err)
 	}
+	if err := build.Record(dir); err != nil {
+		t.Fatal(err)
+	}
 	d, err := harness.Diff(context.Background(), dir, core.DiffOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -117,6 +120,9 @@ func TestParity62PostNodeFlagsAreRefusedOnAnotherLanguage(t *testing.T) {
 		filepath.Join(build.Dir, build.LibraryFile(m)): "",
 	})
 	if err := m.Write(dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := build.Record(dir); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := harness.Diff(context.Background(), dir, core.DiffOptions{NodeArgs: []string{"--no-warnings"}}); err == nil || !strings.Contains(err.Error(), "--node-arg is for TS/JS") {

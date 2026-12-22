@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/boracomet/go-anything/internal/analyze"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/obligations"
 	"github.com/boracomet/go-anything/internal/obligations/evidence"
@@ -35,6 +37,7 @@ func newObligationsCmd() *cobra.Command {
 		check    bool
 		withEvid bool
 		detail   string
+		scope    analyze.Scope
 	)
 	cmd := &cobra.Command{
 		Use:   "obligations [repo]",
@@ -92,6 +95,11 @@ person's to make.`,
 						"then run `go-anything obligations --check` again", obligations.SourceFile, language)
 				}
 			}
+			if check && scope.Active() {
+				if err := sameScopeAsSource(repo, scope); err != nil {
+					return err
+				}
+			}
 			if asJSON && write {
 				return fmt.Errorf("--json and --write cannot be used together")
 			}
@@ -122,7 +130,7 @@ person's to make.`,
 				}
 				return fmt.Errorf("reading %s: %w", repo, err)
 			}
-			ledger, err := obligations.Build(repo, obligations.Options{Lang: core.Lang(language)})
+			ledger, err := obligations.Build(repo, obligations.Options{Lang: core.Lang(language), Scope: scope})
 			if err != nil {
 				return fmt.Errorf("listing the obligations of %s: %w", repo, err)
 			}
@@ -200,10 +208,55 @@ person's to make.`,
 	f.BoolVar(&write, "write", false, "Write the ledger to "+obligations.LedgerFile+" in the repository instead of printing it")
 	f.BoolVar(&asJSON, "json", false, "Print the machine-readable ledger (schema `"+obligations.Schema+"`)")
 	f.BoolVar(&withEvid, "evidence", false, "Link each obligation to the recorded cases that exercise it, and list the ones with no case")
+	f.StringArrayVar(&scope.Packages, "package", nil, "List only this package (its name or folder), as analyze --package plans it; repeat for more. "+obligations.SourceFile+" gives the scope when omitted, and everything is listed without either. With --check it must match that file")
+	f.StringArrayVar(&scope.Include, "include", nil, "List only files matching this gitignore-style pattern; repeat for more")
+	f.StringArrayVar(&scope.Exclude, "exclude", nil, "Leave out files matching this gitignore-style pattern; repeat for more")
 	f.StringVar(&detail, "detail", "", detailUsage)
 	f.BoolVar(&check, "check", false, "Say what blocks `app lift` and how to unblock it; exit 1 when anything does")
 	cmd.AddCommand(newWaiveCmd(), newAttestCmd(), newFallbacksCmd())
 	return cmd
+}
+
+// sameScopeAsSource refuses a `--check` scope that the source file does not hold: `app lift` reads
+// the file, so a check of another scope would say nothing about the lift.
+func sameScopeAsSource(repo string, scope analyze.Scope) error {
+	root, err := walk.ResolveRoot(repo)
+	if err != nil {
+		return err
+	}
+	declared, err := obligations.ReadSource(root)
+	if err != nil {
+		return err
+	}
+	same := true
+	var lines []string
+	for _, limit := range []struct {
+		key         string
+		given, held []string
+	}{
+		{"package", scope.Packages, declared.Scope.Packages},
+		{"include", scope.Include, declared.Scope.Include},
+		{"exclude", scope.Exclude, declared.Scope.Exclude},
+	} {
+		given := map[string]bool{}
+		quoted := make([]string, len(limit.given))
+		for i, v := range limit.given {
+			given[strings.TrimSpace(v)] = true
+			quoted[i] = strconv.Quote(v)
+		}
+		same = same && len(given) == len(limit.held)
+		for _, v := range limit.held {
+			same = same && given[v]
+		}
+		if len(quoted) > 0 {
+			lines = append(lines, fmt.Sprintf("`%s = [%s]`", limit.key, strings.Join(quoted, ", ")))
+		}
+	}
+	if same {
+		return nil
+	}
+	return fmt.Errorf("`--check` reads the scope from %s, as `app lift` does: write %s there, with no other "+
+		"`package`, `include` or `exclude`, then run `go-anything obligations --check` again", obligations.SourceFile, strings.Join(lines, " and "))
 }
 
 func newWaiveCmd() *cobra.Command {

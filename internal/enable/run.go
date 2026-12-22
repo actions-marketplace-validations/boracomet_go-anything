@@ -53,6 +53,16 @@ func Run(ctx context.Context, moduleDir string, opts RunOptions) (*Switched, err
 	if err != nil {
 		return nil, err
 	}
+	returned, isOn := returnedInstances(r)
+	if !opts.Partial {
+		names := opts.Only
+		if whole {
+			names = exportNames(r.m)
+		}
+		if err := guardInstances(r.m, names, returned, isOn, opts.Force, &notes); err != nil {
+			return nil, err
+		}
+	}
 	var cases *audit.Count
 	var on *Switched
 	switch {
@@ -72,6 +82,16 @@ func Run(ctx context.Context, moduleDir string, opts RunOptions) (*Switched, err
 		selected, skipped, err := SelectMatching(r.m, d, counts, opts.Only)
 		if err != nil {
 			return nil, err
+		}
+		if opts.Partial {
+			if !opts.Force {
+				if selected, skipped, err = withoutInstances(r.m, selected, skipped, returned, isOn); err != nil {
+					return nil, err
+				}
+			}
+			if err := guardInstances(r.m, selected, returned, isOn, true, &notes); err != nil {
+				return nil, err
+			}
 		}
 		on, err = Enable(r.dir, Options{Only: selected, ExtraSkipped: skipped})
 		if err != nil {
@@ -176,8 +196,8 @@ func Log(moduleDir, command string, s *Switched, extra audit.Entry) error {
 // (gate.EnablePreflight, rust-anything's `gate::enable_preflight`): the recording is still the one
 // `record` wrote from this original, every export has recorded cases (whole: all exports go on, so
 // each needs one; false for --partial and --only), and the port does not start the original, read
-// the recording or carry its recorded answers (`literals`, `runtime`, `panics`). They fail the
-// switch-on; force goes past them, and the notes it returns say so, so the verdict and the audit
+// the recording or carry its recorded answers (`literals`, `runtime`, `panics`), and the last gate
+// of this port found no wrong answer (gate.LastGateVerdict). They fail the switch-on; force goes past them, and the notes it returns say so, so the verdict and the audit
 // log do too.
 func Guard(moduleDir string, m *core.Manifest, force, whole bool) ([]string, error) {
 	pre, err := gate.EnablePreflight(moduleDir, whole, gate.DefaultDeps())
@@ -185,6 +205,15 @@ func Guard(moduleDir string, m *core.Manifest, force, whole bool) ([]string, err
 		return nil, err
 	}
 	notes := pre.Notes
+	// The last gate of exactly this port, when it found a wrong answer: the recorded cases below
+	// can all match while inputs that were not recorded do not.
+	problem, note := gate.LastGateVerdict(moduleDir, m, Version, whole)
+	if problem != "" {
+		pre.Problems = append(pre.Problems, problem)
+	}
+	if note != "" {
+		notes = append(notes, note)
+	}
 	if len(pre.Problems) > 0 {
 		if !force {
 			return nil, fmt.Errorf("not switching %s on: `gate` fails these checks, and a unit that does not pass them says nothing about the original:\n%s\nFix them and run `%s gate %s`; `--force` switches it on anyway and records that it did",
@@ -198,6 +227,71 @@ func Guard(moduleDir string, m *core.Manifest, force, whole bool) ([]string, err
 		notes = append(notes, line)
 	}
 	return notes, nil
+}
+
+// returnedInstances are the functions whose recorded results held an instance of a class, which
+// callers of the port get as plain data (gate.ReturnedInstances), and the functions of the unit
+// that are on already.
+func returnedInstances(r *resolved) (returned map[string][]string, isOn map[string]bool) {
+	returned, isOn = gate.ReturnedInstances(r.dir, r.m), map[string]bool{}
+	if len(returned) == 0 {
+		return returned, isOn
+	}
+	for _, f := range files(r.m) {
+		if data, err := os.ReadFile(filepath.Join(r.root, filepath.FromSlash(f))); err == nil {
+			for _, name := range switchedIn(decodeText(data).text, r.m, f) {
+				isOn[name] = true
+			}
+		}
+	}
+	return returned, isOn
+}
+
+// guardInstances refuses to switch on a function of names that returned an instance; force goes
+// past it and notes it. A function that is on already stays on, with a note.
+func guardInstances(m *core.Manifest, names []string, returned map[string][]string, isOn map[string]bool, force bool, notes *[]string) error {
+	fresh, already := map[string][]string{}, map[string][]string{}
+	for _, name := range names {
+		switch classes := returned[name]; {
+		case len(classes) == 0:
+		case isOn[name]:
+			already[name] = classes
+		default:
+			fresh[name] = classes
+		}
+	}
+	if len(already) > 0 {
+		*notes = append(*notes, oneLine("on already, and stays on: "+gate.InstancesDetail(already)+"\nto give callers the class back, "+gate.InstancesFix(already)))
+	}
+	if len(fresh) == 0 {
+		return nil
+	}
+	if !force {
+		return fmt.Errorf("not switching %s on:\n%s\n%s; `--partial` switches on the others, and `--force` switches it on anyway and records that it did",
+			m.ModuleName, gate.InstancesDetail(fresh), gate.InstancesFix(fresh))
+	}
+	*notes = append(*notes, oneLine("FORCED past a failing check: instance results: "+gate.InstancesDetail(fresh)))
+	return nil
+}
+
+// oneLine is text as a note and the audit log hold it.
+func oneLine(text string) string { return strings.ReplaceAll(text, "\n", "; ") }
+
+// withoutInstances leaves the functions that returned an instance and are not on yet out of what
+// `--partial` selected.
+func withoutInstances(m *core.Manifest, selected, skipped []string, returned map[string][]string, isOn map[string]bool) (keep, left []string, err error) {
+	left = skipped
+	for _, name := range selected {
+		if classes := returned[name]; len(classes) > 0 && !isOn[name] {
+			left = append(left, fmt.Sprintf("%s: returned an instance of `%s`, which callers would get as plain data, kept in the original", name, strings.Join(classes, "`, `")))
+		} else {
+			keep = append(keep, name)
+		}
+	}
+	if len(keep) == 0 {
+		return nil, nil, fmt.Errorf("no functions in %s can be switched on (%s)", m.ModuleName, strings.Join(left, "; "))
+	}
+	return keep, left, nil
 }
 
 const exactLine = "comparison: exact"
@@ -264,7 +358,7 @@ func guardCases(d *harness.Outcome, force bool, notes *[]string) error {
 // Counts is how many recorded cases of each function matched, and how many there are.
 type Counts map[string][2]int
 
-// PerFunction counts a diff's recorded cases by function.
+// PerFunction counts a diff's recorded cases by function; a class scenario counts for its class.
 func PerFunction(moduleDir string, d *harness.Outcome) (Counts, error) {
 	cases, err := core.ReadCases(moduleDir)
 	if err != nil {
@@ -272,10 +366,10 @@ func PerFunction(moduleDir string, d *harness.Outcome) (Counts, error) {
 	}
 	counts := Counts{}
 	for _, c := range cases {
-		n := counts[c.Fn]
+		n := counts[c.Name()]
 		n[1]++
 		n[0]++
-		counts[c.Fn] = n
+		counts[c.Name()] = n
 	}
 	for _, s := range d.Mismatches {
 		n := counts[s.Fn]
@@ -347,7 +441,7 @@ func SelectMatching(m *core.Manifest, d *harness.Outcome, counts Counts, only []
 		}
 	}
 	if len(selected) == 0 {
-		return nil, nil, fmt.Errorf("no functions in %s have all recorded cases matching (%s)", m.ModuleName, strings.Join(skipped, "; "))
+		return nil, nil, fmt.Errorf("no functions in %s have all recorded cases matching (%s)", m.ModuleName, strings.Join(append(skipped, classesKept(m)...), "; "))
 	}
 	return selected, skipped, nil
 }

@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/boracomet/go-anything/internal/core"
 )
@@ -47,17 +46,11 @@ func EnablePreflight(moduleDir string, whole bool, deps Deps) (*Preflight, error
 	expected, _ := generatedFiles(m)
 	files := loadGoFiles(moduleDir, expected)
 	sources, _ := deps.Original.SourceFiles(m, moduleDir)
-	var original strings.Builder
-	for _, p := range sources {
-		if data, err := os.ReadFile(p); err == nil {
-			original.Write(data)
-			original.WriteByte('\n')
-		}
-	}
+	original := sourceText(sources)
 	raised, _ := deps.Original.RaiseSites(m, moduleDir)
 	for _, c := range []Check{
-		literalsCheck(files, cases, original.String()),
-		runtimeCheck(moduleDir, m, files, cases),
+		literalsCheck(files, cases, original),
+		runtimeCheck(moduleDir, m, files, cases, original),
 		panicsCheck(moduleDir, files, failingExports(m, raised, cases)),
 	} {
 		if !c.Passed() {

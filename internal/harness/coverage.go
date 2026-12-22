@@ -42,9 +42,9 @@ func (Harness) Coverage(ctx context.Context, moduleDir string, files []string, o
 	return Coverage(ctx, moduleDir, files, opts.NodeArgs)
 }
 
-// Coverage runs every recorded function case on the original and reports how many lines of files
-// they ran. A nil Coverage with a nil error: nothing could be measured (no report was written, or
-// the files hold no code).
+// Coverage runs every recorded case, class scenarios included, on the original and reports how
+// many lines of files they ran. A nil Coverage with a nil error: nothing could be measured (no
+// report was written, or the files hold no code).
 func Coverage(ctx context.Context, moduleDir string, files []string, nodeArgs []string) (*core.Coverage, error) {
 	moduleDir, err := filepath.Abs(moduleDir)
 	if err != nil {
@@ -62,11 +62,9 @@ func Coverage(ctx context.Context, moduleDir string, files []string, nodeArgs []
 	if err != nil {
 		return nil, err
 	}
-	var inputs []recording.Input
-	for _, c := range cases {
-		if c.Fn != "" {
-			inputs = append(inputs, recording.Input{Fn: c.Fn, Args: c.Args, Kwargs: c.Kwargs})
-		}
+	inputs := make([]recording.Input, len(cases))
+	for i, c := range cases {
+		inputs[i] = inputOf(c)
 	}
 	if len(inputs) == 0 || len(files) == 0 {
 		return nil, nil

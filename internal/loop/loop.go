@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/boracomet/go-anything/internal/agentruns"
 	"github.com/boracomet/go-anything/internal/audit"
 	"github.com/boracomet/go-anything/internal/bridge"
 	"github.com/boracomet/go-anything/internal/build"
@@ -24,7 +25,6 @@ import (
 	"github.com/boracomet/go-anything/internal/fromtests"
 	"github.com/boracomet/go-anything/internal/gate"
 	"github.com/boracomet/go-anything/internal/harness"
-	"github.com/boracomet/go-anything/internal/process"
 	"github.com/boracomet/go-anything/internal/profile"
 	"github.com/boracomet/go-anything/internal/recording"
 	"github.com/boracomet/go-anything/internal/state"
@@ -237,6 +237,9 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 			facts.Captured = intp(captured)
 		}
 		say(recordedLine(facts))
+		if rec.PersonalData != nil {
+			say("Warning: " + rec.PersonalData.Warning + ".")
+		}
 	} else {
 		// A recording kept from an earlier run is believed only while it is the one `record`
 		// wrote: a missing fingerprint file or an edited case is not "kept", it is refused.
@@ -274,6 +277,15 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 				pick.Function, core.Name, shownPath(moduleDir), pick.Function)), nil
 	}
 
+	if returned := gate.ReturnedInstances(moduleDir, m); len(returned) > 0 {
+		// No port can pass that check, so no agent is asked for one.
+		if on, err := enable.IsEnabled(moduleDir); err == nil && !on {
+			return outcome(GateFailed, intp(facts.Cases), nil, []string{"gate check `instance results` fails: " + gate.InstancesDetail(returned)},
+				fmt.Sprintf("Leave `%s` in the original: no port can give its callers the class. Run `%s go` with `--function` for another function, or move the part that computes the value into a function of its own and port that one.",
+					pick.Function, core.Name)), nil
+		}
+	}
+
 	task := Task(root, moduleDir, pick, opts.Command)
 	if err := os.WriteFile(taskPath, []byte(task), 0o644); err != nil {
 		return nil, fmt.Errorf("writing %s: %w", taskPath, err)
@@ -288,6 +300,12 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 		}
 	}
 	round := 0
+	recordRun := func(e agentruns.Entry) {
+		e.Function, e.Language = pick.Function, string(m.Language)
+		if err := agentruns.Record(moduleDir, opts.Version, e); err != nil {
+			say("the agent's usage could not be recorded: " + err.Error())
+		}
+	}
 	previousKey := ""
 	needPort := len(stubs(moduleDir)) > 0
 	portFile := filepath.Join(moduleDir, core.PortFile)
@@ -303,15 +321,19 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 				failed, next := waitingForPort(pick.Function, portFile, taskPath, agent, round)
 				return outcome(WaitingForPort, nil, nil, failed, next), nil
 			}
+			if gate.BaselineLost(moduleDir) {
+				return outcome(GateFailed, nil, nil,
+					[]string{fmt.Sprintf("%s is missing although the last gate here had it, so tests `%s` removes would not be noticed.", gate.BaselineFile, opts.Agent)},
+					fmt.Sprintf("Restore the file, or ask the owner of the port to run `%s gate %s --accept-missing-baseline \"<reason>\"`, then run the same `%s go` again. The port was not handed to `%s`.",
+						core.Name, shownPath(moduleDir), core.Name, opts.Agent)), nil
+			}
 			round++
 			say(fmt.Sprintf("handing the port to `%s` (turn %d of %d)", opts.Agent, round, rounds))
-			cmd, err := AgentCommand(opts.Agent)
-			if err != nil {
-				return nil, err
+			st, used, err := handOver(opts.Agent, moduleDir, prompt, opts.Progress)
+			used.Round = round
+			if used.Agent != "" {
+				recordRun(used)
 			}
-			cmd.Dir = moduleDir
-			cmd.Stdout, cmd.Stderr = opts.Progress, opts.Progress
-			st, err := process.StatusWithInput(cmd, []byte(prompt), process.Tests)
 			if err != nil {
 				return nil, err
 			}
@@ -359,6 +381,9 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 		needPort = true
 	}
 
+	if round > 0 {
+		recordRun(agentruns.Entry{Finished: true})
+	}
 	rows, err := harness.Bench(ctx, moduleDir, core.BenchOptions{MinMs: 200})
 	if err != nil {
 		return nil, err

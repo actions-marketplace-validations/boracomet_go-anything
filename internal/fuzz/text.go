@@ -3,6 +3,8 @@ package fuzz
 import (
 	"fmt"
 	"strings"
+
+	"github.com/boracomet/go-anything/internal/jsonv"
 )
 
 // Text is what `fuzz` prints without --json.
@@ -34,16 +36,11 @@ func (o *Outcome) finishText(b *strings.Builder) string {
 	if len(o.Missing) > 0 {
 		fmt.Fprintf(b, "Missing exports: %s\n", strings.Join(o.Missing, ", "))
 	}
+	if o.Smaller != nil {
+		fmt.Fprintf(b, "%s (%s)\n", shown(o.Smaller.Mismatch), o.Smaller.text)
+	}
 	for _, m := range o.Mismatches {
-		fn, _ := m.Get("fn")
-		args, _ := m.Get("args")
-		expected, _ := m.Get("expected")
-		actual, _ := m.Get("actual")
-		var shown []string
-		for _, a := range args.Items() {
-			shown = append(shown, a.String())
-		}
-		fmt.Fprintf(b, "- %s(%s): expected %s, got %s\n", fn.Str(), strings.Join(shown, ", "), expected, actual)
+		b.WriteString(shown(m) + "\n")
 	}
 	if o.Failed > len(o.Mismatches) {
 		fmt.Fprintf(b, "- ... and %d more\n", o.Failed-len(o.Mismatches))
@@ -55,5 +52,21 @@ func (o *Outcome) finishText(b *strings.Builder) string {
 		}
 		fmt.Fprintf(b, "Kept %d %s in %s: the next diff and gate check them\n", o.Kept, noun, o.Recording)
 	}
+	if o.PersonalData != nil {
+		fmt.Fprintf(b, "Warning: %s.\n", o.PersonalData.Warning)
+	}
 	return b.String()
+}
+
+// shown is a mismatch as a line of the list.
+func shown(m jsonv.Value) string {
+	fn, _ := m.Get("fn")
+	args, _ := m.Get("args")
+	expected, _ := m.Get("expected")
+	actual, _ := m.Get("actual")
+	var given []string
+	for _, a := range args.Items() {
+		given = append(given, a.String())
+	}
+	return fmt.Sprintf("- %s(%s): expected %s, got %s", fn.Str(), strings.Join(given, ", "), expected, actual)
 }

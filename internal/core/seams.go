@@ -132,8 +132,13 @@ type DiffReport struct {
 	Legacy int
 	// Known counts mismatches listed in known-diffs.jsonl; they are not in Mismatches.
 	Known int
+	// TimedOut counts the Mismatches where the port did not answer within the case's time limit.
+	TimedOut int
 	// StaleKnown lists known-diffs entries that no longer differ: `gate` fails on these.
 	StaleKnown []string
+	// Hint says what to do about mismatches whose cause is known: an integer outside int64 that
+	// the port refused. "" for none.
+	Hint string
 }
 
 // OK reports whether every case matched.

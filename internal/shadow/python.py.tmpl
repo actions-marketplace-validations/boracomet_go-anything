@@ -7,6 +7,7 @@ GO_ANYTHING_SHADOW_JOURNAL=<file>: append each mismatching function call there, 
 """
 import contextlib
 import copy
+import enum
 import importlib
 import io
 import json
@@ -100,7 +101,7 @@ def _journal(name, args, snapshot):
     if not _JOURNAL or "." in name or " " in name:
         return
     try:
-        line = {"fn": name, "args": [_encoded(a) for a in args]}
+        line = {"fn": name, "args": [_encoded(a, True) for a in args]}
         if snapshot:
             line["kwargs"] = snapshot
         text = json.dumps(line, ensure_ascii=False, separators=(",", ":")) + "\n"
@@ -133,12 +134,13 @@ def _snapshot(kwargs):
     """
     if not kwargs:
         return None
-    return {key: _encoded(value) for key, value in kwargs.items()}
+    return {key: _encoded(value, True) for key, value in kwargs.items()}
 
 
-def _encoded(value):
+def _encoded(value, values=False):
+    """`values`: an argument the journal calls the original with again, an enum member by its value."""
     try:
-        return enc(value)
+        return enc(value, values=values)
     except (KeyboardInterrupt, SystemExit):
         raise
     except BaseException:  # noqa: BLE001

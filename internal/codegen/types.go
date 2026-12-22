@@ -32,6 +32,7 @@ const (
 	Map               // Record<string, T>: *goany.Map[T]
 	JSON              // anything structured: goany.Value
 	Uint              // uint: uint64, an unsigned 64-bit integer (Rust u64 and usize, Swift UInt64 and UInt)
+	Big               // pyint: *big.Int, an int of any size, where the port chose it (bigint.go)
 )
 
 // Type is a dialect type as the port sees it.
@@ -52,6 +53,8 @@ func (t Type) String() string {
 		return "int64"
 	case Uint:
 		return "uint64"
+	case Big:
+		return "bigint"
 	case Bool:
 		return "bool"
 	case Bytes:
@@ -163,6 +166,8 @@ func ParseType(ts string) Type {
 		return Type{Kind: Int}
 	case "uint":
 		return Type{Kind: Uint}
+	case "pyint":
+		return Type{Kind: Big}
 	case "boolean":
 		return Type{Kind: Bool}
 	case "pybytes":
@@ -342,6 +347,8 @@ func GoType(t Type) string {
 		return "int64"
 	case Uint:
 		return "uint64"
+	case Big:
+		return "*big.Int"
 	case Bool:
 		return "bool"
 	case Bytes:
@@ -352,8 +359,8 @@ func GoType(t Type) string {
 		return "[]" + GoType(*t.Elem)
 	case Opt:
 		switch t.Elem.Kind {
-		case Map, JSON:
-			// nil (a map) or null/undefined (a value) already says "none".
+		case Map, JSON, Big:
+			// nil (a map, a *big.Int) or null/undefined (a value) already says "none".
 			return GoType(*t.Elem)
 		case Unit:
 			return ""
@@ -389,6 +396,8 @@ func decoder(t Type) string {
 		return "goany.Int64"
 	case Uint:
 		return "goany.Uint64"
+	case Big:
+		return "goany.BigInt"
 	case Bool:
 		return "goany.Boolean"
 	case Bytes:
@@ -401,6 +410,8 @@ func decoder(t Type) string {
 		switch t.Elem.Kind {
 		case JSON:
 			return "goany.JSON"
+		case Big:
+			return "goany.OptBigInt"
 		case Map:
 			return "goany.OptMap(" + decoder(*t.Elem.Elem) + ")"
 		}
@@ -441,6 +452,8 @@ func encoder(lang core.Lang, t Type) string {
 		return "goany.EncInt"
 	case Uint:
 		return "goany.EncUint"
+	case Big:
+		return "goany.EncBigInt"
 	case Bool:
 		return "goany.EncBool"
 	case Bytes:
@@ -453,6 +466,8 @@ func encoder(lang core.Lang, t Type) string {
 		switch t.Elem.Kind {
 		case JSON:
 			return "goany.EncJSON"
+		case Big:
+			return "goany.EncBigInt"
 		case Map:
 			if lang == core.LangTS {
 				return fmt.Sprintf("func(m *goany.Map[%s]) goany.Value {\n\tif m == nil {\n\t\treturn %s\n\t}\n\treturn %s(goany.EncMap(%s)(m))\n}",

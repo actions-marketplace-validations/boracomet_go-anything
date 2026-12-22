@@ -1,13 +1,11 @@
 package loop
 
 import (
-	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -76,23 +74,6 @@ func waitingForPort(function, port, task, agent string, turns int) ([]string, st
 			port, core.StubMarker, count(turns, "turn"), agent)},
 		fmt.Sprintf("Finish `%s` in %s as %s says, then run the same `%s go` again (a higher `--rounds` gives `%s` more turns).",
 			function, port, task, core.Name, agent)
-}
-
-// AgentCommand is the agent's command line: `claude` and `codex` run headless with edits allowed
-// in the port module; anything else runs as given, reading the prompt on stdin.
-func AgentCommand(agent string) (*exec.Cmd, error) {
-	words := strings.Fields(agent)
-	if len(words) == 0 {
-		return nil, errors.New("--agent is empty")
-	}
-	program, args := words[0], words[1:]
-	switch {
-	case program == "claude" && len(args) == 0:
-		args = []string{"-p", "--permission-mode", "acceptEdits", "--allowedTools", "Bash(go:*)", "Bash(" + core.Name + ":*)"}
-	case program == "codex" && len(args) == 0:
-		args = []string{"exec", "--full-auto", "-"}
-	}
-	return exec.Command(program, args...), nil
 }
 
 // stubs are the places in port/ that are not ported yet: a `panic("go-anything: not ported: ...")`

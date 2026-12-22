@@ -96,7 +96,7 @@ func (p *plan) npm() error {
 		return err
 	}
 
-	p.hostLibrary("index.cjs")
+	p.hostLibrary()
 	if p.hostLib != "" {
 		key := p.hostPlatform.Key
 		lib := p.hostPlatform.LibFile(p.m)

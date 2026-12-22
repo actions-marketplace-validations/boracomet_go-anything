@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,6 +25,7 @@ import (
 	"github.com/boracomet/go-anything/internal/jsonv"
 	"github.com/boracomet/go-anything/internal/knownfail"
 	"github.com/boracomet/go-anything/internal/mismatch"
+	"github.com/boracomet/go-anything/internal/personaldata"
 	"github.com/boracomet/go-anything/internal/pin"
 	"github.com/boracomet/go-anything/internal/recording"
 	"github.com/boracomet/go-anything/internal/state"
@@ -166,6 +168,11 @@ type RecordOutcome struct {
 	// and BoundariesOver how many constants were left out because a function has too many.
 	BoundariesMissed []recording.Untested
 	BoundariesOver   int
+	// PersonalData are the supplied inputs that look like personal data or a key; nil when none
+	// do, which proves nothing.
+	PersonalData *personaldata.Found
+	// Instances is recorded-from.json's member of that name (recording.RecordedFrom).
+	Instances map[string][]string
 }
 
 // MostlyThrew warns when most cases threw: the generated inputs probably do not fit the
@@ -291,6 +298,10 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 	}
 	var buf bytes.Buffer
 	var recorded []core.Case
+	supplied := map[int]core.Case{} // by line of cases.jsonl
+	if m.Language == core.LangPython {
+		out.Instances = map[string][]string{}
+	}
 	for i, in := range plan.Inputs {
 		r := results[i]
 		if r.Left != "" {
@@ -307,6 +318,9 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 			}
 			return nil, fmt.Errorf("`%s` is not a function the original exports from %s", in.Fn, m.Unit)
 		}
+		if out.Instances != nil {
+			addInstances(out.Instances, in, r.Result)
+		}
 		c := recordedCase(m, in, r.Result)
 		if threw(c) {
 			out.Errors++
@@ -314,6 +328,9 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 		out.Cases++
 		out.PerFunction[in.Name()]++
 		recorded = append(recorded, c)
+		if in.Supplied {
+			supplied[len(recorded)] = c
+		}
 		buf.Write(c.Line())
 		buf.WriteByte('\n')
 	}
@@ -334,12 +351,18 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 	if err := m.Write(moduleDir); err != nil {
 		return nil, err
 	}
+	out.PersonalData = personaldata.Check(supplied, personaldata.Supplied)
 	from := recording.RecordedFrom{
 		Generated: len(plan.Inputs), Dropped: len(out.Dropped),
-		FileSHA256: snapshot.Digests, Runtime: recording.RuntimeOf(m.Language),
+		FileSHA256: snapshot.Digests, Runtime: recording.RuntimeOf(m.Language), Instances: out.Instances,
 	}
 	out.BoundariesMissed, _ = plan.Found.Untested(m, recorded)
 	out.BoundariesOver = plan.Found.Dropped()
+	if mod := moduleOf(ctx); mod != "" {
+		if from.Module, err = moduleFrom(moduleDir, mod); err != nil {
+			return nil, err
+		}
+	}
 	from.Boundaries = &recording.BoundaryNote{Scan: boundaries.Version, Inputs: plan.Boundaries}
 	if opts.Cases > 0 { // with --cases 0 nothing tried them, and gate says so
 		for _, u := range out.BoundariesMissed {
@@ -367,6 +390,29 @@ func record(ctx context.Context, moduleDir string, m *core.Manifest, opts Record
 		return nil, err
 	}
 	return out, nil
+}
+
+// addInstances adds the classes the Python driver named for one call ("instances") to those of the
+// function, or of each method of a scenario.
+func addInstances(into map[string][]string, in recording.Input, result jsonv.Value) {
+	named, ok := result.Get("instances")
+	if !ok {
+		return
+	}
+	add := func(name string, classes jsonv.Value) {
+		for _, class := range classes.Items() {
+			if at, found := slices.BinarySearch(into[name], class.Str()); !found {
+				into[name] = slices.Insert(into[name], at, class.Str())
+			}
+		}
+	}
+	if in.Class == "" {
+		add(in.Fn, named)
+		return
+	}
+	for _, method := range named.Members() {
+		add(in.Class+"."+method.Key, method.Value)
+	}
 }
 
 // threw is whether a recorded case ended in an error: a scenario counts once when any step
@@ -468,6 +514,9 @@ type Outcome struct {
 	Options               mismatch.Options
 	Problems              []string // the recording is stale or altered
 	Notes                 []string
+	// Hint says what to do about the cases an integer outside int64 made differ (wideIntNote).
+	Hint    string
+	refused map[string]int // those cases, by function
 	// UntypedErrors are recorded errors of a TS/JS original that carry no error class (recorded
 	// by an older version): for them the port only has to throw.
 	UntypedErrors int
@@ -499,12 +548,15 @@ type KnownFailuresView struct {
 
 // Report is the outcome as core.DiffReport.
 func (o *Outcome) Report() *core.DiffReport {
-	r := &core.DiffReport{Total: o.Total, Matched: o.Passed - o.Accepted, Legacy: o.Legacy, Known: o.Accepted}
+	r := &core.DiffReport{Total: o.Total, Matched: o.Passed - o.Accepted, Legacy: o.Legacy, Known: o.Accepted, Hint: o.Hint}
 	for _, s := range o.Mismatches {
 		p := mismatch.WithoutIndices(s.At.PathText())
 		key := mismatch.Hash(s.Args)
 		if _, missing := s.Actual.Get("missing"); missing {
 			key = ""
+			if why, _ := s.Actual.Get("why"); strings.HasPrefix(why.Str(), "timed out") {
+				r.TimedOut++
+			}
 		}
 		r.Mismatches = append(r.Mismatches, core.Mismatch{Case: key,
 			Index: s.Index, Fn: s.Fn, Where: s.At.Channel, Path: s.At.PathText(), Kind: s.At.Kind,
@@ -565,10 +617,10 @@ func Diff(ctx context.Context, moduleDir string, o core.DiffOptions) (*Outcome, 
 			return nil, err
 		}
 	} else {
-		if err := checkBuilt(moduleDir, m); err != nil {
+		if err := checkFresh(moduleDir, m); err != nil {
 			return nil, err
 		}
-		if err := checkFresh(moduleDir, m); err != nil {
+		if err := checkBuilt(moduleDir, m); err != nil {
 			return nil, err
 		}
 	}
@@ -591,6 +643,9 @@ func Diff(ctx context.Context, moduleDir string, o core.DiffOptions) (*Outcome, 
 	}
 	out := compare(m, cases, results, opts, known)
 	out.KnownEntries = len(known)
+	if out.Hint = wideIntNote(m.Language, moduleDir, out.refused); out.Hint != "" {
+		out.Notes = append(out.Notes, out.Hint)
+	}
 	if why := recording.CasesTampered(moduleDir); why != "" {
 		out.Problems = append(out.Problems, why)
 	}
@@ -693,6 +748,7 @@ func Replay(ctx context.Context, moduleDir string, cases []core.Case, o core.Dif
 		}
 	}
 	out := compare(m, recorded, actual, opts, known)
+	out.Hint = wideIntNote(m.Language, moduleDir, out.refused)
 	// A mismatch names its input by its position among the inputs Replay was given.
 	for k := range out.Mismatches {
 		out.Mismatches[k].Index = positions[out.Mismatches[k].Index]
@@ -866,11 +922,15 @@ func compare(m *core.Manifest, cases []core.Case, results []outcome, o mismatch.
 			at = mismatch.LocateSteps(expected, actual, o, func(e, a jsonv.Value) bool { return stepAgrees(m.Language, e, a, o) })
 		}
 		shown := Shown{Index: i, Fn: c.Name(), Args: shownArgs(c), Expected: expected, Actual: actual, At: at}
+		beyond := !missingExport && intBeyondInt64(shown.Args, expected, actual)
+		if c.IsScenario() {
+			beyond = stepsBeyondInt64(m.Language, c, expected, actual, o)
+		}
 		explained := false
 		for k, e := range known {
 			// A missing export always fails, even for an input a known difference lists
 			// (upstream #1773 family: a port that dropped a function must not pass).
-			if !missingExport && explains(e, shown) {
+			if !missingExport && explains(e, shown, beyond) {
 				used[k], explained = true, true
 			}
 		}
@@ -878,6 +938,12 @@ func compare(m *core.Manifest, cases []core.Case, results []outcome, o mismatch.
 			out.Passed++
 			out.Accepted++
 			continue
+		}
+		if beyond && !c.IsScenario() && refusedInt(shown.Args, actual) {
+			if out.refused == nil {
+				out.refused = map[string]int{}
+			}
+			out.refused[c.Name()]++
 		}
 		out.Failed++
 		out.Mismatches = append(out.Mismatches, shown)
@@ -930,20 +996,14 @@ func untypedErrors(lang core.Lang, c core.Case, expected, actual jsonv.Value) in
 }
 
 // explains is whether a known-diffs entry accepts a mismatch: the same function, and the same
-// arguments with exactly the entry's `actual`, or a `when` that the expected result meets.
-func explains(entry jsonv.Value, s Shown) bool {
+// arguments with exactly the entry's `actual`, or a `when` and a mismatch of that kind (beyond).
+func explains(entry jsonv.Value, s Shown, beyond bool) bool {
 	fn, _ := entry.Get("fn")
 	if fn.Str() != s.Fn {
 		return false
 	}
 	if _, ok := entry.Get("when"); ok {
-		result := s.Expected
-		for _, k := range []string{"ok", "error"} {
-			if v, ok := s.Expected.Get(k); ok {
-				result = v
-			}
-		}
-		return recording.HoldsIntBeyondInt64(result)
+		return beyond
 	}
 	args, _ := entry.Get("args")
 	actual, _ := entry.Get("actual")

@@ -20,8 +20,10 @@ func (a Agent) SkillsRoot(home string) (string, bool) {
 
 // InstallSkillsOptions configures one run of InstallSkills.
 type InstallSkillsOptions struct {
-	Home   string
-	Agents []Agent
+	Home string
+	// CopilotHome is COPILOT_HOME when it is set, as in Options.
+	CopilotHome string
+	Agents      []Agent
 	// Dir installs skills directly into this directory (<Dir>/<skill>/SKILL.md).
 	Dir string
 	// Names selects which skills to install; empty installs every migration skill in skills.Catalog.
@@ -135,16 +137,16 @@ func resolveSkillTargets(opts InstallSkillsOptions) ([]skillTarget, error) {
 				continue
 			}
 			seen[a] = true
-			root, ok := a.SkillsRoot(opts.Home)
+			root, ok := a.skillsRoot(opts.Home, opts.CopilotHome)
 			if !ok {
-				return nil, fmt.Errorf("agent %q (%s) does not have a skills directory; use --agent claude|codex|opencode or --dir <path>", a, a.DisplayName())
+				return nil, fmt.Errorf("agent %q (%s) does not have a skills directory; use --agent claude|codex|opencode|vscode or --dir <path>", a, a.DisplayName())
 			}
 			targets = append(targets, skillTarget{label: string(a), root: root})
 		}
 	} else if opts.Dir == "" {
 		for _, a := range All {
-			root, ok := a.SkillsRoot(opts.Home)
-			if !ok || !a.Present(opts.Home) {
+			root, ok := a.skillsRoot(opts.Home, opts.CopilotHome)
+			if !ok || !a.Present(opts.Home) && !(a == VSCode && opts.CopilotHome != "") {
 				continue
 			}
 			targets = append(targets, skillTarget{label: string(a), root: root})
@@ -156,7 +158,7 @@ func resolveSkillTargets(opts InstallSkillsOptions) ([]skillTarget, error) {
 	}
 
 	if len(targets) == 0 {
-		return nil, fmt.Errorf("no skill-capable coding agent found (looked for ~/.claude, ~/.codex, ~/.config/opencode and their commands); pass --agent claude|codex|opencode or --dir <path>")
+		return nil, fmt.Errorf("no skill-capable coding agent found (looked for ~/.claude, ~/.codex, ~/.config/opencode, ~/.vscode, ~/.copilot and their commands); pass --agent claude|codex|opencode|vscode or --dir <path>")
 	}
 	return targets, nil
 }

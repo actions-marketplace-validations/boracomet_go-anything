@@ -83,7 +83,7 @@ func apiCheck(m *core.Manifest, files []*goFile) Check {
 		detail = "the manifest lists no exports"
 	}
 	if len(m.Classes) > 0 {
-		detail += fmt.Sprintf("; %s in the manifest not checked yet (classes are not in this version)", count(len(m.Classes), "class"))
+		detail += fmt.Sprintf("; %d %s left to the build, which fails when a constructor or method is missing or does not fit the manifest's types", len(m.Classes), plural(len(m.Classes), "class", "classes"))
 	}
 	return pass("api", detail)
 }
@@ -174,6 +174,9 @@ func behaviorCheck(moduleDir string, rep *core.DiffReport, err error) Check {
 	detail := fmt.Sprintf("%d of %d recorded cases differ\n%s", len(rep.Mismatches), rep.Total, summarize(rep.Mismatches))
 	if len(rep.Mismatches) == 0 {
 		detail = fmt.Sprintf("only %d of %d recorded cases were replayed and matched", rep.Matched+rep.Known, rep.Total)
+	}
+	if rep.Hint != "" {
+		detail += "\n" + rep.Hint
 	}
 	return Check{Name: "behavior", Status: Fail, Detail: detail,
 		Fix: fmt.Sprintf("%s diff %s to see each mismatch; fix the port, or list an intended difference in %s", core.Name, moduleDir, core.KnownDiffsFile)}

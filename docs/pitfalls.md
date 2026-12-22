@@ -79,6 +79,14 @@ fmt.Println(sum.String())
 
 When the real inputs fit in `int64`, a range check that fails loudly is better than a silent wrap.
 
+`record` tries 2^63, -2^63-1 and 2^64 in each Python `int` parameter, so a port that takes `int64`
+fails `diff` on them. Write `*big.Int` for the parameter in `port.go` and run `refresh`, or accept that
+difference, and only that one, with a line in `known-diffs.jsonl`:
+
+```json
+{"fn": "total", "when": "int-beyond-int64", "reason": "row counts, never near 2^63"}
+```
+
 ## Maps iterate in random order
 
 Go randomizes the order of a `map` on purpose. The same program prints the keys in a different
@@ -486,6 +494,16 @@ The plugin typed `format_number`'s `value` as a number. The `py-textkit` demo's 
 overrides that: a Go `float64` cannot tell `1234567` from `1234567.0`, and Python formats the two
 differently, so `exports.json` hands every parameter over as a JSON value and the port reads the type itself. Check a port for this whenever a Python
 function formats its argument: the same number can be two different Python values.
+
+### An enum member is not its value
+
+A member of a Python `IntEnum`, `IntFlag` or `StrEnum` equals its value, and callers also read its
+`.name`. A recording keeps the member (`{"$object": "Level", "attrs": {"_value_": 2, "_name_": "HIGH", ...}}`),
+so a port that returns `2` fails `diff`, and a port that returns the recorded object hands callers a `dict`.
+`bridge` keeps a function in Python when its return hint names a class of its own file. Without a hint, or with
+a class from another file, `record` names it, and `gate` and `enable` refuse it: keep it with
+`bridge --force --keep`, or port the part that computes the value and let the original wrap it. Arguments captured by `record --from-tests` or a shadow's journal go
+back to the original, and keep the member's value.
 
 ### gate needs a Go at least as new as the port's go line
 

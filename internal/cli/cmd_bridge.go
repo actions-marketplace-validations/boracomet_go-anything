@@ -101,7 +101,7 @@ koffi), which keeps the original's names, parameters, defaults and exception cla
 			}
 			fmt.Fprintf(w, "Port these in %s: %s\n", core.PortFile, strings.Join(names, ", "))
 			for _, k := range m.Kept {
-				fmt.Fprintf(w, "Stays in the original: %s (%s)\n", k.Name, k.Reason)
+				fmt.Fprintf(w, "Stays in the original: %s\n", bridge.KeptLine(k))
 			}
 			for _, n := range out.Notes {
 				fmt.Fprintf(w, "Note: %s\n", n)
@@ -398,6 +398,13 @@ module sets arguments, fields to ignore and bounds per class.`,
 			}
 			if warning := out.MostlyThrew(); warning != "" {
 				fmt.Fprintf(w, "Warning: %s.\n", warning)
+			}
+			if out.PersonalData != nil {
+				fmt.Fprintf(w, "Warning: %s.\n", out.PersonalData.Warning)
+			}
+			if len(out.Instances) > 0 {
+				fmt.Fprintf(w, "Warning: `gate` and `enable` refuse what returned an instance of a class, unless it is on already:\n%s\n%s.\n",
+					gate.InstancesDetail(out.Instances), gate.InstancesFix(out.Instances))
 			}
 			if len(out.RegexFunctions) > 0 {
 				fmt.Fprintf(w, "Regex traps (non-ASCII \\w, \\b and case folding) added for: %s\n", strings.Join(out.RegexFunctions, ", "))

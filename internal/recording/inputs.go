@@ -29,6 +29,10 @@ type Input struct {
 	// Ignore are fields left out of that state.
 	Snapshot *int
 	Ignore   []string
+
+	// Supplied is an input a person gave (ParseInputs), not one made here: a warning about
+	// personal data looks at these.
+	Supplied bool
 }
 
 // Name is the function, or the class of a scenario.
@@ -87,6 +91,7 @@ func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generat
 	if err := needSource(m); err != nil {
 		return nil, err
 	}
+	MarkPositionalOnly(m, root)
 	g := &Generated{Found: FindBoundaries(m, root)}
 	bases := map[string][][]jsonv.Value{}
 	regexFiles := map[string]bool{}
@@ -134,7 +139,11 @@ func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generat
 		if len(all) > 0 {
 			base = all[0]
 		}
-		for _, args := range TrapArgs(f.Params, base, regex) {
+		traps := TrapArgs(f.Params, base, regex)
+		if m.Language == core.LangPython {
+			traps = append(traps, wideIntTraps(f.Params, all)...)
+		}
+		for _, args := range traps {
 			key := jsonv.ArrayValue(args...).String()
 			if !seenArgs[key] {
 				seenArgs[key] = true
@@ -145,7 +154,7 @@ func Plan(m *core.Manifest, root string, count int, inputsFile string) (*Generat
 		for i, args := range all {
 			ShapeArgs(m.Language, i, f.Params, args)
 			bases[f.Name] = append(bases[f.Name], args)
-			g.Inputs = append(g.Inputs, splitKeywordOnly(f, args))
+			g.Inputs = append(g.Inputs, SplitNamed(m.Language, f, args))
 		}
 	}
 	for _, c := range m.Classes {
@@ -192,12 +201,15 @@ func (g *Generated) addBoundaries(m *core.Manifest, lines []Input, bases map[str
 		}
 		var from [][]jsonv.Value
 		for _, in := range lines {
-			if in.Fn == f.Name && len(in.Args) > 0 && (in.Kwargs == nil || len(in.Kwargs.Members()) == 0) && len(from) < boundaryBases-1 {
-				from = append(from, in.Args)
+			if in.Fn != f.Name || len(from) == boundaryBases-1 {
+				continue
+			}
+			if args, ok := joined(m.Language, f.Params, in.Args, in.Kwargs); ok && len(args) > 0 {
+				from = append(from, args)
 			}
 		}
 		for _, args := range g.Found.Args(f, append(from, bases[f.Name]...), maxBoundaryInputs) {
-			in := splitKeywordOnly(f, args)
+			in := SplitNamed(m.Language, f, args)
 			if key := in.Value().String(); !seen[key] {
 				seen[key] = true
 				g.Inputs = append(g.Inputs, in)
@@ -205,36 +217,6 @@ func (g *Generated) addBoundaries(m *core.Manifest, lines []Input, bases map[str
 			}
 		}
 	}
-}
-
-// splitKeywordOnly moves Python keyword-only arguments (after `*`) from args into kwargs; an
-// omitted (undefined) one is left out.
-func splitKeywordOnly(f core.Export, args []jsonv.Value) Input {
-	in := Input{Fn: f.Name, Args: args}
-	any := false
-	for _, p := range f.Params {
-		any = any || p.KeywordOnly
-	}
-	if !any {
-		return in
-	}
-	var positional []jsonv.Value
-	kwargs := []jsonv.Member{}
-	for i, v := range args {
-		if i < len(f.Params) && f.Params[i].KeywordOnly {
-			if !isUndefined(v) {
-				kwargs = append(kwargs, jsonv.Member{Key: f.Params[i].Name, Value: v})
-			}
-			continue
-		}
-		positional = append(positional, v)
-	}
-	kw := jsonv.ObjectValue(kwargs...)
-	in.Args, in.Kwargs = positional, &kw
-	if in.Args == nil {
-		in.Args = []jsonv.Value{}
-	}
-	return in
 }
 
 // ParseInputs reads `--inputs` lines: `{"fn": name, "args": [..]}`, with `"kwargs": {..}` for
@@ -259,6 +241,7 @@ func ParseInputs(m *core.Manifest, text []byte, at func(int) string) ([]Input, e
 			if err != nil {
 				return nil, fmt.Errorf("%s: %s", at(i+1), err)
 			}
+			in.Supplied = true
 			out = append(out, in)
 			continue
 		}
@@ -278,7 +261,7 @@ func ParseInputs(m *core.Manifest, text []byte, at func(int) string) ([]Input, e
 		if !ok || args.Kind() != jsonv.Array {
 			return nil, fmt.Errorf(`%s: "args" must be an array of arguments`, at(i+1))
 		}
-		in := Input{Fn: name, Args: args.Items()}
+		in := Input{Fn: name, Args: args.Items(), Supplied: true}
 		if kw, ok := v.Get("kwargs"); ok && kw.Kind() != jsonv.Null {
 			// Any kwargs but null or {} is refused on a language without keyword arguments first,
 			// whatever its shape, then a shape other than an object (rust-anything's

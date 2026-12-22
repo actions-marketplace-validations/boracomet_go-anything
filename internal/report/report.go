@@ -202,7 +202,7 @@ func comparison(moduleDir string, m *core.Manifest, known int) string {
 	return "comparison loosened: " + strings.Join(parts, ", ")
 }
 
-// casesPerFunction counts the lines of cases.jsonl per function.
+// casesPerFunction counts the lines of cases.jsonl per function and class.
 func casesPerFunction(moduleDir string) map[string]int {
 	out := map[string]int{}
 	cases, err := core.ReadCases(moduleDir)
@@ -210,7 +210,7 @@ func casesPerFunction(moduleDir string) map[string]int {
 		return out
 	}
 	for _, c := range cases {
-		out[c.Fn]++
+		out[c.Name()]++
 	}
 	return out
 }

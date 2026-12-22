@@ -9,13 +9,15 @@ inputs.json is {"sources": [unit files], "cases": [{"fn", "module", "args", "kwa
 "module", "ctor", "calls"}]}. Before a call it writes {"start": i}; after it {"i": i, "ok" |
 "error", "args_after", "kwargs_after", "stdout", "now"}, or for a class scenario {"i": i,
 "results": [one {"ok"} or {"error"} per step, the constructor first], "state" when "snapshot"
-asked for it}. In bench mode it times the cases on the original and on the port and writes one line,
+asked for it}. Either has "instances" when a result held one (`instances_in`): the class names, or for
+a scenario {method: the class names}. In bench mode it times the cases on the original and on the port and writes one line,
 {"rows": [{"fn", "cases", "original_ns", "go_ns", "speedup"}]}. Values use the record codec (go-anything's docs/wire.md). Written by
 go-anything; it is rust-anything's DRIVER_PY with the comparison moved to Go.
 """
 import asyncio
 import contextlib
 import dataclasses
+import enum
 import importlib
 import inspect
 import io
@@ -32,14 +34,19 @@ OUT = os.fdopen(3, "w", encoding="utf-8")
 # go-anything: pinned clock goes here
 
 
-def enc(v, stack=()):
+def enc(v, stack=(), values=False):
     if v is None or isinstance(v, bool):
         return v
-    if isinstance(v, str):
+    # A member of an IntEnum, a StrEnum or an enum with any other value type equals its value but is
+    # not it: a caller reads its name and repr, so it is kept as an object, as a member of a plain
+    # Enum is, past every shortcut below. `values` is for arguments that go back to the original,
+    # which takes the value.
+    member = not values and isinstance(v, enum.Enum)
+    if isinstance(v, str) and not member:
         return enc_str(v)
-    if isinstance(v, int):
+    if isinstance(v, int) and not member:
         return v if -BIG <= v <= BIG else {"$int": str(v)}
-    if isinstance(v, float):
+    if isinstance(v, float) and not member:
         if math.isnan(v):
             return {"$num": "NaN"}
         if math.isinf(v):
@@ -48,7 +55,7 @@ def enc(v, stack=()):
             return {"$num": "-0"}
         # 1.0 and 1 are different Python values: keep floats distinguishable.
         return {"$float": float.__repr__(v)} if v.is_integer() else v
-    if isinstance(v, os.PathLike):
+    if isinstance(v, os.PathLike) and not member:
         text = os.fsdecode(v)
         try:
             text.encode("utf-8")
@@ -58,24 +65,24 @@ def enc(v, stack=()):
     if any(v is s for s in stack):
         return {"$cycle": True}
     stack = stack + (v,)
-    if isinstance(v, list):
-        return [enc(x, stack) for x in v]
-    if isinstance(v, tuple):
-        return {"$tuple": [enc(x, stack) for x in v]}
-    if isinstance(v, (set, frozenset)):
-        return {"$set": sorted((enc(x, stack) for x in v), key=json.dumps)}
-    if isinstance(v, (bytes, bytearray, memoryview)):
+    if isinstance(v, list) and not member:
+        return [enc(x, stack, values) for x in v]
+    if isinstance(v, tuple) and not member:
+        return {"$tuple": [enc(x, stack, values) for x in v]}
+    if isinstance(v, (set, frozenset)) and not member:
+        return {"$set": sorted((enc(x, stack, values) for x in v), key=json.dumps)}
+    if isinstance(v, (bytes, bytearray, memoryview)) and not member:
         return {"$bytes": list(bytes(v))}
-    if isinstance(v, dict):
-        keys = [enc(k, stack) for k in v]
+    if isinstance(v, dict) and not member:
+        keys = [enc(k, stack, values) for k in v]
         if all(isinstance(k, str) for k in keys):
-            return {k: enc(x, stack) for k, x in zip(keys, v.values())}
-        return {"$dict": [[k, enc(x, stack)] for k, x in zip(keys, v.values())]}
-    by_value = standard_value(v, stack)
+            return {k: enc(x, stack, values) for k, x in zip(keys, v.values())}
+        return {"$dict": [[k, enc(x, stack, values)] for k, x in zip(keys, v.values())]}
+    by_value = None if member else standard_value(v, stack)
     if by_value is not None:
         return by_value
     if hasattr(v, "__dict__"):
-        return {"$object": type(v).__name__, "attrs": enc(vars(v), stack)}
+        return {"$object": type(v).__name__, "attrs": enc(vars(v), stack, values)}
     try:
         text = repr(v)
     except Exception:  # noqa: BLE001
@@ -198,6 +205,27 @@ def error_text(e):
     return well_formed_text(f"{type(e).__name__}: {e}")
 
 
+def instances_in(v):
+    """The classes of the values in a result that the port's wrapper does not give back as that
+    class (its `_dec`): callers get an instance as a dict and a named tuple as a plain tuple. The
+    recording cannot tell all of them: a named tuple is a `$tuple` there, and a dict can look like
+    an instance. What an instance holds is not looked at."""
+    found, seen, left = set(), set(), [v]
+    while left:
+        v = left.pop()
+        kind = type(v)
+        if kind in (type(None), bool, int, float, str, bytes, bytearray, memoryview) or issubclass(kind, pathlib.PurePath):
+            continue
+        if kind not in (list, tuple, set, frozenset, dict):
+            found.add(kind.__name__)
+        elif id(v) not in seen:
+            seen.add(id(v))
+            left.extend(v)
+            if kind is dict:
+                left.extend(v.values())
+    return sorted(found)
+
+
 def required_count(fn):
     try:
         params = inspect.signature(fn).parameters.values()
@@ -266,6 +294,7 @@ def run_scenario(mod, c):
     results = []
     snapshot = c.get("snapshot")
     state = {}
+    instances = {}
     try:
         instance = cls(*call_args(c["ctor"], cls))
         results.append({"ok": True})
@@ -282,6 +311,8 @@ def run_scenario(mod, c):
                 method = getattr(instance, call["method"])
                 out = method(*call_args(call["args"], method))
                 results.append({"ok": enc(out)})
+                for name in instances_in(out):
+                    instances.setdefault(call["method"], set()).add(name)
             except (KeyboardInterrupt, SystemExit):
                 raise
             except BaseException as e:  # noqa: BLE001
@@ -289,6 +320,8 @@ def run_scenario(mod, c):
         if snapshot == len(c["calls"]):
             state["state"] = fields_of(instance, c.get("ignore"))
     del instance
+    if instances:
+        state["instances"] = {method: sorted(names) for method, names in instances.items()}
     return {"results": results, **state}
 
 
@@ -309,6 +342,9 @@ def run_case(mod, c):
             if inspect.iscoroutine(out):
                 out = asyncio.run(out)
             result = {"ok": enc(out)}
+            instances = instances_in(out)
+            if instances:
+                result["instances"] = instances
     except (KeyboardInterrupt, SystemExit):
         raise
     except BaseException as e:  # noqa: BLE001
@@ -330,9 +366,17 @@ def run_case(mod, c):
     return result
 
 
-def emit(line):
-    OUT.write(json.dumps(line, ensure_ascii=False) + "\n")
+def emit(line, limit=0):
+    """Writes one line; False when what `record` keeps of it is over limit bytes. A character is at
+    least one byte and at most four, so only a long line is measured."""
+    text = json.dumps(line, ensure_ascii=False)
+    if limit and 4 * len(text) > limit:
+        kept = json.dumps({k: v for k, v in line.items() if k not in ("now", "instances")}, ensure_ascii=False)
+        if len(kept) > limit or len(kept.encode("utf-8", "surrogatepass")) > limit:
+            return False
+    OUT.write(text + "\n")
     OUT.flush()
+    return True
 
 
 class _Sink:
@@ -414,6 +458,7 @@ def main():
         bench(inputs, port, int(rest[2]))
         return
     modules = {}
+    limit = int(os.environ.get("GO_ANYTHING_CASE_MAX_BYTES") or 0) if side == "original" else 0
     for index, c in enumerate(inputs["cases"]):
         if port is not None:
             mod = port
@@ -427,7 +472,11 @@ def main():
             PIN_CASE(index)
         result = run_case(mod, c)
         result["i"] = index
-        emit(result)
+        if not emit(result, limit):
+            # The next driver runs only the recorded inputs again, so this call changes nothing
+            # the later ones see.
+            emit({"i": index, "too_large": True})
+            return
 
 
 if __name__ == "__main__":

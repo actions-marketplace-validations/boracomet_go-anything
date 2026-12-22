@@ -14,12 +14,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/boracomet/go-anything/internal/build"
+	"github.com/boracomet/go-anything/internal/builtfrom"
 	"github.com/boracomet/go-anything/internal/codegen"
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/enable/block"
@@ -41,6 +41,22 @@ func caseTimeout() time.Duration {
 	}
 	return 10 * time.Second
 }
+
+// EnvCaseMaxBytes is the most bytes the recorded line of one input of a Python original may take:
+// 64 MiB by default. A width or a precision of 2147483647 makes a two-billion-character result, and
+// a recording of it checks nothing a short one does not (rust-anything's
+// RUST_ANYTHING_CASE_MAX_BYTES).
+const EnvCaseMaxBytes = "GO_ANYTHING_CASE_MAX_BYTES"
+
+func caseMaxBytes() int {
+	if n, err := strconv.Atoi(strings.TrimSpace(os.Getenv(EnvCaseMaxBytes))); err == nil && n > 0 {
+		return n
+	}
+	return 64 << 20
+}
+
+// tooLarge is why an input whose answer is over the limit has no recorded line.
+const tooLarge = "its recorded line is over the size limit for one case (" + EnvCaseMaxBytes + ", 64 MiB by default)"
 
 // startupGrace is how long a driver may take to start and import the code before its first case.
 const startupGrace = 60 * time.Second
@@ -147,7 +163,11 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 	// runs them again first, its answers to them unused, so the code's state is what one process
 	// running every input in order gives it (rust-anything's `record_cases`).
 	var replay []recording.Input
+	stops := -1 // the first driver is no restart
 	for start := 0; start < len(inputs); {
+		if stops++; tooManyStops(ctx, stops) {
+			return nil, fmt.Errorf("a port ended its process or ran past the time limit on more than %d inputs", stops-1)
+		}
 		given := append(append([]recording.Input(nil), replay...), inputs[start:]...)
 		skip := len(replay)
 		cases := make([]map[string]any, 0, len(given))
@@ -176,6 +196,9 @@ func runSide(ctx context.Context, moduleDir string, m *core.Manifest, s side, in
 			}
 		}
 		run := driverRun{name: name, args: args, dir: root, env: sideEnv(ctx, m, s, root), pinned: pinned, sandbox: box}
+		if s == original && m.Language == core.LangPython {
+			run.maxBytes = caseMaxBytes()
+		}
 		next, err := runDriver(ctx, run, len(cases), func(i int, o outcome) {
 			if i >= skip {
 				out[start+i-skip] = o
@@ -400,6 +423,9 @@ type driverRun struct {
 	env     []string
 	pinned  *pin.Pin
 	sandbox *process.Sandbox
+	// maxBytes is the longest recorded line the driver may answer with, 0 for any: it leaves out
+	// the input of a longer one and says so.
+	maxBytes int
 }
 
 // command is the driver's command line, in its sandbox when it has one.
@@ -408,6 +434,9 @@ func (d driverRun) command(ctx context.Context) (*exec.Cmd, error) {
 	cmd.Dir = d.dir
 	env := append(pin.Environ(os.Environ(), d.pinned), runtimeEnv()...)
 	env = append(env, d.env...)
+	if d.maxBytes > 0 {
+		env = append(env, EnvCaseMaxBytes+"="+strconv.Itoa(d.maxBytes))
+	}
 	cmd.Env = append(env, runExtras(ctx).env...)
 	if d.sandbox != nil {
 		wrapped, err := d.sandbox.Wrap(cmd)
@@ -451,7 +480,8 @@ func runDriver(ctx context.Context, run driverRun, total int, put func(int, outc
 	lines := make(chan []byte)
 	go func() {
 		sc := bufio.NewScanner(r)
-		sc.Buffer(nil, 1<<30)
+		// A driver's line also holds the arguments after the call, which record leaves out.
+		sc.Buffer(nil, max(1<<30, 4*run.maxBytes))
 		for sc.Scan() {
 			lines <- append([]byte(nil), sc.Bytes()...)
 		}
@@ -521,6 +551,14 @@ func runDriver(ctx context.Context, run driverRun, total int, put func(int, outc
 				timer.Reset(limit)
 				continue
 			}
+			if _, ok := v.Get("too_large"); ok {
+				// The driver ends here. The next one runs only the recorded inputs again, so the
+				// call left out changes nothing the later inputs see.
+				cancel()
+				cmd.Wait()
+				put(current, outcome{Left: tooLarge})
+				return current + 1, nil
+			}
 			idx, _ := v.Get("i")
 			n, _ := idx.Int()
 			if u, ok := v.Get("unencodable"); ok {
@@ -573,7 +611,8 @@ func writeAtomic(path string, data []byte) error {
 }
 
 // checkFresh refuses to diff a port module whose built library is older than its sources: a
-// forgotten `build` would otherwise test the previous port (rust-anything's `stale_build`).
+// forgotten `build` would otherwise test the previous port (rust-anything's `stale_build`). A
+// source put in place with an older date is checkBuilt's to find, by its content.
 func checkFresh(moduleDir string, m *core.Manifest) error {
 	lib := build.Library(moduleDir, m)
 	if SourcesNewerThan(moduleDir, lib) {
@@ -582,17 +621,17 @@ func checkFresh(moduleDir string, m *core.Manifest) error {
 	return nil
 }
 
-// SourcesNewerThan is whether any file the port module's library is built from (go.mod, go.sum,
-// and the .go, .c, .h and .s files of the module, outside build/ and the work folder), or from
-// a module it replaces with a local folder, was changed after built was. False when built is
-// not there.
+// SourcesNewerThan is whether any file the port module's library is built from (go.mod, go.sum
+// and the sources of the module, and of a module it replaces with a local folder) was changed
+// after built was. False when built is not there.
 func SourcesNewerThan(moduleDir, built string) bool {
 	info, err := os.Stat(built)
 	if err != nil {
 		return false
 	}
 	at := info.ModTime()
-	for _, f := range moduleSources(moduleDir, map[string]bool{}) {
+	files, _ := builtfrom.SourceFiles(moduleDir) // checkBuilt says why, when they cannot be listed
+	for _, f := range files {
 		if s, err := os.Stat(f); err == nil && s.ModTime().After(at) {
 			return true
 		}
@@ -600,52 +639,11 @@ func SourcesNewerThan(moduleDir, built string) bool {
 	return false
 }
 
-var localReplace = regexp.MustCompile(`=>\s*(\.\.?/[^\s]+)`)
-
-func moduleSources(dir string, seen map[string]bool) []string {
-	real, err := filepath.EvalSymlinks(dir)
-	if err != nil || seen[real] {
-		return nil
-	}
-	seen[real] = true
-	var out []string
-	filepath.WalkDir(dir, func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		name := d.Name()
-		if d.IsDir() {
-			if path != dir && (strings.HasPrefix(name, ".") || name == build.Dir || name == "node_modules" || name == "testdata") {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		switch {
-		case name == "go.mod" || name == "go.sum":
-		case strings.HasSuffix(name, "_test.go"):
-			return nil
-		case strings.HasSuffix(name, ".go") || strings.HasSuffix(name, ".c") || strings.HasSuffix(name, ".h") || strings.HasSuffix(name, ".s"):
-		default:
-			return nil
-		}
-		out = append(out, path)
-		return nil
-	})
-	if mod, err := os.ReadFile(filepath.Join(dir, "go.mod")); err == nil {
-		for _, m := range localReplace.FindAllStringSubmatch(string(mod), -1) {
-			dep := filepath.Join(dir, m[1])
-			if _, err := os.Stat(filepath.Join(dep, "go.mod")); err == nil {
-				out = append(out, moduleSources(dep, seen)...)
-			}
-		}
-	}
-	return out
-}
-
-// checkBuilt refuses to diff a port module whose library was never built.
+// checkBuilt refuses to run a port module whose library was never built, or is not recorded as
+// built from the sources as they are now (build.RequireCurrent).
 func checkBuilt(moduleDir string, m *core.Manifest) error {
 	if _, err := os.Stat(build.Library(moduleDir, m)); err != nil {
 		return fmt.Errorf("no built library in %s (run `%s build %s` first)", filepath.Join(moduleDir, build.Dir), core.Name, moduleDir)
 	}
-	return nil
+	return build.RequireCurrent(moduleDir, m)
 }

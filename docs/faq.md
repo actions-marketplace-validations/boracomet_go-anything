@@ -9,7 +9,9 @@ the original does, and checks the Go against it. You or your agent write the por
 
 **Does it compare side effects, not just the output?** Not yet. `record` and `diff` compare what each call
 returns or raises, its arguments after the call, and what it prints. HTTP calls, email and database writes
-are not recorded: the `app` commands that would do that are not built. See
+are not recorded: the `app` commands that would do that are not built. For TypeScript, JavaScript and Python
+`gate` names the direct calls that change a file, use the network or start a program (`side effects`), so
+you can check those by hand. See
 [how it works](how-it-works.md#not-built-yet).
 
 **What happens when the Go code fails?** The port returns an error whose text is `Class: message`, and the

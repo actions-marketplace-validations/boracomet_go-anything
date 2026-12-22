@@ -207,31 +207,13 @@ func verifyRecording(moduleDir string, m *core.Manifest, orig Original, perExpor
 		v.Problems = append(v.Problems, fmt.Sprintf("`record` could not record %d of the %s cases it generated (the driver could not encode, decode or finish them), so the port is not checked on them: change the inputs or the original so they record, then %s again; if you have looked at them and they cannot be recorded, `%s gate %s --accept-dropped %d` says so in the verdict and the audit log", *v.Dropped, gen, record, core.Name, moduleDir, *v.Dropped))
 	}
 	if perExport && len(lines) > 0 {
-		haveFn, haveClass := map[string]bool{}, map[string]bool{}
+		var cases []core.Case
 		for _, l := range lines {
-			c, err := core.ParseCase([]byte(l))
-			if err != nil {
-				continue
-			}
-			haveFn[c.Fn] = true
-			for _, mem := range c.Extra {
-				if mem.Key == "class" && mem.Value.Kind() == jsonv.String {
-					haveClass[mem.Value.Str()] = true
-				}
+			if c, err := core.ParseCase([]byte(l)); err == nil {
+				cases = append(cases, c)
 			}
 		}
-		var missing []string
-		for _, e := range m.Exports {
-			if !haveFn[e.Name] {
-				missing = append(missing, e.Name)
-			}
-		}
-		for _, c := range m.Classes {
-			if !haveClass[c.Name] {
-				missing = append(missing, c.Name)
-			}
-		}
-		if len(missing) > 0 {
+		if missing := exportsWithoutCase(m, cases); len(missing) > 0 {
 			v.Problems = append(v.Problems, fmt.Sprintf("no recorded case for %s: a port nothing checks proves nothing; give inputs with `%s record %s --inputs <file>`, or keep the function in the original", strings.Join(missing, ", "), core.Name, moduleDir))
 		}
 	}

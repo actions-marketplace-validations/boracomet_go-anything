@@ -14,6 +14,8 @@ type pythonLanguage struct{}
 
 func (pythonLanguage) RaiseKind() string { return "raise_statement" }
 
+func (pythonLanguage) ConstructorName() string { return "__init__" }
+
 func (pythonLanguage) CodeLines(text string) int {
 	n := 0
 	for _, raw := range strings.Split(text, "\n") {
