@@ -25,7 +25,10 @@ type trustRepo struct {
 
 func runGit(t *testing.T, dir string, args ...string) string {
 	t.Helper()
-	cmd := gitCommand(dir, append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)...)
+	// `commit` starts `git maintenance` in the background, whose lock file could come or go while a
+	// test compares the repository with what it was.
+	cmd := gitCommand(dir, append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+		"-c", "maintenance.auto=false", "-c", "gc.auto=0"}, args...)...)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, out)
