@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -13,6 +12,7 @@ import (
 	"time"
 
 	"github.com/boracomet/go-anything/internal/core"
+	"github.com/boracomet/go-anything/internal/stage"
 	"github.com/boracomet/go-anything/internal/state"
 )
 
@@ -143,7 +143,7 @@ func Run(ctx context.Context, opts Options) (*Report, error) {
 	}
 	defer os.RemoveAll(tmpDir)
 
-	if err := copyModule(absModule, tmpDir, origRoot); err != nil {
+	if err := stage.Copy(absModule, tmpDir, origRoot); err != nil {
 		return nil, fmt.Errorf("staging temporary copy: %w", err)
 	}
 
@@ -309,56 +309,6 @@ func runTrial(parentCtx, runCtx context.Context, h core.Harness, tmpDir string, 
 	m.Mismatches = mm
 	m.Detail = fmt.Sprintf("killed by %d of %d recorded cases", mm, totalCases)
 	return m, false, nil
-}
-
-// copyModule copies moduleDir into dstDir without .go-anything, build, or .git, and rewrites
-// go-anything.json's root field to the resolved absolute origRoot.
-func copyModule(srcDir, dstDir, origRoot string) error {
-	err := filepath.WalkDir(srcDir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(srcDir, path)
-		if err != nil {
-			return err
-		}
-		if rel == "." {
-			return nil
-		}
-		if d.IsDir() {
-			switch d.Name() {
-			case ".go-anything", "build", ".git":
-				return filepath.SkipDir
-			}
-			return os.MkdirAll(filepath.Join(dstDir, rel), 0o755)
-		}
-		if !d.Type().IsRegular() {
-			return nil
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		return os.WriteFile(filepath.Join(dstDir, rel), data, 0o644)
-	})
-	if err != nil {
-		return err
-	}
-	manifestPath := filepath.Join(dstDir, core.ManifestFile)
-	data, err := os.ReadFile(manifestPath)
-	if err != nil {
-		return err
-	}
-	var raw map[string]any
-	if err := json.Unmarshal(data, &raw); err != nil {
-		return err
-	}
-	raw["root"] = filepath.ToSlash(origRoot)
-	rewritten, err := json.MarshalIndent(raw, "", "  ")
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(manifestPath, append(rewritten, '\n'), 0o644)
 }
 
 func saveReport(moduleDir string, rep *Report) error {
