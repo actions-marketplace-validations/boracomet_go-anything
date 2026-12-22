@@ -307,6 +307,24 @@ func TestCommandLineEncoding(t *testing.T) {
 	}
 }
 
+func TestAnEmptyListClearsASettingThatHasANoOption(t *testing.T) {
+	s := &Server{}
+	tool, _ := s.tool("app_record")
+	for arguments, want := range map[string]string{
+		`{"repo":"r","dumped":["data/app.db"]}`: "app record --dumped=data/app.db --json r",
+		`{"repo":"r","dumped":[]}`:              "app record --no-dumped --json r",
+		`{"repo":"r","normalize":[]}`:           "app record --json r",
+	} {
+		args, err := parseArguments(json.RawMessage(arguments))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := commandLine(tool, args); err != nil || strings.Join(got, " ") != want {
+			t.Errorf("%s: %q, %v, want %q", arguments, got, err, want)
+		}
+	}
+}
+
 func TestAVerdictThatSaysNoIsAnErrorResult(t *testing.T) {
 	parse := func(s string) jsonv.Value {
 		v, err := jsonv.Parse([]byte(s))

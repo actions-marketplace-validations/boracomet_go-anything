@@ -170,6 +170,36 @@ func (s *Sinks) Reset(cwd, repo string) error {
 
 // Take collects what reached the sinks since the last Take, and runs `--db-dump` in cwd.
 func (s *Sinks) Take(cwd, repo string) []byte {
+	text := s.Events()
+	if s.config.DBDump != nil {
+		text += DumpHeader + s.Dump(cwd, repo)
+	}
+	return []byte(text)
+}
+
+// DumpHeader is the line a `--db-dump` starts with in a case's effects.
+const DumpHeader = "db\n"
+
+// Dump runs `--db-dump` in cwd and returns what it printed; a failure is its last line. It is
+// "" without a command.
+func (s *Sinks) Dump(cwd, repo string) string {
+	if s.config.DBDump == nil {
+		return ""
+	}
+	out, err := s.shell(*s.config.DBDump, cwd, repo)
+	text := dumpText(out.stdout)
+	if err != nil {
+		// On a line of its own: DumpFailure finds it by its start.
+		if text != "" && !strings.HasSuffix(text, "\n") {
+			text += "\n"
+		}
+		text += fmt.Sprintf("(db dump failed: %v)\n", err)
+	}
+	return text
+}
+
+// Events is what reached the sinks since the last call.
+func (s *Sinks) Events() string {
 	deadline := time.Now().Add(settle)
 	for s.active.Load() > 0 && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
@@ -178,15 +208,7 @@ func (s *Sinks) Take(cwd, repo string) []byte {
 	text := strings.Join(s.events, "")
 	s.events = nil
 	s.mu.Unlock()
-	if s.config.DBDump != nil {
-		text += "db\n"
-		out, err := s.shell(*s.config.DBDump, cwd, repo)
-		text += dumpText(out.stdout)
-		if err != nil {
-			text += fmt.Sprintf("(db dump failed: %v)\n", err)
-		}
-	}
-	return []byte(text)
+	return text
 }
 
 // dumpText is a `--db-dump` output as it goes into the effects: `\r\n` becomes `\n`, so a
@@ -197,6 +219,24 @@ func dumpText(stdout []byte) string {
 
 type shellOut struct{ stdout, stderr []byte }
 
+// maxShellOutput is what a database command may print: 64 MiB.
+var maxShellOutput = 64 << 20
+
+// cappedOutput keeps up to maxShellOutput bytes and then refuses more, which ends the command.
+// Its buffer is a field: embedded, its ReadFrom would take the output past Write.
+type cappedOutput struct {
+	kept bytes.Buffer
+	over bool
+}
+
+func (c *cappedOutput) Write(p []byte) (int, error) {
+	if c.kept.Len()+len(p) > maxShellOutput {
+		c.over = true
+		return 0, errors.New("too much output")
+	}
+	return c.kept.Write(p)
+}
+
 func (s *Sinks) shell(command, cwd, repo string) (shellOut, error) {
 	command = withRepoScripts(command, repo)
 	ctx, cancel := context.WithTimeout(context.Background(), shellTimeout)
@@ -204,11 +244,15 @@ func (s *Sinks) shell(command, cwd, repo string) (shellOut, error) {
 	cmd := shellCommand(ctx, command)
 	cmd.Dir = cwd
 	cmd.Env = append(environ(s.Vars()), s.Env()...)
-	var stdout, stderr bytes.Buffer
+	var stdout, stderr cappedOutput
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	cmd.WaitDelay = time.Second
 	err := cmd.Run()
-	out := shellOut{stdout.Bytes(), stderr.Bytes()}
+	out := shellOut{stdout.kept.Bytes(), stderr.kept.Bytes()}
+	if stdout.over || stderr.over {
+		// Half of a dump is not the state to match, and its text would be kept with every case.
+		return shellOut{stderr: stderr.kept.Bytes()}, fmt.Errorf("it printed more than %d MiB", maxShellOutput>>20)
+	}
 	if ctx.Err() != nil {
 		return out, fmt.Errorf("timed out after %s", shellTimeout)
 	}

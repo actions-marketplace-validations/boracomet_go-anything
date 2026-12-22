@@ -460,6 +460,10 @@ rather than a port of one function.
 - What differs between the two runs becomes a `[..]` wildcard, listed as noise: show it to the
   user. `--normalize timestamps`, `uuids` or `key-order` says what changes on purpose (a time in a
   body, keys in another order); record with it rather than accept the noise.
+- If replay fails only on a SQLite file the CLI writes (`file data/app.db`) and a `--db-dump` command
+  prints the same rows, only the file's bytes differ (another SQLite version writes another header).
+  `app record <repo> --db-dump "sqlite3 data/app.db .dump" --dumped data/app.db` compares the file by
+  the dump instead. It drops a comparison, so ask the user first.
 - With `--http`, `go-anything app replay <repo> -- ./new-server` starts the build once, sends every
   recorded request in order and names each difference by status, header and body; it writes
   `go/app-cases/replay-report.md` and exits 1 when a case differs. `--case` replays one case.

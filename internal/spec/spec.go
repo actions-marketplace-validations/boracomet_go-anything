@@ -44,7 +44,7 @@ type Param struct {
 	// Flag is the option's long name without dashes ("node-arg" for the argument node_args).
 	Flag string
 	// Negatable options have a `--no-<flag>` twin: false is sent as that, so a tool can save the
-	// opposite of an earlier true.
+	// opposite of an earlier true; for a list, `[]` is, and clears what is saved.
 	Negatable bool
 	// Min is the smallest value of an integer argument; 0 when not set.
 	Min int
@@ -778,6 +778,13 @@ func Tools() []Tool {
 				{Name: "db_dump", Kind: String, Flag: "db-dump",
 					Description: "Shell command that prints the database's state (e.g. `sqlite3 app.db .dump`), run after each " +
 						"case or request in the folder the case runs in, and recorded with the effects."},
+				{Name: "dumped", Kind: Strings, Flag: "dumped", Negatable: true,
+					Description: "CLIs: SQLite files the cases write (`data/app.db`, relative to the folder the case runs in), " +
+						"compared by what `db_dump` prints instead of byte for byte, since another SQLite version writes " +
+						"another header for the same rows. It drops a comparison: ask the user before setting it. Needs " +
+						"`db_dump`; refused when that does not show what the cases changed in the file. `dumped` in the " +
+						"result lists the files, and in `dump_unchanged` the cases whose write the dump did not show. " +
+						"Saved. Pass `[]` to compare the bytes again."},
 			}, append(withTolerance(
 				"Numeric output: numbers match when they differ by at most this times the larger magnitude (absolute below 1), "+
 					"e.g. 1e-9. Saved with the cases; 0 removes it. Above 1e-6 needs allow_large_tolerance: it forgives "+

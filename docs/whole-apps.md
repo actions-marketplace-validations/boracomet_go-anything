@@ -78,7 +78,19 @@ go-anything app record . --effects http,smtp --effect-env WEBHOOK_URL=http-url \
   wins, `*` is a wildcard, and giving the flag again replaces the saved rules.
 - **`--db-reset` and `--db-dump`** are shell commands: reset puts the database in a known state
   before each case (each server start), and dump prints its state after each case (each request,
-  for servers), recorded with the effects. A `--db-dump` that fails makes `app record` fail.
+  for servers), recorded with the effects. A `--db-dump` that fails, or prints more than 64 MiB,
+  makes `app record` fail.
+- **`--dumped data/app.db`** (CLIs, repeatable, with `--db-dump`) compares a SQLite file the cases
+  write by what the dump prints instead of by its bytes. Two SQLite versions write another header
+  for the same rows, so without it a correct port with its own SQLite fails every case that writes.
+  Replay still checks that the build wrote the file in the cases where the original did, and in no
+  others; the `-wal`, `-shm` and `-journal` files next to it are not compared. `app record` also
+  tries the dump on each file as it was before the case, and refuses the setting when the command
+  never shows what changed (it prints something else, only a count, or only the time), and for a
+  file that is not SQLite. Cases whose write it does not show are named, since nothing compares
+  what they wrote. A table the command leaves out is not compared either: print them all. A case
+  recorded without a dump is still compared byte for byte. `app replay` names the files it did not
+  compare byte for byte, and `--no-dumped` clears the setting.
 - What reached the sinks is stored as `<case>.effects` next to the case and compared like stdout:
   the count and order of effects matter, values that differed between the original's two runs
   become wildcards, and effects the original sends in varying order are compared in any order.
@@ -308,6 +320,7 @@ on every run. Editing the file by hand is supported, for example to remove a sti
 | `--http`, `--port`, `--arg`, `--pace`, `--ready-timeout`, `--ready` | Sticky once set; `--no-http` drops it and records as a CLI again |
 | `--fresh` | Replaces if passed; `--no-fresh` clears it and removes the saved snapshot; keeps saved otherwise |
 | `--effects`, `--effect-env`, `--effect-response`, `--db-reset`, `--db-dump` | Merges with saved sink and database settings; `--effect-response` replaces the saved rules |
+| `--dumped` | Replaces if passed; `--no-dumped` clears it; keeps saved otherwise. Needs a `--db-dump` |
 | `--float-tolerance` | Replaces if passed; above `1e-6` needs `--allow-large-tolerance`; `0` clears it |
 | `--float-file` | Replaces if passed; keeps saved otherwise |
 
