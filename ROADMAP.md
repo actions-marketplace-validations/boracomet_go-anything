@@ -4,31 +4,32 @@ What comes after v0.2.0, in the order it is planned. Each item says why, what do
 rough size. What runs today is in [docs/STATUS.md](docs/STATUS.md); decisions already made are in
 [DECISIONS.md](DECISIONS.md). Contributions are welcome on any item: see [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Where things stand (2026-12-17)
+## Where things stand (2026-12-22)
 
 For whoever picks this up next, human or agent. Read this, then [docs/STATUS.md](docs/STATUS.md),
 [CLAUDE.md](CLAUDE.md) and [PLAN.md](PLAN.md).
 
-- **Last release before this work:** v0.3.2. **v0.4.0** adds boundary values and `coverage`, `mutate`,
-  `confidence`, `next`, `explain`, `cases`, `contract`, `app report` and the HTTP commands, `deps`,
-  `security`, the migration skills, and upstream's fixes up to 6.2.0. **v0.4.1** finishes the read of upstream's
-  changelog and its commits up to 2026-12-16 (83ce49c). **v0.4.2** changes only the release
-  workflow: the npm job gave npm a path it read as a GitHub repository.
+- **Last release:** v0.5.0. It brings what rust-anything had up to its commit f7624f8 (2026-12-21) and
+  this port lacked, 36 more migration guides, `evals/`, the changelog and the README translations. See
+  [CHANGELOG.md](CHANGELOG.md).
 - **How to release:** once CI on `main` is green, `git tag -a vX.Y.Z <sha> -m "go-anything vX.Y.Z"` and push the
   tag. The release workflow builds and publishes the GitHub release; the Homebrew tap and the
-  Scoop bucket pick it up within the hour with workflows of their own, and npm publishes only once its
-  secret exists (item 3).
-- **Still missing from upstream 6.2:** the rows marked `missing` in
-  [docs/parity-6.2-features.md](docs/parity-6.2-features.md), and what
-  [docs/parity-6.2.md](docs/parity-6.2.md) lists as left.
-- **Waiting on the owner:** the npm secret (item 3); approval before opening public issues (item 4);
+  Scoop bucket pick it up within the hour with workflows of their own, and npm publishes only once it
+  accepts the token (item 3).
+- **Still missing from upstream:** what [docs/parity-6.3.md](docs/parity-6.3.md) lists as left out, and
+  the rows marked `missing` in [docs/parity-6.2-features.md](docs/parity-6.2-features.md). The fixes to
+  single languages after 83ce49c were not compared one by one.
+- **Waiting on the owner:** an npm token that may create packages (item 3: npm refused the first
+  publish with `E404`); approval before opening public issues (item 4);
   the `go-anything` GitHub organization's avatar (upload `docs/assets/gondalf-square.png` in its
   settings). The organization's profile page is the `go-anything/.github` repository
   (`profile/README.md`); the code stays in `boracomet/go-anything`, as rust-anything keeps its code
   in its author's account.
-- **Not done, in order:** item 4 (issues), item 5 (profile-guided builds), then items 7 to 10.
+- **Not done, in order:** item 4 (issues), item 5 (profile-guided builds), then items 7 to 16.
   Speed figures in the READMEs were all measured on a loaded machine; a quiet-machine rerun of the
   Laravel Go, Prettier and ESLint benchmarks has not been done (the machine never got quiet).
+- **Where tests run:** on GitHub. `scripts/test-part.sh` splits the suite, and a push to any branch runs
+  the parts at the same time on Linux; pull requests, `main` and tags also run them on macOS.
 - **How work was run:** coding agents worked on separate branches in worktrees and one coordinator
   merged them into `main` after both gofmts (Go 1.25 and current), `go vet ./...`, the full
   `go test -count=1 -timeout 90m ./...` and every `demo/**/check.sh` passed. JVM and .NET tests

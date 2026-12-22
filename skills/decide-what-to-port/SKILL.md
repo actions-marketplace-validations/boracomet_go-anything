@@ -67,7 +67,7 @@ go-anything deps .                                 # the Go side of every npm or
 go-anything bench ./go/score-go --explain          # after the first port: crossing included, per function
 ```
 
-Ask the user to approve the plan and the first unit, and take a small one first: its `bench` gives you a measured crossing and a measured factor for the next estimate. In builds that have it, the `worth-it` command measures the ceiling of a workload and answers the same question.
+Ask the user to approve the plan and the first unit, and take a small one first: its `bench` gives you a measured crossing and a measured factor for the next estimate. The `worth-it` command measures the ceiling of a workload and answers the same question.
 
 ## Checklist
 

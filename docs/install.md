@@ -15,7 +15,7 @@ Pick one. Every channel installs the same binary, `go-anything`; then run `go-an
 | Nix | `nix run github:boracomet/go-anything`, `nix profile install github:boracomet/go-anything` | once this flake is on the default branch; never built (no Nix on the machine in STATUS) |
 | Homebrew | `brew install boracomet/tap/go-anything` | yes, since v0.3.0 |
 | Scoop | `scoop bucket add boracomet https://github.com/boracomet/scoop-bucket` then `scoop install go-anything` | yes, since v0.4.0 |
-| npm | `npm install -g go-anything`, or `npx go-anything` | once the `NPM_TOKEN` secret exists and a release runs |
+| npm | `npm install -g go-anything`, or `npx go-anything` | not yet: npm refused the first publish (see [npm](#npm)) |
 
 The Homebrew tap and the Scoop bucket update themselves: each repository has a workflow,
 `go-anything.yml`, that looks at the latest release every hour (or when started by hand) and writes
@@ -23,9 +23,9 @@ its own formula or manifest with the built-in GitHub token, so no secret is need
 they follow within about an hour. Prereleases are not picked up. GitHub turns a schedule off in a
 public repository after 60 days without activity; start the workflow by hand or enable it again then.
 
-npm is written to by the `npm` job of [`release.yml`](../.github/workflows/release.yml), which is
-skipped, not failed, while its secret is missing. The secret is not set yet and npm has published
-nothing.
+npm is written to by the `npm` job of [`release.yml`](../.github/workflows/release.yml). Its secret has
+been set since 2026-12-17, but npm refused the first publish (`E404` on a package that does not exist
+yet), so npm has published nothing. The token must be allowed to create packages.
 
 ### Go
 
@@ -119,8 +119,9 @@ npx go-anything mcp
 optional dependencies, so npm installs only the one for the machine; nothing is downloaded at
 install and no install script runs. The release job `npm` builds the six packages from the release
 archives with [`scripts/npm-packages.mjs`](../scripts/npm-packages.mjs) and publishes the platform
-packages first. To turn it on: create the secret `NPM_TOKEN`, an npm automation token of the account
-that will own the six names (all free on npm on 2026-12-05). More in [packaging](packaging.md#the-npm-package-of-go-anything-itself).
+packages first. To turn it on: set the secret `NPM_TOKEN` to an npm token of the account that will own the six names,
+with read and write access to all packages, so that it can create them (none of them existed on
+2026-12-22). More in [packaging](packaging.md#the-npm-package-of-go-anything-itself).
 
 ### From a checkout
 
@@ -246,10 +247,10 @@ The repository is also an action that builds each port module and runs `gate` on
 job when one fails:
 
 ```yaml
-- uses: boracomet/go-anything@v0.1.0
+- uses: boracomet/go-anything@v0.5.0
   with:
     modules: go/my-port-go
-    version: v0.1.0
+    version: v0.5.0
 ```
 
 On a pull request, `base` also fails the job when the branch weakens what the gate checks
@@ -257,7 +258,7 @@ On a pull request, `base` also fails the job when the branch weakens what the ga
 
 ```yaml
 - uses: actions/checkout@v4
-- uses: boracomet/go-anything@v0.1.0
+- uses: boracomet/go-anything@v0.5.0
   with:
     modules: go/my-port-go
     base: ${{ github.event.pull_request.base.sha }}

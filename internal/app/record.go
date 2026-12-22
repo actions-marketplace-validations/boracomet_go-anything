@@ -22,6 +22,7 @@ import (
 
 	"github.com/boracomet/go-anything/internal/core"
 	"github.com/boracomet/go-anything/internal/mismatch"
+	"github.com/boracomet/go-anything/internal/personaldata"
 )
 
 // RecordOptions are `app record`'s flags. A nil pointer or slice keeps what was saved.
@@ -91,9 +92,11 @@ type RecordOutcome struct {
 	Examples        int      `json:"examples"`
 	Inputs          int      `json:"inputs"`
 	DuplicateInputs []string `json:"duplicate_inputs,omitempty"`
-	NoArgs          int      `json:"no_args,omitempty"`
-	Traps           int      `json:"traps"`
-	TrapsDropped    int      `json:"traps_dropped,omitempty"`
+	// PersonalData names the lines of the inputs file that look like personal data or a key.
+	PersonalData *personaldata.Found `json:"personal_data,omitempty"`
+	NoArgs       int                 `json:"no_args,omitempty"`
+	Traps        int                 `json:"traps"`
+	TrapsDropped int                 `json:"traps_dropped,omitempty"`
 	// Noisy are the cases whose two runs differed; Noise says where and how.
 	Noisy []string `json:"noisy"`
 	Noise []Noise  `json:"noise"`
@@ -727,9 +730,10 @@ type planned struct {
 func recordCLI(repo string, config, existing *Config, norm *Normalizers, names []string, opts RecordOptions) (*RecordOutcome, error) {
 	examples := findExamples(repo, names)
 	var inputs []namedCase
+	var personal *personaldata.Found
 	if opts.Inputs != "" {
 		var err error
-		if inputs, err = readInputs(opts.Inputs); err != nil {
+		if inputs, personal, err = readCheckedInputs(opts.Inputs); err != nil {
 			return nil, err
 		}
 	}
@@ -831,7 +835,7 @@ func recordCLI(repo string, config, existing *Config, norm *Normalizers, names [
 		runs = parMap(plan, runTwice)
 	}
 	out := &RecordOutcome{
-		Dir: dir, Run: config.Run, Examples: counts[0], Inputs: counts[1], DuplicateInputs: duplicates,
+		Dir: dir, Run: config.Run, Examples: counts[0], Inputs: counts[1], DuplicateInputs: duplicates, PersonalData: personal,
 		Traps: counts[2], TrapsDropped: trapsDropped,
 		Noisy: []string{}, Noise: []Noise{}, Unstable: []string{}, TimedOut: []string{}, Recorded: []string{},
 		Stale: []string{}, Kept: []string{},

@@ -1,0 +1,63 @@
+# Every committed demo's own check, each in a job of its own: a release branch must not break a port
+# that passed. Not a required check of a pull request: these jobs need many runtimes and clone the
+# originals of the real-world demos. ci.yml runs the two textkit demos on every push.
+name: demos
+
+on:
+  push:
+    branches: ["release/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      demos: ${{ steps.find.outputs.demos }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: find
+        run: echo "demos=$(find demo -name check.sh | grep -v textkit | sort | sed 's|/check.sh$||' | jq -Rnc '[inputs]')" >> "$GITHUB_OUTPUT"
+
+  check:
+    name: ${{ matrix.demo }}
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        demo: ${{ fromJSON(needs.list.outputs.demos) }}
+    steps:
+      - uses: actions/checkout@v4
+      # Some demos need a newer Go than go-anything's own minimum.
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: shivammathur/setup-php@v2
+        if: contains(matrix.demo, 'php') || contains(matrix.demo, 'laravel')
+        with:
+          php-version: "8.3"
+          extensions: pdo_sqlite, sqlite3, mbstring
+          tools: composer
+          coverage: none
+      - name: check.sh
+        env:
+          DEMO: ${{ matrix.demo }}
+        run: bash "$DEMO/check.sh"

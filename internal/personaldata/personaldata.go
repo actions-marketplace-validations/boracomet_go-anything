@@ -5,6 +5,7 @@
 package personaldata
 
 import (
+	"bytes"
 	"fmt"
 	"regexp"
 	"slices"
@@ -39,10 +40,10 @@ var kinds = []struct {
 }
 
 // Place is one recorded case with likely personal data: its line in cases.jsonl, the function or
-// class it calls, and what it looks like. It never holds the value.
+// class it calls ("" for an app case), and what it looks like. It never holds the value.
 type Place struct {
 	Line  int    `json:"line"`
-	Fn    string `json:"fn"`
+	Fn    string `json:"fn,omitempty"`
 	Kinds []Kind `json:"kinds"`
 }
 
@@ -65,7 +66,47 @@ const (
 	Supplied Source = iota
 	// Journal is `fuzz --journal --keep`.
 	Journal
+	// AppInputs is the file of `app record --inputs`: its places are lines of that file.
+	AppInputs
 )
+
+// CheckInputs looks in the lines of an `app record --inputs` file, one JSON object each; nil when it
+// sees nothing. A line that is no JSON is the recorder's to refuse. A base64 body is not decoded.
+func CheckInputs(data []byte) *Found {
+	f := &Found{Kinds: map[Kind]int{}}
+	for i, line := range bytes.Split(bytes.TrimPrefix(data, []byte("\uFEFF")), []byte("\n")) {
+		v, err := jsonv.Parse(bytes.TrimSpace(line))
+		if err != nil {
+			continue
+		}
+		seen := map[Kind]bool{}
+		inValue(v, seen)
+		f.add(Place{Line: i + 1}, seen)
+	}
+	return f.finish(AppInputs)
+}
+
+// add counts one case with what was seen in it.
+func (f *Found) add(p Place, seen map[Kind]bool) {
+	if len(seen) == 0 {
+		return
+	}
+	for _, k := range kinds {
+		if seen[k.Kind] {
+			p.Kinds = append(p.Kinds, k.Kind)
+			f.Kinds[k.Kind]++
+		}
+	}
+	f.Places = append(f.Places, p)
+}
+
+func (f *Found) finish(from Source) *Found {
+	if f.Cases = len(f.Places); f.Cases == 0 {
+		return nil
+	}
+	f.Warning = f.warning(from)
+	return f
+}
 
 // Check looks in the arguments of the cases a person supplied, by their line in cases.jsonl; nil
 // when it sees nothing. What the original answered is not looked at: it is made from the inputs.
@@ -87,26 +128,13 @@ func Check(cases map[int]core.Case, from Source) *Found {
 		if c.Kwargs != nil {
 			inValue(*c.Kwargs, seen)
 		}
-		if len(seen) == 0 {
-			continue
-		}
 		p := Place{Line: n, Fn: c.Fn}
 		if c.IsScenario() {
 			p.Fn = c.Class
 		}
-		for _, k := range kinds {
-			if seen[k.Kind] {
-				p.Kinds = append(p.Kinds, k.Kind)
-				f.Kinds[k.Kind]++
-			}
-		}
-		f.Places = append(f.Places, p)
+		f.add(p, seen)
 	}
-	if f.Cases = len(f.Places); f.Cases == 0 {
-		return nil
-	}
-	f.Warning = f.warning(from)
-	return f
+	return f.finish(from)
 }
 
 func (f *Found) warning(from Source) string {
@@ -120,6 +148,10 @@ func (f *Found) warning(from Source) string {
 		origin = "kept from the journal"
 		way = "record again, which leaves the kept cases out, and give the calls with made-up values (addresses at example.com) with --inputs"
 	}
+	file := core.CasesFile
+	if from == AppInputs {
+		file = "the --inputs file"
+	}
 	var listed []string
 	for _, k := range kinds {
 		if n := f.Kinds[k.Kind]; n > 0 {
@@ -132,10 +164,14 @@ func (f *Found) warning(from Source) string {
 			at = append(at, fmt.Sprintf("%d more", f.Cases-shownPlaces))
 			break
 		}
+		if p.Fn == "" {
+			at = append(at, fmt.Sprintf("line %d", p.Line))
+			continue
+		}
 		at = append(at, fmt.Sprintf("line %d (%s)", p.Line, p.Fn))
 	}
 	return fmt.Sprintf("%d %s %s %s what looks like personal data or a key: %s. In %s: %s. The recording is meant to be committed. If it is real, %s. Only common forms of these four are looked for: email addresses, card numbers, private keys and access keys",
-		f.Cases, cases, origin, hold, strings.Join(listed, ", "), core.CasesFile, strings.Join(at, ", "), way)
+		f.Cases, cases, origin, hold, strings.Join(listed, ", "), file, strings.Join(at, ", "), way)
 }
 
 // inValue adds the kinds a value holds: in its strings, its object keys and its numbers.

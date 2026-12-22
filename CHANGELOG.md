@@ -5,6 +5,64 @@ What changed for a user of go-anything, newest first. What was run to check each
 
 ## Unreleased
 
+## 0.5.0 (2026-12-22)
+
+The rest of what rust-anything had up to its commit f7624f8 (2026-12-21) and this port lacked ([docs/parity-6.3.md](docs/parity-6.3.md) says what is still left).
+
+**A port that passed `gate` can fail now**, and some recordings must be made again:
+
+- `gate` has a new check, `canary`: up to 8 recorded calls per function (200 in all) are replayed with a changed expected answer, and a port that matches one fails. Before, a port that read `cases.jsonl` could pass the whole gate.
+- `gate` fails when a recorded result is itself a function: nothing compares it.
+- `gate` fails when the tests baseline (`.go-anything/tests.json`) is gone although the last gate in that folder had it. `--accept-missing-baseline "<reason>"` accepts it and logs why. A fresh clone only gets a note.
+- A recording of a unit that loads files through a built `require` path (`path.join(__dirname, "lib.js")`) covers those files too, so it reads as out of date: run `record` again.
+- `app record --effects`: a request with broken or oversized framing gets 400, 413 or 431 from the HTTP sink and is not recorded.
+- `gate` asks a TypeScript, JavaScript or Python original every recorded input again, and says when the original changed and not the port, for example under another Python version.
+- `build` records what the library was built from (`.go-anything/built-from.json`). `diff`, `fuzz`, `bench` and `contract` refuse a library that does not match its sources by content, also when a source has an old date. **Run `go-anything build <module>` once per module after upgrading.**
+- `enable` refuses, without `--force`, a port whose last gate failed in `behavior`, `batch`, `canary` or `held-out`.
+- MCP: `force`, `accept_*` and `app_record`'s `dumped` need the user's word (`owner_decision_required`) unless the server runs as `go-anything mcp --allow-loosening`.
+- Python: `record` tries three integers outside int64 for each `int` parameter, so a port that takes `int64` fails `diff` after the next `record`. Take `*big.Int` in `port.go` and run `refresh`, or accept the difference with one `int-beyond-int64` line in `known-diffs.jsonl`. That line never excuses a panic.
+- Python: an enum member is recorded as a member, not as its value. An input whose recorded line is over 64 MiB is dropped and listed.
+
+What the gate and the recording say:
+
+- `gate` names each direct call of the original that changes a file, uses the network or starts a program (`side effects`), and each error path no recorded call reached, with its line and an input to complete (`error cases`). Both are warnings, for TypeScript, JavaScript and Python.
+- `gate --base <ref>` compares what the gate checks with a commit and fails on each change that makes it easier to pass or changes what it compares with. `--accept-trust-changes <SHA-256>` accepts one exact list. The GitHub Action has `base` and `accept-trust-changes`.
+- `gate --build <command>` gates a port written by hand at `go/` against every recorded app case.
+- `gate --summary-file FILE` appends the result as Markdown, without inputs or results; the GitHub Action writes the job summary with it.
+
+- `record`, `app record` and `fuzz --journal --keep` warn when the inputs you supplied look like an email address, a card number or a key, by line and never by value.
+- Python inputs: constants compared with `ord()` are tried as characters, an argument after a left-out default is passed by name, and type aliases inside `if TYPE_CHECKING:` and `try:` are read.
+
+CommonJS and `analyze`:
+
+- `exports.f = ..`, `module.exports.f = ..`, `module.exports = {..}` and `module.exports = f` are bridged, recorded, gated and shadowed. `enable` switches the ones declared by name and says why it refuses the others.
+- `analyze` follows `require` paths built from string literals, `__dirname`, `path.join`/`path.resolve` and `const`s. One it cannot follow makes the unit `caution`, with its line.
+- `bridge` lists every TypeScript/JavaScript export that stays in the original with its reason and its place, and `gate` notes the exports a module leaves out.
+- A top-level `return` is a parse error in ES modules only.
+- `analyze --sarif` writes the risks as SARIF 2.1.0 for code scanning.
+- Fixed: `analyze` and `obligations` crashed on a source file outside every package.
+
+New commands and options:
+
+- `worth-it <repo> -- <workload>`: says from a real workload's profile whether a port could reach the speed-up you want, with a realistic range and a token cost once five ports are on record. No language has five yet, so today it says "not enough evidence" for those two.
+- `drift <module>`, also over MCP: each recorded input whose answer from the original is different now, with the old answer, the new one and which of them the port gives.
+- `equiv <module>`: compares a port with a reference port or an earlier commit and shows the smallest differing input it found.
+- `mutate --hunt`: looks for an input that tells each surviving change apart and prints the command that records it.
+- `profile <module> --hotpath`: which functions inside a finished port take the time, and what they allocate.
+- `fuzz` and the held-out check show a failing input made smaller.
+- `go --agent` records tokens per port in `go/agent-runs.jsonl`; `--agent codex` works with codex versions that dropped `--full-auto`.
+- MCP: a request over 32 MiB, one that is not UTF-8 and a 33rd running call each get an error, and the server goes on.
+- Fixed: a change that makes the port hang no longer uses up `mutate`'s whole time limit. It counts as inconclusive, not as killed.
+- `app handoff`: checks that a build and the original read the files the other one wrote, over the recorded cases of a CLI.
+- `app record --dumped FILE`: compares a SQLite file by what `--db-dump` prints instead of byte for byte.
+- `projects <folder>...`: the projects in a folder and how many of their units can be ported. Reads only.
+- `brief [module]`: one screen about a bridged unit.
+- `obligations --package`, `--include` and `--exclude`, also in `go/obligations-source.toml`.
+- `setup` and `skills install` support VS Code with GitHub Copilot (`--agent vscode`), and no longer fail on a commented settings file that needs no change.
+- 36 more migration guides (52 in all): deciding what to port, language pitfalls, retries, server-sent events, WebSockets, Kafka consumers, editors, media and more. Their Go code is compiled and run by tests.
+
+For contributors: the CI runs the suite in parts at the same time (`scripts/test-part.sh`), `evals/` measures what the skill changes for an agent, and [ROADMAP.md](ROADMAP.md) has six new items.
+
 ## 0.4.2 (2026-12-17)
 
 - Release workflow only: the npm job gave npm a path it read as a GitHub repository. The program is the same as 0.4.1.

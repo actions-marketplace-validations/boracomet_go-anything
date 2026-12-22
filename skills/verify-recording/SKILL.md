@@ -63,7 +63,7 @@ go-anything mutate ./go/price-go --limit 40 --timeout 600
 go-anything fuzz ./go/price-go --seed 11 --cases 500 --keep
 ```
 
-Pass `--inputs` on every recording: the next one without it drops those cases. On this repository's `demo/py-textkit` that took the unit from 2427 cases to 350, and from all 59 lines of the original to 38. In builds that have it, `mutate --hunt` also looks for the input that kills a survivor.
+Pass `--inputs` on every recording: the next one without it drops those cases. On this repository's `demo/py-textkit` that took the unit from 2427 cases to 350, and from all 59 lines of the original to 38. `mutate --hunt` also looks for the input that kills a survivor.
 
 ## Checklist
 

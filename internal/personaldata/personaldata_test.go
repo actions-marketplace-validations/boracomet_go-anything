@@ -177,3 +177,22 @@ func TestTheDemoRecordingsRaiseNoFalseWarning(t *testing.T) {
 		t.Fatalf("only %d recordings were read", files)
 	}
 }
+
+// The lines of an `app record --inputs` file: arguments, stdin, files and request bodies are all
+// looked at, places are lines of that file, and the warning holds no value.
+func TestTheInputsOfAnAppAreLookedAt(t *testing.T) {
+	data := "\uFEFF" + `{"args":["list"]}` + "\n\n" +
+		`{"args":["add"],"stdin":"jane.roe@corp-mail.com"}` + "\n" +
+		`{"method":"POST","path":"/users","body":"{\"mail\":\"joe@corp-mail.com\"}"}` + "\n" +
+		`{"args":["add","a@example.com"]}` + "\n" + `not json` + "\n"
+	f := CheckInputs([]byte(data))
+	if f == nil || f.Cases != 2 || f.Places[0].Line != 3 || f.Places[1].Line != 4 {
+		t.Fatalf("%+v", f)
+	}
+	if !strings.Contains(f.Warning, "In the --inputs file: line 3, line 4.") || strings.Contains(f.Warning, "corp-mail") {
+		t.Errorf("%s", f.Warning)
+	}
+	if f := CheckInputs([]byte(`{"args":["a@example.com"]}`)); f != nil {
+		t.Errorf("%+v", f)
+	}
+}

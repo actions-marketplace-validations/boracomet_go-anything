@@ -16,7 +16,9 @@ Migrate your app to Go, and check it still behaves the same.
 
 <p align="center"><i>"You shall not pass... until <code>gate</code> does."</i><br>Gondalf the Gopher</p>
 
-<p align="center"><b>Documentation:</b> <a href="docs/how-it-works.md">docs/how-it-works.md</a> · <b>Roadmap:</b> <a href="ROADMAP.md">ROADMAP.md</a></p>
+<p align="center"><b>Documentation:</b> <a href="docs/how-it-works.md">docs/how-it-works.md</a> · <b>Roadmap:</b> <a href="ROADMAP.md">ROADMAP.md</a> · <b>Changes:</b> <a href="CHANGELOG.md">CHANGELOG.md</a></p>
+
+<p align="center"><a href="docs/README_TR.md">Türkçe</a> · <a href="docs/README_DE.md">Deutsch</a> · <a href="docs/README_ES.md">Español</a> · <a href="docs/README_FR.md">Français</a> · <a href="docs/README_PT.md">Português</a> · <a href="docs/README_IT.md">Italiano</a> · <a href="docs/README_NL.md">Nederlands</a> · <a href="docs/README_PL.md">Polski</a> · <a href="docs/README_RU.md">Русский</a> · <a href="docs/README_UK.md">Українська</a> · <a href="docs/README_AR.md">العربية</a> · <a href="docs/README_HI.md">हिन्दी</a> · <a href="docs/README_JA.md">日本語</a> · <a href="docs/README_KO.md">한국어</a> · <a href="docs/README_ZH.md">简体中文</a></p>
 
 <p align="center">A Go port of <a href="https://github.com/erkamyaman/rust-anything">rust-anything</a> by Erkam Yaman.</p>
 
@@ -37,7 +39,7 @@ Install Go Anything with go install github.com/boracomet/go-anything/cmd/go-anyt
 ```
 
 Or install it yourself, then run `go-anything setup` (adds it to Claude Code, Codex, Cursor, Gemini
-CLI and OpenCode) and `go-anything doctor` (checks the runtimes your original needs, with the fix for each).
+CLI, OpenCode and VS Code) and `go-anything doctor` (checks the runtimes your original needs, with the fix for each).
 
 ## Install
 
@@ -47,8 +49,7 @@ export PATH="$(go env GOPATH)/bin:$PATH"   # if go-anything is then "command not
 ```
 
 The [releases page](https://github.com/boracomet/go-anything/releases) has binaries for macOS (arm64,
-x64), Linux (arm64, x64, glibc 2.35+) and Windows (x64), `.deb` and `.rpm` packages from the next
-release on, and `SHA256SUMS`. With Nix: `nix run github:boracomet/go-anything` (the flake has not been built with Nix yet).
+x64), Linux (arm64, x64, glibc 2.35+) and Windows (x64), `.deb` and `.rpm` packages, and `SHA256SUMS`. With Nix: `nix run github:boracomet/go-anything` (the flake has not been built with Nix yet).
 
 With Homebrew (macOS, Linux):
 
@@ -63,8 +64,8 @@ scoop bucket add boracomet https://github.com/boracomet/scoop-bucket
 scoop install go-anything
 ```
 
-npm (`npm install -g go-anything`) is **not live yet**: the release workflow publishes it once its
-token is set, and until then that command fails.
+npm (`npm install -g go-anything`) is **not live yet**: npm refused the first publish, and until it
+accepts one that command fails.
 
 Every channel, what each needs and what has been checked: [docs/install.md](docs/install.md).
 
@@ -89,7 +90,7 @@ Every channel, what each needs and what has been checked: [docs/install.md](docs
 
 **What `app lift` waits for.** `go-anything obligations <repo>` lists what the original offers (exports, commands, flags, routes, environment variables, the places it fails on purpose), and `--evidence` links each item to the recorded cases that exercise it. `obligations --check` says what still blocks `app lift`: an item no case exercises, a family nobody attested, an expected file with a `...` line, a fallback the front door took that no case explains. Only exports can be listed in full; the rest is what the detectors recognise, and a person attests it (`obligations attest`) or waives an item with a reason (`obligations waive`); each decision writes an ADR. The MCP server offers `obligations`, `obligations_check` and `obligations_fallbacks`; the first two only read, the third writes only when given `write` or `inputs`, and none of them waives, attests or binds a case to an obligation: deciding is left to you. A port made with an earlier release stops at its next `app lift` until `obligations <repo> --check` lists nothing.
 
-**The original keeps changing?** `app drift` replays the original against its recording and lists what now answers differently, and the [GitHub Action](docs/install.md#github-action) runs `gate` on every push.
+**The original keeps changing?** `drift <module>` (a unit) and `app drift` (an app) ask the original again and list what now answers differently, and the [GitHub Action](docs/install.md#github-action) runs `gate` on every push.
 
 **You make the calls.** When you correct the port's behavior, `rules --add "<rule>"` keeps it, and every later agent prompt includes it. Everything go-anything generates lives in `<repo>/go/`; `enable` edits the original's files with one removable block, and `setup` writes your agents' config.
 
@@ -99,7 +100,7 @@ Every channel, what each needs and what has been checked: [docs/install.md](docs
 
 **Cheap model for the plan, strong model for the port.** The plan needs no model. For the port, pass any agent command: `go-anything go --agent "claude --model <model>" -- <workload>`.
 
-**Agents.** `go-anything setup` adds it to Claude Code, Codex, Cursor, Gemini CLI and OpenCode. Any other MCP client can run `go-anything mcp`. The workflow skill lives in [skills/go-anything](skills/go-anything/SKILL.md).
+**Agents.** `go-anything setup` adds it to Claude Code, Codex, Cursor, Gemini CLI, OpenCode and VS Code with GitHub Copilot. Any other MCP client can run `go-anything mcp`. The workflow skill lives in [skills/go-anything](skills/go-anything/SKILL.md).
 
 ## Free, all of it
 
@@ -112,7 +113,7 @@ your machine and works offline.
 | **Would the recording notice a mistake?** Plants small mistakes in a copy of the port and lists the ones no case catches. | `go-anything mutate <module>` | [evidence](docs/evidence.md) |
 | **What to use in Go for an npm or PyPI package,** and which differences bite. Each is marked `run` (a test here shows it) or `unverified`. | `go-anything deps axios`, `deps .` | [deps](docs/deps.md) |
 | **11 security checks** of the original against the port on loopback: access control, sessions, cookies, CORS, caches, deletion, replay, rate limits, log redaction, audit trail, release files. | `go-anything security demo` | [security checks](docs/security-checks.md) |
-| **16 migration skills** for your coding agent: HTTP services, partial updates, databases, queues, schedules, streams, concurrency and more. | `go-anything skills install` | [skills](docs/skills.md) |
+| **52 migration skills** for your coding agent: what to port first, HTTP services, databases, queues, retries, streams, WebSockets, editors, media and more. | `go-anything skills install` | [skills](docs/skills.md) |
 | **A printable report of the whole migration,** with what has no evidence listed as missing. | `go-anything app report .` | [evidence](docs/evidence.md) |
 | **What next, and how sure are we?** Reads the saved evidence; gives no invented score. | `go-anything next .`, `confidence <module>` | [evidence](docs/evidence.md) |
 | **Port a function at a time.** `diff --write-known-failures` lists the cases the port does not match yet; `gate --accept-known-failures N` then says `passed with N known failures`. That is progress, not done: `enable` and `app lift` still refuse it. | `go-anything diff <module> --write-known-failures` | [tools](docs/tools.md) |
@@ -207,15 +208,18 @@ machine, so they are lower bounds.
 | `go-anything go -- <workload>` | Profile, bridge the hottest function, record it, hand the port to your agent, gate it, switch it on |
 | `go-anything analyze <repo>` | Ranked migration plan: units, readiness, risks, dependencies (`--package`, `--include`, `--exclude` plan only part of a repository) |
 | `go-anything profile <repo> -- <workload>` | What is hot under a real workload, and what to port or batch |
+| `go-anything worth-it <repo> -- <workload>` | Whether a port could reach the speed-up you want, before anyone writes it |
 | `go-anything bridge <repo> <unit>` | Go port module with bindings for one unit, stubs in `port/port.go` |
 | `go-anything record <module>` | Record what the original returns, throws and prints (`--inputs`, `--from-tests`, `--pin-clock`) |
 | `go-anything diff <module>` | Replay every recorded case against the Go port (`--group`, `--show`; `--write-known-failures` / `--prune-known-failures` keep a list of cases not matched yet) |
 | `go-anything bench <module>` | Time the original and Go on the recorded cases, bridge included (`--explain`; `--baseline` times the original before there is a port, `--batch-sweep` over `--batch-sizes`, TS/JS) |
 | `go-anything fuzz <module>` | Fresh inputs through both sides: what the recording did not cover (`--journal` takes the inputs from a shadow journal) |
-| `go-anything gate <module>` | The definition of done. `--accept-known-failures N` counts listed failures and says `passed with N known failures`, never a clean pass; `--history` prints earlier counts |
+| `go-anything gate <module>` | The definition of done. `--accept-known-failures N` counts listed failures and says `passed with N known failures`, never a clean pass; `--history` prints earlier counts; `--base <ref>` refuses changes that make it easier to pass; `--build` gates a port written by hand |
 | `go-anything selftest` | Plant wrong ports in a scratch folder and check that `diff` and `gate` refuse each |
 | `go-anything enable` / `disable <module>` | Switch callers to Go, or back |
 | `go-anything coverage` / `mutate` / `confidence` / `next <module>` | What the recording does not try, whether it notices mistakes, the evidence so far, one next step |
+| `go-anything drift <module>` | Ask the original every recorded input again: did it change since? |
+| `go-anything equiv <module>` | Compare the port with a reference port or an earlier commit |
 | `go-anything cases` / `contract <module>` | What was recorded, by kind and count; one SHA-256 two machines can check |
 | `go-anything explain <topic>` | Short offline guide to a Go mistake ports make, and what to test |
 | `go-anything deps <package or .>` | The Go side of an npm or PyPI package, and the differences |
@@ -224,6 +228,8 @@ machine, so they are lower bounds.
 | `go-anything report <module>` | `REPORT.md` and a card for a pull request |
 | `go-anything app record` / `front-door` / `wire` / `replay` / `lift` / `drift` | Port a whole CLI or server |
 | `go-anything app report` / `capture` / `inspect` / `shadow` / `shadow-replay` / `client-check` | Report on the whole app, and look closer at its HTTP |
+| `go-anything app handoff <repo>` | Whether the build and the original can read the files the other one wrote |
+| `go-anything projects <folder>` / `brief <module>` | What in a folder can be ported; one screen about one port |
 | `go-anything rules <repo> --add "<rule>"` | Behavior you corrected, kept by every later port |
 | `go-anything map <repo>` | Every unit, its port module, cases and last diff |
 | `go-anything log <repo>` | Every switch on or off, wire, lift and gate result, from `go/audit.jsonl` |

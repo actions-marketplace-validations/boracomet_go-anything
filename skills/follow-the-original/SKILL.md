@@ -84,7 +84,7 @@ go-anything gate ./go/price-go
 go-anything app drift . --build ./go/app/app # whole app: both sides, plus examples nobody recorded
 ```
 
-`app drift` writes `go/app-cases/drift-report.md` and exits 1 on any change, so it can fail a CI job. In builds that have it, the per-unit `drift` command asks the original every recorded input again, and so also finds a new package or runtime version that changed an answer.
+`app drift` writes `go/app-cases/drift-report.md` and exits 1 on any change, so it can fail a CI job. For one unit, `drift` asks the original every recorded input again, and so also finds a new package or runtime version that changed an answer.
 
 ## Checklist
 

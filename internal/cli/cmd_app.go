@@ -177,6 +177,9 @@ the two runs becomes a ` + "`[..]`" + ` wildcard (or ` + "`...`" + ` for a diffe
 			if len(out.DuplicateInputs) > 0 {
 				fmt.Fprintf(w, "Duplicate inputs (the same arguments, stdin, environment and files as the case in parentheses; not recorded again): %s\n", strings.Join(out.DuplicateInputs, ", "))
 			}
+			if out.PersonalData != nil {
+				fmt.Fprintf(w, "Warning: %s.\n", out.PersonalData.Warning)
+			}
 			if out.SameFailure != "" {
 				fmt.Fprintf(w, "Warning: every case failed with the same exit code and the same error, which ends `%s`: the original may never have run. Check the command (a missing module, a wrong path) before porting against this recording.\n", out.SameFailure)
 			}
