@@ -170,7 +170,9 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 	add(spawnsCheck(files, original.String()))
 	add(testsCheck(files, base))
 	raised, raiseErr := deps.Original.RaiseSites(m, moduleDir)
-	add(errorCasesCheck(raised, raiseErr, m.Language, cases))
+	for _, c := range notComparedChecks(moduleDir, m, raised, errorCasesCheck(raised, raiseErr, m.Language, cases)) {
+		add(c)
+	}
 	if haveCases && casesErr == nil {
 		add(boundariesCheck(moduleDir, m, repoRoot, cases))
 	}
@@ -267,6 +269,7 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 			addIf(batchCheck(ctx, moduleDir, m, cases, opts))
 			if derr == nil {
 				out.cases(rep)
+				out.Notes = append(out.Notes, almostOnlyErrors(moduleDir, m)...)
 				if rep.Legacy > 0 {
 					out.Notes = append(out.Notes, fmt.Sprintf("legacy recording: %d of %d cases hold no post-call state and are compared by return value only; record again to compare both", rep.Legacy, rep.Total))
 				}
