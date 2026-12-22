@@ -27,6 +27,57 @@ func (s Scope) active() bool {
 	return len(s.Packages) > 0 || len(s.Include) > 0 || len(s.Exclude) > 0
 }
 
+// Active is whether the scope narrows anything.
+func (s Scope) Active() bool { return s.active() }
+
+// Narrow is a copy of ws with the scope's files only, as the plan covers them, and what it left
+// out. ws itself is not changed.
+func (s Scope) Narrow(ws *lang.Workspace) (*lang.Workspace, *ScopeReport, error) {
+	narrowed := *ws
+	report, err := s.apply(&narrowed)
+	if err != nil {
+		return nil, nil, err
+	}
+	return &narrowed, report, nil
+}
+
+// Holds is a test for the files discovery does not list (a manifest, a script without an
+// extension): one is in the scope when its package still holds a planned file, no Exclude
+// pattern matches it and, for code, an Include pattern does. A manifest is not asked to match
+// Include, since it speaks for the files next to it. all is the whole workspace, narrowed what
+// Narrow made of it.
+func (s Scope) Holds(all, narrowed *lang.Workspace) (func(file string, code bool) bool, error) {
+	include, err := walk.ParsePatterns(s.Include)
+	if err != nil {
+		return nil, fmt.Errorf("--include: %w", err)
+	}
+	exclude, err := walk.ParsePatterns(s.Exclude)
+	if err != nil {
+		return nil, fmt.Errorf("--exclude: %w", err)
+	}
+	folders, kept := map[string]bool{}, map[string]bool{}
+	for _, p := range all.Packages {
+		folders[p.Dir] = true
+	}
+	for _, p := range narrowed.Packages {
+		kept[p.Dir] = true
+	}
+	return func(file string, code bool) bool {
+		// The package of a file is the closest folder above it that is one.
+		dir := path.Dir(file)
+		for dir != "." && !folders[dir] {
+			dir = path.Dir(dir)
+		}
+		if dir == "." {
+			dir = ""
+		}
+		if folders[dir] && !kept[dir] {
+			return false
+		}
+		return !exclude.Match(file) && (!code || include.Empty() || include.Match(file))
+	}, nil
+}
+
 // Why a file is not in the plan.
 const (
 	LeftOutOtherPackage = "other-package"
@@ -146,6 +197,25 @@ func (s Scope) apply(ws *lang.Workspace) (*ScopeReport, error) {
 	return report, nil
 }
 
+// whyLeftOut says each reason in words.
+var whyLeftOut = map[string]string{
+	LeftOutOtherPackage: "in a package that was not asked for",
+	LeftOutNotIncluded:  "matching no `--include` pattern",
+	LeftOutExcluded:     "matching an `--exclude` pattern",
+}
+
+// Line says in one sentence what the scope left out; "" when that is nothing.
+func (r *ScopeReport) Line() string {
+	if r == nil || len(r.LeftOut) == 0 {
+		return ""
+	}
+	parts := make([]string, len(r.LeftOut))
+	for i, l := range r.LeftOut {
+		parts[i] = fmt.Sprintf("%s %s (for example `%s`)", count(l.Files, "file"), whyLeftOut[l.Reason], l.Samples[0])
+	}
+	return "Left out: " + strings.Join(parts, "; ") + "."
+}
+
 // markdown is the plan's scope section.
 func (r *ScopeReport) markdown(w func(string, ...any)) {
 	w("## Scope\n\n")
@@ -154,12 +224,7 @@ func (r *ScopeReport) markdown(w func(string, ...any)) {
 		w("Packages: %s.\n\n", strings.Join(r.Packages, ", "))
 	}
 	for _, l := range r.LeftOut {
-		why := map[string]string{
-			LeftOutOtherPackage: "in a package that was not asked for",
-			LeftOutNotIncluded:  "matching no `--include` pattern",
-			LeftOutExcluded:     "matching an `--exclude` pattern",
-		}[l.Reason]
-		w("- left out, %s: %s (for example %s)\n", why, count(l.Files, "file"), "`"+strings.Join(l.Samples, "`, `")+"`")
+		w("- left out, %s: %s (for example %s)\n", whyLeftOut[l.Reason], count(l.Files, "file"), "`"+strings.Join(l.Samples, "`, `")+"`")
 	}
 	w("\n")
 }

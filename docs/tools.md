@@ -321,6 +321,9 @@ Read-only.
 | `repo` | string | yes | Repository root. |
 | `lang` | string |  | Source language; detected from the repository when omitted. |
 | `evidence` | boolean |  | Return the evidence (go-anything/evidence@1) instead of the ledger: each obligation linked to the recorded cases that exercise it, and the ones no case exercises with a candidate input. |
+| `package` | string[] |  | List only these packages (name or folder), as `analyze` plans them. go/obligations-source.toml gives the scope when omitted; without either everything is listed. The result's `scope` says what was left out. |
+| `include` | string[] |  | List only files matching these gitignore-style patterns. |
+| `exclude` | string[] |  | Leave out files matching these gitignore-style patterns. |
 | `detail` | string |  | How much to give. `auto` (the default): the complete result when its JSON fits the delivery budget (32,768 bytes, about 11,000 tokens; GO_ANYTHING_RESULT_BUDGET_BYTES sets it, 0 turns it off), otherwise its summary view with `delivery` facts, the complete result being kept for the `result` tool. `summary`: the summary view whatever the size. `complete`: everything in one answer whatever the size. |
 
 ## Check what blocks the lift
@@ -391,13 +394,16 @@ Lay out installable packages for a port that passes gate; writes files and build
 
 Tool `gate` · CLI `go-anything gate`
 
-Definition of done: gofmt, go vet (and staticcheck when installed), go test, no unsafe/cgo/linkname/plugin in the port, no unported function left, a recorded failing case for every error path, no panic or dropped error where the original returns one, build, API present, recorded behavior matches, held-out inputs (fresh ones from a new seed and recorded ones with one change) match the original, no recorded values hard-coded in the port, the port neither runs the original nor starts any other program nor reads the recording, no tests removed since the last passing gate, the size limit, and a recording that is the one `record` wrote (fingerprint present, original unchanged, no case edited, removed or dropped). `comparison` and `notes` say what the verdict leaned on. A failed gate sets isError and `verdict: "fail"`; a gate that passed only with known failures (accept_known_failures) is not an error and has `verdict: "passed with N known failures"`: the port is not done.
+Definition of done: gofmt, go vet (and staticcheck when installed), go test, no unsafe/cgo/linkname/plugin in the port, no unported function left, a recorded failing case for every error path, no panic or dropped error where the original returns one, build, API present, recorded behavior matches, up to 8 recorded calls per function replayed with a changed answer are each reported as different (`canary`), held-out inputs (fresh ones from a new seed and recorded ones with one change) match the original, no recorded values hard-coded in the port, the port neither runs the original nor starts any other program nor reads the recording, no tests removed since the last passing gate, the size limit, and a recording that is the one `record` wrote (fingerprint present, original unchanged, no case edited, removed or dropped). `comparison` and `notes` say what the verdict leaned on. A check with `warning: true` does not fail the gate and names what no comparison covers: `error cases` an error path no recorded call reached, `side effects` a direct call that changes a file, uses the network or starts a program (TypeScript, JavaScript and Python). A recorded result that is a function fails `function results`. A failed gate sets isError and `verdict: "fail"`; a gate that passed only with known failures (accept_known_failures) is not an error and has `verdict: "passed with N known failures"`: the port is not done. A port written by hand (a Go module at go/, no go-anything.json, recorded cases in go/app-cases) is gated by its repository folder and `build`: the Go checks, `app replay` of every case, and its obligations.
 
 Runs the original's code or commands.
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
 | `module` | string | yes | Folder of the port module (holds go-anything.json). |
+| `base` | string |  | A commit, branch or tag to compare what the gate checks with (read from git, nothing is checked out), usually where the pull request started: fails on fewer cases, tests or exports, a larger tolerance, a new accepted difference or known failure, a changed original, dependency or build setting. Show the user the list it prints; only they can accept it, on the command line. |
+| `accept_missing_baseline` | string |  | The tests baseline (.go-anything/tests.json) is gone although the last gate here had it, and why. Only the user decides this; the reason goes into the audit log. |
+| `build` | string |  | Only for a port written by hand: the command that runs its build, replayed against every recorded app case. The build of the last full `app replay --build` that passed when omitted. |
 | `accept_known_diffs` | integer |  | You have read the entries of known-diffs.jsonl (this many): cases they accept count as matches. Without it, entries added since the last passing gate, or more than a tenth of the cases, fail the gate. |
 | `accept_known_failures` | integer |  | You have read known-failures.txt: this many entries were added to it since the last passing gate (all of them when there is none). Listed cases that fail then count as known failures and the verdict reads `passed with N known failures` (`passed` false, `result` says so, `known_failures` has the counts): never a clean pass, and enable and app_lift refuse it. Without it any mismatch fails; a new mismatch outside the list fails; so does a listed case that now passes, until its line is deleted. |
 | `history` | boolean |  | Return the passing, known-failing and failing counts of the last gate runs (.go-anything/progress.jsonl) instead of running the gate. |
@@ -452,6 +458,7 @@ Runs the original's code or commands.
 | `effect_response` | string[] |  | Canned responses for the HTTP effect sink: "METHOD /path=STATUS [BODY\|@FILE]" (e.g. "POST /v1/charges=201 @fixtures/charge.json", "POST /hooks/*=500"). Matched in order with `*` wildcards, falling back to `200 {}`. Enables the outbound HTTP effect; saved for replay. |
 | `db_reset` | string |  | Shell command that resets the database before each case (each start for servers), run in the folder the case runs in; a script it names by a relative path with a script extension (.py, .sh, .js, .ts, .rb, .php, .pl, .ps1, .bat, .cmd, .sql and similar) is the repository's, other relative paths are the case folder's. Cases then run one at a time. |
 | `db_dump` | string |  | Shell command that prints the database's state (e.g. `sqlite3 app.db .dump`), run after each case or request in the folder the case runs in, and recorded with the effects. |
+| `dumped` | string[] |  | CLIs: SQLite files the cases write (`data/app.db`, relative to the folder the case runs in), compared by what `db_dump` prints instead of byte for byte, since another SQLite version writes another header for the same rows. It drops a comparison: ask the user before setting it. Needs `db_dump`; refused when that does not show what the cases changed in the file. `dumped` in the result lists the files, and in `dump_unchanged` the cases whose write the dump did not show. Saved. Pass `[]` to compare the bytes again. |
 | `float_tolerance` | number |  | Numeric output: numbers match when they differ by at most this times the larger magnitude (absolute below 1), e.g. 1e-9. Saved with the cases; 0 removes it. Above 1e-6 needs allow_large_tolerance: it forgives differences that are not rounding. |
 | `allow_large_tolerance` | boolean |  | Allow a float_tolerance above 1e-6. |
 | `stderr` | string |  | CLIs: how standard error is compared when a case fails with the exit code the original failed with. `exact` (the default) compares it byte for byte; `status-only` only asks that the build prints some error text where the original did (and none where it did not). Replaces the saved mode when passed. The result's `saved` says what was saved. |
@@ -781,6 +788,19 @@ Runs the original's code or commands.
 | --- | --- | --- | --- |
 | `module` | string |  | Port module folder; the current folder when omitted. |
 | `check` | string |  | SHA-256 from the original-side check; requires a built port. |
+
+## List projects
+
+Tool `projects` · CLI `go-anything projects`
+
+List the projects in one or more folders, to see where to look first. Reads only: it runs no project code, writes nothing and sends nothing. A project is a folder with `.git` or a project file (package.json, pyproject.toml, pom.xml...); nothing inside one is listed apart, and links are not followed. Each has its language, commit, unit counts from `analyze` (without vendor and node_modules), `start_here` (the best first ports), the number of units ported, `commands` found in its files (suggestions: ask the user before you run one) and the `next` step. The counts say nothing about speed: only `profile` of a real workload does. `skipped` names what was not looked at, and why; `complete` is false when a limit left something out. The list holds local paths: keep it on the user's machine.
+
+Read-only.
+
+| Parameter | Type | Required | Description |
+| --- | --- | --- | --- |
+| `folder` | string[] | yes | Folders to look in. |
+| `depth` | integer |  | How many folders deep to look (default 3). |
 
 ## Find gaps in recorded inputs
 

@@ -47,7 +47,7 @@ needed only for the language you port. When a step fails because a tool is missi
 
 ## MCP
 
-`go-anything mcp` serves the steps below as MCP tools of the same names: `analyze`, `bridge`,
+`go-anything mcp` serves the steps below as MCP tools of the same names: `projects`, `analyze`, `bridge`,
 `refresh`, `record`, `explore`, `build`, `diff`, `profile`, `go`, `enable`, `disable`, `report`, `bench`,
 `fuzz`, `shadow`, `package`, `gate`, `selftest`, `map`, `log`, `obligations`, `obligations_check`, `obligations_fallbacks` and `rules`, and for a whole app
 `app_record`, `app_replay`, `app_drift`, `app_front_door`, `app_wire` and `app_lift`, and for a new app `new` and
@@ -60,8 +60,22 @@ command as `run`, `app_wire` takes `unit`). The verdict tools, `gate`, `diff`, `
 the verdict says no. `analyze`, `obligations` and `obligations_check` answer with a summary view when their
 complete result is over 32,768 bytes: `delivery.next` is the call of the `result` tool that reads the rest (`pointer`,
 `match`, `offset`, `limit`), and `detail: "complete"` gives everything at once. `go-anything setup` registers the server and this skill with Claude Code,
-Codex, Cursor, Gemini CLI and OpenCode; restart the agent afterwards. If the MCP tools are not
+Codex, Cursor, Gemini CLI, OpenCode and VS Code (GitHub Copilot); restart the agent afterwards. If the MCP tools are not
 available, use the CLI.
+
+## Which project
+
+When the user has several projects and asks where Go could help, look first, then measure:
+
+```sh
+go-anything projects ~/work                           # reads only, runs nothing
+go-anything profile <repo> -- python3 bench.py        # runs the project's code
+```
+
+The `commands` that `projects` finds in a project are suggestions. Show the user the exact command and
+folder, and run it only after they agree. Its unit counts say what looks portable, not what is slow: do
+not call a project slow or a good candidate before a measured run. A folder it could not read, and what a
+limit left out, is under `skipped`; `complete: false` means the list is not everything.
 
 ## 0. Rules first
 
@@ -97,6 +111,7 @@ user asked for this one function, and the plan below for anything larger.
 go-anything analyze <repo> -o plan.md      # for people
 go-anything analyze <repo> --json          # for you: schema go-anything/analyze@1
 go-anything analyze <repo> --whole-app     # a whole app: entry points, every dependency, pieces, decisions
+go-anything analyze <repo> --sarif -o plan.sarif   # the risks for a code-scanning view: places and advice, no source
 ```
 
 To see everything the original offers (not only what the unit you port exports), run
@@ -371,13 +386,35 @@ more, tell the user instead of dropping behavior: only they can allow a unit mor
 `go/DECISIONS.md` and a `[[size]]` entry in `go/obligations-decisions.toml`), the cheat guard `literals` (no recorded
 answers in the port), `runtime` and `spawns` (no program started, no library loaded, nothing read
 from the recording), the tests baseline (fewer tests, assertions or more skipped ones than at the
-last passing gate fail), a recorded failing case for every error path of the original, no panic or
+last passing gate fail), a recorded failing case for every function that fails, no panic or
 dropped error where the original returns an error, build, API (every export present), behavior
-(every recorded case matches), the recording (stale, edited, missing `recorded-from.json`, smaller
+(every recorded case matches), `canary` (up to 8 recorded calls per function, 200 in all, replayed
+with a changed expected answer: a port that matches one reads its answers instead of computing
+them), the recording (stale, edited, missing `recorded-from.json`, smaller
 than at the last passing gate), accepted diffs, and held-out inputs: fresh and perturbed inputs the
 recording does not hold, run through the original and the port, with the seed printed so a failure
-can be replayed (`--held-out-seed`). A missing `go.sum` and `govulncheck` findings only warn. Read
+can be replayed (`--held-out-seed`). A recorded result that is a function fails `function results`:
+nothing compares it. A missing `go.sum` and `govulncheck` findings only warn. Read
 the verdict of each check; do not loosen one to get a pass.
+
+**A warning names what no comparison covers.** The gate passes with it; do not report it as covered.
+`error cases` lists each error path of the original that no recorded call reached, with its line and
+an input line to complete: record it with `record <module> --inputs <file>`, or, when no input can
+reach it, ask the user before you waive it. `side effects` lists each direct call of the original
+that changes a file, uses the network or starts a program (TypeScript, JavaScript and Python only):
+check by hand that the port does the same, and tell the user which ones you checked.
+
+Before a pull request, `gate <module> --base <branch it goes into>` also compares what the gate checks
+with that commit and fails on each change that makes it easier to pass (fewer cases or tests, a test a
+plain `go test` may leave out, a larger tolerance, a new accepted difference) or changes what it
+compares with (the original, a dependency, a `replace`, a build setting). Undo what you did not mean to
+change, and show the user the rest of the list: only they accept it. If the check `tests baseline` says
+the file is gone, restore `.go-anything/tests.json` instead of accepting its loss.
+
+A whole app ported by hand into a module at `go/` (no `go-anything.json`, recorded cases in
+`go/app-cases`) is gated with `go-anything gate <repo> --build "<command>"`: the Go checks, every
+recorded case replayed against that build, and `obligations --check` when the repository keeps
+obligations. Build the port again first: gate runs the command, it does not build.
 
 **Known failures are never "done".** `diff --write-known-failures` lists the recorded cases the port
 does not match yet in `known-failures.txt`, so a port can land a function at a time. `gate` ignores
@@ -393,7 +430,7 @@ mismatching call (file mode 0600); never commit that file.
 
 **Never loosen a verdict to turn it green.** These make a pass weaker, and only the user decides to
 use them, after reading what they cover: `gate --accept-known-diffs <count>`,
-`gate --accept-known-failures <count>`, `gate --accept-smaller-recording`, `gate --held-out-cases 0` (turns the held-out check off),
+`gate --accept-known-failures <count>`, `gate --accept-missing-baseline`, `gate --accept-trust-changes`, `gate --accept-smaller-recording`, `gate --held-out-cases 0` (turns the held-out check off),
 `record --allow-dropped`, `--float-tolerance` (above `1e-6` also `--allow-large-tolerance`),
 `--ignore-key-order`, `record --no-messages`, and `enable --force`. Do not write a `[[size]]`
 decision, add lines to `known-diffs.jsonl`, delete `recorded-from.json` or a recorded case, or edit
@@ -425,6 +462,9 @@ sure you are:
   a test database first. "not checked" is not a pass.
 - `go-anything skills` (`skills`) lists task guides (HTTP services, partial updates, queues, ...): read the one that
   fits before you port.
+- `go-anything brief <module>` (CLI only) is one screen about a port module, for when you come to one you did not
+  bridge: every export with its signature on both sides, what is kept and why, how results are compared, the
+  recorded cases and errors, whether the recording is stale, the last diff and the stubs left. It runs nothing.
 - `go-anything cases <module>` (`cases`) counts what was recorded and what threw, without printing values.
   `go-anything contract <module>` (`contract`) gives one SHA-256 for a recording, so two machines check the same one.
 - For a server: `app capture` (`app_capture`), `app inspect` (`app_inspect`), `app shadow` (`app_shadow`),
@@ -464,6 +504,10 @@ rather than a port of one function.
 - What differs between the two runs becomes a `[..]` wildcard, listed as noise: show it to the
   user. `--normalize timestamps`, `uuids` or `key-order` says what changes on purpose (a time in a
   body, keys in another order); record with it rather than accept the noise.
+- If replay fails only on a SQLite file the CLI writes (`file data/app.db`) and a `--db-dump` command
+  prints the same rows, only the file's bytes differ (another SQLite version writes another header).
+  `app record <repo> --db-dump "sqlite3 data/app.db .dump" --dumped data/app.db` compares the file by
+  the dump instead. It drops a comparison, so ask the user first.
 - With `--http`, `go-anything app replay <repo> -- ./new-server` starts the build once, sends every
   recorded request in order and names each difference by status, header and body; it writes
   `go/app-cases/replay-report.md` and exits 1 when a case differs. `--case` replays one case.
@@ -484,8 +528,13 @@ rather than a port of one function.
   bindings, gofmt, go vet and go test, nothing that starts the original), replayed with the
   original's files moved away, then copied back. It refuses and lists the blockers otherwise; waiving
   or attesting an obligation is the user's decision, never yours.
-- Side effects (outbound HTTP, mail, a database) are not recorded yet: an app whose answers depend
-  on them is not checked by these cases.
+- Before a CLI command that writes files goes live, run `go-anything app handoff <repo> --build
+  <binary>`: the build reads what the original wrote, and the original reads what the build wrote (a
+  rollback). First run it without `--build`, which must find no difference. Tell the user which
+  writes it lists as not checked.
+- For email, webhooks or API calls, record with `--effects http,smtp`, `--effect-env VAR=KIND` for the
+  app's own settings and `--effect-response` for canned HTTP answers; for a database, `--db-reset` and
+  `--db-dump`. Without them a build that forgets a mail or a row still passes these cases.
 
 ### Rules for a whole app
 

@@ -20,7 +20,10 @@ var foreignSource = map[string]bool{".s": true, ".c": true, ".h": true, ".cc": t
 // `//go:linkname`, the `plugin` package, reflect's pointer tricks and code in other languages
 // are refused outright. The scan covers every Go file of the module (tests included, as cargo
 // compiles a crate's tests) and any file that is not Go.
-func unsafeCheck(moduleDir string, all []*goFile) Check {
+func unsafeCheck(moduleDir string, all []*goFile) Check { return unsafeCheckOf(moduleDir, all, nil) }
+
+// unsafeCheckOf is unsafeCheck without the folders skip names (paths from the module, with /).
+func unsafeCheckOf(moduleDir string, all []*goFile, skip func(rel string) bool) Check {
 	files := owned(all)
 	var bad []string
 	explained := 0
@@ -95,7 +98,7 @@ func unsafeCheck(moduleDir string, all []*goFile) Check {
 		}
 		rel, _ := filepath.Rel(moduleDir, path)
 		if d.IsDir() {
-			if rel != "." && skippedDirs[d.Name()] {
+			if rel != "." && (skippedDirs[d.Name()] || skip != nil && skip(filepath.ToSlash(rel))) {
 				return filepath.SkipDir
 			}
 			return nil

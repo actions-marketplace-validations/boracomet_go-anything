@@ -1,5 +1,5 @@
 name: go-anything gate
-description: Check on every push that your Go port still behaves like the original it replaces.
+description: Check on every push that your Go port still behaves like the original it replaces, and write the answer to the job summary.
 branding:
   icon: check-circle
   color: gray-dark
@@ -9,6 +9,14 @@ inputs:
     description: Port module folders made by `go-anything bridge`, one per line or separated by spaces.
     required: false
     default: .
+  base:
+    description: A commit to compare with, usually the pull request's base. The step fails when the checkout weakens what the gate checks. Empty compares nothing.
+    required: false
+    default: ''
+  accept-trust-changes:
+    description: The SHA-256 of each list of changes `gate --base` printed that somebody has read and accepts, separated by spaces or lines. Set it from outside the branch under review.
+    required: false
+    default: ''
   version:
     description: The go-anything version to install with `go install`, as `go install` takes it after the @ (a tag such as v0.1.0, a branch, a commit, or latest).
     required: false
@@ -33,6 +41,8 @@ runs:
       shell: bash
       env:
         MODULES: ${{ inputs.modules }}
+        BASE: ${{ inputs.base }}
+        ACCEPT: ${{ inputs.accept-trust-changes }}
       run: |
         if [ -z "$(printf '%s' "$MODULES" | tr -d '[:space:]')" ]; then
           echo "::error::the modules input is empty, so nothing would be gated and the step would pass. Give it the port module folders made by go-anything bridge, e.g. modules: go/my-port-go"
@@ -40,9 +50,44 @@ runs:
         fi
         status=0
         set -f
+        set --
+        if [ -n "$BASE" ]; then
+          case "$BASE" in
+            -*)
+              printf '::error::the base input must be a commit, branch or tag, not %q\n' "$BASE"
+              exit 1
+              ;;
+          esac
+          if ! git rev-parse --verify --quiet "$BASE^{commit}" > /dev/null; then
+            if git fetch --no-tags --depth=1 origin "$BASE"; then
+              BASE=$(git rev-parse FETCH_HEAD)
+            else
+              printf '::warning::could not fetch %q, so the comparison with it will fail\n' "$BASE"
+            fi
+          fi
+          set -- --base "$BASE"
+          for digest in $ACCEPT; do
+            set -- "$@" --accept-trust-changes "$digest"
+          done
+        fi
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          # The version input can name a go-anything from before --summary-file.
+          case "$(go-anything gate --help || true)" in
+            *--summary-file*) set -- "$@" --summary-file "$GITHUB_STEP_SUMMARY" ;;
+            *) echo "this go-anything has no gate --summary-file, so the job summary stays empty" ;;
+          esac
+        fi
+        # What the gate prints can hold text of the port. The runner reads no command in it until
+        # the line with the random word, and the port's tests do not get the runner's files.
+        resume=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
         for module in $MODULES; do
-          echo "::group::go-anything gate $module"
-          go-anything gate "$module" || status=1
+          printf '::group::go-anything gate %q\n' "$module"
+          echo "::stop-commands::$resume"
+          (
+            unset GITHUB_ENV GITHUB_PATH GITHUB_OUTPUT GITHUB_STATE GITHUB_STEP_SUMMARY
+            go-anything gate "$@" -- "$module" 2>&1
+          ) || status=1
+          printf '\n::%s::\n' "$resume"
           echo "::endgroup::"
         done
         exit $status

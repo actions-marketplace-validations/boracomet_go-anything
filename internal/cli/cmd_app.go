@@ -57,7 +57,8 @@ func appRecordCmd() *cobra.Command {
 		normalize, serverArgs, fresh, floatFiles []string
 		effects, effectEnv, effectResponse       []string
 		traps, noTraps, httpFlag, noHTTP, noArgs bool
-		noFresh                                  bool
+		noFresh, noDumped                        bool
+		dumped                                   []string
 		allowLarge, sandbox, asJSON              bool
 		timeout                                  uint64
 		port                                     int
@@ -121,6 +122,13 @@ the two runs becomes a ` + "`[..]`" + ` wildcard (or ` + "`...`" + ` for a diffe
 			if opts.Effects, err = fx.FromArgs(effects, effectEnv, effectResponse, repo, dbReset, dbDump); err != nil {
 				return err
 			}
+			if noDumped || len(dumped) > 0 {
+				paths, err := app.ParseDumped(dumped)
+				if err != nil {
+					return err
+				}
+				opts.Effects = fx.WithDumped(opts.Effects, paths)
+			}
 			opts.Sandbox = sandbox
 			if f.Changed("stderr") {
 				opts.Stderr = &stderrMode
@@ -160,6 +168,11 @@ the two runs becomes a ` + "`[..]`" + ` wildcard (or ` + "`...`" + ` for a diffe
 			fmt.Fprintln(w, head+")")
 			for _, line := range out.Saved {
 				fmt.Fprintln(w, line)
+			}
+			for _, d := range out.Dumped {
+				for _, line := range d.Lines() {
+					fmt.Fprintln(w, line)
+				}
 			}
 			if len(out.DuplicateInputs) > 0 {
 				fmt.Fprintf(w, "Duplicate inputs (the same arguments, stdin, environment and files as the case in parentheses; not recorded again): %s\n", strings.Join(out.DuplicateInputs, ", "))
@@ -225,6 +238,8 @@ the two runs becomes a ` + "`[..]`" + ` wildcard (or ` + "`...`" + ` for a diffe
 	f.StringArrayVar(&effectResponse, "effect-response", nil, "make the HTTP sink answer matching requests: 'METHOD /path=STATUS [BODY|@FILE]', `*` a wildcard; repeatable, replaces the saved rules")
 	f.StringVar(&dbReset, "db-reset", "", "a shell command that puts the database in a known state before each case (each server start), run where the case runs")
 	f.StringVar(&dbDump, "db-dump", "", "a shell command that prints the database's state after each case (each request, for servers), recorded with the effects, e.g. \"sqlite3 app.db .dump\"")
+	f.StringArrayVar(&dumped, "dumped", nil, "CLIs: a SQLite file the cases write (data/app.db, relative to the folder the case runs in), compared by what --db-dump prints instead of byte for byte, since another SQLite version writes another header for the same rows; needs --db-dump, and is refused when that does not show what the cases changed in the file; repeatable; saved with the cases")
+	f.BoolVar(&noDumped, "no-dumped", false, "clear the saved --dumped files, so they are compared byte for byte again")
 	f.BoolVar(&sandbox, "sandbox", false, "run the original with no network, the repository read-only and a CPU limit and, on Linux only, a memory limit, as `record --sandbox` does; on macOS loopback stays open for --http and the effect sinks, on Linux they do not combine with it")
 	f.StringVar(&stderrMode, "stderr", "", "CLIs: how standard error is compared when a case fails with the exit code the original failed with: `exact` (the default) byte for byte, `status-only` only that the build prints some error text where the original did (and none where it did not); saved with the cases")
 	f.StringVar(&errorBodies, "error-bodies", "", "servers: how the body of an answer with status 400 or above is compared when the build answers with the same status: `exact` (the default) byte for byte, `status-only` only that there is a body where the original sent one; saved with the cases")
@@ -233,6 +248,7 @@ the two runs becomes a ` + "`[..]`" + ` wildcard (or ` + "`...`" + ` for a diffe
 	cmd.MarkFlagsMutuallyExclusive("traps", "no-traps")
 	cmd.MarkFlagsMutuallyExclusive("fresh", "no-fresh")
 	cmd.MarkFlagsMutuallyExclusive("arg", "no-args")
+	cmd.MarkFlagsMutuallyExclusive("dumped", "no-dumped")
 	return cmd
 }
 
@@ -282,6 +298,9 @@ func appReplayCmd() *cobra.Command {
 			if len(out.Failures) > 0 {
 				return Verdict("%d of %d cases differ", len(out.Failures), out.Total)
 			}
+			if saved := app.SavePassingBuild(opts, out); saved != "" {
+				fmt.Fprintf(cmd.ErrOrStderr(), "Saved this build for `%s gate` without --build: %s\n", core.Name, saved)
+			}
 			return nil
 		},
 	}
@@ -317,6 +336,9 @@ func sayReplay(w io.Writer, out *app.ReplayOutcome) {
 				}
 			}
 		}
+	}
+	if line := app.DumpedReplayLine(out.Dumped); line != "" {
+		fmt.Fprintln(w, line)
 	}
 	if len(out.Groups) > 0 {
 		fmt.Fprintf(w, "%s in %s:\n", counted(len(out.Groups), "distinct difference"), counted(len(out.Failures), "case"))

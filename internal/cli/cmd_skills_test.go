@@ -27,7 +27,7 @@ func runSkillsCmd(t *testing.T, args ...string) (string, error) {
 }
 
 func TestSkillsListAndShowCLI(t *testing.T) {
-	// Plain list includes all 16 skills.
+	// Plain list includes every skill.
 	out, err := runSkillsCmd(t)
 	if err != nil {
 		t.Fatalf("skills list: %v", err)
@@ -49,8 +49,8 @@ func TestSkillsListAndShowCLI(t *testing.T) {
 	if err := json.Unmarshal([]byte(jsonOut), &listed); err != nil {
 		t.Fatalf("parse json list: %v", err)
 	}
-	if len(listed.Skills) != 16 {
-		t.Fatalf("got %d skills, want 16", len(listed.Skills))
+	if want := len(skills.Catalog()); want < 16 || len(listed.Skills) != want {
+		t.Fatalf("got %d skills, want %d (at least 16)", len(listed.Skills), want)
 	}
 
 	// `skills show <name>` prints exact SKILL.md.

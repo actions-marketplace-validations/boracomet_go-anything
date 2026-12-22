@@ -306,6 +306,12 @@ func Run(ctx context.Context, opts Options) (*Outcome, error) {
 				failed, next := waitingForPort(pick.Function, portFile, taskPath, agent, round)
 				return outcome(WaitingForPort, nil, nil, failed, next), nil
 			}
+			if gate.BaselineLost(moduleDir) {
+				return outcome(GateFailed, nil, nil,
+					[]string{fmt.Sprintf("%s is missing although the last gate here had it, so tests `%s` removes would not be noticed.", gate.BaselineFile, opts.Agent)},
+					fmt.Sprintf("Restore the file, or ask the owner of the port to run `%s gate %s --accept-missing-baseline \"<reason>\"`, then run the same `%s go` again. The port was not handed to `%s`.",
+						core.Name, shownPath(moduleDir), core.Name, opts.Agent)), nil
+			}
 			round++
 			say(fmt.Sprintf("handing the port to `%s` (turn %d of %d)", opts.Agent, round, rounds))
 			cmd, err := AgentCommand(opts.Agent)

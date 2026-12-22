@@ -81,6 +81,9 @@ func ScanFile(path, source string) *lang.FileFacts {
 		facts.ParseErrors = 1
 	}
 	c := &collector{f: f, facts: facts, moduleState: moduleState(f), platforms: map[lang.Platform]bool{}}
+	if strings.Contains(code, "require") {
+		c.consts = newRequireConsts(f)
+	}
 	walkNodes(f.root(), c.visit)
 	facts.Decoded = decodedParams(f)
 	for _, imp := range facts.Imports {
@@ -132,6 +135,7 @@ type collector struct {
 	facts       *lang.FileFacts
 	moduleState map[string]bool
 	platforms   map[lang.Platform]bool
+	consts      *requireConsts
 }
 
 func (c *collector) add(r risks.Risk, n *sitter.Node) { c.facts.AddRisk(r, line(n)) }
@@ -434,9 +438,12 @@ func (c *collector) call(n *sitter.Node) {
 		case "atob", "btoa":
 			c.add(risks.WebApis, n)
 		case "require":
-			if spec, ok := c.stringArg(args, 0); ok {
+			switch kind, spec := c.consts.argument(args); kind {
+			case requireFollowed:
 				c.imp(spec, false, true)
-			} else {
+			case requireFixed:
+				c.facts.UnfollowedRequires = append(c.facts.UnfollowedRequires, line(n))
+			default:
 				c.add(risks.DynamicCode, n)
 			}
 		case "RegExp":

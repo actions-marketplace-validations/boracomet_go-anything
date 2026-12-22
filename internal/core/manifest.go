@@ -111,6 +111,9 @@ type Export struct {
 	// Prints is set when the body writes to standard output: the port takes `stdout
 	// *strings.Builder` and `record` keeps what was printed.
 	Prints bool `json:"prints,omitempty"`
+	// WholeModule is set for the function a CommonJS file is (`module.exports = f`): its name is
+	// `default`, and the wrapper is that function, with the other exports as its properties.
+	WholeModule bool `json:"whole_module,omitempty"`
 }
 
 // Class is a class of the unit whose objects live in Go once ported.

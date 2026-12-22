@@ -87,37 +87,57 @@ func countTests(files []*goFile) (tests, asserts, ignored int) {
 			continue
 		}
 		for _, d := range f.AST.Decls {
-			if fd, ok := d.(*ast.FuncDecl); ok && fd.Recv == nil && (strings.HasPrefix(fd.Name.Name, "Test") || strings.HasPrefix(fd.Name.Name, "Fuzz")) {
+			if fd, ok := d.(*ast.FuncDecl); ok && isTestFunc(fd) {
 				tests++
 			}
 		}
-		ast.Inspect(f.AST, func(n ast.Node) bool {
-			call, ok := n.(*ast.CallExpr)
-			if !ok {
-				return true
-			}
-			sel, ok := call.Fun.(*ast.SelectorExpr)
-			if !ok {
-				return true
-			}
-			recv, ok := sel.X.(*ast.Ident)
-			if !ok {
-				return true
-			}
-			switch {
-			case sel.Sel.Name == "Run":
+		eachTestCall(f, func(kind string, _ *ast.CallExpr) {
+			switch kind {
+			case "run":
 				tests++
-			case failCalls[sel.Sel.Name]:
+			case "assert":
 				asserts++
-			case skipCalls[sel.Sel.Name]:
+			case "skip":
 				ignored++
-			case recv.Name == "assert" || recv.Name == "require":
-				asserts++
 			}
-			return true
 		})
 	}
 	return
+}
+
+// isTestFunc: a function that is a test by its name.
+func isTestFunc(fd *ast.FuncDecl) bool {
+	return fd.Recv == nil && (strings.HasPrefix(fd.Name.Name, "Test") || strings.HasPrefix(fd.Name.Name, "Fuzz"))
+}
+
+// eachTestCall visits the calls of a test file that count: a subtest ("run"), a call that fails
+// the test ("assert") and one that skips it ("skip").
+func eachTestCall(f *goFile, visit func(kind string, call *ast.CallExpr)) {
+	ast.Inspect(f.AST, func(n ast.Node) bool {
+		call, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		recv, ok := sel.X.(*ast.Ident)
+		if !ok {
+			return true
+		}
+		switch {
+		case sel.Sel.Name == "Run":
+			visit("run", call)
+		case failCalls[sel.Sel.Name]:
+			visit("assert", call)
+		case skipCalls[sel.Sel.Name]:
+			visit("skip", call)
+		case recv.Name == "assert" || recv.Name == "require":
+			visit("assert", call)
+		}
+		return true
+	})
 }
 
 // testsCheck fails when tests or assertions were removed, or tests skipped, since the last
@@ -143,5 +163,5 @@ func testsCheck(files []*goFile, base *Baseline) Check {
 	}
 	return Check{Name: "tests", Status: Fail,
 		Detail: strings.Join(worse, ", ") + " since the last passing gate",
-		Fix:    "restore the removed tests or assertions; if the change is intended, delete " + baselineFile + " and run gate again"}
+		Fix:    "restore the removed tests or assertions; if the change is intended, delete " + baselineFile + " and run gate again with --accept-missing-baseline \"<reason>\""}
 }

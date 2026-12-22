@@ -56,6 +56,20 @@ go-anything app replay . --build "./mybin"        # and so must the rewrite
   outputs or arguments), for a report you can share. `--build` names the command line of the build
   to test (the original when omitted); `--timeout` overrides the saved one.
 
+**Gating a Go port written by hand.** When the port is a Go module at `go/` that `bridge` did not make
+(no `go-anything.json` in it, no front door at `go/app`), `gate` on the repository checks it whole:
+
+```sh
+go build -C go -o ../app-go ./cmd/app
+go-anything gate . --build "./app-go"
+```
+
+It runs gofmt, go vet, staticcheck, go test, `go.sum`, `go mod verify`, the `unsafe`, stub and tests
+checks, then `app replay` of every recorded case against the build, and `obligations --check` when the
+repository keeps obligations under `go/`. A full `app replay . --build …` that passes saves its command
+in `go/.go-anything/app-replay-build.json`, and `gate .` without `--build` uses it. `gate` runs the
+command and does not build it; it warns when the file it names is older than the port's source.
+
 ## Side effects: email, webhooks and databases
 
 A rewrite can answer with the same JSON and still send an email twice or write different rows.
@@ -71,6 +85,9 @@ go-anything app record . --effects http,smtp --effect-env WEBHOOK_URL=http-url \
   message; **`--effects smtp-raw`** records the raw, unparsed MIME `DATA` instead. Pass both
   (`--effects smtp,smtp-raw`) to store each case both ways. The flags are comma-separated or
   repeated and are saved with the cases.
+  The HTTP sink answers a request it cannot take whole without recording it: 431 when the request line
+  and headers pass 256 KiB, 413 when the body passes 16 MiB, and 400 when a chunked body or a
+  `Content-Length` is malformed or cut short.
 - **`--effect-env VAR=KIND`** points one of the app's own settings at a sink: `http-url`,
   `smtp-host`, `smtp-port` or `smtp-url`. Repeatable.
 - **`--effect-response 'METHOD /path=STATUS [BODY|@FILE]'`** (repeatable) makes the HTTP sink answer
@@ -78,7 +95,19 @@ go-anything app record . --effects http,smtp --effect-env WEBHOOK_URL=http-url \
   wins, `*` is a wildcard, and giving the flag again replaces the saved rules.
 - **`--db-reset` and `--db-dump`** are shell commands: reset puts the database in a known state
   before each case (each server start), and dump prints its state after each case (each request,
-  for servers), recorded with the effects. A `--db-dump` that fails makes `app record` fail.
+  for servers), recorded with the effects. A `--db-dump` that fails, or prints more than 64 MiB,
+  makes `app record` fail.
+- **`--dumped data/app.db`** (CLIs, repeatable, with `--db-dump`) compares a SQLite file the cases
+  write by what the dump prints instead of by its bytes. Two SQLite versions write another header
+  for the same rows, so without it a correct port with its own SQLite fails every case that writes.
+  Replay still checks that the build wrote the file in the cases where the original did, and in no
+  others; the `-wal`, `-shm` and `-journal` files next to it are not compared. `app record` also
+  tries the dump on each file as it was before the case, and refuses the setting when the command
+  never shows what changed (it prints something else, only a count, or only the time), and for a
+  file that is not SQLite. Cases whose write it does not show are named, since nothing compares
+  what they wrote. A table the command leaves out is not compared either: print them all. A case
+  recorded without a dump is still compared byte for byte. `app replay` names the files it did not
+  compare byte for byte, and `--no-dumped` clears the setting.
 - What reached the sinks is stored as `<case>.effects` next to the case and compared like stdout:
   the count and order of effects matter, values that differed between the original's two runs
   become wildcards, and effects the original sends in varying order are compared in any order.
@@ -208,6 +237,37 @@ go-anything app wire . textkit                          # 100% again, lower fall
   wired unit back to the original. Wire the app's own name as a command for argv that names no
   command (no arguments, unknown commands, usage errors).
 
+## Check that both versions read each other's files
+
+Every case of `app replay` starts from the same files, so no case reads what another build wrote.
+`app handoff` does that, for a CLI whose data is in the folder the cases run in (`--fresh`):
+
+```sh
+go-anything app handoff .                                  # the original against itself: no difference
+go-anything app handoff . --build go/app/bin/tcli          # both directions
+```
+
+- Each recorded case that writes runs in the original and in the build. The recorded cases then
+  read what is left, with the other program: the build reads the original's files (a rollout one
+  command at a time), and the original reads the build's files (a rollback). Exit code, standard
+  output, standard error and what reaches the sinks of `--effects` must be what the original
+  answers to its own files.
+- Only pairs where the original's answer shows the write count: it answers the same case another
+  way on the starting files. The output names the writes no recorded case reads back: nothing was
+  checked for those.
+- The original writes and reads twice, more than a second apart, so a clock is a wildcard here too,
+  and a difference is reported only when it comes back in a second run from the start. One that
+  does not come back is left out of the count and named.
+- It exits 1 on a difference, or when the build does not exit as the original did on a write, and
+  stops with an error when nothing was handed over. It uses at most 100 writes, 3,000 reads to find
+  the pairs and 500 pairs, and says when it left some out.
+- It finds only what the recorded cases can show. A port that cannot read a negative number is
+  found when some case writes one: add it with `--inputs`. One write is followed by one read, so a
+  longer history, two programs running at once, servers and data outside the folder are not
+  covered. With `--db-reset` it refuses.
+
+It is a command only: there is no MCP tool for it.
+
 ## Keep up with the original
 
 The original keeps changing after the port starts. `app drift` checks both sides at once:
@@ -256,6 +316,21 @@ exports. An entry where no command or flag is detected gets an unresolved site s
 `commands` or `flags` list what no detector can see; those become obligations with the file as
 their detector. The file is read strictly and every fault is reported at once. `--check --lang X`
 is accepted when the file says `lang = "X"`, and points to the file otherwise.
+
+A repository that holds more than the app being ported (data scripts next to a published CLI) can
+limit the ledger: `--package` (a name or a folder), `--include` and `--exclude` (gitignore-style
+patterns), as for `analyze`. The ledger then says what it left out. `package`, `include` and
+`exclude` in `go/obligations-source.toml` do the same for `obligations`, `--check`, `app lift` and the
+summary `app record` prints; an option replaces the file's three, and `--check` takes only the scope
+the file holds, since `app lift` reads the file:
+
+```toml
+package = ["tool"]
+exclude = ["src/generated/"]
+```
+
+A file outside the scope is still read when a file inside it imports it, and so is a declared
+`entry`. Without a scope everything is listed.
 
 - `--evidence` links each obligation to the recorded cases that exercise it and lists the ones with
   no case, each with a candidate input (`--json`: schema `go-anything/evidence@1`; `--write` also
@@ -308,6 +383,7 @@ on every run. Editing the file by hand is supported, for example to remove a sti
 | `--http`, `--port`, `--arg`, `--pace`, `--ready-timeout`, `--ready` | Sticky once set; `--no-http` drops it and records as a CLI again |
 | `--fresh` | Replaces if passed; `--no-fresh` clears it and removes the saved snapshot; keeps saved otherwise |
 | `--effects`, `--effect-env`, `--effect-response`, `--db-reset`, `--db-dump` | Merges with saved sink and database settings; `--effect-response` replaces the saved rules |
+| `--dumped` | Replaces if passed; `--no-dumped` clears it; keeps saved otherwise. Needs a `--db-dump` |
 | `--float-tolerance` | Replaces if passed; above `1e-6` needs `--allow-large-tolerance`; `0` clears it |
 | `--float-file` | Replaces if passed; keeps saved otherwise |
 

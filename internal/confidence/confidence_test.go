@@ -97,7 +97,10 @@ func TestConfidenceSummarizesSavedEvidenceAndProgressesNextSteps(t *testing.T) {
 		"port":   curPort,
 		"passed": true,
 		"failed": []string{},
-		"checks": []map[string]any{{"name": "held-out", "passed": true}},
+		"checks": []map[string]any{
+			{"name": "side effects", "passed": true, "warning": true, "detail": "f.py:1 `open` changes a file"}, // no failure
+			{"name": "held-out", "passed": true},
+		},
 	})
 	rep, err = Inspect(mod)
 	if err != nil {

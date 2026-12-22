@@ -115,7 +115,9 @@ const enc = (v, stack = []) => {
   if (v instanceof RegExp) return { $regexp: String(v) }
   if (v instanceof Error) return { $error: v.message }
   const plain = Object.fromEntries(Object.keys(v).map(k => [k, enc(v[k], next)]))
-  return looksLikeMarker(plain) ? { $object: plain } : plain
+  // A function's mark is only ever written, never read by dec: data of that shape is wrapped.
+  const functionShaped = '$function' in plain && Object.keys(plain).length === 1
+  return looksLikeMarker(plain) || functionShaped ? { $object: plain } : plain
 }
 const dec = (v) => {
   if (Array.isArray(v)) return v.map(dec)
@@ -168,10 +170,16 @@ const [inputsPath, side, wrapper, minMs] = process.argv.slice(2)
 const { cases, async: asyncList, sweep: sweepPlan } = JSON.parse(readFileSync(inputsPath, 'utf8'))
 const asyncNames = asyncList ?? []
 const modules = new Map()
+// The exports of a module by name. A CommonJS module comes as `default`, whole: an object holding
+// them, or the function `module.exports = f` made it, with the others as its properties. An object
+// that has a `default` of its own (`exports.default = f`) means that one by the name.
 const load = async (path) => {
   if (!modules.has(path)) {
     const loaded = await import(pathToFileURL(path).href)
-    modules.set(path, { ...(loaded.default && typeof loaded.default === 'object' ? loaded.default : {}), ...loaded })
+    const whole = loaded.default
+    const names = { ...(whole && (typeof whole === 'object' || typeof whole === 'function') ? whole : {}), ...loaded }
+    if (whole && typeof whole === 'object' && typeof whole.default === 'function') names.default = whole.default
+    modules.set(path, names)
   }
   return modules.get(path)
 }

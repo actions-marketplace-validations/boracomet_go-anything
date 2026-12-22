@@ -101,7 +101,7 @@ koffi), which keeps the original's names, parameters, defaults and exception cla
 			}
 			fmt.Fprintf(w, "Port these in %s: %s\n", core.PortFile, strings.Join(names, ", "))
 			for _, k := range m.Kept {
-				fmt.Fprintf(w, "Stays in the original: %s (%s)\n", k.Name, k.Reason)
+				fmt.Fprintf(w, "Stays in the original: %s\n", bridge.KeptLine(k))
 			}
 			for _, n := range out.Notes {
 				fmt.Fprintf(w, "Note: %s\n", n)

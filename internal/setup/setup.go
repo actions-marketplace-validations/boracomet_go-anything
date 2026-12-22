@@ -32,10 +32,11 @@ const (
 	Cursor   Agent = "cursor"   // Cursor: ~/.cursor/mcp.json
 	Gemini   Agent = "gemini"   // Gemini CLI: ~/.gemini/settings.json
 	OpenCode Agent = "opencode" // OpenCode: ~/.config/opencode/opencode.json, skill in ~/.config/opencode/skills
+	VSCode   Agent = "vscode"   // VS Code with GitHub Copilot: ~/.copilot/mcp-config.json, skill in ~/.copilot/skills
 )
 
 // All lists every agent, in the order they are set up.
-var All = []Agent{Claude, Codex, Cursor, Gemini, OpenCode}
+var All = []Agent{Claude, Codex, Cursor, Gemini, OpenCode, VSCode}
 
 // ParseAgent reads an agent's name as `--agent` takes it.
 func ParseAgent(s string) (Agent, error) {
@@ -44,7 +45,7 @@ func ParseAgent(s string) (Agent, error) {
 			return a, nil
 		}
 	}
-	return "", fmt.Errorf("unknown agent %q: it is one of claude, codex, cursor, gemini, opencode", s)
+	return "", fmt.Errorf("unknown agent %q: it is one of claude, codex, cursor, gemini, opencode, vscode", s)
 }
 
 // DisplayName is how a person names the agent.
@@ -60,6 +61,8 @@ func (a Agent) DisplayName() string {
 		return "Gemini CLI"
 	case OpenCode:
 		return "OpenCode"
+	case VSCode:
+		return "VS Code (GitHub Copilot)"
 	}
 	return string(a)
 }
@@ -78,6 +81,8 @@ func (a Agent) markers() (dir, command string) {
 		return ".cursor", "cursor"
 	case Gemini:
 		return ".gemini", "gemini"
+	case VSCode:
+		return ".vscode", "code"
 	}
 	return ".config/opencode", "opencode"
 }
@@ -93,6 +98,8 @@ func (a Agent) ConfigFile(home string) string {
 		return filepath.Join(home, ".cursor", "mcp.json")
 	case Gemini:
 		return filepath.Join(home, ".gemini", "settings.json")
+	case VSCode:
+		return copilotConfigFile(filepath.Join(home, ".copilot"))
 	}
 	return filepath.Join(home, ".config", "opencode", "opencode.json")
 }
@@ -106,6 +113,8 @@ func (a Agent) SkillDir(home string) (string, bool) {
 		return filepath.Join(home, ".codex", "skills", skills.Name), true
 	case OpenCode:
 		return filepath.Join(home, ".config", "opencode", "skills", skills.Name), true
+	case VSCode:
+		return copilotSkillDir(filepath.Join(home, ".copilot")), true
 	}
 	return "", false
 }
@@ -123,8 +132,15 @@ func (a Agent) setupSkillDir(home string) (string, bool) {
 // Present says whether the agent seems installed: its folder exists or its command is on PATH.
 func (a Agent) Present(home string) bool {
 	dir, command := a.markers()
-	if info, err := os.Stat(filepath.Join(home, filepath.FromSlash(dir))); err == nil && info.IsDir() {
-		return true
+	dirs := []string{dir}
+	if a == VSCode {
+		// Copilot's own folder is there once a Copilot session ran, in VS Code or in a terminal.
+		dirs = append(dirs, ".copilot")
+	}
+	for _, dir := range dirs {
+		if info, err := os.Stat(filepath.Join(home, filepath.FromSlash(dir))); err == nil && info.IsDir() {
+			return true
+		}
 	}
 	_, err := exec.LookPath(command)
 	return err == nil
@@ -133,6 +149,9 @@ func (a Agent) Present(home string) bool {
 // Options are what one run of Setup does.
 type Options struct {
 	Home string
+	// CopilotHome is COPILOT_HOME when it is set: the folder GitHub Copilot reads instead of
+	// ~/.copilot. The caller reads the variable, so a run on another home never leaves it.
+	CopilotHome string
 	// Agents to set up; empty means every agent found.
 	Agents []Agent
 	// Command is the executable the agents run.
@@ -219,7 +238,7 @@ func Setup(opts Options) (*Report, error) {
 	seen := map[Agent]bool{}
 	if len(opts.Agents) == 0 {
 		for _, a := range All {
-			if a.Present(opts.Home) {
+			if a.Present(opts.Home) || a == VSCode && opts.CopilotHome != "" {
 				agents = append(agents, a)
 			}
 		}
@@ -234,14 +253,14 @@ func Setup(opts Options) (*Report, error) {
 		}
 	}
 	if len(agents) == 0 {
-		return nil, fmt.Errorf("no coding agent found (looked for ~/.claude, ~/.codex, ~/.cursor, ~/.gemini, ~/.config/opencode and their commands); " +
-			"name one with --agent claude|codex|cursor|gemini|opencode")
+		return nil, fmt.Errorf("no coding agent found (looked for ~/.claude, ~/.codex, ~/.cursor, ~/.gemini, ~/.config/opencode, ~/.vscode, ~/.copilot and their commands); " +
+			"name one with --agent claude|codex|cursor|gemini|opencode|vscode")
 	}
 	run := LauncherFor(opts.Command, opts.Version)
 	var changes []Change
 	var failed []error
 	for _, a := range agents {
-		config := a.ConfigFile(opts.Home)
+		config, skillDir, hasSkill := a.places(opts)
 		var c Change
 		var err error
 		switch a {
@@ -260,10 +279,14 @@ func Setup(opts Options) (*Report, error) {
 		}
 		changes = append(changes, c)
 		if c.Action == "skipped" {
-			failed = append(failed, fmt.Errorf("%s has comments, so it was left as it is: add the server by hand", c.File))
+			todo := "add the server"
+			if opts.Remove {
+				todo = "take the server out"
+			}
+			failed = append(failed, fmt.Errorf("%s has comments, so it was left as it is: %s by hand", c.File, todo))
 		}
-		if dir, ok := a.setupSkillDir(opts.Home); ok {
-			c, err := installSkill(a, dir, opts)
+		if hasSkill {
+			c, err := installSkill(a, skillDir, opts)
 			if err != nil {
 				failed = append(failed, err)
 				continue

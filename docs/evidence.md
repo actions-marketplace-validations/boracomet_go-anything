@@ -125,3 +125,19 @@ Topics: `shadowed-err`, `typed-nil`, `map-order`, `integer-wrap`, `goroutine-rac
 `slice-aliasing`, `defer-in-loops`, `bytes-vs-runes`, `time-zones`, and `float-formatting`.
 
 **MCP tool:** `explain` (`topic`, optional).
+
+## 7. One screen about a port module (`brief`)
+
+For someone who comes to a port module they did not bridge:
+
+```bash
+go-anything brief go/myunit-go
+```
+
+It prints the unit and its files, every export with its signature in the original and in `port/`, what
+stays in the original and why, the batches, how results are compared, the recorded cases and errors per
+function (the lines `cases` prints), whether the recording still describes the original (`up to date`,
+`stale`, `altered`, or `unknown` when that cannot be checked), the last `diff` and whether it was of this
+version of the port, and the stubs left, counted as `gate`'s `ported` check counts them. It reads only.
+
+There is no MCP tool: `cases`, `confidence` and `report` give an agent the same facts as data.
