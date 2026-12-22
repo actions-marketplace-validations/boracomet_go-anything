@@ -198,21 +198,44 @@ type resp struct {
 	body    []byte
 }
 
-// freePort is a port free on IPv4 loopback and not bound on IPv6 loopback.
+// handedOut are the ports freePort gave in this process. A port is free again between freePort and
+// the server's own bind, so two servers starting together could be given the same one: the second
+// fails to bind while its caller already talks to the first, which then stops under it.
+var handedOut sync.Map
+
+// freePort is a port free on IPv4 loopback and not bound on IPv6 loopback, one this process has not
+// been given before while there is such a port.
 func freePort() (int, error) {
-	for i := 0; i < 16; i++ {
+	return unusedPort(func() (int, error) {
 		l, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			return 0, err
 		}
-		port := l.Addr().(*net.TCPAddr).Port
-		l.Close()
+		defer l.Close()
+		return l.Addr().(*net.TCPAddr).Port, nil
+	})
+}
+
+// unusedPort is freePort with the system's choice of a free port given.
+func unusedPort(choose func() (int, error)) (int, error) {
+	last := 0
+	for i := 0; i < 64; i++ {
+		port, err := choose()
+		if err != nil {
+			return 0, err
+		}
 		if l6, err := net.Listen("tcp", fmt.Sprintf("[::1]:%d", port)); err == nil {
 			l6.Close()
-			return port, nil
-		} else if !errors.Is(err, errAddrInUse) && !strings.Contains(err.Error(), "address already in use") {
+		} else if errors.Is(err, errAddrInUse) || strings.Contains(err.Error(), "address already in use") {
+			continue
+		}
+		if _, given := handedOut.LoadOrStore(port, true); !given {
 			return port, nil
 		}
+		last = port
+	}
+	if last != 0 {
+		return last, nil
 	}
 	return 0, errors.New("could not find a free loopback port")
 }
