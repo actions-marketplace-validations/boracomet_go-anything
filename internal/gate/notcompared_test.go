@@ -250,3 +250,15 @@ func TestAlmostOnlyErrorsIsSaidForOneReturnAndNotForAHundred(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+// Each place is named; only a unit with very many of them is cut, and the count says so.
+func TestEveryPlaceIsListedUpToALimit(t *testing.T) {
+	source := func(n int) string {
+		return "import os\n\ndef f(x: int) -> int:\n" + strings.Repeat("    os.remove('a')\n", n) + "    return x\n"
+	}
+	exports := []core.Export{{Name: "f", File: "a.py", Line: 3}}
+	got, _, _ := notCompared(t, "a.py", source(7), exports, nil, `{"fn":"f","args":[1],"ok":1}`)
+	wantStatus(t, got["side effects"], Warn, "a.py:4 f:", "a.py:10 f:")
+	got, _, _ = notCompared(t, "a.py", source(notComparedListed+2), exports, nil, `{"fn":"f","args":[1],"ok":1}`)
+	wantStatus(t, got["side effects"], Warn, "and 2 more")
+}

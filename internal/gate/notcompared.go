@@ -19,8 +19,9 @@ import (
 // error paths no recorded call reached, the files, the network and the programs the original
 // touches, and the functions its results hold. rust-anything's `not_compared`.
 
-// notComparedListed is how many places one of these checks writes out.
-const notComparedListed = 3
+// notComparedListed is how many places one of these checks writes out: the first ones to look at in
+// a unit with many, and all of them in most.
+const notComparedListed = 20
 
 // notComparedChecks are the `error cases` check, down to each error path when it passed, then
 // `side effects` and, when a recorded result holds a function, `function results`.
