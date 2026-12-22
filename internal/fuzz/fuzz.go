@@ -343,6 +343,9 @@ func canon(v jsonv.Value, b *strings.Builder) {
 	}
 }
 
+// CaseID is the structural identity of a call: two lines with the same one call the same thing.
+func CaseID(c core.Case) string { return caseID(c) }
+
 // caseID is the structural identity of a call, to leave out what the recording (or an earlier
 // round) holds. Positional arguments and keyword arguments stay apart, so calls with different
 // argument styles are different calls; empty keyword arguments are none.

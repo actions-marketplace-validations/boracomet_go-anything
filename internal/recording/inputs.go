@@ -237,6 +237,10 @@ func splitKeywordOnly(f core.Export, args []jsonv.Value) Input {
 	return in
 }
 
+// SplitKeywordOnly is the call of f an argument list makes: its keyword-only arguments, after the
+// positional ones in args, go by name.
+func SplitKeywordOnly(f core.Export, args []jsonv.Value) Input { return splitKeywordOnly(f, args) }
+
 // ParseInputs reads `--inputs` lines: `{"fn": name, "args": [..]}`, with `"kwargs": {..}` for
 // Python. Values use the record codec's markers. at(n) names line n (from 1) in errors.
 func ParseInputs(m *core.Manifest, text []byte, at func(int) string) ([]Input, error) {
