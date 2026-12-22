@@ -53,6 +53,7 @@ func fileExports(path string, source []byte) ([]lang.Fn, []lang.Class) {
 	modB := moduleBindings(root, s)
 	containers := moduleContainerNames(root, s)
 	aliases := collectTypeAliases(root, s)
+	opaque := opaqueClasses(root, s)
 	var fns []lang.Fn
 	var classes []lang.Class
 	for _, item := range syntax.NamedChildren(root) {
@@ -62,6 +63,11 @@ func fileExports(path string, source []byte) ([]lang.Fn, []lang.Class) {
 			f, ok := function(path, def, s, decorators, false, modB, containers, aliases)
 			if !ok {
 				continue
+			}
+			if f.Blocker == "" {
+				if c := parameterClass(def, s, opaque, aliases); c != "" {
+					f.Blocker = fmt.Sprintf("takes an instance of `%s`, which would cross as plain data, not as the class", c)
+				}
 			}
 			parser := false
 			if rt := syntax.Field(def, "return_type"); rt != nil && strings.HasSuffix(s.text(rt), "ArgumentParser") {

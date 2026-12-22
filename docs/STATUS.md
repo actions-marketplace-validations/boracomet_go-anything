@@ -22,6 +22,9 @@ The full plan, with the reference modules each milestone ports, is in [PLAN.md](
 
 | Command or package | State |
 | --- | --- |
+| Python functions that take the file's own `Enum` or class | Stay in Python with their reason, run by tests and by hand on a small unit (2026-12-22). Read from the type hints of one file: a class imported from another file of the unit, or a parameter without a hint, is not seen. |
+| `gate` `runtime` and embedded data files | A value the original's source spells out as a whole word or number does not count; run by tests in the check, the whole gate and the check before `enable` (2026-12-22). The same number written another way (`0x12D687`, `1_234_567`) still counts. |
+| Function names that are not ASCII | Run by a test through `bridge`, `record`, `build` and `diff` for Python, TypeScript and C, and by hand through `enable` for Python and TypeScript (2026-12-22). A C function keeps its own symbol (`é`). Not tried on Windows. A Python name typed as a letter plus a combining accent stops `record` with "is not a function the original exports": Python joins the two. |
 | `gate --base`, `--accept-trust-changes` | Work, run by their tests on Linux CI and by hand on a clone of py-textkit (2026-12-22). The action's `base` input is tested with a stand-in binary, not in a real workflow. |
 | `gate --accept-missing-baseline` | Works, run by its tests on Linux CI and by hand on py-textkit (2026-12-22). Deleting `last-gate.json` as well looks like a fresh clone, which `--base` covers. |
 | `gate --build` | Works, run by its tests on Linux CI and by hand on a 13-case Python CLI (2026-12-22); not run on a large real port. |

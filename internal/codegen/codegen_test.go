@@ -1,6 +1,7 @@
 package codegen
 
 import (
+	"go/token"
 	"strings"
 	"testing"
 
@@ -77,6 +78,17 @@ func TestGoNames(t *testing.T) {
 		if got := GoExported(name); got != want {
 			t.Errorf("GoExported(%q) = %q, want %q", name, got, want)
 		}
+	}
+	// Go exports a name whose first letter is upper case: a letter that has none gets the X.
+	for name, want := range map[string]string{"é": "É", "größe": "Größe", "名前": "X名前", "get_名前": "Get名前", "ßeta": "Xßeta", "नाम": "Xनम", "_名": "X名"} {
+		got := GoExported(name)
+		if got != want || !token.IsIdentifier(got) || !token.IsExported(got) {
+			t.Errorf("GoExported(%q) = %q, want the exported name %q", name, got, want)
+		}
+	}
+	c := &core.Manifest{Language: core.LangC, Exports: []core.Export{{Name: "名_a"}, {Name: "名A"}}}
+	if a, b := ExportGoName(c, "名_a"), ExportGoName(c, "名A"); a != "X名_a" || b != "X名A" {
+		t.Errorf("two C names that meet: %q and %q", a, b)
 	}
 	for name, want := range map[string]string{"max_length": "maxLength", "text": "text", "type": "type_", "func": "func_", "XMLDoc": "xmlDoc", "1st": "v1st"} {
 		if got := GoLocal(name); got != want {

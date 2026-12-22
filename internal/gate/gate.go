@@ -182,21 +182,15 @@ func Run(ctx context.Context, moduleDir string, opts Options, deps Deps) (*Outco
 
 	// The static checks: they read the port's source and the recording, no build.
 	sources, srcErr := deps.Original.SourceFiles(m, moduleDir)
-	var original strings.Builder
-	for _, p := range sources {
-		if data, err := os.ReadFile(p); err == nil {
-			original.Write(data)
-			original.WriteByte('\n')
-		}
-	}
+	original := sourceText(sources)
 	repoRoot, _ := m.OriginalRoot(moduleDir)
 	add(sizeCheck(files, m, sources, srcErr, repoRoot, &out.Notes))
 	out.Notes = append(out.Notes, exportgaps.GateNote(repoRoot, m)...)
 	if haveCases && casesErr == nil {
-		add(literalsCheck(files, cases, original.String()))
+		add(literalsCheck(files, cases, original))
 	}
-	add(runtimeCheck(moduleDir, m, files, cases))
-	add(spawnsCheck(files, original.String()))
+	add(runtimeCheck(moduleDir, m, files, cases, original))
+	add(spawnsCheck(files, original))
 	known := base // what known differences and known failures are new since
 	if opts.Base != "" {
 		c, reviewed := trustCheck(moduleDir, false, opts, &out.Notes)

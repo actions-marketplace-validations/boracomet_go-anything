@@ -341,7 +341,7 @@ func TestParityThePortMayNotRunTheOriginalOrIncludeItsRecording(t *testing.T) {
 		`{"fn":"f","args":[1],"ok":["hello world one","hello world two","hello world three"],"post":true}`)
 	check := func() Check {
 		m := mustManifest(t, mod)
-		return runtimeCheck(mod, m, loadFiles(t, mod), cases)
+		return runtimeCheck(mod, m, loadFiles(t, mod), cases, "")
 	}
 	put := func(rel, text string) {
 		t.Helper()
@@ -392,7 +392,7 @@ func TestParityAnEmbedInsideAPathDependencyIsJudgedFromThatModule(t *testing.T) 
 	writeFile(t, filepath.Join(dep, "go.mod"), "module helper\n\ngo 1.25\n")
 	writeFile(t, filepath.Join(mod, "go.mod"), "module textkit_go\n\ngo 1.25\n\nrequire helper v0.0.0\n\nreplace helper => ../helper\n")
 	check := func() Check {
-		return runtimeCheck(mod, mustManifest(t, mod), loadFiles(t, mod), cases)
+		return runtimeCheck(mod, mustManifest(t, mod), loadFiles(t, mod), cases, "")
 	}
 	helper := func(file, text string) {
 		t.Helper()

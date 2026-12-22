@@ -5,6 +5,13 @@ What changed for a user of go-anything, newest first. What was run to check each
 
 ## Unreleased
 
+Fixes rust-anything made on 2026-12-22, where this port had the same gap ([docs/parity-6.3.md](docs/parity-6.3.md)):
+
+- Python: a function that takes an instance of an `Enum` or a class of its own file stays in Python, and `bridge` says so. It used to be bridged, and every recorded input was a failing call (`'str' object has no attribute 'name'`). `@dataclass` and `TypedDict` parameters still cross. A unit bridged before keeps its list until `bridge --force`.
+- `gate`'s `runtime` check, also before `enable`, no longer counts a value of a `//go:embed` file that the original's source spells out, such as a catalog generated from the original's own table. A table of recorded answers the original never spells out still fails.
+- `gate` reads an original saved as UTF-16 as text, so what it spells out is found.
+- A function, method or class whose name starts with a letter that has no upper case (`名前`, `नाम`) gets a Go name with an `X` in front (`X名前`), in every source language. Before, `build` failed with `undefined: port.名前`.
+
 ## 0.5.0 (2026-12-22)
 
 The rest of what rust-anything had up to its commit f7624f8 (2026-12-21) and this port lacked ([docs/parity-6.3.md](docs/parity-6.3.md) says what is still left).

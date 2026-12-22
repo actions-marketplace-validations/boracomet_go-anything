@@ -203,8 +203,9 @@ func goModReplaces(moduleDir string) (paths []string, notes []string) {
 // runtimeCheck: the port runs no program, loads no library, embeds nothing from the recording or
 // in the original's language and does not look up where its repository lives. Path
 // dependencies (`replace x => ../x`) are read the same way, each from its own folder. In test
-// code the same things only note.
-func runtimeCheck(moduleDir string, m *core.Manifest, all []*goFile, cases []core.Case) Check {
+// code the same things only note. original is the text of the original's source: an embedded data
+// file may hold what it spells out.
+func runtimeCheck(moduleDir string, m *core.Manifest, all []*goFile, cases []core.Case, original string) Check {
 	files := owned(all)
 	rec := loadRecorded(cases)
 	exts := sourceExtensions(m.Language)
@@ -218,7 +219,7 @@ func runtimeCheck(moduleDir string, m *core.Manifest, all []*goFile, cases []cor
 					rel = filepath.ToSlash(r)
 				}
 			}
-			findings := runtimeFindings(f, rel, base, exts, rec)
+			findings := runtimeFindings(f, rel, base, exts, rec, original)
 			if f.Test {
 				testOnly += len(findings)
 				continue
@@ -258,7 +259,7 @@ func runtimeCheck(moduleDir string, m *core.Manifest, all []*goFile, cases []cor
 	return c
 }
 
-func runtimeFindings(f *goFile, rel, base string, exts []string, rec *recorded) []string {
+func runtimeFindings(f *goFile, rel, base string, exts []string, rec *recorded, original string) []string {
 	if f.AST == nil {
 		return nil
 	}
@@ -306,7 +307,7 @@ func runtimeFindings(f *goFile, rel, base string, exts []string, rec *recorded) 
 				continue
 			}
 			for _, pattern := range embedPatterns(strings.TrimPrefix(text, "//go:embed")) {
-				out = append(out, embedFindings(f, at(line), pattern, exts, rec)...)
+				out = append(out, embedFindings(f, at(line), pattern, exts, rec, original)...)
 			}
 		}
 	}
@@ -326,7 +327,7 @@ func embedPatterns(args string) []string {
 	return out
 }
 
-func embedFindings(f *goFile, where, pattern string, exts []string, rec *recorded) []string {
+func embedFindings(f *goFile, where, pattern string, exts []string, rec *recorded, original string) []string {
 	for _, name := range recordingFiles {
 		if strings.HasSuffix(pattern, name) {
 			return []string{fmt.Sprintf("%s embeds the recording (`%s`)", where, pattern)}
@@ -344,8 +345,7 @@ func embedFindings(f *goFile, where, pattern string, exts []string, rec *recorde
 		if err != nil {
 			continue
 		}
-		text := string(data)
-		if held := rec.stringsIn(text) + rec.numbersIn(text); held >= literalsFail {
+		if held := rec.valuesIn(string(data), original); held >= literalsFail {
 			return []string{fmt.Sprintf("%s embeds `%s`, which holds %d recorded values", where, pattern, held)}
 		}
 	}
